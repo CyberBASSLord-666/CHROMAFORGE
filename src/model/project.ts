@@ -1,0 +1,79 @@
+import { parsePhrase } from '../loop/phrase';
+import type { Phrase } from '../loop/phrase';
+import { parseMidiSettings } from '../midi/settings';
+import type { MidiSettings } from '../midi/settings';
+import { parsePatch } from './presets';
+import { record, textField } from './types';
+import type { Patch } from './types';
+
+export interface Project {
+  format: 'chromaforge.project';
+  version: 1;
+  name: string;
+  patch: Patch;
+  phrase: Phrase;
+  midi: MidiSettings;
+}
+export const PRESETS_KEY = 'chromaforge.presets.v1';
+export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
+function json(input: unknown): unknown {
+  if (typeof input !== 'string') return input;
+  if (input.length > MAX_PROJECT_BYTES) throw new Error('Project exceeds the 8 MB import limit');
+  try {
+    return JSON.parse(input);
+  } catch {
+    throw new Error('The file contains invalid JSON');
+  }
+}
+export function parseProject(input: unknown): Project {
+  const p = record(json(input));
+  if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
+  if (p.version !== 1) throw new Error('Unsupported CHROMAFORGE project version');
+  return {
+    format: 'chromaforge.project',
+    version: 1,
+    name: textField(p.name, 'project name'),
+    patch: parsePatch(p.patch),
+    phrase: parsePhrase(p.phrase),
+    midi: parseMidiSettings(p.midi),
+  };
+}
+export function makeProject(
+  name: string,
+  patch: Patch,
+  phrase: Phrase,
+  midi: MidiSettings,
+): Project {
+  return parseProject({ format: 'chromaforge.project', version: 1, name, patch, phrase, midi });
+}
+export function exportProject(p: Project): string {
+  const result = JSON.stringify(parseProject(p));
+  if (new Blob([result]).size > MAX_PROJECT_BYTES)
+    throw new Error('Project exceeds the 8 MB export limit');
+  return result;
+}
+function parseShelf(input: unknown): Patch[] {
+  const shelf = record(input);
+  if (shelf.version !== 1 || !Array.isArray(shelf.patches) || shelf.patches.length > 256)
+    throw new Error('Invalid user preset collection');
+  const patches = shelf.patches.map(parsePatch);
+  if (
+    new Set(patches.map((p) => p.id)).size !== patches.length ||
+    patches.some((p) => !p.id.startsWith('user-'))
+  )
+    throw new Error('Invalid user preset IDs');
+  return patches;
+}
+export function loadUserPresets(storage: Pick<Storage, 'getItem'> = localStorage): Patch[] {
+  const raw = storage.getItem(PRESETS_KEY);
+  return raw === null ? [] : parseShelf(json(raw));
+}
+export function saveUserPresets(
+  patches: Patch[],
+  storage: Pick<Storage, 'setItem'> = localStorage,
+): void {
+  storage.setItem(
+    PRESETS_KEY,
+    JSON.stringify({ version: 1, patches: parseShelf({ version: 1, patches }) }),
+  );
+}

@@ -1,0 +1,227 @@
+import { useState, useSyncExternalStore } from 'react';
+import { Cable, Radio, Trash2 } from 'lucide-react';
+import { CONTROL_LABELS, CONTROL_TARGETS, type ControlTarget } from '../model/types';
+import { type MidiManager, type MidiStatus } from './manager';
+import './midi.css';
+
+const STATUS: Record<MidiStatus, string> = {
+  idle: 'Disconnected',
+  requesting: 'Requesting permission',
+  opening: 'Opening input',
+  connected: 'Connected',
+  empty: 'No devices detected',
+  missing: 'Device disconnected',
+  denied: 'Permission denied',
+  blocked: 'MIDI blocked',
+  unsupported: 'Browser unsupported',
+  insecure: 'Secure context required',
+  error: 'Connection failed',
+};
+
+export function MidiPanel({ manager }: { manager: MidiManager }) {
+  const s = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
+  const [target, setTarget] = useState<ControlTarget>('heat');
+  const blocked =
+    s.status === 'blocked' ||
+    s.status === 'denied' ||
+    s.status === 'insecure' ||
+    s.status === 'unsupported';
+  const busy = s.status === 'requesting' || s.status === 'opening';
+  return (
+    <div className="midi-panel">
+      <section className="midi-status-box">
+        <div className="midi-status-title">
+          <Cable size={18} aria-hidden="true" />
+          <strong>{STATUS[s.status]}</strong>
+          <span
+            className={'midi-pulse' + (s.activity ? ' active' : '')}
+            title="Incoming MIDI activity"
+            aria-hidden="true"
+          />
+          {s.status === 'connected' && (
+            <small>{s.received ? 'INPUT ACTIVE' : 'WAITING FOR INPUT'}</small>
+          )}
+        </div>
+        <p role="status">{s.message}</p>
+        {s.status !== 'connected' && (
+          <button
+            type="button"
+            className="midi-connect"
+            disabled={busy}
+            onClick={() => void manager.connect()}
+          >
+            <Cable size={15} />
+            {busy
+              ? 'Connecting…'
+              : ['idle', 'empty', 'missing'].includes(s.status)
+                ? 'Connect MIDI'
+                : 'Retry connection'}
+          </button>
+        )}
+        {blocked && window.self !== window.top && (
+          <a href={window.location.href} target="_blank" rel="noopener noreferrer">
+            Open instrument in a new tab ↗
+          </a>
+        )}
+      </section>
+      <div className="midi-routing">
+        <label>
+          Input device
+          <select
+            value={s.selectedId ?? ''}
+            disabled={!s.inputs.length}
+            onChange={(e) => manager.selectInput(e.target.value)}
+          >
+            {!s.selectedId && <option value="">Choose an input</option>}
+            {s.selectedId && !s.inputs.some((p) => p.id === s.selectedId) && (
+              <option value={s.selectedId}>{s.deviceName || 'Saved input'} (offline)</option>
+            )}
+            {s.inputs.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Listen on
+          <select value={s.channel} onChange={(e) => manager.setChannel(Number(e.target.value))}>
+            <option value={0}>All channels</option>
+            {Array.from({ length: 16 }, (_, i) => (
+              <option key={i} value={i + 1}>
+                Channel {i + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {s.received && s.channel && s.lastChannel && s.channel !== s.lastChannel ? (
+        <p className="midi-notice">
+          Incoming messages are on channel {s.lastChannel}. Choose that channel or All channels to
+          hear them.
+        </p>
+      ) : null}
+      <section className="midi-learn">
+        <h3>MIDI Learn</h3>
+        <p>Choose a sound control, press Learn, then move a knob or fader on your controller.</p>
+        <div className="midi-learn-actions">
+          <label>
+            Sound control
+            <select
+              value={target}
+              onChange={(e) => {
+                setTarget(e.target.value as ControlTarget);
+                manager.learn(null);
+              }}
+            >
+              {CONTROL_TARGETS.map((k) => (
+                <option key={k} value={k}>
+                  {CONTROL_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            disabled={s.status !== 'connected'}
+            aria-pressed={s.learning !== null}
+            onClick={() => manager.learn(s.learning ? null : target)}
+          >
+            <Radio size={15} />
+            {s.learning ? 'Cancel learn' : 'Learn'}
+          </button>
+        </div>
+        <p role="status">
+          {s.learning
+            ? 'Waiting for a controller movement to assign ' + CONTROL_LABELS[s.learning] + '…'
+            : s.waitingForPickup
+              ? 'Move through the current ' +
+                CONTROL_LABELS[s.waitingForPickup] +
+                ' value for pickup.'
+              : ''}
+        </p>
+      </section>
+      {s.bindings.length > 0 && (
+        <section className="midi-bindings" aria-label="Device assignments">
+          <h3>Device assignments</h3>
+          {s.bindings.map((b) => (
+            <div key={b.target} className="midi-binding">
+              <div className="midi-binding-head">
+                <strong>{CONTROL_LABELS[b.target]}</strong>
+                <span>
+                  CC {b.cc} · Ch {b.channel}
+                </span>
+                <button
+                  type="button"
+                  aria-label={'Clear ' + CONTROL_LABELS[b.target] + ' assignment'}
+                  title="Clear assignment"
+                  onClick={() => manager.clearBinding(b.target)}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+              <div className="midi-binding-opts">
+                <label>
+                  Min %
+                  <input
+                    type="number"
+                    min={0}
+                    max={Math.round(100 * b.max) - 1}
+                    step={1}
+                    aria-label={CONTROL_LABELS[b.target] + ' minimum percent'}
+                    value={Math.round(100 * b.min)}
+                    onChange={(e) => {
+                      if (e.target.value)
+                        manager.updateBinding(b.target, { min: e.target.valueAsNumber / 100 });
+                    }}
+                  />
+                </label>
+                <label>
+                  Max %
+                  <input
+                    type="number"
+                    min={Math.round(100 * b.min) + 1}
+                    max={100}
+                    step={1}
+                    aria-label={CONTROL_LABELS[b.target] + ' maximum percent'}
+                    value={Math.round(100 * b.max)}
+                    onChange={(e) => {
+                      if (e.target.value)
+                        manager.updateBinding(b.target, { max: e.target.valueAsNumber / 100 });
+                    }}
+                  />
+                </label>
+                <label className="midi-check">
+                  <input
+                    type="checkbox"
+                    checked={b.inverted}
+                    onChange={(e) =>
+                      manager.updateBinding(b.target, { inverted: e.target.checked })
+                    }
+                  />
+                  Invert
+                </label>
+                <label
+                  className="midi-check"
+                  title="Wait until the physical control reaches the current software value."
+                >
+                  <input
+                    type="checkbox"
+                    checked={b.pickup}
+                    onChange={(e) => manager.updateBinding(b.target, { pickup: e.target.checked })}
+                  />
+                  Pickup
+                </label>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+      {s.storageWarning && (
+        <p className="midi-notice" role="status">
+          {s.storageWarning}
+        </p>
+      )}
+    </div>
+  );
+}

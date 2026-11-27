@@ -1,0 +1,30 @@
+name: Instrument checks
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - channel: chrome
+            binary: /opt/google/chrome/chrome
+          - channel: msedge
+            binary: /opt/microsoft/msedge/msedge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps ${{ matrix.channel }}
+      - run: npm run test:e2e
+        env:
+          CHROMAFORGE_BROWSER: ${{ matrix.binary }}

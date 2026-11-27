@@ -1,0 +1,392 @@
+import { FACTORY_PRESETS, MACROS, setControl } from '../model';
+import type { Macro, Patch, PerformanceEvent, SoundTarget } from '../model';
+import { encodeWav } from './wav';
+
+export interface VisualVoice {
+  id: string;
+  source: string;
+  note: number;
+  velocity: number;
+  level: number;
+}
+interface Snapshot {
+  time: number;
+  voices: VisualVoice[];
+}
+export interface VisualFrame {
+  voices: VisualVoice[];
+  wave: Float32Array<ArrayBuffer>;
+  peak: number;
+  rms: number;
+}
+interface Take {
+  id: number;
+  chunks: ArrayBuffer[];
+  stopping: boolean;
+  resolve?: (blob: Blob) => void;
+  reject?: (reason: Error) => void;
+  timer?: ReturnType<typeof setTimeout>;
+}
+const metadata = new Set(['id', 'name', 'category', 'visual', 'mappings', ...MACROS]);
+// PCM stays bounded on unusually high-rate interfaces as well as on normal 44.1/48 kHz devices.
+const TAKE_BYTE_LIMIT = 112 * 1024 * 1024;
+const TAKE_SECOND_LIMIT = 8 * 60;
+
+/** Lazy, gesture-activated facade. A single instance owns every audio graph and worklet port. */
+export class SynthEngine {
+  private ctx?: AudioContext;
+  private instrument?: AudioWorkletNode;
+  private capture?: AudioWorkletNode;
+  private analyser?: AnalyserNode;
+  private pending?: Promise<void>;
+  private patch: Patch = FACTORY_PRESETS[0];
+  private bpm = 120;
+  private wave = new Float32Array(1024);
+  private snapshots: Snapshot[] = [];
+  private peak = 0;
+  private rms = 0;
+  private visual: VisualVoice[] = [];
+  private clicks = new Set<OscillatorNode>();
+  private take?: Take;
+  private takeNumber = 0;
+  private epoch = 0;
+  onStateChange?: () => void;
+  onRecordingLimit?: (blob: Blob) => void;
+  onError?: (message: string) => void;
+  lastError = '';
+
+  get now() {
+    return this.ctx?.currentTime || 0;
+  }
+  get state(): AudioContextState | 'off' {
+    return this.ctx?.state ?? 'off';
+  }
+  get sampleRate() {
+    return this.ctx?.sampleRate || 0;
+  }
+  get latency() {
+    return (this.ctx?.baseLatency || 0) + (this.ctx?.outputLatency || 0);
+  }
+  get recording() {
+    return !!this.take;
+  }
+  get recordingLimitSeconds() {
+    return Math.min(
+      TAKE_SECOND_LIMIT,
+      Math.floor(TAKE_BYTE_LIMIT / (4 * (this.sampleRate || 48000))),
+    );
+  }
+
+  async start(): Promise<void> {
+    if (this.pending) return this.pending;
+    if (this.ctx && this.instrument && this.ctx.state !== 'closed') {
+      await this.resume(this.ctx);
+      return;
+    }
+    if (!window.isSecureContext)
+      throw new Error('Audio needs HTTPS or localhost. Open the instrument in its own secure tab.');
+    if (!window.AudioContext)
+      throw new Error(
+        'Web Audio is unavailable in this browser. Open CHROMAFORGE in desktop Chrome or Edge.',
+      );
+    const epoch = ++this.epoch;
+    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    this.ctx = ctx;
+    const job = this.initialize(ctx, epoch);
+    this.pending = job;
+    try {
+      await job;
+      this.lastError = '';
+    } catch (error) {
+      if (epoch === this.epoch) await this.dispose();
+      this.lastError = error instanceof Error ? error.message : 'The audio engine could not start.';
+      throw error;
+    } finally {
+      if (this.pending === job) this.pending = undefined;
+    }
+  }
+
+  private async resume(ctx: AudioContext) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ctx.resume(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  'Audio is waiting for a gesture. Open the standalone tab and press Start Audio again.',
+                ),
+              ),
+            4500,
+          );
+        }),
+      ]);
+      if (ctx.state !== 'running')
+        throw new Error('Audio is interrupted. Check the output device and press Resume Audio.');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async initialize(ctx: AudioContext, epoch: number) {
+    if (!ctx.audioWorklet)
+      throw new Error(
+        'AudioWorklet is unavailable. Use an HTTPS or localhost tab in Chrome or Edge.',
+      );
+    await Promise.all([
+      this.resume(ctx),
+      ctx.audioWorklet.addModule(new URL('./instrument.js', import.meta.url).href),
+      ctx.audioWorklet.addModule(new URL('./capture.js', import.meta.url).href),
+    ]);
+    if (epoch !== this.epoch) throw new Error('Audio startup was cancelled.');
+    const instrument = new AudioWorkletNode(ctx, 'chromaforge-instrument', {
+      numberOfInputs: 0,
+      numberOfOutputs: 1,
+      outputChannelCount: [2],
+    });
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -4;
+    limiter.knee.value = 2;
+    limiter.ratio.value = 20;
+    limiter.attack.value = 0.002;
+    limiter.release.value = 0.085;
+    // Final soft ceiling protects fast transients that pass during compressor attack.
+    const ceiling = ctx.createWaveShaper();
+    ceiling.curve = Float32Array.from({ length: 8193 }, (_, i) => {
+      const x = i / 4096 - 1,
+        magnitude = Math.abs(x);
+      return magnitude <= 0.84
+        ? x
+        : Math.sign(x) * (0.84 + 0.13 * Math.tanh((magnitude - 0.84) / 0.13));
+    });
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = this.wave.length;
+    const capture = new AudioWorkletNode(ctx, 'chromaforge-capture', {
+      numberOfInputs: 1,
+      numberOfOutputs: 1,
+      outputChannelCount: [1],
+      channelCount: 2,
+      channelCountMode: 'explicit',
+    });
+    instrument.connect(limiter).connect(ceiling);
+    ceiling.connect(analyser);
+    ceiling.connect(capture);
+    analyser.connect(ctx.destination);
+    // Capture's output is silent. This destination connection keeps its input pulled.
+    capture.connect(ctx.destination);
+    this.analyser = analyser;
+    this.capture = capture;
+    this.instrument = instrument;
+    instrument.port.onmessage = ({ data }: MessageEvent<Snapshot>) => {
+      this.snapshots.push(data);
+      if (this.snapshots.length > 72) this.snapshots.shift();
+    };
+    capture.port.onmessage = ({ data }) => {
+      if (data.type === 'meter') {
+        this.peak = data.peak;
+        this.rms = data.rms;
+        return;
+      }
+      const take = this.take;
+      if (!take || data.id !== take.id) return;
+      if (data.type === 'pcm') take.chunks.push(data.data);
+      if (data.type === 'end') this.finishTake(take);
+    };
+    const onFault = () => {
+      if (epoch !== this.epoch) return;
+      this.lastError = 'The audio renderer stopped. Press Start Audio to rebuild the instrument.';
+      this.onError?.(this.lastError);
+      void this.dispose();
+    };
+    instrument.onprocessorerror = onFault;
+    capture.onprocessorerror = onFault;
+    ctx.onstatechange = () => {
+      if (this.ctx !== ctx) return;
+      if (ctx.state !== 'running') {
+        this.panic();
+        if (this.take && !this.take.stopping) this.requestFinish(this.take);
+      }
+      this.onStateChange?.();
+    };
+    this.send({ type: 'patch', values: this.patch, instant: true });
+    this.send({ type: 'tempo', value: this.bpm });
+    this.onStateChange?.();
+  }
+
+  private send(event: object, at = this.now) {
+    this.instrument?.port.postMessage({
+      event,
+      at: Number.isFinite(at) ? Math.max(0, at) : this.now,
+    });
+  }
+
+  setPatch(patch: Patch, at = this.now) {
+    const changes: Record<string, unknown> = {};
+    // A loop can change the actual DSP value on the audio thread after it was
+    // scheduled. An explicit patch apply must therefore restore every sound field,
+    // including values equal to the previous main-thread preset snapshot.
+    for (const key of Object.keys(patch) as (keyof Patch)[]) {
+      if (!metadata.has(key)) changes[key] = patch[key];
+    }
+    this.patch = patch;
+    this.send({ type: 'patch', values: changes }, at);
+  }
+
+  setTempo(bpm: number, at = this.now) {
+    if (!Number.isFinite(bpm)) return;
+    this.bpm = bpm;
+    this.send({ type: 'tempo', value: bpm }, at);
+  }
+
+  dispatch(event: PerformanceEvent, at = this.now) {
+    if (event.type === 'automation') {
+      const next = setControl(this.patch, event.target, event.value);
+      const target = MACROS.includes(event.target as Macro)
+        ? this.patch.mappings[event.target as Macro].target
+        : (event.target as SoundTarget);
+      if (at <= this.now + 0.001) this.patch = next;
+      this.send({ type: 'patch', values: { [target]: next[target] }, source: event.source }, at);
+    } else if (this.state === 'running') this.send(event, at);
+  }
+
+  clearSource(source: string, at = this.now) {
+    this.send({ type: 'clearSource', source }, at);
+  }
+  releaseSource(source: string, at = this.now) {
+    this.clearSource(source, at);
+  }
+
+  click(at = this.now, accented = false) {
+    const ctx = this.ctx;
+    if (ctx?.state !== 'running') return;
+    const start = Math.max(at, ctx.currentTime);
+    const oscillator = ctx.createOscillator(),
+      gain = ctx.createGain();
+    oscillator.frequency.value = accented ? 1460 : 980;
+    gain.gain.setValueAtTime(0, start);
+    gain.gain.linearRampToValueAtTime(accented ? 0.105 : 0.075, start + 0.002);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.043);
+    oscillator.connect(gain).connect(ctx.destination);
+    oscillator.onended = () => {
+      oscillator.disconnect();
+      gain.disconnect();
+      this.clicks.delete(oscillator);
+    };
+    this.clicks.add(oscillator);
+    oscillator.start(start);
+    oscillator.stop(start + 0.045);
+  }
+
+  panic() {
+    this.send({ type: 'panic' });
+    this.snapshots = [];
+    this.visual = [];
+    this.peak = 0;
+    this.rms = 0;
+    this.clearClicks();
+  }
+
+  clearClicks() {
+    for (const tick of this.clicks) {
+      try {
+        tick.stop();
+      } catch {
+        /* Already ended. */
+      }
+    }
+  }
+
+  getVisuals(): VisualFrame {
+    if (this.state !== 'running') {
+      this.wave.fill(0);
+      return { voices: [], peak: 0, rms: 0, wave: this.wave };
+    }
+    const clock = this.ctx?.getOutputTimestamp?.();
+    // Some output devices return a stale or zero timestamp immediately after resuming.
+    const outputTime = clock?.contextTime ?? 0;
+    const fallback = Math.max(0, this.now - this.latency);
+    const usable = outputTime > 0 && Math.abs(fallback - outputTime) < 0.25;
+    const audibleTime = (usable ? outputTime : fallback) - 0.006;
+    while (this.snapshots.length && this.snapshots[0].time <= audibleTime) {
+      this.visual = this.snapshots.shift()!.voices;
+    }
+    this.analyser?.getFloatTimeDomainData(this.wave);
+    return { voices: this.visual, peak: this.peak, rms: this.rms, wave: this.wave };
+  }
+
+  startRecording() {
+    if (this.state !== 'running' || !this.capture)
+      throw new Error('Start or resume audio before recording a take.');
+    if (this.take) throw new Error('A take is already recording.');
+    const id = ++this.takeNumber;
+    this.take = { id, chunks: [], stopping: false };
+    this.capture.port.postMessage({
+      type: 'start',
+      id,
+      maxFrames: this.recordingLimitSeconds * this.sampleRate,
+    });
+    this.onStateChange?.();
+  }
+
+  private requestFinish(take: Take) {
+    take.stopping = true;
+    this.capture?.port.postMessage({ type: 'stop', id: take.id });
+    // An interrupted device may stop its render thread. Keep all full PCM blocks
+    // already transferred even if the worklet cannot flush its final partial block.
+    take.timer = setTimeout(() => {
+      if (this.take === take) this.finishTake(take);
+    }, 1500);
+  }
+
+  private finishTake(take: Take) {
+    clearTimeout(take.timer);
+    this.take = undefined;
+    try {
+      const wav = encodeWav(take.chunks, this.sampleRate);
+      if (take.resolve) take.resolve(wav);
+      else this.onRecordingLimit?.(wav);
+    } catch (e) {
+      const error = e instanceof Error ? e : new Error('Could not encode the take.');
+      if (take.reject) take.reject(error);
+      else this.onError?.(error.message);
+    } finally {
+      this.onStateChange?.();
+    }
+  }
+
+  stopRecording(): Promise<Blob> {
+    const take = this.take;
+    if (!take) return Promise.reject(new Error('There is no active recording.'));
+    if (take.resolve)
+      return Promise.reject(new Error('This recording is already being finalized.'));
+    return new Promise((resolve, reject) => {
+      take.resolve = resolve;
+      take.reject = reject;
+      if (!take.stopping) this.requestFinish(take);
+    });
+  }
+
+  async dispose(): Promise<void> {
+    ++this.epoch;
+    const ctx = this.ctx;
+    this.panic();
+    if (this.take) this.finishTake(this.take);
+    if (ctx) ctx.onstatechange = null;
+    for (const node of [this.instrument, this.capture])
+      if (node) {
+        node.onprocessorerror = null;
+        node.port.onmessage = null;
+        node.port.close();
+        node.disconnect();
+      }
+    this.analyser?.disconnect();
+    this.ctx = undefined;
+    this.instrument = undefined;
+    this.capture = undefined;
+    this.analyser = undefined;
+    if (ctx && ctx.state !== 'closed') await ctx.close().catch(() => {});
+    this.onStateChange?.();
+  }
+}

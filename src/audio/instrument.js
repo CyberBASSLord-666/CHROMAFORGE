@@ -1,0 +1,571 @@
+// All time-critical synthesis runs on the audio rendering thread. Events carry
+// absolute sample positions. The UI receives envelope snapshots, never clock ticks.
+const POLYPHONY = 16;
+const CONTROL_STRIDE = 8;
+const TABLE_SIZE = 2048;
+const sine = Float64Array.from({ length: TABLE_SIZE + 1 }, (_, i) =>
+  Math.sin((i * 2 * Math.PI) / TABLE_SIZE),
+);
+const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+function sinus(p) {
+  const index = p * TABLE_SIZE;
+  const i = index | 0;
+  return sine[i] + (sine[i + 1] - sine[i]) * (index - i);
+}
+// Polynomial corrections at each discontinuity suppress the audible aliases
+// of naive digital saw and pulse oscillators.
+function blep(p, dt) {
+  if (p < dt) {
+    const x = p / dt;
+    return 2 * x - x * x - 1;
+  }
+  if (p > 1 - dt) {
+    const x = (p - 1) / dt;
+    return x * x + 2 * x + 1;
+  }
+  return 0;
+}
+function oscillator(shape, p, dt) {
+  if (shape === 'sine') return sinus(p);
+  if (shape === 'triangle') return 1 - 4 * Math.abs(p - 0.5);
+  if (shape === 'sawtooth') return 2 * p - 1 - blep(p, dt);
+  return (p < 0.5 ? 1 : -1) + blep(p, dt) - blep(p < 0.5 ? p + 0.5 : p - 0.5, dt);
+}
+function envelopeStep(level, held, attack, decay, sustain, release, stage) {
+  if (!held) return Math.max(0, level - release);
+  if (stage) return Math.min(1, level + attack);
+  return level + (sustain - level) * decay;
+}
+const initial = {
+  mode: 'poly',
+  glide: 0,
+  osc1: 'sawtooth',
+  osc2: 'triangle',
+  tune1: 0,
+  tune2: 0,
+  detune: 7,
+  mix: 0.4,
+  sub: 0.15,
+  noise: 0,
+  attack: 0.008,
+  decay: 0.22,
+  sustain: 0.65,
+  release: 0.2,
+  filterType: 'lowpass',
+  cutoff: 1800,
+  resonance: 0.8,
+  filterAttack: 0.014,
+  filterDecay: 0.24,
+  filterSustain: 0.3,
+  filterRelease: 0.2,
+  filterAmount: 0.38,
+  lfoShape: 'sine',
+  lfoRate: 2,
+  lfoSync: false,
+  lfoDivision: 0.5,
+  lfoDepth: 0.03,
+  lfoTarget: 'cutoff',
+  drive: 0.12,
+  chorus: 0.2,
+  delay: 0.15,
+  delayDivision: 0.75,
+  feedback: 0.32,
+  reverb: 0.15,
+  volume: 0.7,
+  velocitySensitivity: 0.75,
+  bendRange: 2,
+};
+const smoothKeys = [
+  'mix',
+  'sub',
+  'noise',
+  'cutoff',
+  'resonance',
+  'detune',
+  'drive',
+  'chorus',
+  'delay',
+  'reverb',
+  'volume',
+  'feedback',
+  'filterAmount',
+  'lfoDepth',
+  'tune1',
+  'tune2',
+  'sustain',
+  'filterSustain',
+];
+const shapeSat = (x) => x / (1 + Math.abs(x));
+function sampleDelay(line, position) {
+  const wrapped = position < 0 ? position + line.length : position;
+  const i = wrapped | 0;
+  const a = line[i];
+  return a + ((line[i + 1] ?? line[0]) - a) * (wrapped - i);
+}
+
+export class InstrumentDSP {
+  constructor(rate) {
+    this.rate = rate;
+    this.target = { ...initial };
+    this.p = { ...initial };
+    this.bpm = 120;
+    this.voices = [];
+    this.sources = new Map();
+    this.keys = [];
+    this.queue = [];
+    this.phase = 0;
+    this.chorusPhase = 0;
+    this.seed = 0x56abc23;
+    this.shapes = {
+      osc1: { previous: initial.osc1, fade: 1 },
+      osc2: { previous: initial.osc2, fade: 1 },
+      filterType: { previous: initial.filterType, fade: 1 },
+    };
+    this.shapeFadeStep = 1 / (0.008 * rate);
+    this.lastL = this.lastR = this.panicL = this.panicR = this.panicFade = 0;
+    this.smooth = 1 - Math.exp(-CONTROL_STRIDE / (rate * 0.012));
+    this.cutoffTable = Float64Array.from({ length: TABLE_SIZE + 1 }, (_, i) =>
+      Math.tan(Math.PI * Math.min(0.435, (20 * 2 ** ((i * 10.5) / TABLE_SIZE)) / rate)),
+    );
+    this.chorusL = new Float32Array(Math.ceil(0.036 * rate));
+    this.chorusR = new Float32Array(this.chorusL.length);
+    this.cpos = 0;
+    // Up to eight seconds at the slowest supported tempo.
+    this.echoL = new Float32Array(8 * rate + 4);
+    this.echoR = new Float32Array(this.echoL.length);
+    this.epos = 0;
+    this.echoDampL = this.echoDampR = 0;
+    this.delaySamples = Math.round(rate * 0.375);
+    this.oldDelay = this.delaySamples;
+    this.delayFade = 1;
+    // Decorrelated delay lengths and an orthogonal feedback matrix form a diffuse,
+    // inexpensive stereo room. Each feedback path has its own damping state.
+    this.room = [0.03113, 0.03791, 0.04327, 0.05303].map(
+      (t) => new Float32Array(Math.round(rate * t)),
+    );
+    this.roomPos = [0, 0, 0, 0];
+    this.roomDamp = [0, 0, 0, 0];
+    this.updateControls();
+  }
+
+  enqueue(event, frame) {
+    if (event.type === 'panic') {
+      this.queue.length = 0;
+    } else if (event.type === 'clearSource') {
+      this.queue = this.queue.filter(
+        (item) => item.event.source !== event.source || item.frame < frame,
+      );
+    }
+    if (this.queue.length >= 8192) {
+      // An abusive control flood must never lock a note on.
+      this.queue.length = 0;
+      this.reset();
+    }
+    let index = this.queue.length;
+    while (index > 0 && this.queue[index - 1].frame > frame) index--;
+    this.queue.splice(index, 0, { event, frame });
+  }
+
+  source(id) {
+    if (!this.sources.has(id)) {
+      this.sources.set(id, { sustain: false, bend: 0, mod: 0, pressure: 0 });
+    }
+    return this.sources.get(id);
+  }
+
+  reset() {
+    // Hold the last output sample for a short de-click ramp, outside the FX
+    // chain. Released oscillators must not re-excite a freshly cleared room.
+    this.panicL = this.lastL;
+    this.panicR = this.lastR;
+    this.panicFade = 1;
+    this.voices.length = 0;
+    this.keys.length = 0;
+    this.sources.clear();
+    for (const line of [this.chorusL, this.chorusR, this.echoL, this.echoR, ...this.room])
+      line.fill(0);
+    this.echoDampL = this.echoDampR = 0;
+    this.roomDamp.fill(0);
+  }
+
+  release(v, seconds) {
+    if (!v.held && !seconds) return;
+    v.held = false;
+    v.ampDrop = v.amp / Math.max(1, this.rate * (seconds || Math.max(0.005, this.p.release)));
+    v.filterDrop =
+      v.env / Math.max(1, this.rate * (seconds || Math.max(0.005, this.p.filterRelease)));
+  }
+
+  setKey(v, key) {
+    v.id = key.id;
+    v.source = key.source;
+    v.note = key.note;
+    v.velocity = key.velocity;
+    v.targetHz = hz(key.note);
+    v.expr = this.source(key.source);
+    v.keyPressure = 0;
+  }
+
+  noteOn(key) {
+    const p = this.p;
+    if (p.mode === 'mono') {
+      const current = this.voices.find((v) => v.held);
+      if (current) {
+        this.setKey(current, key);
+        return;
+      }
+    }
+    const live = this.voices.filter((v) => !v.stolen);
+    if (live.length >= POLYPHONY) {
+      const candidate = live.find((v) => !v.held) || live[0];
+      candidate.stolen = true;
+      this.release(candidate, 0.003);
+      // A simultaneous large chord can steal several voices within one quantum.
+      if (this.voices.length >= POLYPHONY + 4)
+        this.voices.splice(
+          this.voices.findIndex((v) => v.stolen),
+          1,
+        );
+    }
+    const pan = (((key.note * 17) % 11) - 5) * 0.023;
+    const v = {
+      amp: 0,
+      env: 0,
+      held: true,
+      attack: true,
+      filterAttack: true,
+      ampDrop: 0,
+      filterDrop: 0,
+      p1: 0,
+      p2: 0.19,
+      ps: 0,
+      ic1: 0,
+      ic2: 0,
+      freq: hz(key.note),
+      bend: 0,
+      keyPressure: 0,
+      g: 0.1,
+      freq1: 0,
+      freq2: 0,
+      freqSub: 0,
+      gain: 0,
+      panL: Math.sqrt(0.5 - pan),
+      panR: Math.sqrt(0.5 + pan),
+    };
+    this.setKey(v, key);
+    this.voiceControls(v);
+    this.voices.push(v);
+  }
+
+  reconcileMono() {
+    const top = this.keys[this.keys.length - 1];
+    const v = this.voices.find((voice) => voice.held);
+    if (v && top && (v.id !== top.id || v.source !== top.source)) this.setKey(v, top);
+    if (v && !top) this.release(v);
+  }
+
+  apply(e) {
+    if (e.type === 'panic') {
+      this.reset();
+      return;
+    }
+    if (e.type === 'patch') {
+      if (e.values.mode && e.values.mode !== this.p.mode) {
+        this.keys.length = 0;
+        for (const v of this.voices) this.release(v, 0.006);
+      }
+      for (const [key, value] of Object.entries(e.values)) {
+        if (!(key in initial)) continue;
+        if (this.shapes[key] && this.p[key] !== value) {
+          this.shapes[key].previous = this.p[key];
+          this.shapes[key].fade = e.instant ? 1 : 0;
+        }
+        this.target[key] = value;
+        if (!smoothKeys.includes(key)) this.p[key] = value;
+      }
+      // Avoid ramping from the default patch before the first note.
+      if (e.instant) Object.assign(this.p, this.target);
+      this.updateControls();
+      return;
+    }
+    if (e.type === 'tempo') {
+      this.bpm = clamp(e.value, 20, 400);
+      return;
+    }
+    if (e.type === 'clearSource') {
+      this.keys = this.keys.filter((k) => k.source !== e.source);
+      this.sources.delete(e.source);
+      if (this.p.mode === 'mono') this.reconcileMono();
+      else for (const v of this.voices) if (v.source === e.source) this.release(v, 0.008);
+      return;
+    }
+    const controller = this.source(e.source);
+    if (e.type === 'noteOn') {
+      this.keys.push({ ...e, down: true });
+      if (this.keys.length > 512) this.keys.shift();
+      this.noteOn(e);
+    } else if (e.type === 'noteOff') {
+      const key = this.keys.find((k) => k.down && k.source === e.source && k.id === e.id);
+      if (!key) return;
+      key.down = false;
+      if (!controller.sustain) {
+        this.keys.splice(this.keys.indexOf(key), 1);
+        if (this.p.mode === 'mono') this.reconcileMono();
+        else {
+          const v = this.voices.find((v) => v.held && v.id === e.id && v.source === e.source);
+          if (v) this.release(v);
+        }
+      }
+    } else if (e.type === 'sustain') {
+      controller.sustain = e.value >= 0.5;
+      if (!controller.sustain) {
+        this.keys = this.keys.filter((k) => k.source !== e.source || k.down);
+        if (this.p.mode === 'mono') this.reconcileMono();
+        else
+          for (const v of this.voices) {
+            if (
+              v.source === e.source &&
+              !this.keys.some((k) => k.source === v.source && k.id === v.id)
+            )
+              this.release(v);
+          }
+      }
+    } else if (e.type === 'pressure' && e.note !== undefined) {
+      for (const v of this.voices)
+        if (v.source === e.source && v.note === e.note) v.keyPressure = e.value;
+    } else if (['bend', 'mod', 'pressure'].includes(e.type)) controller[e.type] = e.value;
+  }
+
+  updateControls() {
+    const p = this.p;
+    for (const key of smoothKeys) p[key] += (this.target[key] - p[key]) * this.smooth;
+    this.attackStep = 1 / Math.max(1, this.rate * Math.max(0.002, p.attack));
+    this.decayStep = Math.min(1, 4.6 / Math.max(1, this.rate * p.decay));
+    this.fAttackStep = 1 / Math.max(1, this.rate * Math.max(0.001, p.filterAttack));
+    this.fDecayStep = Math.min(1, 4.6 / Math.max(1, this.rate * p.filterDecay));
+    this.glideStep =
+      p.glide < 0.001 ? 1 : 1 - Math.exp(-CONTROL_STRIDE / (this.rate * p.glide * 0.22));
+    this.lfoStep =
+      (p.lfoSync ? this.bpm / (60 * Math.max(0.0625, p.lfoDivision)) : p.lfoRate) / this.rate;
+    this.lfo = oscillator(p.lfoShape, this.phase, this.lfoStep);
+    this.cutIndex = Math.log2(Math.max(20, p.cutoff) / 20);
+    this.qInv = 1 / clamp(p.resonance, 0.45, 16);
+    this.osc1Ratio = 2 ** (p.tune1 / 12 - p.detune / 2400);
+    this.osc2Ratio = 2 ** (p.tune2 / 12 + p.detune / 2400);
+    const delay = clamp(
+      Math.round((this.rate * 60 * p.delayDivision) / this.bpm),
+      1,
+      this.echoL.length - 2,
+    );
+    if (delay !== this.delaySamples) {
+      this.oldDelay = this.delaySamples;
+      this.delaySamples = delay;
+      this.delayFade = 0;
+    }
+    this.chorusReadL = this.rate * (0.016 + 0.0028 * sinus(this.chorusPhase));
+    this.chorusReadR = this.rate * (0.019 + 0.0035 * sinus((this.chorusPhase + 0.25) % 1));
+    for (const v of this.voices) this.voiceControls(v);
+  }
+
+  voiceControls(v) {
+    const p = this.p;
+    const pressure = Math.max(v.expr.pressure, v.keyPressure);
+    const lfoDepth = Math.min(1, p.lfoDepth + 0.75 * v.expr.mod);
+    v.bend += (v.expr.bend * p.bendRange - v.bend) * this.smooth;
+    v.freq += (v.targetHz - v.freq) * this.glideStep;
+    const pitch = v.bend + (p.lfoTarget === 'pitch' ? this.lfo * lfoDepth * 0.8 : 0);
+    const freq = (v.freq * 2 ** (pitch / 12)) / this.rate;
+    v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
+    v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
+    v.freqSub = Math.min(0.465, freq * 0.5);
+    const fc =
+      this.cutIndex +
+      3.5 * v.env * p.filterAmount +
+      pressure * 1.45 +
+      (p.lfoTarget === 'cutoff' ? this.lfo * lfoDepth * 2 : 0);
+    const g = this.cutoffTable[clamp(((fc * TABLE_SIZE) / 10.5) | 0, 0, TABLE_SIZE)];
+    v.a1 = 1 / (1 + g * (g + this.qInv));
+    v.a2 = g * v.a1;
+    v.a3 = g * v.a2;
+    const tremolo = p.lfoTarget === 'amp' ? 1 - (1 - this.lfo) * 0.46 * lfoDepth : 1;
+    v.gain = (1 - p.velocitySensitivity + p.velocitySensitivity * v.velocity ** 1.35) * tremolo;
+  }
+
+  sampleVoice(v) {
+    const p = this.p;
+    v.amp = envelopeStep(
+      v.amp,
+      v.held,
+      this.attackStep,
+      this.decayStep,
+      p.sustain,
+      v.ampDrop,
+      v.attack,
+    );
+    v.env = envelopeStep(
+      v.env,
+      v.held,
+      this.fAttackStep,
+      this.fDecayStep,
+      p.filterSustain,
+      v.filterDrop,
+      v.filterAttack,
+    );
+    if (v.amp >= 1) v.attack = false;
+    if (v.env >= 1) v.filterAttack = false;
+    let osc1 = oscillator(p.osc1, v.p1, v.freq1),
+      osc2 = oscillator(p.osc2, v.p2, v.freq2);
+    const swaps = this.shapes;
+    if (swaps.osc1.fade < 1)
+      osc1 += (oscillator(swaps.osc1.previous, v.p1, v.freq1) - osc1) * (1 - swaps.osc1.fade);
+    if (swaps.osc2.fade < 1)
+      osc2 += (oscillator(swaps.osc2.previous, v.p2, v.freq2) - osc2) * (1 - swaps.osc2.fade);
+    let x = osc1 * (1 - p.mix) + osc2 * p.mix + p.sub * sinus(v.ps) * 0.85;
+    v.p1 += v.freq1;
+    if (v.p1 >= 1) v.p1--;
+    v.p2 += v.freq2;
+    if (v.p2 >= 1) v.p2--;
+    v.ps += v.freqSub;
+    if (v.ps >= 1) v.ps--;
+    if (p.noise > 0.0001) {
+      let s = this.seed;
+      s ^= s << 13;
+      s ^= s >>> 17;
+      s ^= s << 5;
+      this.seed = s;
+      x += (s / 2147483648) * p.noise * 0.55;
+    }
+    const v3 = x - v.ic2;
+    const v1 = v.a1 * v.ic1 + v.a2 * v3;
+    const v2 = v.ic2 + v.a2 * v.ic1 + v.a3 * v3;
+    v.ic1 = 2 * v1 - v.ic1;
+    v.ic2 = 2 * v2 - v.ic2;
+    let filtered =
+      p.filterType === 'highpass' ? x - this.qInv * v1 - v2 : p.filterType === 'bandpass' ? v1 : v2;
+    if (swaps.filterType.fade < 1) {
+      const old =
+        swaps.filterType.previous === 'highpass'
+          ? x - this.qInv * v1 - v2
+          : swaps.filterType.previous === 'bandpass'
+            ? v1
+            : v2;
+      filtered += (old - filtered) * (1 - swaps.filterType.fade);
+    }
+    return filtered * v.amp * v.gain * 0.25;
+  }
+
+  render(left, right, startFrame) {
+    const p = this.p;
+    for (let i = 0; i < left.length; i++) {
+      const frame = startFrame + i;
+      while (this.queue.length && this.queue[0].frame <= frame)
+        this.apply(this.queue.shift().event);
+      if (frame % CONTROL_STRIDE === 0) this.updateControls();
+      let l = 0,
+        r = 0;
+      for (let j = this.voices.length - 1; j >= 0; j--) {
+        const v = this.voices[j];
+        if (!v.held && v.amp <= 0.000001) {
+          this.voices.splice(j, 1);
+          continue;
+        }
+        const sample = this.sampleVoice(v);
+        l += sample * v.panL;
+        r += sample * v.panR;
+      }
+      this.shapes.osc1.fade = Math.min(1, this.shapes.osc1.fade + this.shapeFadeStep);
+      this.shapes.osc2.fade = Math.min(1, this.shapes.osc2.fade + this.shapeFadeStep);
+      this.shapes.filterType.fade = Math.min(1, this.shapes.filterType.fade + this.shapeFadeStep);
+      const amount = p.drive * 9;
+      if (amount > 0.0001) {
+        l =
+          l * (1 - p.drive) +
+          ((shapeSat(l * (1 + amount)) * (1 + 0.35 * amount)) / (1 + 0.15 * amount)) * p.drive;
+        r =
+          r * (1 - p.drive) +
+          ((shapeSat(r * (1 + amount)) * (1 + 0.35 * amount)) / (1 + 0.15 * amount)) * p.drive;
+      }
+      this.chorusL[this.cpos] = l;
+      this.chorusR[this.cpos] = r;
+      l += p.chorus * 0.48 * sampleDelay(this.chorusR, this.cpos - this.chorusReadL);
+      r += p.chorus * 0.48 * sampleDelay(this.chorusL, this.cpos - this.chorusReadR);
+      if (++this.cpos === this.chorusL.length) this.cpos = 0;
+      const size = this.echoL.length,
+        idx = (this.epos - this.delaySamples + size) % size;
+      let echoL = this.echoL[idx],
+        echoR = this.echoR[idx];
+      if (this.delayFade < 1) {
+        const old = (this.epos - this.oldDelay + size) % size;
+        echoL = echoL * this.delayFade + this.echoL[old] * (1 - this.delayFade);
+        echoR = echoR * this.delayFade + this.echoR[old] * (1 - this.delayFade);
+        this.delayFade = Math.min(1, this.delayFade + 1 / (this.rate * 0.025));
+      }
+      this.echoDampL += 0.32 * (echoL - this.echoDampL);
+      this.echoDampR += 0.32 * (echoR - this.echoDampR);
+      this.echoL[this.epos] = l * p.delay + this.echoDampR * p.feedback * 0.83;
+      this.echoR[this.epos] = r * p.delay + this.echoDampL * p.feedback * 0.83;
+      if (++this.epos === size) this.epos = 0;
+      l += echoL * 0.7;
+      r += echoR * 0.7;
+      const room = this.room,
+        pos = this.roomPos,
+        d = this.roomDamp;
+      for (let j = 0; j < 4; j++) d[j] += 0.35 * (room[j][pos[j]] - d[j]);
+      const sendL = l * p.reverb,
+        sendR = r * p.reverb;
+      room[0][pos[0]] = sendL + (d[0] + d[1] + d[2] + d[3]) * 0.399;
+      room[1][pos[1]] = sendR + (d[0] - d[1] + d[2] - d[3]) * 0.399;
+      room[2][pos[2]] = -sendR + (d[0] + d[1] - d[2] - d[3]) * 0.399;
+      room[3][pos[3]] = sendL + (d[0] - d[1] - d[2] + d[3]) * 0.399;
+      for (let j = 0; j < 4; j++) if (++pos[j] === room[j].length) pos[j] = 0;
+      this.lastL = (l + (d[0] - d[2]) * 0.32) * p.volume + this.panicL * this.panicFade;
+      this.lastR = (r + (d[1] + d[3]) * 0.32) * p.volume + this.panicR * this.panicFade;
+      left[i] = this.lastL;
+      right[i] = this.lastR;
+      if (this.panicFade > 0)
+        this.panicFade = Math.max(0, this.panicFade - 1 / (this.rate * 0.004));
+      this.phase += this.lfoStep;
+      if (this.phase >= 1) this.phase -= 1;
+      this.chorusPhase += 0.37 / this.rate;
+      if (this.chorusPhase >= 1) this.chorusPhase -= 1;
+    }
+  }
+
+  visualVoices() {
+    return this.voices
+      .filter((v) => v.amp > 0.001)
+      .map((v) => ({
+        source: v.source,
+        id: v.id,
+        note: v.note,
+        velocity: v.velocity,
+        level: Math.min(1, v.amp * v.gain),
+      }));
+  }
+}
+
+if (typeof AudioWorkletProcessor !== 'undefined') {
+  class ChromaforgeInstrument extends AudioWorkletProcessor {
+    constructor() {
+      super();
+      this.synth = new InstrumentDSP(sampleRate);
+      this.nextVisual = 0;
+      this.port.onmessage = ({ data }) =>
+        this.synth.enqueue(data.event, Math.max(currentFrame, Math.round(data.at * sampleRate)));
+    }
+    process(_inputs, outputs) {
+      if (!outputs[0]?.[1]) return true;
+      this.synth.render(outputs[0][0], outputs[0][1], currentFrame);
+      if (currentFrame >= this.nextVisual) {
+        this.port.postMessage({
+          time: currentFrame / sampleRate,
+          voices: this.synth.visualVoices(),
+        });
+        this.nextVisual = currentFrame + sampleRate / 48;
+      }
+      return true;
+    }
+  }
+  registerProcessor('chromaforge-instrument', ChromaforgeInstrument);
+}

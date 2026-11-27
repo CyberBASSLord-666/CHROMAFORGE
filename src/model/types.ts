@@ -1,0 +1,206 @@
+export const MACROS = ['heat', 'motion', 'space', 'edge'] as const;
+export type Macro = (typeof MACROS)[number];
+export const CONTROL_RANGES = {
+  cutoff: [45, 18000],
+  resonance: [0.1, 16],
+  detune: [0, 50],
+  mix: [0, 1],
+  drive: [0, 1],
+  chorus: [0, 1],
+  delay: [0, 1],
+  reverb: [0, 1],
+  lfoDepth: [0, 1],
+  volume: [0, 1],
+  sub: [0, 1],
+  noise: [0, 1],
+  filterAmount: [0, 1],
+  glide: [0, 1.5],
+} as const;
+export type SoundTarget = keyof typeof CONTROL_RANGES;
+export type ControlTarget = SoundTarget | Macro;
+export const SOUND_TARGETS = Object.keys(CONTROL_RANGES) as SoundTarget[];
+export const CONTROL_TARGETS: ControlTarget[] = [...MACROS, ...SOUND_TARGETS];
+export const CONTROL_LABELS: Record<ControlTarget, string> = {
+  heat: 'Heat',
+  motion: 'Motion',
+  space: 'Space',
+  edge: 'Edge',
+  cutoff: 'Filter cutoff',
+  resonance: 'Resonance',
+  detune: 'Oscillator detune',
+  mix: 'Oscillator mix',
+  drive: 'Drive',
+  chorus: 'Chorus',
+  delay: 'Delay send',
+  reverb: 'Reverb send',
+  lfoDepth: 'LFO depth',
+  volume: 'Master volume',
+  sub: 'Sub oscillator',
+  noise: 'Noise level',
+  filterAmount: 'Filter envelope',
+  glide: 'Glide time',
+};
+export const isControlTarget = (v: unknown): v is ControlTarget =>
+  CONTROL_TARGETS.includes(v as ControlTarget);
+export type Wave = 'sine' | 'triangle' | 'sawtooth' | 'square';
+export const WAVES: Wave[] = ['sine', 'triangle', 'sawtooth', 'square'];
+export interface MacroMapping {
+  target: SoundTarget;
+  min: number;
+  max: number;
+}
+export interface VisualConfig {
+  palette: 'spectrum' | 'aurora' | 'ember';
+  hueOffset: number;
+  pitchHues: number[];
+  quality: 'low' | 'medium' | 'high';
+  reducedMotion: boolean;
+  xTarget: ControlTarget;
+  yTarget: ControlTarget;
+}
+export interface Patch {
+  id: string;
+  name: string;
+  category: string;
+  mode: 'poly' | 'mono';
+  glide: number;
+  osc1: Wave;
+  osc2: Wave;
+  tune1: number;
+  tune2: number;
+  detune: number;
+  mix: number;
+  sub: number;
+  noise: number;
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
+  filterType: 'lowpass' | 'bandpass' | 'highpass';
+  cutoff: number;
+  resonance: number;
+  filterAttack: number;
+  filterDecay: number;
+  filterSustain: number;
+  filterRelease: number;
+  filterAmount: number;
+  lfoShape: Wave;
+  lfoRate: number;
+  lfoSync: boolean;
+  lfoDivision: number;
+  lfoDepth: number;
+  lfoTarget: 'pitch' | 'cutoff' | 'amp';
+  drive: number;
+  chorus: number;
+  delay: number;
+  delayDivision: number;
+  feedback: number;
+  reverb: number;
+  volume: number;
+  velocitySensitivity: number;
+  bendRange: number;
+  heat: number;
+  motion: number;
+  space: number;
+  edge: number;
+  mappings: Record<Macro, MacroMapping>;
+  visual: VisualConfig;
+}
+export type PerformanceEvent =
+  | { type: 'noteOn'; id: string; source: string; note: number; velocity: number }
+  | { type: 'noteOff'; id: string; source: string; note: number }
+  | {
+      [K in 'sustain' | 'bend' | 'mod' | 'pressure']: {
+        type: K;
+        source: string;
+        value: number;
+        note?: number;
+      };
+    }['sustain' | 'bend' | 'mod' | 'pressure']
+  | { type: 'automation'; source: string; target: ControlTarget; value: number };
+
+export const record = (v: unknown): Record<string, unknown> => {
+  if (typeof v !== 'object' || v === null || Array.isArray(v))
+    throw new Error('Expected an object');
+  return v as Record<string, unknown>;
+};
+export function bounded(v: unknown, lo: number, hi: number, label: string): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi)
+    throw new Error('Invalid ' + label);
+  return v;
+}
+export function textField(v: unknown, label: string, max = 96): string {
+  if (typeof v !== 'string' || !v.trim() || v.length > max) throw new Error('Invalid ' + label);
+  return v;
+}
+export function choice<T extends string>(v: unknown, choices: readonly T[], label: string): T {
+  if (!choices.includes(v as T)) throw new Error('Unknown ' + label);
+  return v as T;
+}
+export function bool(v: unknown, label: string): boolean {
+  if (typeof v !== 'boolean') throw new Error('Invalid ' + label);
+  return v;
+}
+export function parsePerformanceEvent(input: unknown): PerformanceEvent {
+  const raw = record(input);
+  const source = textField(raw.source, 'event source', 512);
+  const type = raw.type;
+  function noteNumber() {
+    const n = bounded(raw.note, 0, 127, 'MIDI note');
+    if (!Number.isInteger(n)) throw new Error('Expected an integer MIDI note');
+    return n;
+  }
+  if (type === 'noteOn' || type === 'noteOff') {
+    const id = textField(raw.id, 'note ID', 512);
+    const note = noteNumber();
+    return type === 'noteOn'
+      ? { type, id, note, source, velocity: bounded(raw.velocity, 0, 1, 'velocity') }
+      : { type, id, note, source };
+  }
+  if (type === 'automation') {
+    if (!isControlTarget(raw.target)) throw new Error('Unknown automation target');
+    return { type, source, target: raw.target, value: bounded(raw.value, 0, 1, 'automation') };
+  }
+  if (type === 'bend' || type === 'mod' || type === 'pressure' || type === 'sustain') {
+    const value = bounded(raw.value, type === 'bend' ? -1 : 0, 1, type);
+    return raw.note === undefined
+      ? { type, source, value }
+      : { type, source, value, note: noteNumber() };
+  }
+  throw new Error('Unknown performance event');
+}
+export function getControl(p: Patch, target: ControlTarget): number {
+  if (MACROS.includes(target as Macro)) return p[target];
+  const [lo, hi] = CONTROL_RANGES[target as SoundTarget];
+  return target === 'cutoff'
+    ? Math.log(p[target] / lo) / Math.log(hi / lo)
+    : (p[target] - lo) / (hi - lo);
+}
+export function setControl(p: Patch, target: ControlTarget, value: number): Patch {
+  if (!Number.isFinite(value)) return p;
+  const v = Math.min(1, Math.max(0, value));
+  if (MACROS.includes(target as Macro)) {
+    const m = p.mappings[target as Macro];
+    return { ...setControl(p, m.target, m.min + v * (m.max - m.min)), [target]: v };
+  }
+  const [lo, hi] = CONTROL_RANGES[target as SoundTarget];
+  const next = { ...p, [target]: target === 'cutoff' ? lo * (hi / lo) ** v : lo + (hi - lo) * v };
+  // A hardware CC, the XY pad and several macros may address the same control.
+  // Keep pickup values and knob positions aligned with the audible parameter.
+  for (const macro of MACROS) {
+    const m = p.mappings[macro];
+    if (m.target === target && m.max !== m.min) {
+      next[macro] = Math.max(0, Math.min(1, (v - m.min) / (m.max - m.min)));
+    }
+  }
+  return next;
+}
+
+// HTTPS exposes randomUUID. Local record identifiers also work on insecure
+// origins, where the instrument can still manage and transfer saved projects.
+export function newId(): string {
+  return (
+    globalThis.crypto?.randomUUID?.() ??
+    Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+  );
+}
