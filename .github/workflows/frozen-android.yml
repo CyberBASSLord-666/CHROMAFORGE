@@ -7,7 +7,7 @@ permissions:
 jobs:
   android:
     if: startsWith(github.event.head_commit.message, 'QA Android frozen 1.7.2 ')
-    name: Play the exact frozen ZIP on Android 15
+    name: ${{ contains(github.event.head_commit.message, ' isolated named ') && 'Save and reopen a named project on Android 15' || 'Play the exact frozen ZIP on Android 15' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 32
     env:

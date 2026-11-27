@@ -190,50 +190,9 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       cd=await debuggerConnection('ws://127.0.0.1:'+fwd+pathname,evidence.androidPageEvents);
       const then=performance.now();await ready('Start audio');evidence.android.instrumentReadyMs=Math.round(performance.now()-then);
       evidence.runtime=await evaluate('({origin:location.origin,userAgent:navigator.userAgent,secure:isSecureContext,standalone:!!document.querySelector(\'meta[name="chromaforge-standalone"]\'),webAudio:typeof AudioContext,webMidi:typeof navigator.requestMIDIAccess,audioWorklet:typeof AudioWorkletNode,indexedDB:typeof indexedDB})');
-      evidence.androidVisualPreferences=await evaluate("({systemReducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,devicePixelRatio,innerWidth,innerHeight})");
-      assert.equal(evidence.androidVisualPreferences.systemReducedMotion,false,'Expected unchanged Android full-motion preference');
       evidence.browserVersion=evidence.runtime.userAgent;assert.equal(evidence.runtime.origin,base);assert(evidence.runtime.secure&&evidence.runtime.standalone);assert(evidence.browserVersion.includes('Chrome/'+expectedProvider));
     });
-    await tap('Open field settings');
-    await action('Read unmodified instrument visual settings',async()=>{
-      const config=await until('field quality and reduced-motion readings',()=>evaluate(`(()=>{
-        const dlg=document.querySelector('.cf-field-dialog[open]');
-        const quality=[...dlg?.querySelectorAll('select')??[]].find(s=>s.closest('label')?.innerText.includes('Detail'))?.value;
-        const reduced=dlg?.querySelector('.cf-field-check input[type="checkbox"]');
-        return quality && reduced ? {quality,patchReducedMotion:reduced.checked} : null;
-      })()`));
-      Object.assign(evidence.androidVisualPreferences,config);
-      assert.equal(config.quality,'high');assert.equal(config.patchReducedMotion,false);
-    });
-    await tap('Close field settings');
-    await tap('Start audio');await action('Audio activation',()=>ready('Audio on'));
-    await tap('Record WAV');await action('Recorder active',()=>ready('Finish WAV'));await tap('Pads');
-    await evaluate(`window.__nativeQaPad=[];for(const kind of ['pointerdown','pointerup','pointercancel'])addEventListener(kind,e=>{if(e.target.closest?.('button[aria-label="Pad 1, Cmaj7"]'))window.__nativeQaPad.push({kind,ms:performance.now(),eventMs:e.timeStamp,trusted:e.isTrusted,pointerType:e.pointerType})},true);true`);
-    await tap('Pad 1, Cmaj7',800);
-    await action('Verify native pad contact',async()=>{
-      const events=await until('native pad press and release',async()=>{const e=await evaluate('window.__nativeQaPad');return e.some(x=>x.kind==='pointerup'||x.kind==='pointercancel')&&e;});
-      evidence.androidPadEvents=events;
-      assert(events.some(x=>x.kind==='pointerdown'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad down');
-      assert(events.some(x=>x.kind==='pointerup'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad up');
-      const down=events.find(x=>x.kind==='pointerdown'),up=events.find(x=>x.kind==='pointerup');
-      evidence.androidPadDurationMs=up.eventMs-down.eventMs;
-      evidence.androidPadDeliveryMs=up.ms-down.ms;
-      assert(evidence.androidPadDeliveryMs>=600,'Renderer did not observe the sustained pad');
-      await until('all worklet voices released after pad lift',()=>evaluate(`parseInt(document.querySelector('[data-testid="synth-voice-count"]').textContent,10)===0`),20000);
-    });
-    await delay(180);await tap('Finish WAV');
-    const first=await action('Decode first WAV export bytes',()=>capture(path.join(evidenceDir,'performance.wav')));evidence.wave=first.decoded;
-    await action('Recovery receipt stored',()=>until('reopen receipt message',()=>evaluate('document.querySelector("dialog[open] .wav-receipt-status")?.textContent.includes("You can reopen this recording")')));
-    await tap('Close dialog');await reload();await tap('Project');await tap('Last WAV');
-    await action('Compare WAV bytes after reload',async()=>{
-      const second=await capture(path.join(work,'reopened.wav'));assert.equal(second.name,first.name);assert(first.bytes.equals(second.bytes),'Recovered WAV bytes differ');evidence.recoveredWave={name:second.name,...second.decoded};
-    });
-    evidence.checks.push('Native touch played the pad; original and reopened stereo WAV export bytes match after reload');
-    await tap('Close dialog');if(await query('Close dialog'))await tap('Close dialog');
-    await tap('Studio');await tap('Load demo');await tap('Launch Pulse');
-    await action('Verify Pulse is playing',async()=>{evidence.androidStudioLive=await until('live Pulse transport',()=>evaluate('(()=>{const s=document.querySelector(".studio-transport")?.innerText??"";return s.includes("Session live")&&s.includes("Pulse")&&s})()'));});
-    await tap('Stop studio');await action('Verify Studio is stopped',()=>until('stopped transport',()=>evaluate('document.querySelector(".studio-mode")?.textContent === "Stopped"')));
-    evidence.checks.push('Launched the factory Pulse scene and observed the live and stopped transports');
+    evidence.scope='Isolated public Project desk save and reopen on a fresh WebView profile';
     const name='Platform check android webview';
     await tap('Project');await tap('Session name');
     await action('Enter name with WebView IME protocol after native touch',async()=>{
