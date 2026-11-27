@@ -29,19 +29,17 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-async function validWav(value: unknown): Promise<boolean> {
-  if (!value || typeof value !== 'object') return false;
-  const { blob, name } = value as SavedWav;
-  if (
-    !(blob instanceof Blob) ||
-    typeof name !== 'string' ||
-    !name.trim() ||
-    name.length > 255 ||
-    !/^.+\.wav$/iu.test(name) ||
-    /[\\/\u0000-\u001f]/u.test(name)
-  )
-    return false;
-  return (await readWavMetadata(blob)) !== null;
+function validName(name: unknown): name is string {
+  return (
+    typeof name === 'string' &&
+    name.length <= 255 &&
+    /^.+\.wav$/iu.test(name) &&
+    !/[\\/\u0000-\u001f]/u.test(name)
+  );
+}
+
+async function validWav({ blob, name }: SavedWav) {
+  return validName(name) && blob instanceof Blob && (await readWavMetadata(blob)) !== null;
 }
 
 // Read only container headers. Live masters can exceed 100 MiB.
@@ -92,51 +90,210 @@ export async function readWavMetadata(blob: Blob) {
   return null;
 }
 
+const CHUNK_SIZE = 1024 * 1024;
+const CHUNKED = 'wav-chunks-v1';
+const PENDING = 'wav-pending';
+const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1000;
+
+interface Manifest {
+  format: typeof CHUNKED;
+  id: string;
+  name: string;
+  size: number;
+  finishedAt: number;
+}
+
+function isManifest(record: unknown): record is Manifest {
+  if (!record || typeof record !== 'object') return false;
+  const m = record as Manifest;
+  return (
+    m.format === CHUNKED &&
+    typeof m.id === 'string' &&
+    m.id.length > 0 &&
+    validName(m.name) &&
+    Number.isSafeInteger(m.size) &&
+    m.size >= 44 &&
+    m.size <= 0xffffffff + 8 &&
+    Number.isFinite(m.finishedAt)
+  );
+}
+
+function chunkRange(id: string) {
+  return IDBKeyRange.bound([CHUNKED, id, 0], [CHUNKED, id, Number.MAX_SAFE_INTEGER]);
+}
+
+// Schedule IDB requests synchronously or in request callbacks. WebKit can close
+// the transaction if control returns to the event loop to read a Blob.
+type Guard = (callback: () => void) => () => void;
+function write(db: IDBDatabase, schedule: (store: IDBObjectStore, guard: Guard) => void) {
+  return new Promise<void>((resolve, reject) => {
+    let tx: IDBTransaction;
+    try {
+      tx = db.transaction(STORE, 'readwrite', { durability: 'strict' });
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw error;
+      tx = db.transaction(STORE, 'readwrite');
+    }
+    let requestError: DOMException | null = null;
+    tx.oncomplete = () => resolve();
+    tx.onerror = (event) => {
+      requestError ??= (event.target as IDBRequest)?.error;
+    };
+    tx.onabort = () =>
+      reject(requestError || tx.error || Error('WAV recovery write was interrupted.'));
+    const guard: Guard = (callback) => () => {
+      try {
+        callback();
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
+    };
+    guard(() => schedule(tx.objectStore(STORE), guard))();
+  });
+}
+
+function removeStaged(store: IDBObjectStore, id: string) {
+  store.delete(chunkRange(id));
+  store.delete([PENDING, id]);
+}
+
+function publish(db: IDBDatabase, value: Manifest | (SavedWav & { finishedAt: number })) {
+  return write(db, (store, guard) => {
+    const previous = store.get(KEY);
+    const owner = isManifest(value) ? store.get([PENDING, value.id]) : null;
+    // Both reads are on the same transaction and run in request order.
+    const ready = owner || previous;
+    ready.onsuccess = guard(() => {
+      if (
+        Number.isFinite(previous.result?.finishedAt) &&
+        previous.result.finishedAt > value.finishedAt
+      ) {
+        if (isManifest(value)) removeStaged(store, value.id);
+        return;
+      }
+      if (owner && owner.result === undefined)
+        throw Error('WAV recovery staging expired before saving.');
+      if (isManifest(previous.result)) store.delete(chunkRange(previous.result.id));
+      store.put(value, KEY);
+      if (isManifest(value)) store.delete([PENDING, value.id]);
+    });
+  });
+}
+
+// Crashed tabs can leave chunks without a published manifest. A live staging
+// writer renews its timestamp each time a chunk lands. Only reap expired work.
+function removeAbandoned(store: IDBObjectStore) {
+  const threshold = Date.now() - ABANDONED_AFTER_MS;
+  const cursor = store.openCursor(IDBKeyRange.bound([PENDING], [PENDING, []]));
+  cursor.onsuccess = () => {
+    const entry = cursor.result;
+    if (!entry) return;
+    if (typeof entry.value === 'number' && entry.value < threshold) {
+      const [, id] = entry.key as string[];
+      removeStaged(store, id);
+    }
+    entry.continue();
+  };
+}
+
+async function stageBytes(db: IDBDatabase, take: SavedWav, finishedAt: number) {
+  const id = crypto.randomUUID();
+  const marker = [PENDING, id];
+  try {
+    await write(db, (store) => {
+      removeAbandoned(store);
+      store.put(Date.now(), marker);
+    });
+    for (let offset = 0; offset < take.blob.size; offset += CHUNK_SIZE) {
+      const bytes = await take.blob.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
+      await write(db, (store, guard) => {
+        const owner = store.get(marker);
+        owner.onsuccess = guard(() => {
+          if (owner.result === undefined)
+            throw Error('WAV recovery staging expired before saving.');
+          store.put(bytes, [CHUNKED, id, offset / CHUNK_SIZE]);
+          store.put(Date.now(), marker);
+        });
+      });
+    }
+    await publish(db, { format: CHUNKED, id, name: take.name, size: take.blob.size, finishedAt });
+  } catch (error) {
+    // Do not let a cleanup failure hide the real cause (e.g. exhausted quota).
+    await write(db, (store) => removeStaged(store, id)).catch(() => {});
+    throw error;
+  }
+}
+
 export async function loadLastWav(): Promise<SavedWav | null> {
   const db = await openDatabase();
   try {
-    const record = await new Promise<unknown>((resolve, reject) => {
+    const record = await new Promise<SavedWav | null>((resolve, reject) => {
       const tx = db.transaction(STORE, 'readonly');
-      const request = tx.objectStore(STORE).get(KEY);
-      tx.oncomplete = () => resolve(request.result);
+      const store = tx.objectStore(STORE);
+      const request = store.get(KEY);
+      let take: SavedWav | null = null;
+      tx.oncomplete = () => resolve(take);
       tx.onabort = () => reject(tx.error || Error('Could not read the recovered WAV.'));
+      request.onsuccess = () => {
+        const value = request.result;
+        if (!isManifest(value)) {
+          if (value?.blob instanceof Blob && validName(value.name))
+            take = { blob: value.blob, name: value.name };
+          return;
+        }
+        // The manifest and its chunks share a single read snapshot, even if
+        // another tab replaces the take during a long restore.
+        const list = store.openCursor(chunkRange(value.id));
+        const parts: Blob[] = [];
+        let offset = 0;
+        list.onsuccess = () => {
+          const entry = list.result;
+          if (!entry) {
+            if (offset === value.size)
+              take = { name: value.name, blob: new Blob(parts, { type: 'audio/wav' }) };
+            return;
+          }
+          const bytes = entry.value;
+          const index = (entry.key as IDBValidKey[])[2];
+          if (
+            !(bytes instanceof ArrayBuffer) ||
+            offset >= value.size ||
+            index !== parts.length ||
+            bytes.byteLength !== Math.min(CHUNK_SIZE, value.size - offset)
+          )
+            return;
+          parts.push(new Blob([bytes]));
+          offset += bytes.byteLength;
+          entry.continue();
+        };
+      };
     });
-    if (!(await validWav(record))) return null;
-    const { blob, name } = record as SavedWav;
-    return { blob, name };
+    return record && (await validWav(record)) ? record : null;
   } finally {
     db.close();
   }
 }
 
-// Finishes can arrive from different tabs. An older take that was delayed by
-// storage or header reads must not replace a later take that already committed.
+// Finishes can arrive from different tabs. Compare the finish time in the
+// transaction that swaps the visible take, after any slower work has completed.
 let lastStarted = 0;
 export async function storeLastWav(take: SavedWav): Promise<void> {
-  const finishedAt = Math.max(performance.timeOrigin + performance.now(), lastStarted + 0.001);
+  const now = performance.timeOrigin + performance.now();
+  const finishedAt = Math.max(Number.isFinite(now) ? now : Date.now(), lastStarted + 0.001);
   lastStarted = finishedAt;
-  const { blob, name } = take;
-  if (!(await validWav({ blob, name }))) throw Error('The recording is not a readable WAV file.');
+  if (!(await validWav(take))) throw Error('The recording is not a readable WAV file.');
   const db = await openDatabase();
   try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite', { durability: 'strict' });
-      const store = tx.objectStore(STORE),
-        previous = store.get(KEY);
-      tx.oncomplete = () => resolve();
-      tx.onabort = () =>
-        reject(tx.error || Error('Could not store the latest WAV on this device.'));
-      previous.onsuccess = () => {
-        if (Number.isFinite(previous.result?.finishedAt) && previous.result.finishedAt > finishedAt)
-          return;
-        try {
-          store.put({ blob, name, finishedAt }, KEY);
-        } catch (error) {
-          tx.abort();
-          reject(error);
-        }
-      };
-    });
+    try {
+      await publish(db, { ...take, finishedAt });
+    } catch (error) {
+      const name = error instanceof Error ? error.name : '';
+      if (['QuotaExceededError', 'SecurityError', 'NotAllowedError'].includes(name)) throw error;
+      // Some WebKit profiles allow IndexedDB but reject any object containing
+      // a Blob. Read one bounded piece at a time outside an IDB transaction.
+      await stageBytes(db, take, finishedAt);
+    }
   } finally {
     db.close();
   }

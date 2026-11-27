@@ -1,4 +1,32 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { dismissWavReceipt } from './wav-receipt';
+
+async function originalWav(page: Page, prefix?: string) {
+  const selection = page.getByRole('combobox', { name: 'Original recording', exact: true });
+  if (!(await selection.isVisible()))
+    await page.getByText('Project audio & storage', { exact: true }).click();
+  if (prefix) {
+    const option = selection.locator('option').filter({ hasText: prefix }).first();
+    await option.waitFor({ state: 'attached' });
+    const id = await option.getAttribute('value');
+    if (!id) throw Error('Missing original recording: ' + prefix);
+    await selection.selectOption(id);
+  }
+  const [take] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Download original WAV', exact: true }).click(),
+  ]);
+  await dismissWavReceipt(page, take.suggestedFilename());
+  const wav = await readFile((await take.path())!);
+  expect(wav.readUInt16LE(20)).toBe(1);
+  expect(wav.readUInt16LE(34)).toBe(16);
+  const rate = wav.readUInt32LE(24),
+    channels = wav.readUInt16LE(22);
+  const frames = wav.readUInt32LE(40) / (2 * channels);
+  expect(wav.length).toBe(44 + frames * 2 * channels);
+  return { wav, rate, channels, frames };
+}
 
 test('mic take uses explicit input permission, real PCM storage, retriable disk writes, safe audition and device interruption', async ({
   page,
@@ -6,6 +34,7 @@ test('mic take uses explicit input permission, real PCM storage, retriable disk 
   await page.addInitScript(() => {
     const state = {
       calls: 0,
+      devices: navigator.mediaDevices,
       denied: true,
       tracks: [] as MediaStreamTrack[],
       request: undefined as MediaStreamConstraints | undefined,
@@ -86,26 +115,12 @@ test('mic take uses explicit input permission, real PCM storage, retriable disk 
   await expect(panel.getByRole('status')).toContainText('added at beat');
   await click('Audition take');
   await expect.poll(() => page.evaluate(() => (window as any).__takeAudition)).toBe(true);
-  const meta = await page.evaluate(async () => {
-    const req = indexedDB.open('chromaforge-timeline');
-    const db = await new Promise<IDBDatabase>((res, rej) => {
-      req.onsuccess = () => res(req.result);
-      req.onerror = () => rej(req.error);
-    });
-    const q = db.transaction('audio').objectStore('audio').getAll();
-    const rows = await new Promise<any[]>((res, rej) => {
-      q.onsuccess = () => res(q.result);
-      q.onerror = () => rej(q.error);
-    });
-    db.close();
-    const view = new DataView(await rows[0].blob.arrayBuffer());
-    let peak = 0;
-    for (let p = 44; p < view.byteLength; p += 2)
-      peak = Math.max(peak, Math.abs(view.getInt16(p, true)));
-    return { peak, seconds: rows[0].ref.duration };
-  });
-  expect(meta.peak).toBeGreaterThan(1000);
-  expect(meta.seconds).toBeGreaterThan(0.1);
+  const { wav, rate, frames } = await originalWav(page);
+  let peak = 0;
+  for (let pos = 44; pos < wav.length; pos += 2)
+    peak = Math.max(peak, Math.abs(wav.readInt16LE(pos)));
+  expect(peak).toBeGreaterThan(1000);
+  expect(frames / rate).toBeGreaterThan(0.1);
   await click('Enable input');
   await click('Record take');
   await expect(panel.getByRole('button', { name: 'Finish take' })).toBeVisible();
@@ -159,27 +174,18 @@ test('twelve-minute WAV is imported at its native sample rate and original tail 
   await expect(panel.getByRole('status')).toContainText('Twelve-minute tape.wav added at beat', {
     timeout: 20000,
   });
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page.getByLabel('Session name').fill('Twelve-minute tape');
+  await page.getByRole('button', { name: 'Save project', exact: true }).click();
+  await page.waitForFunction(() => !!localStorage.getItem('chromaforge.last-session'));
   await page.reload();
-  const info = await page.evaluate(async () => {
-    const req = indexedDB.open('chromaforge-timeline');
-    const db = await new Promise<IDBDatabase>((ok, no) => {
-      req.onsuccess = () => ok(req.result);
-      req.onerror = () => no(req.error);
-    });
-    const q = db.transaction('audio').objectStore('audio').getAll();
-    const rows = await new Promise<any[]>((ok, no) => {
-      q.onsuccess = () => ok(q.result);
-      q.onerror = () => no(q.error);
-    });
-    db.close();
-    const { ref, blob } = rows[0];
-    return {
-      seconds: ref.duration,
-      rate: ref.sampleRate,
-      tail: new DataView(await blob.slice(-2).arrayBuffer()).getInt16(0, true),
-    };
-  });
-  expect(info).toEqual({ seconds: 720, rate: 8000, tail: 12345 });
+  await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  const original = await originalWav(page, 'Twelve-minute tape');
+  expect({
+    seconds: original.frames / original.rate,
+    rate: original.rate,
+    tail: original.wav.readInt16LE(original.wav.length - 2),
+  }).toEqual({ seconds: 720, rate: 8000, tail: 12345 });
 });
 
 test('printing the instrument over an audible timeline records only the live synth and preserves its attack', async ({
@@ -231,29 +237,13 @@ test('printing the instrument over an audible timeline records only the live syn
   await button('Finish take').click();
   await expect(panel.getByRole('status')).toContainText('Instrument take');
   await expect(panel.getByRole('status')).toContainText('added at beat');
-  const peaks = await page.evaluate(async () => {
-    const req = indexedDB.open('chromaforge-timeline');
-    const db = await new Promise<IDBDatabase>((ok, no) => {
-      req.onsuccess = () => ok(req.result);
-      req.onerror = () => no(req.error);
-    });
-    const q = db.transaction('audio').objectStore('audio').getAll();
-    const vals = await new Promise<any[]>((ok, no) => {
-      q.onsuccess = () => ok(q.result);
-      q.onerror = () => no(q.error);
-    });
-    db.close();
-    const { ref, blob } = vals.find(({ ref }) => ref.name.startsWith('Instrument take'));
-    const pcm = new DataView(await blob.arrayBuffer());
-    let quiet = 0,
-      live = 0;
-    for (let f = 0; f < ref.frames; f++) {
-      const magnitude = Math.abs(pcm.getInt16(44 + f * ref.channels * 2, true));
-      if (f < ref.sampleRate * 0.55) quiet = Math.max(quiet, magnitude);
-      else live = Math.max(live, magnitude);
-    }
-    return { quiet, live };
-  });
+  const printed = await originalWav(page, 'Instrument take');
+  const peaks = { quiet: 0, live: 0 };
+  for (let f = 0; f < printed.frames; f++) {
+    const magnitude = Math.abs(printed.wav.readInt16LE(44 + f * printed.channels * 2));
+    if (f < printed.rate * 0.55) peaks.quiet = Math.max(peaks.quiet, magnitude);
+    else peaks.live = Math.max(peaks.live, magnitude);
+  }
   expect(peaks.quiet).toBeLessThan(28);
   expect(peaks.live).toBeGreaterThan(300);
 });

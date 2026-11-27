@@ -1,5 +1,17 @@
 # CHROMAFORGE verification
 
+## Native release testing
+
+The v1.7.0 CI build passed 240 Node tests and all 160 production-browser scenarios on Linux in both Chrome 158 and Edge 158. Windows Edge launched the exact release ZIP and passed its recording, WAV recovery, demo and portable project checks. On macOS, WebKit produced audible 48 kHz audio, but its nonpersistent browser profile rejected the WAV’s Blob in IndexedDB. The Android job stopped before boot because the emulator’s host was missing its PulseAudio library. The release gate withheld the GitHub tag. The 1.7.2 work adds byte-backed recovery and provisions the Android audio libraries before starting the emulator. [Original run and native artifacts](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46007809970)
+
+A separate macOS 15.8.2 job exercised branded Chrome 158 and the real CoreMIDI backend with an OS-created virtual source. CHROMAFORGE accepted the channel-3 velocities 39, 78 and 116, recorded three matched note releases and both pedal edges, and filtered channel 1. Removing the source cleared its sustained notes. The re-created endpoint retained its CC74 mapping across reload and produced a second audible 48 kHz recording. The two WAVs contained 155,648 and 96,000 stereo frames. This experiment exercised the operating-system MIDI path with a virtual endpoint. It did not measure a physical keyboard or USB transport. [CoreMIDI run](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46010303640)
+
+Corrected storage saved a 105,906,220-byte stereo WAV in 102 chunks inside a real nonpersistent Linux WPE WebKit 27.2 session. After navigation, every byte matched. In Chrome, exhausting a 65,536-byte test-origin quota preserved the previous WAV and increasing the quota allowed the next save. Linux WebKit also downloaded real live and Studio PCM24/float masters and all three Timeline pan stems. The original Timeline rejected the PCM24 input before it could be exported. [Native Mac recording regression](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46010597772)
+
+Native macOS WebKit subsequently passed the packaged recovery flow and six precision checks. These included the downloadable float Timeline cancellation fixture, per-track pan, and 24-bit detail after import. The candidate also shows a reload action while the instrument script loads, and displays the startup error if rendering fails. [Corrected native mastering run](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46011025570)
+
+Seventeen adjacent Timeline and recovery workflows passed in Linux WebKit. A saved 12-minute, 8 kHz take retained its final PCM sample after reload, and a three-minute imported source survived a portable transfer to a fresh profile. WebKit supplied a stereo downmix when the test source advertised four or eight channels. The instrument exposed stereo capture and explained the limitation. The discrete-lane cases remained required in Chrome, where all eight recorder/multichannel scenarios passed.
+
 ## Version 1.7.1
 
 The mastering update adds 24-bit PCM and 32-bit float files from live recording, Studio and Timeline. [Mastering workflow and measurement results](docs/MASTERING.md)

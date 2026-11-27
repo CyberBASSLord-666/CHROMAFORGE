@@ -1,4 +1,4 @@
-import { openTimelineAudio } from './assets';
+import { openTimelinePCM } from './assets';
 import { MIX_RATE, TimelineMixer } from './dsp';
 import type { TimelineState } from './model';
 
@@ -10,7 +10,7 @@ self.onmessage = async ({
 }) => {
   try {
     if (data.timeline) {
-      mixer = new TimelineMixer(data.timeline, MIX_RATE, openTimelineAudio, data.trackId);
+      mixer = new TimelineMixer(data.timeline, MIX_RATE, openTimelinePCM, data.trackId);
       self.postMessage({ ready: true });
     } else {
       const pcm = await mixer.read(data.start, data.count);

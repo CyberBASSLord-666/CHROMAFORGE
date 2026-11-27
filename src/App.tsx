@@ -176,6 +176,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notify('Recording format selected for this tab.');
     }
   }
+  const [wavProblem, setWavProblem] = useState('');
   const wavRevision = useRef(0);
   useEffect(() => {
     let active = true;
@@ -186,8 +187,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           setWavStorage('saved');
         }
       })
-      .catch(() => {
-        /* Live recording still works when storage is unavailable. */
+      .catch((error) => {
+        if (active && wavRevision.current === 0) setWavProblem(errorText(error));
       });
     return () => {
       active = false;
@@ -356,13 +357,17 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       const revision = ++wavRevision.current;
       setLastWav(take);
       setWavStorage('saving');
+      setWavProblem('');
       setWavOpen(true);
       void storeLastWav(take).then(
         () => {
           if (revision === wavRevision.current) setWavStorage('saved');
         },
-        () => {
-          if (revision === wavRevision.current) setWavStorage('unavailable');
+        (error) => {
+          if (revision !== wavRevision.current) return;
+          setWavStorage('unavailable');
+          setWavProblem(errorText(error));
+          console.warn('WAV recovery could not keep this recording.', error);
         },
       );
       if (requestDownload) {
@@ -1767,6 +1772,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                       ? (i.audio.latency * 1000).toFixed(1) + ' ms (browser estimate)'
                       : 'Unavailable',
                     'Active voices': tele.count,
+                    'Last WAV recovery': wavProblem || (lastWav ? wavStorage : 'No recording yet'),
                     'MIDI status': midi.status,
                     'MIDI input': midi.deviceName || 'No input selected',
                     Context: window.isSecureContext ? 'Secure' : 'Insecure',

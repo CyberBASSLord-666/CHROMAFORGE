@@ -1,3 +1,4 @@
+import { useLayoutEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/dm-sans/latin-400.css';
 import '@fontsource/dm-sans/latin-600.css';
@@ -11,7 +12,20 @@ import './ui/adaptive.css';
 import { Instrument } from './instrument';
 import { App } from './App';
 import { lastSessionAsync } from './ui/Sessions';
-const root = createRoot(document.getElementById('root')!);
+const startup = document.getElementById('instrument-startup')!;
+function startupFailed(error: unknown) {
+  const detail = error instanceof Error ? error.message : String(error);
+  startup.hidden = false;
+  document.getElementById('startup-title')!.textContent = 'The instrument could not open';
+  document.getElementById('startup-message')!.textContent = detail || 'Reload the instrument to try again.';
+  console.error('Instrument startup or rendering failed.', error);
+  instrument?.dispose();
+}
+const root = createRoot(document.getElementById('root')!, { onUncaughtError: startupFailed });
+function InstrumentWorkspace({ engine }: { engine: Instrument }) {
+  useLayoutEffect(() => { startup.hidden = true; }, []);
+  return <App instrument={engine} />;
+}
 let disposed = false;
 let instrument: Instrument | undefined;
 async function boot() {
@@ -26,9 +40,9 @@ async function boot() {
   }
   if (disposed) return;
   instrument = new Instrument(saved, startupError);
-  root.render(<App instrument={instrument} />);
+  root.render(<InstrumentWorkspace engine={instrument} />);
 }
-void boot();
+void boot().catch(startupFailed);
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
     disposed = true;

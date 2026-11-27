@@ -339,3 +339,7 @@ Global automation is on channel 16, port 0. Map the following CC numbers to the 
 ## Working alongside a desktop DAW
 
 Use CHROMAFORGE for synthesis, phrase editing, clip launching, multitrack recording, comping, and warp or tempo-map edits. Move the stereo mix, aligned stems and MIDI into your desktop DAW to continue with native plug-ins, Max for Live devices or a native Ableton project. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)
+
+## Keep music made in a private window
+
+**Project → Last WAV** retrieves the most recently stored export after a reload in the same browser session. In a private window, choose **Download WAV** and **Export project bundle** before closing the private session. When storage is denied or full, the WAV receipt still offers the file, and **Diagnostics → Last WAV recovery** describes the storage error.
