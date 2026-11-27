@@ -1,0 +1,167 @@
+name: Targeted native diagnostics
+on:
+  push:
+    branches: [qa/native-recovery-171]
+permissions:
+  contents: read
+jobs:
+  distribution:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    outputs:
+      sha256: ${{ steps.archive.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build production source without QA-only workflow files
+        run: |
+          git show 100d03d74cd3db6d1715b66a911d317b2932c9ee:.github/workflows/check.yml > .github/workflows/check.yml
+          rm .github/workflows/native-diagnostics.yml
+          npm run build
+      - name: Record the build digest
+        id: archive
+        run: |
+          file=$(ls dist/CHROMAFORGE-*.zip)
+          sha=$(sha256sum "$file" | cut -d' ' -f1)
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          if [[ "$DIAGNOSTIC_SUBJECT" == *baseline* ]]; then
+            [[ "$sha" == 591eaf702ed8cb31b05725bf9ec5a0788fcdeef4f792e21f05e31bae0682bda6 ]]
+          fi
+        env:
+          DIAGNOSTIC_SUBJECT: ${{ github.event.head_commit.message }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-distribution
+          path: dist/CHROMAFORGE-*.zip
+          if-no-files-found: error
+          retention-days: 5
+  mac:
+    name: WebKit storage and actual WAV
+    needs: distribution
+    if: contains(github.event.head_commit.message, 'WebKit')
+    runs-on: macos-15
+    timeout-minutes: 15
+    env:
+      PLATFORM_BROWSER: webkit
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EVIDENCE_DIR: platform-evidence
+      EXPECTED_ARCHIVE_SHA256: ${{ needs.distribution.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - run: npm ci
+      - run: npx --no-install playwright install webkit
+      - name: Measure actual ephemeral and persistent browser storage
+        run: node .platform-diagnosis/idb.mjs
+      - run: node e2e/platform/release-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diagnostic-webkit
+          path: platform-evidence
+          if-no-files-found: error
+          retention-days: 5
+
+  coremidi:
+    needs: distribution
+    if: contains(github.event.head_commit.message, 'CoreMIDI')
+    name: Native macOS Chrome CoreMIDI input
+    runs-on: macos-15
+    timeout-minutes: 18
+    env:
+      PLATFORM_BROWSER: mac-coremidi
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EXPECTED_ARCHIVE_SHA256: ${{ needs.distribution.outputs.sha256 }}
+      EVIDENCE_DIR: platform-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - run: npm ci
+      - name: Locate branded Chrome and the macOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          if [[ ! -x "$chrome" ]]; then
+            npx --no-install playwright install chrome
+          fi
+          "$chrome" --version
+          xcrun --sdk macosx --show-sdk-version
+          sw_vers
+      - name: Play the verified ZIP through a native virtual MIDI source
+        run: node e2e/platform/release-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-evidence-macos-coremidi-${{ github.run_attempt }}
+          path: platform-evidence
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          retention-days: 14
+
+  android:
+    needs: distribution
+    if: contains(github.event.head_commit.message, 'Android')
+    name: Android system WebView package smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    env:
+      PLATFORM_BROWSER: android-webview
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EXPECTED_ARCHIVE_SHA256: ${{ needs.distribution.outputs.sha256 }}
+      EVIDENCE_DIR: ${{ github.workspace }}/platform-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - run: npm ci
+      - name: Play from the ZIP in the Android system WebView
+        run: bash e2e/platform/android/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-evidence-android-webview-${{ github.run_attempt }}
+          path: platform-evidence
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          retention-days: 14

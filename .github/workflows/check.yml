@@ -1,6 +1,7 @@
 name: Instrument checks
 on:
   push:
+    branches-ignore: [qa/native-recovery-171]
   pull_request:
 permissions:
   contents: read
