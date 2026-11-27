@@ -13,6 +13,7 @@ jobs:
     env:
       FROZEN_SOURCE: 1df84e1a0747ddda22633098a7a017441b0a11f5
       EXPECTED_ARCHIVE_SHA256: 7f84fbc81923ac4a34693143d0e50a97c6403fd8d20fda192a90d974c9ca9d5f
+      CHROMAFORGE_ANDROID_VARIANT: ${{ contains(github.event.head_commit.message, ' lean ') && 'lean' || 'google_apis' }}
       PLATFORM_BROWSER: android-webview
       EXPECT_NATIVE_WORKFLOW: '1'
       DISTRIBUTION_DIR: dist
@@ -56,6 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           cp ../validator/e2e/platform/release-smoke.mjs e2e/platform/release-smoke.mjs
+          cp -a ../validator/e2e/platform/android/. e2e/platform/android/
           bash e2e/platform/android/run.sh
       - uses: actions/upload-artifact@v4
         if: always()
