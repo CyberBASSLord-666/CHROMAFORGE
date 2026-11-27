@@ -190,8 +190,22 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       cd=await debuggerConnection('ws://127.0.0.1:'+fwd+pathname,evidence.androidPageEvents);
       const then=performance.now();await ready('Start audio');evidence.android.instrumentReadyMs=Math.round(performance.now()-then);
       evidence.runtime=await evaluate('({origin:location.origin,userAgent:navigator.userAgent,secure:isSecureContext,standalone:!!document.querySelector(\'meta[name="chromaforge-standalone"]\'),webAudio:typeof AudioContext,webMidi:typeof navigator.requestMIDIAccess,audioWorklet:typeof AudioWorkletNode,indexedDB:typeof indexedDB})');
+      evidence.androidVisualPreferences=await evaluate("({systemReducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,devicePixelRatio,innerWidth,innerHeight})");
+      assert.equal(evidence.androidVisualPreferences.systemReducedMotion,false,'Expected unchanged Android full-motion preference');
       evidence.browserVersion=evidence.runtime.userAgent;assert.equal(evidence.runtime.origin,base);assert(evidence.runtime.secure&&evidence.runtime.standalone);assert(evidence.browserVersion.includes('Chrome/'+expectedProvider));
     });
+    await tap('Open field settings');
+    await action('Read unmodified instrument visual settings',async()=>{
+      const config=await until('field quality and reduced-motion readings',()=>evaluate(`(()=>{
+        const dlg=document.querySelector('.cf-field-dialog[open]');
+        const quality=[...dlg?.querySelectorAll('select')??[]].find(s=>s.closest('label')?.innerText.includes('Detail'))?.value;
+        const reduced=dlg?.querySelector('.cf-field-check input[type="checkbox"]');
+        return quality && reduced ? {quality,patchReducedMotion:reduced.checked} : null;
+      })()`));
+      Object.assign(evidence.androidVisualPreferences,config);
+      assert.equal(config.quality,'high');assert.equal(config.patchReducedMotion,false);
+    });
+    await tap('Close field settings');
     await tap('Start audio');await action('Audio activation',()=>ready('Audio on'));
     await tap('Record WAV');await action('Recorder active',()=>ready('Finish WAV'));await tap('Pads');
     await evaluate(`window.__nativeQaPad=[];for(const kind of ['pointerdown','pointerup','pointercancel'])addEventListener(kind,e=>{if(e.target.closest?.('button[aria-label="Pad 1, Cmaj7"]'))window.__nativeQaPad.push({kind,ms:performance.now(),eventMs:e.timeStamp,trusted:e.isTrusted,pointerType:e.pointerType})},true);true`);
