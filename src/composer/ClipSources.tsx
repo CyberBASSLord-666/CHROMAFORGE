@@ -1,6 +1,7 @@
-import { useId, useRef, useState } from 'react';
+import { lazy, Suspense, useId, useRef, useState } from 'react';
 import { ChevronDown, Music2 } from 'lucide-react';
 import type { Phrase, Bars } from '../loop/phrase';
+import type { TimelineAsset } from '../timeline/model';
 import { CHANGES, compose, defaultPattern, SCALES, STYLES, type PatternOptions } from './pattern';
 import {
   MAX_MIDI_FILE,
@@ -11,17 +12,31 @@ import {
 } from './midiImport';
 import './sources.css';
 
+const MelodyTranscription = lazy(() =>
+  import('./MelodyTranscription').then((m) => ({ default: m.MelodyTranscription })),
+);
 interface Props {
   bpm: number;
   hasPhrase: boolean;
   blocked: boolean;
   onApply: (phrase: Phrase) => void;
   onImportSong: () => void;
+  onPanic: (handler: () => void) => () => void;
+  timelineAssets: TimelineAsset[];
   notify: (s: string) => void;
 }
 const PITCHES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-export function ClipSources({ bpm, hasPhrase, blocked, onApply, onImportSong, notify }: Props) {
-  const [tab, setTab] = useState<'compose' | 'file'>('compose'),
+export function ClipSources({
+  bpm,
+  hasPhrase,
+  blocked,
+  onApply,
+  onImportSong,
+  notify,
+  timelineAssets,
+  onPanic,
+}: Props) {
+  const [tab, setTab] = useState<'compose' | 'file' | 'melody'>('compose'),
     [options, setOptions] = useState(defaultPattern);
   const [selection, setSelection] = useState<{ song: MidiSong; name: string } | null>(null),
     [start, setStart] = useState(1),
@@ -35,7 +50,7 @@ export function ClipSources({ bpm, hasPhrase, blocked, onApply, onImportSong, no
     setOptions((prev) => ({ ...prev, [k]: v }));
     setPreview(null);
   };
-  const choose = (value: 'compose' | 'file') => {
+  const choose = (value: 'compose' | 'file' | 'melody') => {
     setTab(value);
     setError('');
     setPreview(null);
@@ -99,8 +114,21 @@ export function ClipSources({ bpm, hasPhrase, blocked, onApply, onImportSong, no
           <button aria-pressed={tab === 'file'} onClick={() => choose('file')}>
             Import MIDI
           </button>
+          <button aria-pressed={tab === 'melody'} onClick={() => choose('melody')}>
+            Audio to MIDI
+          </button>
         </div>
-        {tab === 'compose' ? (
+        {tab === 'melody' ? (
+          <Suspense fallback={<p role="status">Opening melody transcription…</p>}>
+            <MelodyTranscription
+              bpm={bpm}
+              timelineAssets={timelineAssets}
+              onPanic={onPanic}
+              onReset={() => setPreview(null)}
+              onPrepared={(phrase, name) => setPreview({ phrase, name })}
+            />
+          </Suspense>
+        ) : tab === 'compose' ? (
           <>
             <p>
               Pick a key and rhythm. The pattern opens as individual notes you can edit or play with
@@ -200,7 +228,9 @@ export function ClipSources({ bpm, hasPhrase, blocked, onApply, onImportSong, no
               Bring in a type 0 or 1 MIDI file, then choose up to eight bars. Tracks become phrase
               layers played by your current sound.
             </p>
-            <button type="button" onClick={onImportSong}>Import a whole song in Studio</button>
+            <button type="button" onClick={onImportSong}>
+              Import a whole song in Studio
+            </button>
             <label htmlFor={id}>MIDI file</label>
             <input
               id={id}
@@ -260,7 +290,7 @@ export function ClipSources({ bpm, hasPhrase, blocked, onApply, onImportSong, no
         )}
         {error && <p role="alert">{error}</p>}
         {blocked && <p>Stop the phrase transport before changing the clip.</p>}
-        {!preview ? (
+        {!preview && tab === 'melody' ? null : !preview ? (
           <button disabled={blocked || busy || (tab === 'file' && !selection)} onClick={prepare}>
             {busy ? 'Reading MIDI…' : tab === 'compose' ? 'Prepare pattern' : 'Prepare MIDI clip'}
           </button>

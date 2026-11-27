@@ -14,6 +14,8 @@ import { newId } from '../model/types';
 import { PhraseLooper } from '../loop/PhraseLooper';
 import type { Layer } from '../loop/phrase';
 import { reportLearnAction } from '../learn/model';
+import { NoteTools } from './NoteTools';
+import { keysAfterEdit } from './noteTransforms';
 import { EditGrid } from './EditGrid';
 import {
   bounded,
@@ -101,6 +103,8 @@ function EditorBody({ looper, notify }: Props) {
   const [grid, setGrid] = useState(0.25),
     [base, setBase] = useState(54),
     [tail, setTail] = useState(false);
+  const [previewNotes, setPreviewNotes] = useState<Map<string, NoteValues> | null>(null);
+  const [marks, setMarks] = useState<Set<string>>(() => new Set());
   const [scope, setScope] = useState('selected'),
     [lane, setLane] = useState<Lane>('heat'),
     [polyPitch, setPoly] = useState(60);
@@ -123,6 +127,41 @@ function EditorBody({ looper, notify }: Props) {
     [layer, lane, source, polyPitch],
   );
   const n = notes.find((note) => note.key === noteKey) ?? notes[0];
+  const selection = useMemo(
+    () =>
+      scope === 'source'
+        ? notes
+        : scope === 'marked'
+          ? notes.filter((note) => marks.has(note.key))
+          : n
+            ? [n]
+            : [],
+    [scope, notes, marks, n],
+  );
+  const drawnMarks = useMemo(() => new Set(selection.map((note) => note.key)), [selection]);
+  function toggleMark(note: EditorNote, includeFocused = false) {
+    const next = scope === 'marked' ? new Set(marks) : new Set<string>();
+    if (scope === 'selected' && includeFocused && n) next.add(n.key);
+    if (next.has(note.key)) next.delete(note.key);
+    else next.add(note.key);
+    setMarks(next);
+    setScope('marked');
+  }
+  function applySelection(changes: Map<string, NoteValues>) {
+    let changed = false;
+    change(() => {
+      const updated = updateNotes(layer, selection, (n) => changes.get(n.key) ?? n, beats);
+      if (!apply(updated)) return;
+      const positions = new Set(selection.map((n) => n.on));
+      if (n) positions.add(n.on);
+      const remapped = keysAfterEdit(updated, positions);
+      if (scope === 'marked') setMarks(new Set(selection.map((n) => remapped.get(n.on)!)));
+      if (n) setNoteKey(remapped.get(n.on)!);
+      changed = true;
+      reportLearnAction('roll-note-edited');
+    });
+    return changed;
+  }
   const point =
     points.find(
       (p) =>
@@ -182,26 +221,23 @@ function EditorBody({ looper, notify }: Props) {
   function batch(op: 'quantize' | 'up' | 'down') {
     if (!n) return;
     change(() => {
-      const selection = scope === 'source' ? notes : [n];
-      const changed = apply(
-        updateNotes(
-          layer,
-          selection,
-          (old) =>
-            op === 'quantize'
-              ? {
-                  ...old,
-                  start: bounded(
-                    snapped(old.start, grid),
-                    0,
-                    Math.min(beats - grid, 2 * beats - old.length),
-                  ),
-                }
-              : { ...old, pitch: old.pitch + (op === 'up' ? 1 : -1) },
-          beats,
-        ),
-      );
-      if (changed) reportLearnAction('roll-note-edited');
+      const changes = new Map<string, NoteValues>();
+      for (const old of selection) {
+        changes.set(
+          old.key,
+          op === 'quantize'
+            ? {
+                ...old,
+                start: bounded(
+                  snapped(old.start, grid),
+                  0,
+                  Math.min(beats - grid, 2 * beats - old.length),
+                ),
+              }
+            : { ...old, pitch: old.pitch + (op === 'up' ? 1 : -1) },
+        );
+      }
+      applySelection(changes);
     });
   }
   function saveNote(e: FormEvent<HTMLFormElement>) {
@@ -275,6 +311,8 @@ function EditorBody({ looper, notify }: Props) {
             onChange={(e) => {
               setLayerId(e.target.value);
               setSource('');
+              setMarks(new Set());
+              setScope('selected');
               setNoteKey('');
               setPointHint(null);
             }}
@@ -294,6 +332,8 @@ function EditorBody({ looper, notify }: Props) {
             value={source}
             onChange={(e) => {
               setSource(e.target.value);
+              setMarks(new Set());
+              setScope('selected');
               setNoteKey('');
               setPointHint(null);
             }}
@@ -397,7 +437,12 @@ function EditorBody({ looper, notify }: Props) {
         pedal={lane === 'sustain'}
         noteKey={n?.key ?? ''}
         pointIndex={point?.index ?? -1}
-        selectNote={(n) => setNoteKey(n.key)}
+        marked={drawnMarks}
+        previewNotes={previewNotes}
+        selectNote={(note, additive) => {
+          if (additive) toggleMark(note, true);
+          setNoteKey(note.key);
+        }}
         selectPoint={setPointHint}
         changeNote={edit}
         addNote={add}
@@ -535,27 +580,50 @@ function EditorBody({ looper, notify }: Props) {
                 onChange={(e) => setScope(e.target.value)}
               >
                 <option value="selected">Selected note</option>
+                <option value="marked">Marked notes</option>
                 <option value="source">All source notes</option>
               </select>
             </label>
-            <button disabled={locked || grid === 0} onClick={() => batch('quantize')}>
+            <button
+              disabled={locked || !selection.length || grid === 0}
+              onClick={() => batch('quantize')}
+            >
               Quantize to grid
             </button>
             <button
-              disabled={locked}
+              disabled={locked || !selection.length}
               onClick={() => batch('down')}
               aria-label="Transpose down one semitone"
             >
               −1 semitone
             </button>
             <button
-              disabled={locked}
+              disabled={locked || !selection.length}
               onClick={() => batch('up')}
               aria-label="Transpose up one semitone"
             >
               +1 semitone
             </button>
           </div>
+          <NoteTools
+            selected={selection}
+            showPreview={setPreviewNotes}
+            focusMarked={scope === 'marked' && marks.has(n.key)}
+            locked={locked}
+            beats={beats}
+            toggle={() => toggleMark(n)}
+            clear={() => {
+              setMarks(new Set());
+              setScope('marked');
+            }}
+            selectRange={(from, to) => {
+              const found = notes.filter((n) => n.start >= from && n.start < to);
+              setMarks(new Set(found.map((n) => n.key)));
+              setScope('marked');
+              return found.length;
+            }}
+            commit={applySelection}
+          />
         </>
       )}
       {mode === 'automation' && point && (

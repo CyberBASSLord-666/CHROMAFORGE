@@ -348,3 +348,38 @@ test('version 3 keeps Studio arrangement and starts its migrated audio timeline 
   assert.deepEqual(migrated.timeline.tempo, [{ beat: 0, bpm: 143 }]);
   assert.throws(() => parseProject({ ...migrated, timeline: {} }), /timeline|tempo|version/i);
 });
+
+test('project format records otherwise idle FM controls and stored parameters only when required', () => {
+  const ordinary = makeProject(
+    'Compatibility',
+    FACTORY_PRESETS[0],
+    emptyPhrase(),
+    defaultMidiSettings(),
+  );
+  assert.equal(ordinary.version, 4);
+  const assertV6 = (p: typeof ordinary) => {
+    const serialized = exportProject(p);
+    assert.equal(JSON.parse(serialized).version, 6);
+    assert.deepEqual(parseProject(serialized), { ...p, version: 6 });
+  };
+  const faders = structuredClone(ordinary);
+  faders.controller.faders[0] = 'fmIndex';
+  assertV6(faders);
+  const xy = structuredClone(ordinary);
+  xy.patch.visual.yTarget = 'fmRatio';
+  assertV6(xy);
+  const device = structuredClone(ordinary);
+  device.midi.profiles.push({
+    id: 'offline-controller',
+    name: 'Saved controller',
+    bindings: [
+      { channel: 1, cc: 25, target: 'fmIndex', min: 0, max: 1, pickup: true, inverted: false },
+    ],
+  });
+  assert.equal(device.midi.selectedId, null);
+  assertV6(device);
+  const untouchedWaveforms = structuredClone(ordinary);
+  untouchedWaveforms.patch.fmDecay = 1.25;
+  assertV6(untouchedWaveforms);
+  assert.equal(JSON.parse(exportProject(ordinary)).version, 4);
+});

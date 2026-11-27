@@ -166,6 +166,7 @@ function part(
   volume: number,
   pan: number,
   notes: Note[],
+  endBeat = bars * 4,
 ) {
   const track = new Track();
   track.meta(0, 3, ascii(name));
@@ -179,7 +180,7 @@ function part(
   events.sort((a, b) => a.tick - b.tick || a.velocity - b.velocity || a.pitch - b.pitch);
   for (const { tick, pitch, velocity } of events)
     track.event(tick, [(velocity ? 0x90 : 0x80) | channel, pitch, velocity]);
-  return track.finish(tickAt(bars * 4));
+  return track.finish(tickAt(endBeat));
 }
 
 const conductor = conductorTrack('Midnight Switchboard', tempo);
@@ -200,3 +201,100 @@ const song = finishMidi([
 const directory = new URL('../public/examples/', import.meta.url);
 await mkdir(directory, { recursive: true });
 await writeFile(new URL('midnight-switchboard.mid', directory), song);
+
+// Glass Voltage. The glass ostinato goes from four square beats to 2+2+3
+// eighths, then opens into a 3+2 closing phrase. The lead ties across the
+// final meter change and Studio's internal beat-32 scene boundary.
+const glassEnd = 45;
+const glassMallets: Note[] = [],
+  ribbon: Note[] = [],
+  current: Note[] = [],
+  voltageKit: Note[] = [];
+const changes = [
+  { at: 0, bpm: 112, n: 4, d: 4, name: 'Refraction' },
+  { at: 16, bpm: 132, n: 7, d: 8, name: 'Seven sparks' },
+  { at: 30, bpm: 90, n: 5, d: 4, name: 'Open circuit' },
+];
+const glassConductor = new Track();
+glassConductor.meta(0, 3, ascii('Glass Voltage'));
+for (const c of changes) {
+  const t = tickAt(c.at),
+    us = Math.round(60000000 / c.bpm);
+  glassConductor.meta(t, 81, [us >>> 16, (us >>> 8) & 255, us & 255]);
+  glassConductor.meta(t, 88, [c.n, Math.log2(c.d), c.d === 8 ? 12 : 24, 8]);
+  glassConductor.meta(t, 6, ascii(c.name));
+}
+const roots = [38, 43, 41, 45, 38, 41, 43, 45, 38, 34, 38];
+const colors = [
+  [62, 65, 69, 76],
+  [62, 65, 69, 71],
+  [60, 64, 67, 69],
+  [61, 64, 67, 71],
+  [62, 65, 69, 76],
+  [60, 64, 67, 72],
+  [62, 65, 69, 71],
+  [61, 64, 67, 71],
+  [62, 65, 69, 76],
+  [62, 65, 69, 72],
+  [62, 65, 69, 74],
+];
+let barStart = 0;
+for (let i = 0; i < roots.length; i++) {
+  const odd = i >= 4 && i < 8,
+    wide = i >= 8,
+    span = odd ? 3.5 : wide ? 5 : 4;
+  const root = roots[i],
+    chord = colors[i],
+    last = i === roots.length - 1;
+  const pulse = wide
+    ? [0, 0.75, 1.5, 2.5, 3, 4]
+    : odd
+      ? [0, 0.5, 1, 1.5, 2, 2.5, 3]
+      : [0, 0.75, 1.5, 2.25, 3, 3.5];
+  pulse.forEach((beat, k) => {
+    glassMallets.push([
+      barStart + beat,
+      chord[(k + (i % 2)) % 4],
+      last && k === 5 ? 0.72 : 0.24,
+      [84, 64, 77, 69, 88, 60, 67][k],
+    ]);
+  });
+  current.push(
+    [barStart, root, wide ? 1.35 : 0.7, 99],
+    [barStart + (odd ? 2 : wide ? 3 : 2), root + 7, 0.45, 78],
+  );
+  if (!last) current.push([barStart + span - 0.5, root + 12, 0.33, 72]);
+  if (i < 8) {
+    const melody = i % 2 === 0 ? [chord[2] + 12, chord[1] + 12] : [chord[0] + 12, chord[3]];
+    ribbon.push(
+      [barStart + 0.25, melody[0], odd ? 0.65 : 1.05, 75],
+      [barStart + (odd ? 1.25 : 2), melody[1], i === 7 ? 0.52 : 0.8, 70],
+    );
+  } else if (i === 9) {
+    ribbon.push([barStart + 0.3, 77, 1.35, 80], [barStart + 2.2, 72, 1.82, 68]);
+  } else if (last) {
+    ribbon.push([barStart, 74, 3.86, 82]);
+  }
+  const kick = (beat: number, v: number) => voltageKit.push([barStart + beat, 36, 0.12, v]);
+  kick(0, 105);
+  if (!last) kick(odd ? 2.5 : 2.75, 83);
+  for (const beat of odd ? [1.5] : wide ? [2, 4] : [1, 3])
+    voltageKit.push([barStart + beat, 38, 0.1, odd ? 86 : 91]);
+  for (let k = 0; k < span * 2; k++)
+    voltageKit.push([
+      barStart + k * 0.5 + (k % 2 ? 0.015 : 0),
+      k === span * 2 - 1 && !last ? 46 : 42,
+      0.09,
+      k % 2 ? 43 : 64,
+    ]);
+  barStart += span;
+}
+ribbon.push([29.5, 76, 5, 93]);
+const glass = finishMidi([
+  glassConductor.finish(tickAt(glassEnd)),
+  part('Prism Mallets', 0, 11, 91, 47, glassMallets, glassEnd),
+  part('Arc Ribbon', 1, 80, 87, 72, ribbon, glassEnd),
+  part('Current Bass', 2, 38, 94, 64, current, glassEnd),
+  part('Voltage Kit', 9, null, 92, 64, voltageKit, glassEnd),
+]);
+await writeFile(new URL('glass-voltage.mid', directory), glass);

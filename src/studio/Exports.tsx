@@ -1,9 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
-import type { TimelineState } from '../timeline/model';
-import { hasTimelineAudio, timelineSeconds } from '../timeline/dsp';
+import { TIMELINE_LIMITS, type TimelineState } from '../timeline/model';
+import { linkedTimelineSeconds } from '../timeline/dsp';
 import type { StudioPlayback } from './playback';
 import type { StudioState } from './model';
+import { arrangementSeconds } from './clock';
+import type { BounceRequest } from './bounceToTimeline';
+import {
+  BOUNCE_RATE,
+  MAX_BOUNCE_SECONDS,
+  MAX_STEM_ZIP_BYTES,
+  bounceDurationLimit,
+  stemEntry,
+  stemZip,
+  stemZipBytes,
+  stemZipLimit,
+} from './bounce';
+import type { StoredEntry } from '../audio/storedZip';
 import { download, fileStem } from '../ui/Sessions';
 import { reportLearnAction } from '../learn/model';
 import './exports.css';
@@ -16,13 +29,24 @@ type Props = {
   name: string;
   notify: (message: string) => void;
   onWavReady: (blob: Blob, name: string) => void;
+  onBounceToTimeline: (request: BounceRequest) => Promise<{ next: TimelineState; name: string }>;
 };
-export function StudioExports({ player, studio, timeline, bpm, name, notify, onWavReady }: Props) {
+export function StudioExports({
+  player,
+  studio,
+  timeline,
+  bpm,
+  name,
+  notify,
+  onWavReady,
+  onBounceToTimeline,
+}: Props) {
   const [format, setFormat] = useState('master'),
     [tail, setTail] = useState(4),
     [track, setTrack] = useState('');
   const [progress, setProgress] = useState<number | null>(null),
     [message, setMessage] = useState('');
+  const [receipt, setReceipt] = useState<{ timeline: TimelineState; text: string } | null>(null);
   const pending = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
@@ -55,25 +79,40 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify, onW
     (n, s) => n + (studio.scenes.find((x) => x.id === s.sceneId)?.bars ?? 0) * 4 * s.repeats,
     0,
   );
+  const studioSeconds = arrangementSeconds(studio, bpm);
   const liveSeconds = Math.max(
-      (beats * 60) / bpm,
-      timeline && hasTimelineAudio(timeline) ? timelineSeconds(timeline) : 0,
+      studioSeconds,
+      linkedTimelineSeconds(timeline, format === 'stems' || format === 'track'),
     ),
     duration = liveSeconds + tail;
-  const stemBytes = duration * 44100 * 8 * musicalTracks.length;
+  const names = musicalTracks.map(
+    (part, index) => String(index + 1).padStart(2, '0') + '-' + fileStem(part.name) + '.wav',
+  );
+  const stemBytes = stemZipBytes(Math.ceil(duration * BOUNCE_RATE), names);
   const reason =
     !beats || !(format === 'midi' ? sceneTracks.length : musicalTracks.length)
       ? 'Add a scene containing a clip to Arrange to enable song export.'
-      : format !== 'midi' && duration > 240
-        ? 'The audio render limit is four minutes including the tail. Shorten the arrangement or choose MIDI.'
-        : format === 'stems' && stemBytes > 96 * 1024 * 1024
-          ? 'This set of stems exceeds 96 MiB. Export one track at a time.'
+      : format !== 'midi' && duration > MAX_BOUNCE_SECONDS
+        ? bounceDurationLimit
+        : format === 'stems' && stemBytes > MAX_STEM_ZIP_BYTES
+          ? stemZipLimit
           : '';
-  async function render() {
-    if (pending.current || reason) return;
+  const studioSource =
+    format === 'track' && selected && 'trackId' in selected.selection
+      ? selected.selection.trackId
+      : undefined;
+  const bounceReason =
+    timeline && timeline.tracks.length >= TIMELINE_LIMITS.tracks
+      ? 'Timeline already has 16 tracks.'
+      : studioSeconds + tail > MAX_BOUNCE_SECONDS
+        ? bounceDurationLimit
+        : '';
+  async function render(toTimeline = false) {
+    if (pending.current || (toTimeline ? !studioSource || bounceReason : reason)) return;
     const task = new AbortController();
     pending.current = task;
     setProgress(0);
+    setReceipt(null);
     setMessage('');
     const prefix = fileStem(name);
     const current = () => {
@@ -84,6 +123,22 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify, onW
     };
     const warnings: string[] = [];
     try {
+      if (toTimeline && studioSource) {
+        setMessage('Bouncing ' + selected.name + ' to Timeline…');
+        const result = await onBounceToTimeline({
+          trackId: studioSource,
+          tailSeconds: tail,
+          signal: task.signal,
+          onProgress: begin,
+        });
+        const text =
+          'Added “' +
+          result.name +
+          '” at beat zero. Open Timeline and unmute its track under Session & track settings.';
+        setReceipt({ timeline: result.next, text });
+        notify(text);
+        return;
+      }
       if (format === 'midi') {
         const { encodeArrangementMidi } = await import('./songMidi');
         current();
@@ -95,31 +150,30 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify, onW
         );
         reportLearnAction('song-exported');
       } else if (format === 'stems') {
-        const { zipSync } = await import('fflate');
-        const files: Record<string, Uint8Array> = {};
+        const files: StoredEntry[] = [];
         for (const [index, part] of musicalTracks.entries()) {
           current();
           setMessage('Rendering ' + part.name + '…');
           const wav = await player.renderArrangement({
             ...part.selection,
+            includeMutedPrints: true,
             tailSeconds: tail,
             signal: task.signal,
-            onProgress: (f) => begin((index + f) / musicalTracks.length),
+            onProgress: (f) => begin((index + f * 0.96) / musicalTracks.length),
           });
-          files[String(index + 1).padStart(2, '0') + '-' + fileStem(part.name) + '.wav'] =
-            new Uint8Array(await wav.arrayBuffer());
+          files.push(
+            await stemEntry(names[index], wav, task.signal, (f) =>
+              begin((index + 0.96 + f * 0.04) / musicalTracks.length),
+            ),
+          );
         }
         current();
-        const zip = zipSync(files, { level: 0 });
-        download(
-          new Blob([new Uint8Array(zip)], { type: 'application/zip' }),
-          prefix + '-stems.zip',
-        );
+        download(stemZip(files), prefix + '-stems.zip');
         reportLearnAction('song-exported');
       } else {
         const single = format === 'track';
         const wav = await player.renderArrangement({
-          ...(single ? selected.selection : {}),
+          ...(single ? { ...selected.selection, includeMutedPrints: true } : {}),
           tailSeconds: tail,
           signal: task.signal,
           onProgress: begin,
@@ -211,6 +265,23 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify, onW
               ? 'The stereo mix includes mixer settings, effects and master protection.'
               : 'Stems share the same start time and duration. Each includes its track effects, level and pan. Mute and solo are ignored for isolated stems.'}
         </p>
+        {format !== 'midi' && !reason && (
+          <small>
+            44.1 kHz stereo · {format === 'master' ? '16-bit PCM' : '32-bit float'} ·{' '}
+            {Math.ceil(
+              (format === 'stems'
+                ? stemBytes
+                : duration * BOUNCE_RATE * (format === 'master' ? 4 : 8)) / 1048576,
+            )}{' '}
+            MiB estimated
+          </small>
+        )}
+        {studioSource && (
+          <p>
+            Bounce {Number((studioSeconds + tail).toFixed(2))} seconds onto a new muted Timeline
+            track, including the selected effects tail.
+          </p>
+        )}
         {reason && <p>{reason}</p>}
         <div className="export-run">
           <button disabled={!!reason || progress !== null} onClick={() => void render()}>
@@ -220,6 +291,18 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify, onW
                 ? 'Render stems'
                 : 'Render WAV'}
           </button>
+          {studioSource && (
+            <button
+              disabled={!!bounceReason || progress !== null}
+              title={
+                bounceReason ||
+                'Create a muted audio track in Timeline with the selected effects tail'
+              }
+              onClick={() => void render(true)}
+            >
+              Bounce to Timeline
+            </button>
+          )}
           {progress !== null ? (
             <>
               <progress aria-label="Song export progress" value={progress} max={1} />
@@ -228,12 +311,20 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify, onW
           ) : (
             beats > 0 && (
               <span>
-                {Math.round(liveSeconds)}s arrangement · {bpm} BPM
+                {Math.round(liveSeconds)}s arrangement ·{' '}
+                {studio.conductor?.tempo.length
+                  ? (studio.conductor.tempo.length > 1 ? 'Tempo map · opens at ' : '') +
+                    Number(studio.conductor.tempo[0].bpm.toFixed(2))
+                  : bpm}{' '}
+                BPM
               </span>
             )
           )}
         </div>
-        {message && <p role="status">{message}</p>}
+        {studioSource && bounceReason && bounceReason !== reason && <p>{bounceReason}</p>}
+        {(message || (receipt?.timeline === timeline && receipt)) && (
+          <p role="status">{receipt && receipt.timeline === timeline ? receipt.text : message}</p>
+        )}
       </div>
     </details>
   );

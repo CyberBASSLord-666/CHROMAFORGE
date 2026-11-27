@@ -17,6 +17,25 @@ const stereo = (n: number): Stereo => [new Float32Array(n), new Float32Array(n)]
 export const hasTimelineAudio = (t?: TimelineState) => !!t?.tracks.some((x) => x.sections.length);
 export const timelineSeconds = (t: TimelineState) => beatToSeconds(t.lengthBeats, t.tempo);
 
+/** The Studio master retains its original end when a printed backup is muted.
+ * Authored Timelines use their full session length, including deliberate silence.
+ * An isolated stem archive can include the complete muted print without padding
+ * every file to an otherwise unused Timeline grid. */
+export function linkedTimelineSeconds(
+  timeline?: TimelineState,
+  includeMutedPrints = false,
+): number {
+  if (!timeline) return 0;
+  let lastPrintBeat = 0;
+  for (const track of timeline.tracks) {
+    if (!track.sections.length) continue;
+    if (!track.studioPrint || !track.mute) return timelineSeconds(timeline);
+    if (includeMutedPrints)
+      lastPrintBeat = Math.max(lastPrintBeat, track.sections[track.sections.length - 1].endBeat);
+  }
+  return beatToSeconds(lastPrintBeat, timeline.tempo);
+}
+
 // Normalize each source to the output clock before time stretching. Windowed-sinc
 // coefficients are shared by phase, so higher-rate inputs are low-pass filtered.
 function resampleKernel(ratio: number) {

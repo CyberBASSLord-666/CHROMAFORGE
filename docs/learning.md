@@ -1,6 +1,6 @@
 # Learn CHROMAFORGE
 
-Open **Learn** to start or resume any of 20 short lessons. Select **Handbook** for the searchable reference. The first-run invitation is optional. **Skip all tutorials** dismisses future invitations on this browser. Learn remains available whenever you want it.
+Open **Learn** to start or resume any of 21 short lessons. Select **Handbook** for the searchable reference. The first-run invitation is optional. **Skip all tutorials** dismisses future invitations on this browser. Learn remains available whenever you want it.
 
 Each lesson leaves the instrument playable. When a step opens a dialog, its instructions appear there too. Read the current task in the lesson coach and use **Show** to open its workspace or control. The step advances when the instrument recognizes the requested action. **Back** revisits an earlier step, **Skip step** bypasses a task, and **Exit lesson** saves your place. Skips do not count toward practiced steps. You can replay a finished lesson without losing previous practice credit.
 
@@ -8,7 +8,7 @@ Each lesson leaves the instrument playable. When a step opens a dialog, its inst
 | --- | --- |
 | Play | Start audio, play keys and chords, add aftertouch, move the XY surface, browse and load a sound. |
 | Create | Change an oscillator, record a loop, recover a recently played idea, add and edit notes in the piano roll. |
-| Studio | Import the five-part example or your own MIDI file, play the arrangement, edit a clip, export the revised song, launch a populated scene, balance a track, and turn an imported sound or microphone take into a sample clip. |
+| Studio | Import the five-part example or your own MIDI file, play the arrangement, edit a clip, export the revised song, add and revise tempo and meter markers, launch a populated scene, balance a track, and turn an imported sound or microphone take into a sample clip. |
 | Timeline | Record from a microphone or instrument output, audition a take, comp a range, align a transient, change tempo, and export the mix or stems. |
 | Connect & share | Verify a physical MIDI input, record stereo WAV, save a local project, back it up as a bundle or JSON, export a MIDI phrase, and render a full arrangement or aligned WAV stems. |
 

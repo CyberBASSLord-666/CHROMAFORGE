@@ -11,12 +11,12 @@ import {
   type KeyboardSettings,
 } from './controller';
 import { parsePatch } from './presets';
-import { record, textField } from './types';
+import { FM_DEFAULTS, record, textField, type ControlTarget } from './types';
 import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5;
+  version: 4 | 5 | 6;
   timeline: TimelineState;
   studio: StudioState;
   arp: ArpSettings;
@@ -46,9 +46,17 @@ function json(input: unknown): unknown {
 export function parseProject(input: unknown): Project {
   const p = record(json(input));
   if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
-  if (p.version !== 1 && p.version !== 2 && p.version !== 3 && p.version !== 4 && p.version !== 5)
+  if (
+    p.version !== 1 &&
+    p.version !== 2 &&
+    p.version !== 3 &&
+    p.version !== 4 &&
+    p.version !== 5 &&
+    p.version !== 6
+  )
     throw new Error('Unsupported CHROMAFORGE project version');
   const phrase = parsePhrase(p.phrase);
+  const timeline = p.version >= 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm);
   const studio = p.version >= 3 ? parseStudio(p.studio) : emptyStudio();
   // Older instruments can open ordinary Studio sessions but cannot interpret timed hits or GM programs.
   const extended =
@@ -58,18 +66,53 @@ export function parseProject(input: unknown): Project {
         !!track.midiProgram ||
         Object.values(track.clips).some((clip) => clip.kind === 'drums' && clip.hits !== undefined),
     );
+  const patch = parsePatch(p.patch);
+  const midi = parseMidiSettings(p.midi);
+  const controller =
+    p.version === 1 ? defaultControllerSettings() : parseControllerSettings(p.controller);
+  const isFmControl = (target: ControlTarget) => target === 'fmRatio' || target === 'fmIndex';
+  const extendedPatch = (sound: Patch) =>
+    !!sound.tuning ||
+    sound.osc1 === 'fm' ||
+    sound.osc2 === 'fm' ||
+    sound.fmRatio !== FM_DEFAULTS.fmRatio ||
+    sound.fmIndex !== FM_DEFAULTS.fmIndex ||
+    sound.fmDecay !== FM_DEFAULTS.fmDecay ||
+    isFmControl(sound.visual.xTarget) ||
+    isFmControl(sound.visual.yTarget) ||
+    Object.values(sound.mappings).some((mapping) => isFmControl(mapping.target));
+  const fmAutomation = (part: Phrase) =>
+    part.layers.some((layer) =>
+      layer.events.some(({ event }) => event.type === 'automation' && isFmControl(event.target)),
+    );
+  const needsV6 =
+    !!studio.conductor ||
+    timeline.tracks.some((track) => track.studioPrint) ||
+    extendedPatch(patch) ||
+    fmAutomation(phrase) ||
+    controller.faders.some(isFmControl) ||
+    midi.profiles.some((profile) =>
+      profile.bindings.some((binding) => isFmControl(binding.target)),
+    ) ||
+    studio.tracks.some(
+      (track) =>
+        track.devices ||
+        extendedPatch(track.patch) ||
+        Object.values(track.clips).some(
+          (clip) => clip.kind === 'synth' && (clip.continuity || fmAutomation(clip.phrase)),
+        ),
+    );
   return {
     format: 'chromaforge.project',
-    version: extended ? 5 : 4,
-    timeline: p.version >= 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm),
+    version: needsV6 ? 6 : extended ? 5 : 4,
+    timeline,
     arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
     studio,
     name: textField(p.name, 'project name'),
-    patch: parsePatch(p.patch),
+    patch,
     phrase,
-    midi: parseMidiSettings(p.midi),
-    controller:
-      p.version === 1 ? defaultControllerSettings() : parseControllerSettings(p.controller),
+    midi,
+    controller,
   };
 }
 export function makeProject(

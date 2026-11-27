@@ -1,3 +1,4 @@
+import type { ScaleTuning } from './tuning';
 export const MACROS = ['heat', 'motion', 'space', 'edge'] as const;
 export type Macro = (typeof MACROS)[number];
 export const CONTROL_RANGES = {
@@ -15,6 +16,8 @@ export const CONTROL_RANGES = {
   noise: [0, 1],
   filterAmount: [0, 1],
   glide: [0, 1.5],
+  fmRatio: [0.25, 12],
+  fmIndex: [0, 10],
 } as const;
 export type SoundTarget = keyof typeof CONTROL_RANGES;
 export type ControlTarget = SoundTarget | Macro;
@@ -39,11 +42,16 @@ export const CONTROL_LABELS: Record<ControlTarget, string> = {
   noise: 'Noise level',
   filterAmount: 'Filter envelope',
   glide: 'Glide time',
+  fmRatio: 'FM frequency ratio',
+  fmIndex: 'FM index',
 };
 export const isControlTarget = (v: unknown): v is ControlTarget =>
   CONTROL_TARGETS.includes(v as ControlTarget);
 export type Wave = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export const WAVES: Wave[] = ['sine', 'triangle', 'sawtooth', 'square'];
+export type OscillatorWave = Wave | 'fm';
+export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm'];
+export const FM_DEFAULTS = { fmRatio: 2, fmIndex: 2, fmDecay: 0 };
 export interface MacroMapping {
   target: SoundTarget;
   min: number;
@@ -59,13 +67,17 @@ export interface VisualConfig {
   yTarget: ControlTarget;
 }
 export interface Patch {
+  tuning?: ScaleTuning;
   id: string;
   name: string;
   category: string;
   mode: 'poly' | 'mono';
   glide: number;
-  osc1: Wave;
-  osc2: Wave;
+  osc1: OscillatorWave;
+  osc2: OscillatorWave;
+  fmRatio: number;
+  fmIndex: number;
+  fmDecay: number;
   tune1: number;
   tune2: number;
   detune: number;

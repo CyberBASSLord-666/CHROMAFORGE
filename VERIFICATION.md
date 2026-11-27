@@ -1,6 +1,24 @@
-# CHROMAFORGE 1.4.0 verification
+# CHROMAFORGE verification
 
-## Multitrack song import
+## Version 1.5.0
+
+The integrated test suite passed 172 automated model, scheduling, storage, DSP and file-format checks on Node 24. The release workflow runs the production application independently in desktop Chrome and Edge. [Browser run logs](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml)
+
+| Workflow | Measured result |
+| --- | --- |
+| Tempo, meter and note continuity | A multitrack MIDI fixture retained its tempo events, meters and beat-35.5 endpoint through import, project reload and MIDI export. Audio checks measured four attacks on the expected time map. A second fixture compared the sound of an uninterrupted note with the sound on each side of the eight-bar scene boundary. |
+| Track processing and bounce | Tests measured shelf attenuation, stereo collapse, compressor gain reduction and makeup in rendered PCM. A track bounced into Timeline retained its isolated audio and began muted at beat zero. Undo, redo, named saves and portable audio were exercised. A project switch during an outstanding bounce left the replacement project's history intact. A two-second song still exported exactly 88,200 frames after adding a muted six-second print and after reopening it. |
+| Long WAV and stems | With an opening signal, a silent middle and a late signal, a 490-second render produced exactly 21,609,000 stereo frames at 44.1 kHz. The 16-bit mix was 86,436,044 bytes. The 32-bit float stem was 172,872,058 bytes. Cancellation and retry also passed. Twenty minutes including effects tails is the offline song limit; the live performance recorder has separate limits. |
+| Melody transcription and piano roll | Browser tests used a stereo test melody with opposing channel polarity and a stored Timeline asset. They checked detected pitches, relative velocities, rests, audition, cancellation, replacement and recovery from an invalid offset. Additional tests checked swing, scale fitting, time stretching and velocity ramps applied to selected notes. These fixtures do not measure accuracy on arbitrary music. |
+| FM and Studio Stage | Tests measured sidebands in live-recorded and offline FM output, the spectrum under index decay and the attack interval across tempo changes. Studio Stage showed voices for a soloed synth, cleared them when muted, identified isolated drum hits, stopped with transport and responded to live keyboard input. |
+| Custom tuning | Real Studio stems measured 240, 360 and 480 Hz for an octave-repeat scale and 240, 360 and 720 Hz for a 3:1 repeat, each within 1 Hz. The live keyboard recording reproduced the 3:1 result. Tests also exercised user preset and project reload, rejection of a malformed file and reset to 12-tone equal temperament. |
+| Original example | Glass Voltage imported as four parts. Its rendered 44.1 kHz stereo PCM contained audio through all three meters and matched the score duration of 24.935 seconds to one sample with a zero-second tail. The exported MIDI retained a single lead note from beat 29.5 through beat 34.5. |
+| External MIDI | A simulated OS output received the expected channel bytes for virtual performance. Tests exercised a disconnected device, reconnection and panic, and checked that input arriving from hardware did not echo to that output. |
+| Backward compatibility | A project exported from the 1.4 release with five tracks and three scenes reopened with its original fields intact. FM controls received their neutral defaults. |
+
+The [workflow benchmark](docs/SUITE-WORKFLOWS.md) links to repeatable scenarios and describes outstanding engineering and validation. Testing used virtual audio and MIDI inputs. Physical Korg operation, driver latency, long-session reliability on musicians’ computers, and comparative usability or listening results remain unmeasured.
+
+## Version 1.4.0 multitrack song import
 
 The musical fixture has a melody and timed drums, an opening program and bank, sustain and pitch bend, and notes beyond the eighth bar. Google Chrome and Microsoft Edge tests captured live Studio output, measured sound in the ninth bar of its offline WAV, parsed its arrangement MIDI, opened the saved project in a separate browser profile and checked the export again. Cancellation, malformed input, an over-length song, Undo and Redo were checked against an existing project containing Studio clips, a phrase, a Timeline and its own tempo.
 

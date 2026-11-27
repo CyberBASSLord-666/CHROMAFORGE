@@ -4,6 +4,7 @@ import { encodeWav } from './wav';
 import { masterDynamics, MixStem } from './stem';
 
 export interface VisualVoice {
+  bend?: number;
   id: string;
   source: string;
   note: number;
@@ -15,6 +16,7 @@ interface Snapshot {
   voices: VisualVoice[];
 }
 export interface VisualFrame {
+  time: number;
   voices: VisualVoice[];
   wave: Float32Array<ArrayBuffer>;
   peak: number;
@@ -253,7 +255,7 @@ export class SynthEngine {
   }
 
   setPatch(patch: Patch, at = this.now) {
-    const changes: Record<string, unknown> = {};
+    const changes: Record<string, unknown> = { tuning: patch.tuning ?? null };
     // A loop can change the actual DSP value on the audio thread after it was
     // scheduled. An explicit patch apply must therefore restore every sound field,
     // including values equal to the previous main-thread preset snapshot.
@@ -409,7 +411,7 @@ export class SynthEngine {
   getVisuals(): VisualFrame {
     if (this.state !== 'running') {
       this.wave.fill(0);
-      return { voices: [], peak: 0, rms: 0, wave: this.wave };
+      return { time: 0, voices: [], peak: 0, rms: 0, wave: this.wave };
     }
     const clock = this.ctx?.getOutputTimestamp?.();
     // Some output devices return a stale or zero timestamp immediately after resuming.
@@ -421,7 +423,13 @@ export class SynthEngine {
       this.visual = this.snapshots.shift()!.voices;
     }
     this.analyser?.getFloatTimeDomainData(this.wave);
-    return { voices: this.visual, peak: this.peak, rms: this.rms, wave: this.wave };
+    return {
+      time: audibleTime,
+      voices: this.visual,
+      peak: this.peak,
+      rms: this.rms,
+      wave: this.wave,
+    };
   }
 
   startRecording() {

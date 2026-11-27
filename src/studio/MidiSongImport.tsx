@@ -8,6 +8,7 @@ import { reportLearnAction } from '../learn/model';
 import { LessonPanelHost } from '../learn/panelHost';
 import { Dialog } from '../ui/Dialog';
 import { TRACK_LIMIT, type StudioState } from './model';
+import { studioBarCount, studioBeatToSeconds } from './conductor';
 import { MAX_MIDI_FILE } from '../composer/midiImport';
 import './midi-song-import.css';
 
@@ -28,7 +29,10 @@ export interface MidiSongImportProps {
 }
 type Row = SongPartChoice & { included: boolean };
 type Song = { name: string; preview: SongPreviewDetails };
-const exampleUrl = import.meta.env.BASE_URL + 'examples/midnight-switchboard.mid';
+const examples = [
+  { id: 'midnight-switchboard', title: 'Midnight Switchboard' },
+  { id: 'glass-voltage', title: 'Glass Voltage' },
+] as const;
 const pageSize = 8;
 const sounds = new Map(FACTORY_PRESETS.map((p) => [p.id, p]));
 const groups = new Map<string, Patch[]>();
@@ -43,6 +47,9 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please try 
 
 export function MidiSongImport(props: MidiSongImportProps) {
   const [open, setOpen] = useState(false);
+  const [exampleId, setExampleId] = useState<string>(examples[0].id);
+  const example = examples.find((item) => item.id === exampleId) ?? examples[0];
+  const exampleUrl = import.meta.env.BASE_URL + 'examples/' + example.id + '.mid';
   const [song, setSong] = useState<Song | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [tempo, setTempo] = useState<'source' | 'current'>('source');
@@ -101,6 +108,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
     if (busy.current || open) return;
     focused.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     reset();
+    setExampleId(examples[0].id);
     setOpen(true);
   }
   useEffect(() => {
@@ -135,7 +143,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
     const token = generation.current;
     const controller = new AbortController();
     cancel.current = controller;
-    const name = file?.name || 'Midnight Switchboard.mid';
+    const name = file?.name || example.title + '.mid';
     setReading(name);
     try {
       let bytes: ArrayBuffer;
@@ -158,6 +166,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
       if (token !== generation.current) return;
       if (!preview.parts.length) throw Error('This file contains no playable note parts.');
       setSong({ name, preview });
+      if (preview.sourceTempoError) setTempo('current');
       setRows(
         preview.parts.map((p, i) => ({
           id: p.id,
@@ -234,6 +243,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
       const { studio, warnings } = await reader.current.build(
         selected.map(({ id, kind, patchId }) => ({ id, kind, patchId })),
         bpm,
+        tempo === 'source' ? 'source' : 'project',
       );
       if (token !== generation.current) return;
       const result = {
@@ -254,7 +264,14 @@ export function MidiSongImport(props: MidiSongImportProps) {
     }
   }
   const preview = song?.preview;
-  const arrangedBars = preview?.sceneBars.reduce<number>((sum, bars) => sum + bars, 0) ?? 0;
+  const conductor = preview?.conductor;
+  const endBeat = conductor?.endBeat ?? 0;
+  const previewMap = {
+    conductor: conductor && tempo === 'current' ? { ...conductor, tempo: [] } : conductor,
+  };
+  const duration = studioBeatToSeconds(previewMap, endBeat, bpm);
+  const barCount = studioBarCount(previewMap, endBeat);
+  const openingMeter = conductor?.meter[0] ?? { numerator: 4, denominator: 4 };
   const first = page * pageSize,
     pages = Math.ceil(rows.length / pageSize);
   const warningList = proposal
@@ -275,8 +292,12 @@ export function MidiSongImport(props: MidiSongImportProps) {
                 <h3>Replace the current Studio song?</h3>
                 <p>
                   <strong>{song?.name}</strong> will replace the Studio tracks, clips and
-                  arrangement with {count} {count === 1 ? 'track' : 'tracks'} at {proposal.bpm} BPM.
-                  Studio and the phrase looper share this tempo. You can undo the import.
+                  arrangement with {count} {count === 1 ? 'track' : 'tracks'}.
+                  {tempo === 'source'
+                    ? ' Arrange will follow the file’s tempo and meter changes.'
+                    : ' Arrange will use the fixed project tempo and the file’s meter changes.'}{' '}
+                  Session clips and the phrase looper use {proposal.bpm} BPM. You can undo the
+                  import.
                 </p>
                 {warningList.length > 0 && (
                   <details>
@@ -340,6 +361,24 @@ export function MidiSongImport(props: MidiSongImportProps) {
                         : 'Turn a MIDI file into editable Studio tracks. Choose a file or drop it here.'}
                     </p>
                   </div>
+                  <label className="midi-song-tempo">
+                    Example song
+                    <select
+                      aria-label="Example song"
+                      value={exampleId}
+                      onChange={(e) => {
+                        cleanup();
+                        reset();
+                        setExampleId(e.target.value);
+                      }}
+                    >
+                      {examples.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <div className="midi-song-actions">
                     <button
                       type="button"
@@ -373,10 +412,10 @@ export function MidiSongImport(props: MidiSongImportProps) {
                     <div className="midi-song-overview">
                       <h3>{song.name}</h3>
                       <span>
-                        {preview.bars} {preview.bars === 1 ? 'bar' : 'bars'} · {preview.scenes}{' '}
-                        {preview.scenes === 1 ? 'scene' : 'scenes'} ·{' '}
-                        {arrangedBars !== preview.bars ? arrangedBars + ' arranged bars · ' : ''}
-                        {secondsText((arrangedBars * 4 * 60) / bpm)} at {bpm} BPM
+                        {barCount} {barCount === 1 ? 'bar' : 'bars'} · {preview.scenes}{' '}
+                        {preview.scenes === 1 ? 'scene' : 'scenes'} · {secondsText(duration)}
+                        {' · '}
+                        {openingMeter.numerator}/{openingMeter.denominator} opening meter
                       </span>
                     </div>
                     <label className="midi-song-tempo">
@@ -388,14 +427,23 @@ export function MidiSongImport(props: MidiSongImportProps) {
                           setError('');
                         }}
                       >
-                        <option value="source">File tempo · {preview.tempo} BPM</option>
-                        <option value="current">Keep session tempo · {props.currentBpm} BPM</option>
+                        <option value="source" disabled={!!preview.sourceTempoError}>
+                          Follow file tempo map
+                          {conductor?.tempo.length
+                            ? ' · opens at ' + Number(conductor.tempo[0].bpm.toFixed(3)) + ' BPM'
+                            : ''}
+                        </option>
+                        <option value="current">
+                          Fixed project tempo · {props.currentBpm} BPM
+                        </option>
                       </select>
                     </label>
                     <p className="midi-song-note">
-                      Studio uses one tempo and a 4/4 grid.
-                      {preview.tempoChanges > 0 ? ' This file contains later tempo changes.' : ''}
-                      {preview.nonFourFour ? ' This file uses a different time signature.' : ''}
+                      {tempo === 'source'
+                        ? 'Arrange keeps the file’s tempo and meter changes.'
+                        : 'Arrange uses one fixed tempo and keeps the file’s meter changes.'}{' '}
+                      Session clips and the phrase looper use {bpm} BPM.
+                      {preview.sourceTempoError && <strong> {preview.sourceTempoError}</strong>}
                     </p>
                     <div className="midi-song-part-head">
                       <div>
@@ -597,11 +645,11 @@ export function MidiSongImport(props: MidiSongImportProps) {
                   <details>
                     <summary>Supported MIDI files and example</summary>
                     <p>
-                      Type 0 and 1 Standard MIDI Files up to 4 MiB. Import up to eight parts and 256
-                      four-beat bars into Studio scenes. Instrument sounds come from the synth
+                      Type 0 and 1 Standard MIDI Files up to 4 MiB. Import up to eight parts and
+                      1,024 quarter notes into Studio scenes. Instrument sounds come from the synth
                       library and percussion kit.
                     </p>
-                    <a href={exampleUrl} download="Midnight Switchboard.mid">
+                    <a href={exampleUrl} download={example.title + '.mid'}>
                       Download example MIDI
                     </a>
                   </details>

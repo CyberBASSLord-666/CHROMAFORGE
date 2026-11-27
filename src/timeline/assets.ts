@@ -380,7 +380,11 @@ export async function openTimelineAudio(asset: TimelineAsset) {
     sameAudio(v.ref, asset),
     'Audio reference does not match the stored WAV.',
   );
-  const { layout, blob } = v;
+  return wavReader(v.blob,v.layout);
+}
+/** Opens only the RIFF header; samples are decoded on explicit, bounded range reads. */
+export async function openWavBlob(blob:Blob) {return wavReader(blob,await wavLayout(blob));}
+function wavReader(blob:Blob,layout:Layout){
   async function readFrames(startFrame: number, frameCount: number) {
     assert(
       Number.isSafeInteger(startFrame) &&
@@ -410,7 +414,7 @@ export async function openTimelineAudio(asset: TimelineAsset) {
         );
     return out;
   }
-  return { blob, readFrames };
+  return { blob, readFrames, sampleRate:layout.sampleRate, channels:layout.channels, frames:layout.frames };
 }
 export type TimelineAudioReader = Awaited<ReturnType<typeof openTimelineAudio>>;
 export async function readTimelineFrames(

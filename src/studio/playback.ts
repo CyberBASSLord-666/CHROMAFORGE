@@ -1,12 +1,11 @@
-import {
-  hasTimelineAudio,
-  queuePCM,
-  RenderStream,
-  TimelinePlayer,
-  timelineSeconds,
-} from '../timeline/render';
-import type { TimelineState } from '../timeline/model';
-import { encodeWav } from '../audio/wav';
+import { StudioStageFrames } from './stageFrames';
+import { canContinue, clipEvents, phraseFingerprint } from './continuity';
+import { linkedTimelineSeconds } from '../timeline/dsp';
+import { queuePCM, RenderStream, TimelinePlayer } from '../timeline/render';
+import { arrangementEndBeat, studioBarBeat, studioTempoMap } from './conductor';
+import { ArrangementClock, arrangementSeconds } from './clock';
+import { secondsToBeat, type TimelineState } from '../timeline/model';
+import { BOUNCE_RATE, BounceCapture, bounceFrames, bounceModule } from './bounce';
 import { drumHits, drumPeriod, PercussionKit } from './percussion';
 import { masterDynamics, MixStem } from '../audio/stem';
 import { newId, type PerformanceEvent } from '../model/types';
@@ -32,6 +31,9 @@ interface StudioAudio {
   createMixStem(onError: (message: string) => void): MixStem;
 }
 export interface RenderOptions {
+  /** A new Timeline take ends with its Studio arrangement and effects tail. */
+  studioTrackOnlyLength?: boolean;
+  includeMutedPrints?: boolean;
   timelineTrackId?: string;
   trackId?: string;
   tailSeconds?: number;
@@ -47,6 +49,9 @@ export interface PlaybackSnapshot {
   repetition: number;
   beat: number;
   bar: number;
+  songBeat: number;
+  currentBpm: number;
+  songPosition: ReturnType<typeof studioBarBeat> | null;
   activeClips: Record<string, string>;
   meters: Record<string, number>;
   error: string | null;
@@ -59,6 +64,9 @@ const stopped = (): PlaybackSnapshot => ({
   repetition: 0,
   beat: 0,
   bar: 0,
+  songBeat: 0,
+  currentBpm: 0,
+  songPosition: null,
   activeClips: {},
   meters: {},
   error: null,
@@ -77,6 +85,7 @@ type Slot = {
   clip: StudioClip;
   start: number;
   token: number;
+  arranged: boolean;
   pattern: Pattern;
 };
 type Marker = {
@@ -93,19 +102,28 @@ const EPS = 1e-7,
 const MAX_SAMPLE_SECONDS = 15,
   MAX_CACHE = 64 * 1024 * 1024;
 
-function makePattern(clip: StudioClip, bars: number): Pattern {
+function makePattern(
+  clip: StudioClip,
+  bars: number,
+  maxBpm = 300,
+  edge?: { arranged: boolean; linkedIn: boolean },
+): Pattern {
   let length = bars * 4;
   const items: Item[] = [];
   if (clip.kind === 'synth') {
     length = clip.phrase.bars * 4;
     for (const layer of clip.phrase.layers) {
       const endings = new Map<string, number>();
-      for (const { beat, event } of layer.events) {
+      const events = edge?.linkedIn ? clipEvents(clip, true, false) : layer.events;
+      for (const { beat, event } of events) {
         const source = JSON.stringify([layer.id, event.source]);
         items.push({ beat, event, source });
         endings.set(source, beat);
       }
-      for (const [source, beat] of endings) items.push({ beat, event: 'forget', source });
+      // A linked slot keeps channel pressure, pedal and actual voices alive until
+      // assign() sees the next scene. A cut at a broken seam retires every source.
+      if (!edge?.arranged)
+        for (const [source, beat] of endings) items.push({ beat, event: 'forget', source });
     }
   } else if (clip.kind === 'drums') {
     length = drumPeriod(clip);
@@ -118,9 +136,14 @@ function makePattern(clip: StudioClip, bars: number): Pattern {
       // Include the wrap when bounding the scheduler's largest look-ahead
       // window (85ms at the maximum Studio tempo).
       let first = 0;
-      const beatAt = (i: number) => hits[i % hits.length].beat + (i >= hits.length ? length : 0);
-      for (let last = 0; last < hits.length * 2; last++) {
-        while (beatAt(last) - beatAt(first) > 0.425) first++;
+      const beatAt = (i: number) =>
+        hits[i % hits.length].beat + Math.floor(i / hits.length) * length;
+      for (
+        let last = 0;
+        last < hits.length * (1 + Math.ceil((AHEAD * maxBpm) / 60 / length));
+        last++
+      ) {
+        while (beatAt(last) - beatAt(first) > (AHEAD * maxBpm) / 60) first++;
         if (last - first + 1 > 64)
           throw Error(
             'More than 64 percussion hits are scheduled in one audio window. Thin the drum part before playback or rendering.',
@@ -134,7 +157,7 @@ function makePattern(clip: StudioClip, bars: number): Pattern {
   if (clip.kind === 'synth') {
     let first = 0;
     for (let last = 0; last < items.length; last++) {
-      while (items[last].beat - items[first].beat > (AHEAD * 300) / 60) first++;
+      while (items[last].beat - items[first].beat > (AHEAD * maxBpm) / 60) first++;
       if (last - first + 1 > 2048)
         throw Error(
           'This clip has too many simultaneous events. Thin dense controller data before playback or export.',
@@ -234,6 +257,20 @@ export class StudioPlayback {
   private tempo = 120;
   private originTime = 0;
   private originBeat = 0;
+  private originSeconds = 0;
+  private clock = new ArrangementClock([{ beat: 0, bpm: 120 }]);
+  private arranged = false;
+  private songEnd = Infinity;
+  private checkBpm = 300;
+  private configureClock(mode: Mode) {
+    this.arranged = mode === 'arrangement';
+    const map = this.arranged
+      ? studioTempoMap(this.session, this.tempo)
+      : [{ beat: 0, bpm: this.tempo }];
+    this.clock = new ArrangementClock(map);
+    this.checkBpm = map.reduce((peak, p) => Math.max(peak, p.bpm), 300);
+    this.songEnd = this.arranged ? arrangementEndBeat(this.session) : Infinity;
+  }
   private cursor = 0;
   private planned?: Marker;
   private phaseEnd = 0;
@@ -260,6 +297,32 @@ export class StudioPlayback {
     if (this.timeline !== next && (this.linearPlayer || this.preparingLinear)) this.stop();
     this.timeline = next;
   }
+  private stage?: StudioStageFrames;
+  private attachStage(track: string, stem: MixStem) {
+    const stage = this.stage;
+    stem.setStageFeed(
+      stage
+        ? {
+            voices: (f) => stage.push(track, f),
+            drum: (n, v, t, b) => stage.drum(track, n, v, t, b),
+          }
+        : undefined,
+    );
+  }
+  watchStage() {
+    const stage = new StudioStageFrames();
+    this.stage = stage;
+    if (this.planned) for (const [id, stem] of this.stems) this.attachStage(id, stem);
+    return () => {
+      if (this.stage !== stage) return;
+      this.stage = undefined;
+      for (const stem of this.stems.values()) stem.setStageFeed();
+      stage.clear();
+    };
+  }
+  stageVoices(at: number) {
+    return this.snapshot.mode === 'stopped' ? [] : (this.stage?.frame(at, this.session) ?? []);
+  }
   private unsubscribe: () => void;
   constructor(
     private engine: StudioAudio,
@@ -279,29 +342,41 @@ export class StudioPlayback {
     for (const f of this.listeners) f();
   }
   private beatAt(time: number) {
-    return this.originBeat + ((time - this.originTime) * this.tempo) / 60;
+    return this.clock.beatAt(this.originSeconds + time - this.originTime);
   }
   private timeAt(beat: number) {
-    return this.originTime + ((beat - this.originBeat) * 60) / this.tempo;
+    return this.originTime + this.clock.secondsAt(beat) - this.originSeconds;
   }
 
   setTempo(value: number) {
     if (!Number.isFinite(value)) return;
     const bpm = Math.max(30, Math.min(300, value));
     if (bpm === this.tempo) return;
-    // Events already committed in look-ahead keep their timestamps. Splice the
-    // new tempo at that frontier so successive events never overlap or drift.
-    if (this.timer) {
-      const beat = this.cursor,
-        time = this.timeAt(beat);
-      this.originTime = time;
-      this.originBeat = beat;
-    }
     this.tempo = bpm;
-    for (const stem of this.stems.values())
-      stem.setTempo(bpm, this.timer ? this.timeAt(this.cursor) : this.engine.now);
+    if (this.arranged && this.session.conductor?.tempo.length) return;
+    if (!this.planned) {
+      this.clock = new ArrangementClock([{ beat: 0, bpm }]);
+      return;
+    }
+    const at = this.timeAt(this.cursor);
+    this.clock.constantFrom(this.cursor, bpm, this.beatAt(this.engine.now));
+    for (const stem of this.stems.values()) stem.setTempo(bpm, at);
   }
   setSession(state: StudioState) {
+    if (
+      (this.arranged || this.preparingLinear) &&
+      this.session.conductor !== state.conductor &&
+      JSON.stringify(this.session.conductor) !== JSON.stringify(state.conductor)
+    )
+      this.stop();
+    if (this.planned?.mode === 'arrangement') {
+      const end = arrangementEndBeat(state);
+      if (end < this.cursor - EPS) this.stop();
+      else if (end !== this.songEnd) {
+        this.songEnd = end;
+        this.phaseEnd = Math.min(this.phaseEnd, end);
+      }
+    }
     this.session = state;
     this.linearPlayer?.setLevel(state.masterGain ?? 1);
     for (const [id, entry] of this.cached)
@@ -312,6 +387,7 @@ export class StudioPlayback {
       if (!track) {
         stem.dispose();
         this.stems.delete(id);
+        this.stage?.remove(id);
         this.patches.delete(id);
         this.slots.delete(id);
         continue;
@@ -319,6 +395,8 @@ export class StudioPlayback {
       stem.mix(
         track.mute || (solo && !track.solo) ? 0 : track.gain * (state.masterGain ?? 1),
         track.pan,
+        undefined,
+        track.devices,
       );
       if (track.kind === 'synth' && this.patches.get(id) !== track.patch) {
         stem.setPatch(track.patch);
@@ -450,17 +528,20 @@ export class StudioPlayback {
     }
     return this.kit;
   }
-  private strip(track: StudioTrack) {
+  private strip(track: StudioTrack, at: number) {
     let stem = this.stems.get(track.id);
     if (stem) return stem;
     stem = this.engine.createMixStem((msg) => this.fail(msg));
     this.stems.set(track.id, stem);
-    stem.setTempo(this.tempo);
+    if (this.stage) this.attachStage(track.id, stem);
+    stem.setTempo(this.clock.bpmAt(at));
     stem.mix(
       track.mute || (this.session.tracks.some((t) => t.solo) && !track.solo)
         ? 0
         : track.gain * (this.session.masterGain ?? 1),
       track.pan,
+      undefined,
+      track.devices,
     );
     if (track.kind === 'synth') {
       stem.setPatch(track.patch);
@@ -510,14 +591,26 @@ export class StudioPlayback {
     }
     this.refresh();
   }
-  async playArrangement() {
-    const first = this.session.arrangement[0];
-    if (!first) throw Error('Add a scene to the arrangement.');
+  async playArrangement(startStep = 0) {
+    if (!Number.isInteger(startStep) || startStep < 0)
+      throw Error('Choose a section in the arrangement.');
+    const first = this.session.arrangement[startStep];
+    if (!first) throw Error('Add or select a scene in the arrangement.');
     const req = ++this.request;
-    await this.ready([...new Set(this.session.arrangement.map((s) => s.sceneId))]);
+    await this.ready([...new Set(this.session.arrangement.slice(startStep).map((s) => s.sceneId))]);
     if (req !== this.request) return;
-    if (!this.timeline || !hasTimelineAudio(this.timeline)) {
-      this.begin(first.sceneId, 'arrangement');
+    if (this.session.arrangement[startStep] !== first)
+      throw Error('The arrangement changed. Choose a section again.');
+    const startBeat = this.session.arrangement
+      .slice(0, startStep)
+      .reduce((beats, step) => beats + this.scene(step.sceneId).bars * 4 * step.repeats, 0);
+    if (startBeat >= arrangementEndBeat(this.session))
+      throw Error('This section is beyond the song end.');
+    const elapsed = new ArrangementClock(studioTempoMap(this.session, this.tempo)).secondsAt(
+      startBeat,
+    );
+    if (!this.timeline || elapsed >= linkedTimelineSeconds(this.timeline)) {
+      this.begin(first.sceneId, 'arrangement', undefined, 0.04, startBeat, startStep);
       return;
     }
     if (!this.engine.masterMixInput) throw Error('The master audio output is unavailable.');
@@ -527,10 +620,10 @@ export class StudioPlayback {
     );
     this.preparingLinear = linear;
     try {
-      await linear.prepare(this.timeline);
+      await linear.prepare(this.timeline, secondsToBeat(elapsed, this.timeline.tempo));
       if (req !== this.request) return;
       this.preparingLinear = undefined;
-      this.begin(first.sceneId, 'arrangement', undefined, 0.12);
+      this.begin(first.sceneId, 'arrangement', undefined, 0.12, startBeat, startStep);
       this.linearPlayer = linear;
       linear.setLevel(this.session.masterGain ?? 1);
       linear.startPrepared(this.originTime);
@@ -543,13 +636,22 @@ export class StudioPlayback {
       if (this.linearPlayer !== linear) linear.dispose();
     }
   }
-  private begin(sceneId: string, mode: Mode, onlyTrack?: string, lead = 0.04) {
+  private begin(
+    sceneId: string,
+    mode: Mode,
+    onlyTrack?: string,
+    lead = 0.04,
+    startBeat = 0,
+    startStep = 0,
+  ) {
     this.stop(false);
-    this.originBeat = 0;
+    this.configureClock(mode);
+    this.originBeat = startBeat;
     this.originTime = this.engine.now + (this.manualClock ? 0 : lead);
-    this.cursor = 0;
+    this.cursor = startBeat;
+    this.originSeconds = this.clock.secondsAt(this.originBeat);
     try {
-      this.enter(sceneId, mode, 0, mode === 'arrangement' ? 0 : -1, 1, onlyTrack);
+      this.enter(sceneId, mode, startBeat, mode === 'arrangement' ? startStep : -1, 1, onlyTrack);
       if (!this.manualClock) this.timer = setInterval(() => this.tick(), 20);
       this.tick();
       if (this.snapshot.error) throw Error(this.snapshot.error);
@@ -558,11 +660,31 @@ export class StudioPlayback {
       throw error;
     }
   }
-  private assign(track: StudioTrack, sceneId: string, at: number, allowContinue = false) {
+  private assign(
+    track: StudioTrack,
+    sceneId: string,
+    at: number,
+    allowContinue = false,
+    arrangement = false,
+  ) {
     const clip = track.clips[sceneId],
       old = this.slots.get(track.id);
+    const arranged = !!(
+      arrangement &&
+      clip?.kind === 'synth' &&
+      clip.continuity &&
+      clip.phrase.bars === this.scene(sceneId).bars &&
+      clip.continuity.fingerprint === phraseFingerprint(clip.phrase)
+    );
+    const linkedIn = !!(
+      arranged &&
+      old?.arranged &&
+      canContinue(old.clip, clip, at - old.start) &&
+      canContinue(track.clips[old.sceneId], clip, at - old.start)
+    );
     if (
       allowContinue &&
+      !arranged &&
       clip &&
       old?.sceneId === sceneId &&
       old.clip === clip &&
@@ -571,19 +693,20 @@ export class StudioPlayback {
       ) < EPS
     )
       return;
-    if (old) this.stems.get(track.id)?.cut(this.timeAt(at));
+    if (old && !linkedIn) this.stems.get(track.id)?.cut(this.timeAt(at));
     this.slots.delete(track.id);
     if (!clip) return;
-    const stem = this.strip(track);
-    if (old && clip.kind === 'synth') stem.setPatch(track.patch, this.timeAt(at));
+    const stem = this.strip(track, at);
+    if (old && !linkedIn && clip.kind === 'synth') stem.setPatch(track.patch, this.timeAt(at));
     if (clip.kind === 'drums') this.drumBank();
     this.slots.set(track.id, {
       trackId: track.id,
       sceneId,
       clip,
-      token: ++this.token,
+      token: linkedIn ? old!.token : ++this.token,
+      arranged,
       start: at,
-      pattern: makePattern(clip, this.scene(sceneId).bars),
+      pattern: makePattern(clip, this.scene(sceneId).bars, this.checkBpm, { arranged, linkedIn }),
     });
   }
   private mark(at: number) {
@@ -607,13 +730,27 @@ export class StudioPlayback {
   ) {
     const scene = this.scene(sceneId);
     for (const t of this.session.tracks)
-      if (!onlyTrack || t.id === onlyTrack) this.assign(t, sceneId, at, continueSame);
+      if (!onlyTrack || t.id === onlyTrack)
+        this.assign(t, sceneId, at, continueSame, mode === 'arrangement');
     this.planned = { sceneId, at, start: at, mode, step, repeat, clips: {} };
-    this.phaseEnd = at + scene.bars * 4;
+    this.phaseEnd = Math.min(at + scene.bars * 4, this.songEnd);
     this.mark(at);
   }
   private command(action: Action, beat: number) {
     if (action.kind === 'scene') {
+      if (this.arranged) {
+        const at = this.timeAt(beat);
+        // A launch can replace a bar already in look-ahead. Supersede any old
+        // conductor changes queued after the launch on the same audio frame.
+        this.clock.changes(beat, this.cursor + EPS, (p) => {
+          for (const stem of this.stems.values()) stem.setTempo(this.tempo, this.timeAt(p.beat));
+        });
+        this.clock.constantFrom(beat, this.tempo, this.beatAt(this.engine.now));
+        this.songEnd = Infinity;
+        this.arranged = false;
+        this.checkBpm = 300;
+        for (const stem of this.stems.values()) stem.setTempo(this.tempo, at);
+      }
       this.linearPlayer?.dispose(this.timeAt(beat));
       this.linearPlayer = undefined;
       this.enter(action.sceneId, 'scene', beat, -1, 1);
@@ -632,7 +769,7 @@ export class StudioPlayback {
         const again = current?.sceneId === p.sceneId && p.repeat < current.repeats;
         const idx = again ? p.step : p.step + 1,
           step = this.session.arrangement[idx];
-        if (step)
+        if (step && beat < this.songEnd - EPS)
           this.enter(
             step.sceneId,
             'arrangement',
@@ -668,6 +805,11 @@ export class StudioPlayback {
   }
   private scheduleWindow(from: number, to: number, onlyTrack?: string) {
     if (to <= from || this.planned?.mode === 'stopped') return;
+    if (this.arranged && !onlyTrack)
+      this.clock.changes(from, to, (mark) => {
+        const at = this.timeAt(mark.beat);
+        for (const stem of this.stems.values()) stem.setTempo(mark.bpm, at);
+      });
     for (const slot of this.slots.values()) {
       if (onlyTrack && onlyTrack !== slot.trackId) continue;
       const stem = this.stems.get(slot.trackId)!;
@@ -693,6 +835,7 @@ export class StudioPlayback {
               time,
               item.level,
               item.timed ? item.drum : undefined,
+              item.drum,
             );
           else {
             const clip = slot.clip;
@@ -705,7 +848,7 @@ export class StudioPlayback {
               buffer,
               time,
               clip.gain ?? 1,
-              (length * 60) / this.tempo,
+              this.timeAt(start + length) - time,
               (clip.reverse ? 1 - hi : lo) * buffer.duration,
               (hi - lo) * buffer.duration,
               speed,
@@ -721,11 +864,12 @@ export class StudioPlayback {
         this.stop();
         return;
       }
-      const now = Math.max(0, this.beatAt(this.engine.now)),
-        end = Math.max(0, this.beatAt(this.engine.now + AHEAD));
+      const now = Math.max(this.originBeat, this.beatAt(this.engine.now));
+      const horizon = this.engine.now + AHEAD;
+      let end = this.beatAt(horizon);
       const linearState = this.linearPlayer?.getSnapshot();
       if (linearState?.error) throw Error(linearState.error);
-      if (this.planned?.mode !== 'stopped' && now - this.cursor > (this.tempo / 60) * 0.45) {
+      if (this.planned?.mode !== 'stopped' && this.engine.now - this.timeAt(this.cursor) > 0.45) {
         this.fail('Studio playback was interrupted. Press Play to restart on a downbeat.');
         return;
       }
@@ -733,7 +877,10 @@ export class StudioPlayback {
         const next = Math.min(end, this.phaseEnd, this.queuedAt);
         this.scheduleWindow(this.cursor, next);
         this.cursor = next;
-        if (next >= this.phaseEnd - EPS || next >= this.queuedAt - EPS) this.boundary(next);
+        if (next >= this.phaseEnd - EPS || next >= this.queuedAt - EPS) {
+          this.boundary(next);
+          end = this.beatAt(horizon);
+        }
       }
       this.refresh();
       if (this.planned?.mode === 'stopped' && now >= this.planned.at - EPS) {
@@ -745,6 +892,10 @@ export class StudioPlayback {
         this.history = [];
         this.slots.clear();
         this.planned = undefined;
+        if (this.stage) {
+          this.stage.clear();
+          for (const stem of this.stems.values()) stem.setStageFeed();
+        }
         this.publish(stopped());
         if (!this.manualClock) this.tailTimer = setTimeout(() => this.releaseStrips(), 14000);
       }
@@ -753,11 +904,16 @@ export class StudioPlayback {
     }
   }
   private refresh() {
-    const now = Math.max(0, this.beatAt(this.engine.now));
+    const now = Math.max(this.originBeat, this.beatAt(this.engine.now));
     while (this.history.length > 1 && this.history[1].at <= now + EPS) this.history.shift();
     const active = this.history[0];
     if (!active) return;
     const beat = Math.max(0, now - active.start);
+    const songBeat = Math.min(this.songEnd, now);
+    const songPosition =
+      active.mode !== 'scene' && this.session.conductor
+        ? studioBarBeat(this.session, songBeat)
+        : null;
     this.publish({
       mode:
         active.mode === 'stopped' && this.linearPlayer?.getSnapshot().state === 'playing'
@@ -768,7 +924,10 @@ export class StudioPlayback {
       arrangementIndex: active.step,
       repetition: active.repeat,
       beat,
-      bar: 1 + Math.floor(beat / 4),
+      bar: songPosition?.bar ?? 1 + Math.floor(beat / 4),
+      songBeat,
+      currentBpm: this.clock.bpmAt(songBeat),
+      songPosition,
       activeClips: active.clips,
       meters: this.manualClock
         ? {}
@@ -782,30 +941,33 @@ export class StudioPlayback {
     if (this.rendering) throw Error('Another offline export is still running.');
     const state = this.session,
       bpm = this.tempo,
-      rate = 44100;
+      rate = BOUNCE_RATE;
     const tail = options.tailSeconds ?? 4;
     if (!Number.isFinite(tail) || tail < 0 || tail > 12)
       throw Error('Choose a render tail between 0 and 12 seconds.');
     if (!state.arrangement.length) throw Error('Add a scene to the arrangement first.');
     if (options.trackId && !state.tracks.some((t) => t.id === options.trackId))
       throw Error('Choose an existing stem.');
-    const beats = state.arrangement.reduce(
-      (sum, step) => sum + this.scene(step.sceneId).bars * 4 * step.repeats,
-      0,
-    );
     const timeline = this.timeline;
-    const linearDuration = timeline && hasTimelineAudio(timeline) ? timelineSeconds(timeline) : 0;
+    const linearDuration =
+      options.trackId && options.studioTrackOnlyLength
+        ? 0
+        : linkedTimelineSeconds(timeline, !!options.timelineTrackId || options.includeMutedPrints);
     if (options.timelineTrackId && !timeline?.tracks.some((t) => t.id === options.timelineTrackId))
       throw Error('Choose an existing audio track.');
     if (options.timelineTrackId && options.trackId) throw Error('Choose one track per stem.');
     const single = !!(options.trackId || options.timelineTrackId);
-    const duration = Math.max((beats * 60) / bpm, linearDuration) + tail;
-    if (duration > 240)
+    const duration = Math.max(arrangementSeconds(state, bpm), linearDuration) + tail;
+    options.signal?.throwIfAborted();
+    const frames = bounceFrames(duration);
+    let offline: OfflineAudioContext;
+    try {
+      offline = new OfflineAudioContext(1, frames, rate);
+    } catch {
       throw Error(
-        'Offline rendering supports up to four minutes including the tail. Use Record WAV for a longer arrangement.',
+        'The browser could not allocate this offline audio clock. Shorten the arrangement or close other audio tabs and retry.',
       );
-    const frames = Math.ceil(duration * rate);
-    const offline = new OfflineAudioContext(2, frames, rate);
+    }
     const { limiter, ceiling } = masterDynamics(offline);
     // Keep the native master's look-ahead delay on stems for sample alignment,
     // with unity dynamics and no ceiling. Float files can exceed full scale.
@@ -813,8 +975,7 @@ export class StudioPlayback {
       limiter.threshold.value = 0;
       limiter.knee.value = 0;
       limiter.ratio.value = 1;
-      limiter.connect(offline.destination);
-    } else ceiling.connect(offline.destination);
+    }
     const scoped = single
       ? {
           ...state,
@@ -846,6 +1007,7 @@ export class StudioPlayback {
       if (options.signal?.aborted) throw new DOMException('Render cancelled.', 'AbortError');
     };
     let render: Promise<AudioBuffer> | undefined;
+    let capture: BounceCapture | undefined;
     let linear: RenderStream | undefined;
     const takeBus = offline.createGain();
     takeBus.gain.value = single ? 1 : (state.masterGain ?? 1);
@@ -861,6 +1023,10 @@ export class StudioPlayback {
       }
     };
     const cancelTakes = () => linear?.close();
+    const confirmQueuedEvents = () =>
+      Promise.all(
+        [...player.stems.values()].map((stem) => stem.confirmQueuedEvents(options.signal)),
+      );
     try {
       this.rendering = true;
       abort();
@@ -874,77 +1040,67 @@ export class StudioPlayback {
         throw Error(
           'Offline AudioWorklet is unavailable. Use Record WAV or a standalone Chrome or Edge tab.',
         );
-      await offline.audioWorklet.addModule(new URL('../audio/instrument.js', import.meta.url).href);
+      await Promise.all([
+        offline.audioWorklet.addModule(new URL('../audio/instrument.js', import.meta.url).href),
+        offline.audioWorklet.addModule(bounceModule),
+      ]);
+      abort();
+      capture = new BounceCapture(offline, frames, single);
+      (single ? limiter : ceiling).connect(capture.node);
       abort();
       await player.playArrangement();
+      await confirmQueuedEvents();
       abort();
       if (player.snapshot.error) throw Error(player.snapshot.error);
       // Suspend on exact 128-frame multiples. This gives each real worklet time
       // to receive the next event window before the faster-than-realtime clock
       // advances. No animation or wall-clock timer drives the bounce.
-      const stride = 2048 / rate;
-      let next = stride;
-      let gate = next < duration ? offline.suspend(next) : undefined;
+      const stride = 2048;
+      let nextFrame = stride;
+      let gate = nextFrame < frames - 128 ? offline.suspend(nextFrame / rate) : undefined;
       render = offline.startRendering();
       let lastUpdate = -1;
       while (gate) {
         await Promise.race([gate, render]);
         abort();
         if (fault) throw Error(fault);
+        capture.check();
         await queueTakes();
         if (player.planned) {
           player.tick();
           if (player.snapshot.error) throw Error(player.snapshot.error);
+          await confirmQueuedEvents();
         }
         const wall = performance.now();
         if (wall - lastUpdate >= 32) {
           options.onProgress?.(Math.min(0.98, (offline.currentTime / duration) * 0.98));
           lastUpdate = wall;
         }
-        next += stride;
-        gate = next < duration - 128 / rate ? offline.suspend(next) : undefined;
+        nextFrame += stride;
+        gate = nextFrame < frames - 128 ? offline.suspend(nextFrame / rate) : undefined;
         await offline.resume();
       }
-      const buffer = await render;
+      await render;
       abort();
       if (fault) throw Error(fault);
-      const chunks: ArrayBuffer[] = [];
-      const left = buffer.getChannelData(0),
-        right = buffer.getChannelData(1);
-      for (let pos = 0; pos < frames; pos += 16384) {
-        const n = Math.min(16384, frames - pos);
-        if (single) {
-          const floats = new Float32Array(n * 2);
-          for (let i = 0; i < n; i++) {
-            floats[2 * i] = left[pos + i];
-            floats[2 * i + 1] = right[pos + i];
-          }
-          chunks.push(floats.buffer);
-          continue;
-        }
-        const pcm = new Int16Array(n * 2);
-        for (let i = 0; i < n; i++) {
-          const l = Math.min(1, Math.max(-1, left[pos + i])),
-            r = Math.min(1, Math.max(-1, right[pos + i]));
-          pcm[2 * i] = Math.round(l * (l < 0 ? 32768 : 32767));
-          pcm[2 * i + 1] = Math.round(r * (r < 0 ? 32768 : 32767));
-        }
-        chunks.push(pcm.buffer);
-      }
+      const wav = await capture.result(options.signal);
       options.onProgress?.(1);
-      return encodeWav(chunks, rate, single ? 'float32' : 'pcm16');
+      return wav;
     } finally {
-      this.rendering = false;
       options.signal?.removeEventListener('abort', cancelTakes);
       linear?.close();
       takeBus.disconnect();
       player.dispose();
       ceiling.disconnect();
       limiter.disconnect();
-      if (render && offline.state === 'suspended') {
-        void offline.resume().catch(() => {});
-        void render.catch(() => {});
+      capture?.dispose();
+      if (render) {
+        // OfflineAudioContext has no cancellation method. Disconnect the graph and
+        // finish its silent clock before a retry can allocate another native buffer.
+        if (offline.state === 'suspended') void offline.resume().catch(() => {});
+        await render.catch(() => {});
       }
+      this.rendering = false;
     }
   }
 
@@ -954,6 +1110,8 @@ export class StudioPlayback {
     this.patches.clear();
   }
   stop(invalidate = true) {
+    this.stage?.clear();
+    this.arranged = false;
     if (invalidate) ++this.request;
     this.preparingLinear?.dispose();
     this.preparingLinear = undefined;

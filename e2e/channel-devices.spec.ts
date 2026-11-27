@@ -1,0 +1,115 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { makeProject, FACTORY_PRESETS, defaultControllerSettings } from '../src/model';
+import { defaultMidiSettings } from '../src/midi/settings';
+import { emptyPhrase } from '../src/loop/phrase';
+import { emptyStudio, newTrack } from '../src/studio/model';
+import { dismissWavReceipt } from './wav-receipt';
+
+// The low tone is common to both channels. The high tone has opposite phase.
+function stereoFixture() {
+  const hz = 22050,
+    frames = hz,
+    data = Buffer.alloc(44 + 4 * frames);
+  data.write('RIFF');
+  data.writeUInt32LE(data.length - 8, 4);
+  data.write('WAVEfmt ', 8);
+  data.writeUInt32LE(16, 16);
+  data.writeUInt16LE(1, 20);
+  data.writeUInt16LE(2, 22);
+  data.writeUInt32LE(hz, 24);
+  data.writeUInt32LE(hz * 4, 28);
+  data.writeUInt16LE(4, 32);
+  data.writeUInt16LE(16, 34);
+  data.write('data', 36);
+  data.writeUInt32LE(frames * 4, 40);
+  for (let i = 0; i < frames; i++) {
+    const low = 4000 * Math.sin((2 * Math.PI * 80 * i) / hz),
+      side = 4000 * Math.sin((2 * Math.PI * 7000 * i) / hz);
+    data.writeInt16LE(Math.round(low + side), 44 + 4 * i);
+    data.writeInt16LE(Math.round(low - side), 46 + 4 * i);
+  }
+  const s = emptyStudio(),
+    a = s.scenes[0];
+  a.bars = 1;
+  s.assets = [
+    { id: 'stereo', name: 'Calibration.wav', mime: 'audio/wav', data: data.toString('base64') },
+  ];
+  const t = newTrack('sample', 'Test signal', FACTORY_PRESETS[0]);
+  t.clips[a.id] = { kind: 'sample', assetId: 'stereo' };
+  s.tracks = [t];
+  s.arrangement = [{ id: 'a', sceneId: a.id, repeats: 1 }];
+  return makeProject(
+    'Channel devices',
+    FACTORY_PRESETS[0],
+    emptyPhrase(),
+    defaultMidiSettings(),
+    defaultControllerSettings(),
+    s,
+  );
+}
+async function render(page: Page) {
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Render WAV', exact: true }).click(),
+  ]);
+  await dismissWavReceipt(page, file.suggestedFilename());
+  const data = await readFile((await file.path())!);
+  let mid = 0,
+    side = 0;
+  const rate = data.readUInt32LE(24);
+  for (let i = Math.floor(rate * 0.35); i < Math.floor(rate * 0.85); i++) {
+    const l = data.readInt16LE(44 + 4 * i),
+      r = data.readInt16LE(46 + 4 * i);
+    mid += (l + r) ** 2;
+    side += (l - r) ** 2;
+  }
+  return { mid: Math.sqrt(mid), side: Math.sqrt(side) };
+}
+test('channel EQ, width, dynamics and bypass change the rendered stereo signal', async ({
+  page,
+}) => {
+  await page.addInitScript((p) => {
+    localStorage.setItem('chromaforge.last-session', 'devices');
+    localStorage.setItem(
+      'chromaforge.session.v1.devices',
+      JSON.stringify({ time: Date.now(), project: p }),
+    );
+  }, stereoFixture());
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'Mixer', exact: true }).click();
+  await page.getByLabel('Channel devices for Test signal').click();
+  await page.locator('.studio-exports summary').click();
+  await page.getByLabel('Effects tail').selectOption('0');
+  const dry = await render(page);
+  const width = page.getByRole('slider', { name: 'Stereo width on Test signal' });
+  await width.focus();
+  await page.keyboard.press('Home');
+  const mono = await render(page);
+  expect(mono.side).toBeLessThan(dry.side * 0.01);
+  expect(mono.mid / dry.mid).toBeCloseTo(1, 1);
+  const lows = page.getByRole('slider', { name: 'Low shelf · 160 Hz on Test signal' });
+  await lows.focus();
+  await page.keyboard.press('Home');
+  const cut = await render(page);
+  expect(cut.mid).toBeLessThan(mono.mid * 0.28);
+  await page.getByRole('button', { name: 'Bypass channel devices on Test signal' }).click();
+  const bypass = await render(page);
+  expect(bypass.mid / dry.mid).toBeCloseTo(1, 2);
+  expect(bypass.side / dry.side).toBeCloseTo(1, 2);
+  await page.getByRole('button', { name: 'Reset devices', exact: true }).click();
+  await page.getByLabel('Compressor on Test signal').check();
+  const threshold = page.getByRole('slider', { name: 'Threshold on Test signal' });
+  await threshold.focus();
+  await page.keyboard.press('Home');
+  const compressed = await render(page);
+  expect(compressed.mid).toBeGreaterThan(0);
+  // The Web Audio compressor includes intrinsic gain compensation. Compare its
+  // net attenuation to bypass, then check the independent makeup gain in dB.
+  expect(compressed.mid).toBeLessThan(dry.mid * 0.65);
+  await page.getByRole('slider', { name: 'Makeup gain on Test signal' }).focus();
+  for (let n = 0; n < 12; n++) await page.keyboard.press('ArrowRight');
+  const lifted = await render(page);
+  expect(lifted.mid / compressed.mid).toBeCloseTo(10 ** (6 / 20), 1);
+});

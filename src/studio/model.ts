@@ -1,20 +1,9 @@
-import {
-  emptyPhrase,
-  parsePhrase,
-  type Bars,
-  type Phrase,
-  type TimedEvent,
-} from '../loop/phrase';
+import { parseChannelSettings, type ChannelSettings } from './channelSettings';
+import { parseConductor, type StudioConductor } from './conductor';
+import { parseContinuity, type ClipContinuity } from './continuity';
+import { emptyPhrase, parsePhrase, type Bars, type Phrase, type TimedEvent } from '../loop/phrase';
 import { FACTORY_PRESETS, parsePatch } from '../model/presets';
-import {
-  bool,
-  bounded,
-  choice,
-  newId,
-  record,
-  textField,
-  type Patch,
-} from '../model/types';
+import { bool, bounded, choice, newId, record, textField, type Patch } from '../model/types';
 
 export type TrackKind = 'synth' | 'drums' | 'sample';
 export interface SampleClip {
@@ -43,7 +32,7 @@ export type DrumClip =
   | { kind: 'drums'; steps: boolean[][]; hits?: never; beats?: never };
 export const DRUM_HIT_LIMIT = 16384;
 export type StudioClip =
-  | { kind: 'synth'; phrase: Phrase }
+  | { kind: 'synth'; phrase: Phrase; continuity?: ClipContinuity }
   | DrumClip
   | SampleClip;
 export interface MidiProgram {
@@ -65,6 +54,7 @@ function parseMidiProgram(raw: unknown): MidiProgram {
   };
 }
 export interface StudioTrack {
+  devices?: ChannelSettings;
   midiProgram?: MidiProgram;
   id: string;
   name: string;
@@ -93,6 +83,7 @@ export interface ArrangementStep {
   repeats: number;
 }
 export interface StudioState {
+  conductor?: StudioConductor;
   masterGain: number;
   tracks: StudioTrack[];
   scenes: StudioScene[];
@@ -120,8 +111,7 @@ export const SAMPLE_TYPES = [
   'audio/aac',
 ] as const;
 export const DRUM_ROWS = ['Kick', 'Snare', 'Hi-hat', 'Clap'];
-export const emptySteps = (): boolean[][] =>
-  DRUM_ROWS.map(() => Array<boolean>(16).fill(false));
+export const emptySteps = (): boolean[][] => DRUM_ROWS.map(() => Array<boolean>(16).fill(false));
 export const emptyStudio = (): StudioState => ({
   masterGain: 1,
   scenes: [{ id: 'scene-1', name: 'Scene 1', bars: 2 }],
@@ -129,11 +119,7 @@ export const emptyStudio = (): StudioState => ({
   arrangement: [],
   assets: [],
 });
-export function newTrack(
-  kind: TrackKind,
-  name: string,
-  patch: Patch,
-): StudioTrack {
+export function newTrack(kind: TrackKind, name: string, patch: Patch): StudioTrack {
   return {
     id: newId(),
     name,
@@ -154,8 +140,7 @@ function id(value: unknown, label: string) {
   return key;
 }
 function list(raw: unknown, limit: number, label: string) {
-  if (!Array.isArray(raw) || raw.length > limit)
-    throw Error('Invalid or oversized ' + label);
+  if (!Array.isArray(raw) || raw.length > limit) throw Error('Invalid or oversized ' + label);
   return raw.map(record);
 }
 function unique(items: { id: string }[], label: string) {
@@ -164,8 +149,7 @@ function unique(items: { id: string }[], label: string) {
   return ids;
 }
 function parseBars(raw: unknown): Bars {
-  if (raw !== 1 && raw !== 2 && raw !== 4 && raw !== 8)
-    throw Error('Invalid scene length');
+  if (raw !== 1 && raw !== 2 && raw !== 4 && raw !== 8) throw Error('Invalid scene length');
   return raw;
 }
 function parseDrums(c: Record<string, unknown>): DrumClip {
@@ -178,20 +162,11 @@ function parseDrums(c: Record<string, unknown>): DrumClip {
         const beat = bounded(h.beat, 0, beats, 'percussion beat');
         const note = bounded(h.note, 0, 127, 'percussion note'),
           velocity = bounded(h.velocity, 1, 127, 'percussion velocity');
-        if (
-          beat >= beats ||
-          !Number.isInteger(note) ||
-          !Number.isInteger(velocity)
-        )
+        if (beat >= beats || !Number.isInteger(note) || !Number.isInteger(velocity))
           throw Error('Invalid percussion hit position, key or velocity.');
         const hit: DrumHit = { beat, note, velocity };
         if (h.duration !== undefined) {
-          const duration = bounded(
-            h.duration,
-            Number.MIN_VALUE,
-            64,
-            'percussion duration',
-          );
+          const duration = bounded(h.duration, Number.MIN_VALUE, 64, 'percussion duration');
           hit.duration = duration;
         }
         return hit;
@@ -199,14 +174,9 @@ function parseDrums(c: Record<string, unknown>): DrumClip {
       .sort((a, b) => a.beat - b.beat);
     return { kind: 'drums', beats, hits };
   }
-  if (!Array.isArray(c.steps) || c.steps.length !== 4)
-    throw Error('Drum clips need four lanes');
+  if (!Array.isArray(c.steps) || c.steps.length !== 4) throw Error('Drum clips need four lanes');
   const steps = c.steps.map((row) => {
-    if (
-      !Array.isArray(row) ||
-      row.length !== 16 ||
-      row.some((v) => typeof v !== 'boolean')
-    )
+    if (!Array.isArray(row) || row.length !== 16 || row.some((v) => typeof v !== 'boolean'))
       throw Error('Drum lanes need sixteen on/off steps');
     return [...row] as boolean[];
   });
@@ -231,9 +201,7 @@ export function parseStudio(value: unknown): StudioState {
       (encodedSize += data.length) > ASSET_POOL_CHARS ||
       data.length > Math.ceil(ASSET_BYTES / 3) * 4 ||
       !/^[A-Za-z0-9+/]+={0,2}$/.test(data) ||
-      (data.length * 3) / 4 -
-        (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0) >
-        ASSET_BYTES
+      (data.length * 3) / 4 - (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0) > ASSET_BYTES
     )
       throw Error('Invalid or oversized audio sample');
     return {
@@ -246,11 +214,7 @@ export function parseStudio(value: unknown): StudioState {
   const assetIds = unique(assets, 'sample');
   let events = 0;
   const tracks = list(raw.tracks, TRACK_LIMIT, 'tracks').map((t) => {
-    const kind = choice(
-      t.kind,
-      ['synth', 'drums', 'sample'] as const,
-      'track type',
-    );
+    const kind = choice(t.kind, ['synth', 'drums', 'sample'] as const, 'track type');
     const clips: Record<string, StudioClip> = {};
     for (const [scene, candidate] of Object.entries(record(t.clips))) {
       if (!sceneIds.has(scene)) throw Error('Clip refers to a missing scene');
@@ -260,38 +224,36 @@ export function parseStudio(value: unknown): StudioState {
         const phrase = parsePhrase(c.phrase);
         for (const layer of phrase.layers) events += layer.events.length;
         if (events > 64000) throw Error('Studio exceeds 64,000 performance events');
-        clips[scene] = { kind, phrase };
+        const continuity = parseContinuity(c.continuity, phrase);
+        events += continuity?.releases.length ?? 0;
+        if (events > 64000) throw Error('Studio exceeds 64,000 performance events');
+        clips[scene] = { kind, phrase, ...(continuity ? { continuity } : {}) };
       } else if (kind === 'drums') {
         const drums = parseDrums(c);
         events += drums.hits?.length ?? 0;
-        if (events > 64000)
-          throw Error('Studio exceeds 64,000 performance events');
+        if (events > 64000) throw Error('Studio exceeds 64,000 performance events');
         clips[scene] = drums;
       } else {
         const assetId = id(c.assetId, 'clip sample');
-        if (!assetIds.has(assetId))
-          throw Error('Clip refers to a missing audio sample');
+        if (!assetIds.has(assetId)) throw Error('Clip refers to a missing audio sample');
         const clip: SampleClip = { kind, assetId };
         if (c.trimStart !== undefined)
           clip.trimStart = bounded(c.trimStart, 0, 1, 'sample trim start');
-        if (c.trimEnd !== undefined)
-          clip.trimEnd = bounded(c.trimEnd, 0, 1, 'sample trim end');
+        if (c.trimEnd !== undefined) clip.trimEnd = bounded(c.trimEnd, 0, 1, 'sample trim end');
         if ((clip.trimStart ?? 0) >= (clip.trimEnd ?? 1))
           throw Error('Sample end must be after its start');
-        if (c.gain !== undefined)
-          clip.gain = bounded(c.gain, 0, 2, 'sample gain');
-        if (c.reverse !== undefined)
-          clip.reverse = bool(c.reverse, 'sample reverse');
+        if (c.gain !== undefined) clip.gain = bounded(c.gain, 0, 2, 'sample gain');
+        if (c.reverse !== undefined) clip.reverse = bool(c.reverse, 'sample reverse');
         if (c.transpose !== undefined) {
           clip.transpose = bounded(c.transpose, -24, 24, 'sample transpose');
-          if (!Number.isInteger(clip.transpose))
-            throw Error('Transpose must use whole semitones');
+          if (!Number.isInteger(clip.transpose)) throw Error('Transpose must use whole semitones');
         }
         clips[scene] = clip;
       }
     }
     return {
       ...(t.midiProgram === undefined ? {} : { midiProgram: parseMidiProgram(t.midiProgram) }),
+      ...(t.devices === undefined ? {} : { devices: parseChannelSettings(t.devices) }),
       id: id(t.id, 'track ID'),
       name: textField(t.name, 'track name'),
       kind,
@@ -304,25 +266,18 @@ export function parseStudio(value: unknown): StudioState {
     };
   });
   unique(tracks, 'track');
-  const arrangement = list(
-    raw.arrangement,
-    ARRANGEMENT_LIMIT,
-    'arrangement',
-  ).map((a) => {
+  const arrangement = list(raw.arrangement, ARRANGEMENT_LIMIT, 'arrangement').map((a) => {
     const sceneId = id(a.sceneId, 'arrangement scene');
-    if (!sceneIds.has(sceneId))
-      throw Error('Arrangement refers to a missing scene');
+    if (!sceneIds.has(sceneId)) throw Error('Arrangement refers to a missing scene');
     const repeats = bounded(a.repeats, 1, 16, 'repeat count');
-    if (!Number.isInteger(repeats))
-      throw Error('Repeat count must be a whole number');
+    if (!Number.isInteger(repeats)) throw Error('Repeat count must be a whole number');
     return { id: id(a.id, 'step ID'), sceneId, repeats };
   });
   unique(arrangement, 'arrangement step');
   return {
+    ...(raw.conductor === undefined ? {} : { conductor: parseConductor(raw.conductor) }),
     masterGain:
-      raw.masterGain === undefined
-        ? 1
-        : bounded(raw.masterGain, 0, 1.5, 'Studio master gain'),
+      raw.masterGain === undefined ? 1 : bounded(raw.masterGain, 0, 1.5, 'Studio master gain'),
     tracks,
     scenes,
     arrangement,
@@ -332,9 +287,7 @@ export function parseStudio(value: unknown): StudioState {
 export function removeUnusedAssets(state: StudioState): StudioState {
   const used = new Set(
     state.tracks.flatMap((t) =>
-      Object.values(t.clips).flatMap((c) =>
-        c.kind === 'sample' ? [c.assetId] : [],
-      ),
+      Object.values(t.clips).flatMap((c) => (c.kind === 'sample' ? [c.assetId] : [])),
     ),
   );
   return { ...state, assets: state.assets.filter((a) => used.has(a.id)) };
@@ -352,11 +305,7 @@ export function removeScene(state: StudioState, sceneId: string): StudioState {
     }),
   });
 }
-export function moveStep(
-  state: StudioState,
-  index: number,
-  delta: -1 | 1,
-): StudioState {
+export function moveStep(state: StudioState, index: number, delta: -1 | 1): StudioState {
   const dest = index + delta;
   if (
     index < 0 ||
@@ -366,10 +315,7 @@ export function moveStep(
   )
     return state;
   const arrangement = [...state.arrangement];
-  [arrangement[index], arrangement[dest]] = [
-    arrangement[dest],
-    arrangement[index],
-  ];
+  [arrangement[index], arrangement[dest]] = [arrangement[dest], arrangement[index]];
   return { ...state, arrangement };
 }
 
@@ -383,9 +329,7 @@ function score(notes: [number, number, number, number][]): StudioClip {
       { beat: beat + duration, event: { type: 'noteOff', ...voice } },
     );
   });
-  phrase.layers = [
-    { id: 'score', events: events.sort((a, b) => a.beat - b.beat) },
-  ];
+  phrase.layers = [{ id: 'score', events: events.sort((a, b) => a.beat - b.beat) }];
   return { kind: 'synth', phrase };
 }
 function rhythm(patterns: string[]): StudioClip {
@@ -395,9 +339,11 @@ function rhythm(patterns: string[]): StudioClip {
   };
 }
 export function demoStudio(): StudioState {
-  const scenes: StudioScene[] = ['Pulse', 'Lift', 'Afterglow'].map(
-    (name, i) => ({ name, id: 'scene-' + i, bars: 2 }),
-  );
+  const scenes: StudioScene[] = ['Pulse', 'Lift', 'Afterglow'].map((name, i) => ({
+    name,
+    id: 'scene-' + i,
+    bars: 2,
+  }));
   const [a, b, c] = scenes.map((s) => s.id);
   const bass = newTrack('synth', 'Subduction', FACTORY_PRESETS[1]);
   bass.gain = 0.73;
@@ -424,12 +370,7 @@ export function demoStudio(): StudioState {
   keys.gain = 0.62;
   keys.pan = 0.18;
   keys.clips[b] = score(
-    [60, 67, 70, 75, 68, 72, 79, 70].map((n, i) => [
-      i + 0.5,
-      n,
-      0.28,
-      i % 2 ? 0.7 : 0.83,
-    ]),
+    [60, 67, 70, 75, 68, 72, 79, 70].map((n, i) => [i + 0.5, n, 0.28, i % 2 ? 0.7 : 0.83]),
   );
   keys.clips[c] = score([
     [0, 60, 1.55, 0.68],

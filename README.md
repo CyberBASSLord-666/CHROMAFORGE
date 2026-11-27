@@ -14,17 +14,17 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input.
 
-Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 20 lessons include recording a take, comping, warping and exporting audio. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
+Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 21 lessons include recording a take, comping, warping and exporting audio. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
 
 ## Find the right workspace
 
 | Musical task | Where to work |
 | --- | --- |
-| Find a bass, lead, pluck or pad | Browse 520 factory programs by pack, category or search. Use headphone audition, Favorites and My presets. |
-| Design a sound | **Sound design** exposes two oscillators, sub and noise, two envelopes, filter, LFO, legato/glide, drive, chorus, delay and reverb. Presets include sound, effects, macro mappings and visual configuration. |
+| Find a bass, lead, pluck or pad | Browse 520 factory programs by pack, category or search. Use headphone audition, Similar sounds, Favorites and My presets. |
+| Design a sound | **Sound design** offers subtractive and two-operator FM oscillators, custom Scala tuning, sub and noise, envelopes, filtering, modulation and effects. Presets include sound, effects, macro mappings and visual configuration. |
 | Perform without hardware | **Keys** and eight **Pads** support velocity, bend, modulation, pressure and sustain. Number keys 1–8 play pads. Use the fader bank or XY surface to shape the sound. |
 | Recover an improvised phrase | **Capture last take** recalls 1, 2, 4 or 8 bars of recent live input, including expression. |
-| Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase or imports an excerpt. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
+| Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase, imports an excerpt or transcribes a clean single-note melody from audio. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
 | Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Load demo** supplies a playable session called Circuit Bloom. |
 | Record and edit longer audio | **Timeline** holds audio tracks, takes, comp sections, warp markers and a tempo map. Record several performances onto one track, select the best range from each and export the result. |
 | Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export a project bundle for an editable backup with its audio takes. |
@@ -35,13 +35,17 @@ Connect USB MIDI or route MIDI OUT into the interface’s MIDI IN. The device se
 
 For hardware input, use the standalone HTTPS app or the local launcher. Permission denial, a missing device, disconnection, and a connected idle input have distinct status messages. When an embedded preview blocks MIDI, open the standalone page. Hosts that embed the app must allow the origin through Permissions-Policy and include MIDI delegation on the iframe. Onscreen and computer-key playing use the local audio engine independently. **Resume audio** recovers an interrupted context. **Panic** clears sounding notes, sustain and effects tails. [Connection guide](docs/HANDBOOK.md#connect-a-keyboard-or-korg-controller) · [Web MIDI access](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess) · [MIDI permissions policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/midi)
 
+## Live 12 Suite benchmark
+
+The [workflow comparison](docs/SUITE-WORKFLOWS.md) covers all 43 chapters of the version 12 manual. The [device inventory](docs/SUITE-DEVICES.md) covers instruments, effects, racks and content. Each separates working CHROMAFORGE controls from remaining engineering or hardware validation.
+
 ## Bring a MIDI song into Studio
 
-Open **Studio → Import MIDI song**. Choose a local file or select **Try example song** to load *Midnight Switchboard*, an original 24-bar electronic arrangement. Review the parts, listen to a factory sound, choose up to eight tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Song export** renders the result. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
+Open **Studio → Import MIDI song**. Choose your own MIDI file, or select **Try example song** for the original 24-bar *Midnight Switchboard*. For a shorter session, choose *Glass Voltage* in the example selector. Its four parts move from 4/4 to 7/8 to 5/4, with a lead note held across a scene change. Review the parts, listen to a factory sound, choose up to eight tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Export song** renders the result. In **Arrange**, edit tempo and meter in **Conductor**, or use the section’s play button. In **Mixer**, expand **Channel devices** for a three-band equalizer, stereo width and compressor. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
 
 ## Install or serve the app
 
-Download **CHROMAFORGE-1.4.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
+Download **CHROMAFORGE-1.5.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
 
 ```sh
 node scripts/play.mjs
@@ -61,7 +65,7 @@ Use `npm run dev` during development. For static hosting, serve the contents of 
 
 ## Storage, timing and interoperability
 
-Version 4 projects include the patch, effects, colors, mappings, virtual controller, arpeggiator, phrase, Studio and audio Timeline. Earlier projects open with defaults for newer features. **Save project** stores a named session in this browser. **Project** also offers recovery of an interrupted edit. For a portable copy, use **Export project bundle** and keep the resulting `.chromaforge` file. **Export JSON** includes the audio when the full project fits the 16 MiB file limit. Use a bundle for larger sessions. Local sessions and recovery drafts belong to the current browser profile and origin.
+Project files retain the patch, effects, colors, mappings, virtual controller, arpeggiator, phrase, Studio and audio Timeline. Files that use the conductor, cross-scene ties, channel inserts, FM controls or custom tuning use version 6. Earlier projects open with defaults for newer features. **Save project** stores a named session in this browser. **Project** also offers recovery of an interrupted edit. For a portable copy, use **Export project bundle** and keep the resulting `.chromaforge` file. **Export JSON** includes the audio when the full project fits the 16 MiB file limit. Use a bundle for larger sessions. Local sessions and recovery drafts belong to the current browser profile and origin.
 
 An AudioWorklet generates sound. The live note path sends input immediately. Phrase and Studio playback schedule against the audio clock. Canvas 2D renders color from audible voice envelopes and the measured output. A separate capture worklet records the final stereo signal. Fonts and worklets ship with the application.
 

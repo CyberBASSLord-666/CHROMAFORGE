@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { withEditedStudioEnd } from './conductor';
 import { type StudioState } from './model';
 
 type TempoChange = { before: number; after: number };
@@ -6,6 +7,7 @@ type Point = { value: StudioState; tempo?: TempoChange };
 type History = { value: StudioState; past: Point[]; future: Point[]; lastMix: number };
 function mixOnly(a: StudioState, b: StudioState) {
   if (
+    a.conductor !== b.conductor ||
     a.scenes !== b.scenes ||
     a.arrangement !== b.arrangement ||
     a.assets !== b.assets ||
@@ -46,6 +48,7 @@ export function useStudioHistory(initial: () => StudioState) {
     (value: StudioState, tempo?: TempoChange) => {
       const prev = current.current;
       if (value === prev.value) return;
+      if (!tempo) value = withEditedStudioEnd(prev.value, value);
       const now = performance.now();
       const mixer = !tempo && mixOnly(prev.value, value);
       const grouped = mixer && prev.lastMix > 0 && now - prev.lastMix < 600;

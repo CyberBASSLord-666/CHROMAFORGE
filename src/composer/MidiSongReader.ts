@@ -5,7 +5,7 @@ export type SongPreviewDetails = Omit<SongImportPreview, 'sources'>;
 type BuiltSong = { studio: StudioState; warnings: string[] };
 export type SongReaderRequest =
   | { type: 'read'; bytes: ArrayBuffer }
-  | { type: 'build'; choices: SongPartChoice[]; bpm: number };
+  | { type: 'build'; choices: SongPartChoice[]; bpm: number; tempoPolicy: 'source' | 'project' };
 export type SongReaderResponse =
   | { type: 'preview'; value: SongPreviewDetails }
   | { type: 'studio'; value: BuiltSong }
@@ -53,8 +53,12 @@ export class MidiSongReader {
     if (reply.type !== 'preview') throw Error('Could not prepare a MIDI preview.');
     return reply.value;
   }
-  async build(choices: SongPartChoice[], bpm: number): Promise<BuiltSong> {
-    const reply = await this.request({ type: 'build', choices, bpm });
+  async build(
+    choices: SongPartChoice[],
+    bpm: number,
+    tempoPolicy: 'source' | 'project' = 'source',
+  ): Promise<BuiltSong> {
+    const reply = await this.request({ type: 'build', choices, bpm, tempoPolicy });
     if (reply.type !== 'studio') throw Error('Could not build the MIDI arrangement.');
     return reply.value;
   }

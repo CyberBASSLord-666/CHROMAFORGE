@@ -3,22 +3,22 @@
 ## Make a first song
 
 1. Open CHROMAFORGE in its own desktop Chrome or Edge tab. Select **Start audio**. Hold **A + D + G** to play a C-major chord on the default virtual keyboard. Release the keys and listen to the patch decay.
-2. Open the preset browser. Search for **Glass Orchard**, audition it, then select its name to load the crystalline pluck. Drag through the spectral field while holding a chord. Its two axis labels tell you which parameters you are changing.
+2. Open the preset browser. Search for **Glass Orchard**, audition it, then select its name to load the crystalline pluck. Choose **Done** to return to the instrument. Drag through the spectral field while holding a chord. Its two axis labels tell you which parameters you are changing.
 3. Set **Tempo** to 143 BPM. Expand **Pattern maker & MIDI import**. Choose **Build a pattern**, **Rising arpeggio**, **Natural minor**, and **2 bars**. Select **Prepare pattern**, then **Load into looper**. **Play phrase** plays the saved notes with the current patch.
 4. Stop the phrase. Open **Phrase editor**, select a note, change **Pitch · MIDI** or **Velocity · MIDI**, and choose **Apply note**. Play the phrase again. To keep an earlier version, save it as a separate project before continuing.
-5. Open **Studio → Session**. Add a **Synth** track, select its scene slot, and choose **Copy instrument phrase + sound**. Add a **Drums** track in that scene. Place kicks on steps 1, 5, 9 and 13, and claps on steps 5 and 13. Launch the scene to hear both parts. Stop the separate phrase transport if you hear the melody twice.
-6. Choose **Add to arrangement**. In **Arrange**, set the repeat count to two. Use **Mixer** to lower the drum level until the pluck remains clear. To capture this performance, select **Record WAV**, then **Play arrangement**. After the last reverb tail, select **Finish WAV**.
+5. Open **Studio → Session**. Add a **Synth** track, select its scene slot, and choose **Copy instrument phrase + sound**. Add a **Drums** track in that scene. Place kicks on steps 1, 5, 9 and 13, and claps on steps 5 and 13. Stop any separate phrase playback, then launch the scene to hear both tracks together. Use the Studio **Stop** button before recording the arrangement.
+6. Choose **Add to arrangement**. In **Arrange**, set the repeat count to two. Use **Mixer** to lower the drum level until the pluck remains clear. Return to **Arrange**, select **Record WAV** in the top bar, then choose **Play arrangement**. After the last reverb tail, select **Finish WAV**. In **Your WAV recording**, press Play to hear the take or **Download WAV** to save another copy. Choose **Close dialog** to return to the instrument.
 7. Open **Project**, name your session, then choose **Save project** and **Export JSON**. The JSON is your editable backup. The WAV plays in a media player.
 
-For guided practice, open **Learn** in the top bar. Choose **Start first lesson** to begin, or **Skip all tutorials** to play immediately. Reopen Learn later to resume or replay a lesson. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 20 lessons contain 43 activity-checked steps covering playing, phrase editing, Studio, the audio Timeline, MIDI and sharing. Learning progress belongs to this browser profile.
+The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 21 lessons contain 45 activity-checked steps covering playing, phrase editing, Studio, the audio Timeline, MIDI and sharing. Learning progress belongs to this browser profile.
 
 **Commands** opens a searchable list of workspaces and actions. Press **Ctrl+K** or **⌘K**, enter words such as “record” or “comping”, then use Up, Down and Enter. Choose **Record and edit long takes** for Timeline. **Ctrl+S** or **⌘S** saves the current project.
 
 ## Connect a keyboard or Korg controller
 
-Connect USB MIDI, or connect the controller’s MIDI OUT to the MIDI IN on your computer’s interface. Power on the controller, start audio, select **Connect MIDI**, and allow access. Choose the actual OS input name and start with **All** channels. Play a key. The incoming-message indicator distinguishes an idle connected port from one that has received data.
+Connect USB MIDI, or connect the controller’s MIDI OUT to the MIDI IN on your computer’s interface. Power on the controller, start audio, select **Connect MIDI**, and allow access. In **MIDI connections**, choose the actual OS port under **Input device** and select **All channels** under **Listen on**. Play a key. The incoming-message indicator distinguishes an idle connected port from one that has received data.
 
-Open **MIDI Learn**, select a software destination, arm learning, and move an absolute CC knob or fader. Set its minimum, maximum and inversion. With pickup enabled, cross the current software value to take control. A mapping follows the device’s OS port ID and MIDI channel. A new driver or USB port can produce a different ID. CC64 is reserved for sustain.
+In the same window, find **MIDI Learn**. Choose a **Sound control**, press **Learn**, and move an absolute CC knob or fader. Use **Min %**, **Max %** and **Invert** to set its range and direction. With **Pickup** enabled, cross the current software value to take control. A mapping follows the device’s OS port ID and MIDI channel. A new driver or USB port can produce a different ID. CC64 is reserved for sustain.
 
 | What you see | What to try |
 | --- | --- |
@@ -30,6 +30,12 @@ Open **MIDI Learn**, select a software destination, arm learning, and move an ab
 
 Standard note, bend, modulation, sustain and pressure messages work across manufacturers. Relative encoders and proprietary Korg DAW modes require controller-specific handling. Use the keyboard and pads while diagnosing a connection. [Web MIDI permissions](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess) · [Embedding policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/midi)
 
+### Play an external instrument from the local keys
+
+Connect the synth or MIDI interface, choose **Start audio**, then **Connect MIDI**. Expand **External MIDI output**, choose the instrument’s operating-system port under **Send local keys to**, and match **Output channel** to the receiver. Computer keys, onscreen keys and chord pads send their original notes. The local sustain, pitch bend, modulation and pressure controls send standard MIDI messages on that channel. Set the sound and bend range on the receiving instrument.
+
+Input from hardware, arpeggiator steps, phrase playback and Studio arrangements stay inside CHROMAFORGE. **Panic** releases the selected output channel. Select **Off** to stop sending. After a disconnect, page reload or project restore, explicitly select the port again. A browser without physical MIDI access can still play the onscreen synth.
+
 ## Perform with keys, pads and color
 
 **Keys** supports pointer glissando and computer-key chords. **Pads** maps number keys 1–8 to seven scale-degree seventh chords and a tonic add-nine. Select the root and major or minor voicing. A focused onscreen key or pad responds to Space or Enter. Octave controls move the virtual playing range.
@@ -38,11 +44,13 @@ The 1–127 **Velocity** value sets computer-key attacks. **Fixed** also gives e
 
 Pitch class chooses hue, octave changes position, velocity sets attack energy, and the sounding voice envelope drives brightness. Drag the XY surface to change both assigned parameters. Open the field settings to change axes, pitch colors, quality or reduced motion. Fullscreen performance keeps essential playing controls close.
 
-**Heat**, **Motion**, **Space** and **Edge** display their destination. Drag vertically, hold Shift for precision, or use arrow keys. Double-click or Home restores the selected preset’s macro value. Expand **Virtual faders** and use **Edit assignments** to customize eight faders across 18 destinations. Double-click or Alt+Home resets a fader.
+**Heat**, **Motion**, **Space** and **Edge** display their destination. Drag vertically, hold Shift for precision, or use arrow keys. Double-click or Home restores the selected preset’s macro value. Expand **Virtual faders** and use **Edit assignments** to customize eight faders across the available sound destinations. Double-click or Alt+Home resets a fader.
 
 ## Find a sound and shape it
 
 Browse by pack, sound category, name, description or tag. A headphone audition previews a sound independently of the active phrase and recording. Select the sound’s name to load it. The star marks a favorite. **My presets** holds your saved sounds.
+
+In the preset browser, **Similar sounds** ranks the current shelf and filters against the loaded patch’s oscillator mix, filter, envelopes, modulation and effects. Audition neighboring sounds without changing the instrument. Toggle **Similar sounds** again to restore library order. After loading another patch, **Compare with** uses it as the new reference.
 
 The 520 factory programs include eight original patches and eight expansion packs with 64 programs each. Each expansion pack contains eight sound families with eight articulations per family.
 
@@ -54,6 +62,18 @@ The 520 factory programs include eight original patches and eight expansion pack
 Packs group sounds by musical character. Roles describe what a sound plays. For a warm chord bed, filter by Pad or Keys. To cut through a dense beat, try a Lead or Pluck and shorten its release.
 
 **Sound design** exposes two oscillators, tuning, detune, sub, noise, independent amplitude and filter envelopes, resonance, and an assignable LFO with tempo sync. In mono/legato mode, hold one key and strike the next to hear glide without restarting the envelope. Drive, chorus, beat-synced delay and reverb feed the master dynamics stage. Save the edited preset to retain the patch, macro assignments and visual configuration.
+
+In **Sound design → Oscillators**, either oscillator can use **Two-operator FM**. Start with **Tine keys**, **Porcelain bell** or **Reed lead**. The frequency ratio sets how fast the modulator runs against the note. Raise the FM index for a more complex tone. Set index decay above zero for a bright attack that settles, or zero for sustained modulation. Save your own version from the preset browser.
+
+## Tune the keyboard with Scala
+
+Open **Sound design → Tuning**. **Import Scala scale** reads a local `.scl` file. Each successive MIDI key steps through the file in order. The reference key plays unison, and the last listed interval is the repeat. For a two-degree file containing 3/2 and 3/1, a reference at MIDI note 48 and 240 Hz makes keys 48, 49 and 50 sound at 240, 360 and 720 Hz.
+
+Choose **Reference MIDI note** (0–127) and **Reference frequency (Hz)** (1–20,000), then **Apply reference**. These controls also let you change concert pitch in equal temperament. **Reset to 12-TET** restores twelve equal divisions of the octave and MIDI note 69 at 440 Hz.
+
+A file can contain 1–256 degrees and up to 64 KiB. Use signed decimal cents such as `-12.5`, positive integer ratios such as `15/16`, or a bare positive integer such as `3` for 3/1. Each degree can span up to eight octaves above or below unison. A blank description uses the file name. The pitch of the reference remains fixed as you import another scale. [Scala scale file format](https://www.huygens-fokker.org/scala/scl_format.html)
+
+Save a user preset or project to keep the scale and its reference. **Copy instrument phrase + sound** transfers them to a Studio synth track. Both live playback and rendered WAV use that track’s tuning. MIDI files and external note messages carry their original MIDI key numbers. Set the scale in the destination instrument when exchanging MIDI. Custom `.kbm` mappings and MIDI Tuning Standard output are outside this release.
 
 ## Record a phrase or recover the last take
 
@@ -73,26 +93,30 @@ In **Notes**, click an empty grid cell or select **Add note**. Drag the note bod
 
 In **Automation**, choose a sound destination, macro, bend, modulation, channel pressure, key pressure or sustain. Select the source whose notes should respond. Key pressure also takes a MIDI pitch. Moving a note preserves neighboring controller events. Inspect its original key-pressure lane if you want those pressure points to follow a transposition. Click the graph to add a point, drag an existing point, or enter exact time and value. Bend ranges from −1 to +1. Other lanes use 0–1. Sustain uses 1 for down and 0 for up. A final release keeps the pedal from hanging. Notes and automation save with the ordinary project and MIDI export.
 
+In the **Phrase editor**, open **Note tools** to work on several notes at once. Shift-click notes, mark focused notes using the buttons, or select a beat range. The end beat is excluded. Snap pitches to a scale, draw a velocity ramp across the selected notes, stretch their timing from the selection start, or swing the eighth notes. For triplet swing, use 66.67%. Preview the result before applying it. One Undo restores all of the changed notes. The automation lanes keep their existing timing and pitch assignments.
+
 ## Generate, import or arpeggiate notes
 
 **Pattern maker & MIDI import** builds editable phrases locally. Choose a key, one of four scales, a progression, 1, 2, 4 or 8 bars, note gate, swing and optional seventh chords. Styles include sustained chords, rising/falling/up-down arpeggios, syncopated bass and offbeat stabs. **Prepare pattern** shows the bar count, BPM and number of notes. **Replace current phrase** explicitly replaces a populated looper.
 
 For a short excerpt in the phrase looper, choose **Import MIDI**, pick the starting bar and 1, 2, 4 or 8 bars, then **Prepare MIDI clip**. The reader accepts beat-timed Standard MIDI Files type 0 or 1, up to 4 MiB, 256 input tracks and 200,000 input events. The selected excerpt must fit the phrase limits. It uses the tempo at the start of the excerpt and a fixed 4/4 grid. It reconstructs held notes at the beginning and closes notes and pedals at the excerpt boundary. Load a CHROMAFORGE sound for playback.
 
+For a sung or played melody, open **Audio to MIDI** in **Pattern maker & MIDI import**. Choose a local mono or stereo PCM WAV (up to 512 MiB) or an existing Timeline asset. Set **Excerpt start (seconds)**, choose one, two, four or eight bars under **Transcription length**, then choose **Transcribe melody**. Use a clean single-note line in the C2–A6 range with little backing sound. Very short attacks can be missed. Audition the extracted notes, then choose **Load into looper**. **Replace current phrase** asks before replacing a populated phrase. In the piano roll, correct pitches and durations by ear.
+
 The live **Arpeggiator** turns keys held now into a rhythmic line. Enable it and choose Ascending, Descending, Up / down or Played order, 1/8 or 1/16, one to three octaves, and a 10–95% gate. A shorter gate leaves space between notes. **Audition** previews two bars over Cmaj7. Hold your own chord and record the generated notes into the phrase. The pedal holds the pattern. Projects restore arpeggiator settings with the switch off.
 
 ## Import a multitrack MIDI song
 
-Open **Studio** and choose **Import MIDI song**. Use **Choose MIDI file** for your own Standard MIDI File or **Try example song** for **Midnight Switchboard**, an original 24-bar electronic arrangement at 116 BPM. Open **Supported MIDI files and example** and choose **Download example MIDI** to save the same score for another sequencer.
+Open **Studio** and choose **Import MIDI song**. Use **Choose MIDI file** for your own Standard MIDI File or select an **Example song** and choose **Try example song**. **Midnight Switchboard** is a 24-bar electronic arrangement at 116 BPM. In **Glass Voltage**, vibraphone, lead, bass and drums move from 4/4 at 112 BPM into 7/8 at 132 BPM and 5/4 at 90 BPM. Listen for the Arc Ribbon lead held across the last meter change and the Studio scene boundary. Open **Supported MIDI files and example** and choose **Download example MIDI** to save the same score for another sequencer.
 
-The example opens with a clipped saw hook and syncopated bass. The middle section adds a four-on-the-floor kick and choir responses. In the last section the drums drop to half time, then return for a short closing phrase. The five MIDI parts are **Pocket Saw**, **Nightline Strings**, **Afterhours Choir**, **Pavement Bass** and **Switchboard Drums**. The source file also contains section markers at bars 1, 9 and 17 named Dial tone, Crossed wires and Last call.
+**Midnight Switchboard** opens with a clipped saw hook and syncopated bass. The middle section adds a four-on-the-floor kick and choir responses. In the last section the drums drop to half time, then return for a short closing phrase. The five MIDI parts are **Pocket Saw**, **Nightline Strings**, **Afterhours Choir**, **Pavement Bass** and **Switchboard Drums**. The source file also contains section markers at bars 1, 9 and 17 named Dial tone, Crossed wires and Last call.
 
-1. Preview the source parts. Keep the tracks you want, choose their Studio sounds and set the import tempo. The MIDI file carries performance instructions. The selected synth patches provide the sound.
+1. Preview the source parts. Keep the tracks you want and choose their Studio sounds. **Follow file tempo map** keeps the source tempo changes. **Fixed project tempo** uses the project BPM throughout the arrangement. Both choices preserve the source meter. The MIDI file carries performance instructions. The selected synth patches provide the sound.
 2. Choose **Import selected tracks**. A populated Studio asks whether to **Replace Studio song**. Save the existing project first if you want to keep both versions.
 3. In **Arrange**, choose **Play arrangement** and listen to the whole song. For a new version, stop playback, open **Session**, choose a melodic clip and select **Edit in piano roll**. Change a pitch or velocity, use **Apply note**, then **Save notes back to Studio**.
-4. Under **Export song**, choose **Arrangement notes · MIDI** to take the editable notes to a DAW. Melodic tracks imported from MIDI keep their initial General MIDI program and optional bank selection when exported. **Stereo mix · WAV** renders the chosen CHROMAFORGE sounds, including any replacement patches you selected. **Save project** or a portable project bundle retains the editable Studio session. Projects that use imported percussion timing, MIDI source programs or extra scenes save as version 5. Use this release or later to reopen them. Projects compatible with the earlier Studio format continue to save as version 4.
+4. Under **Export song**, choose **Arrangement notes · MIDI** to take the editable notes to a DAW. Melodic tracks imported from MIDI keep their initial General MIDI program and optional bank selection when exported. **Stereo mix · WAV** renders the chosen CHROMAFORGE sounds, including any replacement patches you selected. **Save project** or a portable project bundle retains the editable Studio session. Conductor maps, held-note continuity and Studio channel effects use project format 6. Older compatible sessions continue to save as version 4 or 5. Open a newer-format project with this release or later.
 
-Whole-song import supports beat-timed SMF 0/1, up to 4 MiB, 256 source tracks and 200,000 input events. Select up to eight playable parts with a combined maximum of 64,000 Studio events. The importer can place up to 256 bars across 32 scenes on its 4/4 grid. A note held across a scene boundary sounds again at the new scene. A song with tempo changes uses one selected Studio tempo. Review the preview before proceeding. To try one passage in the instrument instead, use **Pattern maker & MIDI import** in Performance.
+Whole-song import supports beat-timed SMF 0/1, up to 4 MiB, 256 source tracks and 200,000 input events. Select up to eight playable parts with a combined maximum of 64,000 Studio events. The importer can place up to 1,024 quarter notes across 32 scenes. This covers 256 bars in 4/4 or a different bar count in another meter. Consecutive unedited imported clips in their original order carry held notes and pedal through the scene boundary. Independent scene launches, repeats, edits and reordered clips use their own starting note states. Check the preview for the opening meter, bar count and duration. The conductor accepts 10–1,000 BPM and up to 2,048 markers per map. If the file’s tempo map exceeds these limits, choose the fixed project tempo to keep its beat positions and meter. To try one passage in the instrument instead, use **Pattern maker & MIDI import** in Performance.
 
 ## Build a Studio arrangement
 
@@ -102,7 +126,20 @@ To edit a synth clip, select its slot, choose **Edit in piano roll**, and make t
 
 **Arrange** strings scenes together. Add a scene, choose its repeat count, move sections up or down, then select **Play arrangement**. Studio supports eight tracks, 32 scenes, 64 arrangement sections and 1–16 repeats per section. Each independent Studio synth track supports eight voices. **Mixer** changes track gain, pan, mute, solo and the Studio master during playback. Track peak meters show which channels are contributing signal.
 
+Choose **Open Studio stage** to see the arrangement’s sounding synth notes and drum hits alongside the notes you play live. Start it using the transport button labeled **Play Studio arrangement**, or open the stage while it is already playing. The field shows sounding pitches and their voice count, and follows track mute and solo. Use **Open field settings → Reduce motion** for steadier visuals. **Exit Studio stage** returns to the mixer or arrangement while the song keeps playing.
+
+In **Mixer**, expand **Channel devices** on a Studio track. Use the 160 Hz low shelf for bass weight, the sweepable mid band to shape the body of the sound, or the 4.8 kHz high shelf for brightness. **Stereo width** at 0% collapses the signal to mono, 100% preserves its width, and 200% expands it. Enable **Compressor** to set threshold, ratio, attack, release and makeup gain. **Bypass** lets you compare processed and unprocessed levels. **Reset devices** removes the track’s settings. The devices run before the track fader in playback, the stereo render and that track’s stem.
+
 Import mono or stereo samples the current browser can decode. Each asset is limited to 2 MiB and 15 seconds. A project may hold 24 assets with an aggregate 4 MiB base64-text budget. Short samples retrigger when their scene loops. Longer samples end at the clip boundary. To reuse an asset, choose it from **Sample pool**. **Record microphone** requests microphone access and records a dry mono take of up to 15 seconds. Monitoring stays off during capture. **Stop + use take** places it in the slot. **Cancel mic take** discards it. In the sample editor, trim the start and end, adjust clip gain, transpose by up to 24 semitones in either direction or reverse the sound. Each clip keeps its own settings while sharing the original asset. Transpose changes playback speed and duration. The drum voices are synthesized locally.
+
+## Conduct the tempo and meter
+
+In **Studio → Arrange**, **Conductor** lists tempo and meter markers by their bar and beat. A tempo marker sets the BPM from its position onward. A meter marker starts a new bar and defines its beat count and unit. For example, 6/8 has six eighth-note beats per bar. A change in the middle of a bar starts a new numbered bar at that position. **Quarter-note position** always counts from zero at the beginning of the song.
+
+1. Stop Studio. To slow the second bar of a 4/4 song, choose **New tempo marker**, enter position 4 and 96 BPM, then **Add tempo marker**.
+2. To switch to 3/4 at that same point, choose **Meter markers → New meter marker**, enter position 4, choose 3 beats per bar and a 1/4 beat unit, then **Add meter marker**. Read the updated bar labels next to each arrangement section.
+3. Select an existing marker to change its values, then choose **Apply tempo marker** or **Apply meter marker**. A marker at position zero establishes the opening value. **Remove tempo marker** and **Remove meter marker** remove individual changes. **Reset conductor → Confirm reset** restores the project BPM and 4/4. **Undo Studio edit** restores the previous state.
+4. Play the arrangement from its beginning or use **Play from section** on a row to start there. Arrange and its audio and MIDI exports follow the conductor. Session launches and the phrase looper use the project BPM. Timeline audio follows its own tempo map.
 
 ## Record a take on the audio Timeline
 
@@ -138,11 +175,11 @@ Timeline WAVs are stereo at 44.1 kHz. The listening mix uses 16-bit PCM. An indi
 
 ### Render Studio audio for a DAW
 
-For a song with both Studio scenes and Timeline recordings, **Play arrangement** starts both at bar one. Studio scenes follow the Studio tempo and the audio tracks follow their Timeline tempo map. **Export song** combines both, using the longer duration plus the selected effects tail. Choose Timeline’s own export for longer audio-only material.
+For a song with both Studio scenes and Timeline recordings, **Play arrangement** starts both at bar one. Studio scenes follow the arrangement conductor and the audio tracks follow their Timeline tempo map. **Export song** combines both, using the longer duration plus the selected effects tail. Choose Timeline’s own export for longer audio-only material.
 
-In Studio’s **Export song** panel, choose **Stereo mix · WAV** for the complete master, **All track stems · ZIP** for a set of aligned stems, or **One track stem · WAV** for a single part. The master is stereo 16-bit PCM at 44.1 kHz and follows the mixer. Stems are stereo 32-bit float at the same rate, follow their track’s gain and pan, and bypass mute/solo and master limiting so they can be remixed. Import all stems at the same starting time in your DAW.
+In Studio’s **Export song** panel, choose **Stereo mix · WAV** for the complete master, **All track stems · ZIP** for a set of aligned stems, or **One track stem · WAV** for a single part. Choose **Render WAV** for a mix or single stem, or **Render stems** for the ZIP. The master is stereo 16-bit PCM at 44.1 kHz and follows the mixer. Stems are stereo 32-bit float at the same rate, follow their track’s gain and pan, and bypass mute/solo and master limiting so they can be remixed. Import all stems at the same starting time in your DAW.
 
-Choose 0, 2, 4, 8 or 12 seconds of effects tail. The audio render limit is four minutes including the tail. A complete stem ZIP has a 96 MiB expanded-audio budget. Export tracks individually for a larger set. Rendering uses a separate offline audio context and supports cancellation. **Arrangement notes · MIDI** writes the scene order and repeats, section markers, per-track pan and level, synth gestures, automation, and drum hits on GM channel 10. Muted or excluded solo tracks follow the mix. Sample clips appear as named cue markers in a file with MIDI instruments. Choose WAV or stems for an all-audio song. Long MIDI exports are bounded at 250,000 expanded events and 16 MiB.
+Choose 0, 2, 4, 8 or 12 seconds of effects tail. Studio renders up to 20 minutes including the tail. A complete stem ZIP has a 1 GiB audio budget. Export tracks individually for a larger set. Leave the tab open during rendering. You can cancel without downloading a partial audio file. Choose **Arrangement notes · MIDI**, then **Export arrangement MIDI**, to write the tempo and meter changes, scene order and repeats, section markers, per-track pan and level, synth gestures, automation, and drum hits on GM channel 10. Muted or excluded solo tracks follow the mix. Sample clips appear as named cue markers in a file with MIDI instruments. Choose WAV or stems for an all-audio song. Long MIDI exports are bounded at 250,000 expanded events and 16 MiB.
 
 **Save project** writes a named session to the current browser profile and origin. Edits also create a recovery draft after about one second idle or at intervals of about six seconds while editing continuously. An abrupt shutdown can lose changes since the last completed checkpoint. If IndexedDB is unavailable, a smaller backup of up to 1 MiB may fit in local storage. If work is interrupted, open **Project** and choose **Restore draft**. Save the project when you want those changes in the named session. Choose **Discard draft** to remove a recovery copy you no longer need.
 

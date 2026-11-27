@@ -48,6 +48,9 @@ import {
 import type { ReactNode } from 'react';
 import { MicrophoneTake, SampleEditor, PeakMeter } from './Sampler';
 import { TimedDrumEditor } from './TimedDrumEditor';
+import { StudioConductor, songPositionText } from './StudioConductor';
+import { arrangementEndBeat, studioBarCount } from './conductor';
+import { ChannelStrip } from './ChannelStrip';
 import './studio.css';
 
 export type StudioSection = 'session' | 'arrange' | 'mixer';
@@ -223,6 +226,7 @@ export function Studio({
     if (
       (studio.tracks.length ||
         studio.arrangement.length ||
+        studio.conductor ||
         studio.scenes.length > 1) &&
       !window.confirm(
         demo
@@ -276,12 +280,13 @@ export function Studio({
     kind: 'scene' | 'clip' | 'arrange',
     target: string,
     trackKey = '',
+    startStep = 0,
   ) {
     if (busy) return;
     setBusy(true);
     try {
       await startAudio();
-      if (kind === 'arrange') await playback.playArrangement();
+      if (kind === 'arrange') await playback.playArrangement(startStep);
       else if (kind === 'clip') await playback.launchClip(trackKey, target);
       else {
         await playback.launchScene(target);
@@ -391,13 +396,16 @@ export function Studio({
     reportLearnAction('clip-arranged');
     onAction?.('studio-arrange');
   }
-  const totalBars = studio.arrangement.reduce(
-    (n, item) =>
-      n +
-      (studio.scenes.find((s) => s.id === item.sceneId)?.bars ?? 0) *
-        item.repeats,
-    0,
-  );
+  const arrangementTiming = useMemo(() => {
+    const end = arrangementEndBeat(studio);
+    let cursor = 0;
+    const sections = studio.arrangement.map((item) => {
+      const start = Math.min(cursor, end);
+      cursor += (studio.scenes.find((s) => s.id === item.sceneId)?.bars ?? 0) * 4 * item.repeats;
+      return { start, end: Math.min(cursor, end) };
+    });
+    return { bars: studioBarCount(studio, end), sections };
+  }, [studio]);
   const liveScene = studio.scenes.find((s) => s.id === transport.sceneId);
   const queued = studio.scenes.find((s) => s.id === transport.queuedSceneId);
   function editMixer(t: StudioTrack, edits: Partial<StudioTrack>) {
@@ -922,7 +930,7 @@ export function Studio({
             <div>
               <h3>Arrangement</h3>
               <p>
-                {totalBars} bars · {studio.arrangement.length} sections
+                {arrangementTiming.bars} {arrangementTiming.bars === 1 ? 'bar' : 'bars'} · {studio.arrangement.length} {studio.arrangement.length === 1 ? 'section' : 'sections'}
               </p>
             </div>
             <div className="studio-actions">
@@ -960,6 +968,13 @@ export function Studio({
               top to bottom.
             </p>
           )}
+          <StudioConductor
+            studio={studio}
+            projectBpm={phrase.bpm}
+            playing={transport.mode !== 'stopped'}
+            stop={() => playback.stop()}
+            onChange={onChange}
+          />
           <ol className="studio-arrangement">
             {studio.arrangement.map((a, index) => {
               const s = studio.scenes.find((x) => x.id === a.sceneId)!;
@@ -977,7 +992,7 @@ export function Studio({
                     {String(index + 1).padStart(2, '0')}
                   </span>
                   <strong>{s.name}</strong>
-                  <small>{s.bars * a.repeats} bars</small>
+                  <small>{songPositionText(studio, arrangementTiming.sections[index].start)} → {songPositionText(studio, arrangementTiming.sections[index].end)}</small>
                   <label>
                     Repeats
                     <select
@@ -1001,6 +1016,12 @@ export function Studio({
                     </select>
                   </label>
                   <div className="studio-actions">
+                    <button type="button" disabled={busy}
+                      aria-label={'Play from section ' + (index + 1)}
+                      title="Play the arrangement from this section"
+                      onClick={() => void play('arrange', '', '', index)}>
+                      <Play size={13} /> Play from here
+                    </button>
                     {([-1, 1] as const).map((d) => (
                       <button
                         key={d}
@@ -1139,6 +1160,7 @@ export function Studio({
                       Solo
                     </button>
                   </div>
+                  <ChannelStrip name={t.name} value={t.devices} change={devices=>editMixer(t,{devices})} />
                 </article>
               );
             })}

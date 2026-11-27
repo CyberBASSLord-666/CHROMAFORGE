@@ -1,3 +1,6 @@
+import type { StageFeed } from '../studio/stageFrames';
+import { ChannelDevices } from './channelDevices';
+import { neutralChannel, type ChannelSettings } from '../studio/channelSettings';
 import {
   MACROS,
   setControl,
@@ -38,7 +41,10 @@ interface Hit {
 
 /** One isolated instrument or sampler channel. Its destination determines whether it is recorded. */
 export class MixStem {
+  private readonly input: GainNode;
   private readonly level: GainNode;
+  private devices?: ChannelDevices;
+  private settings?: ChannelSettings;
   private readonly pan: StereoPannerNode;
   private meters: AnalyserNode[] = [];
   private splitter?: ChannelSplitterNode;
@@ -48,13 +54,17 @@ export class MixStem {
   private hits = new Set<Hit>();
   private closed = false;
   private tempo = 120;
+  private stage?: StageFeed;
+  private visualEpoch = 0;
   constructor(
     private ctx: BaseAudioContext,
     destination: AudioNode,
     private fault: (message: string) => void,
     measure = false,
   ) {
+    this.input = ctx.createGain();
     this.level = ctx.createGain();
+    this.input.connect(this.level);
     this.pan = ctx.createStereoPanner();
     this.level.gain.value = 0;
     const output = this.level.connect(this.pan);
@@ -70,6 +80,18 @@ export class MixStem {
       }
     }
   }
+  private setDevices(settings?: ChannelSettings) {
+    if (this.settings === settings) return;
+    this.settings = settings;
+    if (!this.devices && settings?.enabled) {
+      this.devices = new ChannelDevices(this.ctx, this.level);
+      this.devices.set(settings, true);
+      this.input.disconnect();
+      this.input.connect(this.devices.input);
+    } else if (this.devices) {
+      this.devices.set(settings ?? neutralChannel);
+    }
+  }
   peak() {
     let peak = 0;
     for (const meter of this.meters) {
@@ -78,12 +100,61 @@ export class MixStem {
     }
     return Math.min(1, peak);
   }
-  mix(gain: number, pan: number, at = this.ctx.currentTime) {
+  mix(gain: number, pan: number, at = this.ctx.currentTime, settings?: ChannelSettings) {
+    this.setDevices(settings);
     this.level.gain.setTargetAtTime(clamp(gain, 0, 1.5), at, 0.005);
     this.pan.pan.setTargetAtTime(clamp(pan, -1, 1), at, 0.005);
   }
+  private hasQueuedMessages = false;
+  private queueSequence = 0;
   private send(event: object, at: number) {
-    this.synth?.port.postMessage({ event, at });
+    if (!this.synth) return;
+    this.hasQueuedMessages = true;
+    this.synth.port.postMessage({ event, at });
+  }
+  confirmQueuedEvents(signal?: AbortSignal): Promise<void> {
+    if (!this.synth || !this.hasQueuedMessages) return Promise.resolve();
+    signal?.throwIfAborted();
+    this.hasQueuedMessages = false;
+    const port = this.synth.port,
+      sequence = ++this.queueSequence;
+    return new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error) => {
+        clearTimeout(timer);
+        port.removeEventListener('message', receive);
+        signal?.removeEventListener('abort', cancel);
+        if (error) reject(error);
+        else resolve();
+      };
+      const receive = (e: MessageEvent) => {
+        if (e.data?.queueAcknowledged === sequence) finish();
+      };
+      const cancel = () => finish(new DOMException('Render cancelled.', 'AbortError'));
+      const timer = setTimeout(
+        () =>
+          finish(
+            Error('The offline synthesizer did not confirm its event queue. Retry the render.'),
+          ),
+        10000,
+      );
+      port.addEventListener('message', receive);
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        port.postMessage({ event: { type: 'confirmQueue', sequence }, at: 0 });
+      } catch (error) {
+        finish(
+          error instanceof Error ? error : Error('Could not synchronize the offline synthesizer.'),
+        );
+      }
+    });
+  }
+  setStageFeed(stage?: StageFeed) {
+    this.stage = stage;
+    this.visualEpoch++;
+    this.synth?.port.postMessage({
+      event: { type: 'visualSubscription', enabled: !!stage, epoch: this.visualEpoch },
+      at: this.ctx.currentTime,
+    });
   }
   setPatch(patch: Patch, at = this.ctx.currentTime) {
     if (this.closed) return;
@@ -93,15 +164,18 @@ export class MixStem {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [2],
-        processorOptions: { voiceLimit: 8, visuals: false },
+        processorOptions: { voiceLimit: 8, visuals: !!this.stage, visualEpoch: this.visualEpoch },
       });
+      this.synth.port.onmessage = ({ data }) => {
+        if (this.stage && data.visualEpoch === this.visualEpoch) this.stage.voices(data);
+      };
       this.synth.onprocessorerror = () =>
         this.fault('A studio synth renderer stopped. Restart playback to rebuild the track.');
-      this.synth.connect(this.level);
+      this.synth.connect(this.input);
       this.send({ type: 'tempo', value: this.tempo }, at);
     }
     this.patch = patch;
-    this.send({ type: 'patch', values: patch, instant: first }, at);
+    this.send({ type: 'patch', values: { ...patch, tuning: patch.tuning ?? null }, instant: first }, at);
   }
   setTempo(value: number, at = this.ctx.currentTime) {
     this.tempo = value;
@@ -117,7 +191,7 @@ export class MixStem {
       this.send({ type: 'patch', values: { [target]: patch[target] }, source: e.source }, at);
     }
   }
-  percussion(buffer: AudioBuffer, at: number, level: number, note?: number) {
+  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note) {
     const choke =
       note === 42 || note === 44 || note === 46
         ? 'hat'
@@ -137,6 +211,7 @@ export class MixStem {
     this.sample(buffer, at, level, Infinity, 0, buffer.duration, 1, {
       choke,
       strict: note !== undefined,
+      note: displayNote,
     });
   }
   sample(
@@ -147,7 +222,7 @@ export class MixStem {
     offset = 0,
     region = buffer.duration,
     rate = 1,
-    drum?: { choke?: string; strict: boolean },
+    drum?: { choke?: string; strict: boolean; note?: number },
   ) {
     if (this.closed) return;
     if (this.hits.size >= 64) {
@@ -175,7 +250,7 @@ export class MixStem {
       end = start + length;
     source.buffer = buffer;
     source.playbackRate.value = rate;
-    source.connect(gain).connect(this.level);
+    source.connect(gain).connect(this.input);
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(velocity, start + edge);
     gain.gain.setValueAtTime(velocity, end - edge);
@@ -189,6 +264,7 @@ export class MixStem {
     };
     source.start(start, offset);
     source.stop(end);
+    if (this.stage && drum?.note !== undefined) this.stage.drum(drum.note, velocity, hit, buffer);
   }
   forget(source: string, at: number) {
     this.send({ type: 'forgetSource', source }, at);
@@ -209,6 +285,8 @@ export class MixStem {
   dispose() {
     if (this.closed) return;
     this.closed = true;
+    this.stage = undefined;
+    this.visualEpoch++;
     const disconnect = () => {
       for (const hit of this.hits) {
         hit.source.onended = null;
@@ -219,10 +297,13 @@ export class MixStem {
       this.hits.clear();
       if (this.synth) {
         this.send({ type: 'dispose' }, this.ctx.currentTime);
+        this.synth.port.onmessage = null;
         this.synth.onprocessorerror = null;
         this.synth.disconnect();
         this.synth.port.close();
       }
+      this.devices?.dispose();
+      this.input.disconnect();
       this.level.disconnect();
       this.pan.disconnect();
       this.splitter?.disconnect();

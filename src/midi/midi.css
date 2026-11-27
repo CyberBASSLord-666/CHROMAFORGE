@@ -162,3 +162,7 @@
     flex-wrap: wrap;
   }
 }
+
+.midi-output { border-block: 1px solid #45454d; padding: 12px 0; }
+.midi-output summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
+.midi-output .midi-routing { margin-block: 12px; }

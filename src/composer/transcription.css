@@ -1,0 +1,30 @@
+.melody-transcription,
+.melody-result {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.melody-transcription > button {
+  width: fit-content;
+  min-height: 40px;
+}
+.melody-transcription input[type='file'] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.melody-transcription audio {
+  width: min(100%, 440px);
+  height: 45px;
+  color-scheme: dark;
+}
+.melody-result {
+  border-left: 2px solid var(--lime);
+  padding: 5px 12px;
+}
+.melody-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

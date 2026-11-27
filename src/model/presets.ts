@@ -1,3 +1,4 @@
+import { parseTuning } from './tuning';
 import {
   bool,
   bounded,
@@ -10,6 +11,8 @@ import {
   SOUND_TARGETS,
   textField,
   WAVES,
+  OSCILLATOR_WAVES,
+  FM_DEFAULTS,
 } from './types';
 import type { Macro, MacroMapping, Patch, VisualConfig } from './types';
 import { BANKS, type Role } from './banks/families';
@@ -27,6 +30,7 @@ export const DEFAULT_VISUAL: VisualConfig = {
   yTarget: 'resonance',
 };
 const BASE: Patch = {
+  ...FM_DEFAULTS,
   id: 'factory-prism-current',
   name: 'Prism Current',
   category: 'Motion Pad',
@@ -449,6 +453,7 @@ export const PRESET_LIBRARY_INFO = {
 
 export const PARAM_RANGES = {
   ...CONTROL_RANGES,
+  fmDecay: [0, 8],
   tune1: [-24, 24],
   tune2: [-24, 24],
   attack: [0.001, 8],
@@ -476,12 +481,13 @@ export function parsePatch(input: unknown): Patch {
     rawMappings = record(p.mappings);
   const result: Patch = {
     ...BASE,
+    ...(p.tuning === undefined ? {} : { tuning: parseTuning(p.tuning) }),
     id: textField(p.id, 'patch ID'),
     name: textField(p.name, 'patch name'),
     category: textField(p.category, 'category'),
     mode: choice(p.mode, ['poly', 'mono'], 'voice mode'),
-    osc1: choice(p.osc1, WAVES, 'wave 1'),
-    osc2: choice(p.osc2, WAVES, 'wave 2'),
+    osc1: choice(p.osc1, OSCILLATOR_WAVES, 'wave 1'),
+    osc2: choice(p.osc2, OSCILLATOR_WAVES, 'wave 2'),
     filterType: choice(p.filterType, ['lowpass', 'highpass', 'bandpass'], 'filter type'),
     lfoTarget: choice(p.lfoTarget, ['pitch', 'cutoff', 'amp'], 'LFO destination'),
     lfoShape: choice(p.lfoShape, WAVES, 'LFO shape'),
@@ -502,9 +508,10 @@ export function parsePatch(input: unknown): Patch {
   if (!Array.isArray(v.pitchHues) || v.pitchHues.length !== 12)
     throw new Error('Expected 12 pitch colors');
   result.visual.pitchHues = v.pitchHues.map((h) => bounded(h, 0, 360, 'pitch hue'));
+  const parameters: Record<string, unknown> = { ...FM_DEFAULTS, ...p };
   for (const key of Object.keys(PARAM_RANGES) as (keyof typeof PARAM_RANGES)[]) {
     const [min, max] = PARAM_RANGES[key];
-    result[key] = bounded(p[key], min, max, key);
+    result[key] = bounded(parameters[key], min, max, key);
   }
   for (const key of MACROS) {
     const m = record(rawMappings[key]);

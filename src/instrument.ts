@@ -170,6 +170,7 @@ export class Instrument {
       }
       return;
     }
+    this.midi.output.send(e);
     if (this.arp.handle(e)) return;
     this.arp.drain();
     const at = this.audio.now;
@@ -198,6 +199,7 @@ export class Instrument {
     this.flush();
   };
   release = (source: string) => {
+    if (source === 'keys') this.midi.output.panic();
     this.arp.releaseSource(source);
     this.history.releaseSource(this.audio.now, source);
     this.loop.releaseInput(source);
@@ -213,6 +215,7 @@ export class Instrument {
     this.audio.panicLive();
   };
   panic = () => {
+    this.midi.output.panic(true);
     this.loop.stop();
     this.clearPerformance();
     this.audio.panic();

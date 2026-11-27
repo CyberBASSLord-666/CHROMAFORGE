@@ -19,6 +19,8 @@ export type LearnAction =
   | 'studio-midi-imported'
   | 'studio-arrangement-played'
   | 'studio-clip-written'
+  | 'studio-tempo-edited'
+  | 'studio-meter-edited'
   | 'scene-launched'
   | 'clip-arranged'
   | 'mix-changed'

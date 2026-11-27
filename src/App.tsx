@@ -61,9 +61,11 @@ import {
 import { QuickActions, type WorkspaceAction } from './ui/QuickActions';
 import { projectJSONFile } from './ui/projectTransfer';
 import { StudioExports } from './studio/Exports';
+import type { BounceRequest } from './studio/bounceToTimeline';
 import { StudioPlayback } from './studio/playback';
 import type { MidiSongImportResult } from './studio/MidiSongImport';
 import { emptyStudio } from './studio/model';
+import { CONDUCTOR_LIMITS } from './studio/conductor';
 import { useStudioHistory } from './studio/useStudioHistory';
 import type { Phrase } from './loop/phrase';
 import { ArpPanel } from './arp/ArpPanel';
@@ -241,7 +243,30 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     setNotice(s);
     toastTimer.current = setTimeout(() => setNotice(''), 5500);
   }, []);
-  const readVisuals = useCallback(() => i.audio.getVisuals(), [i]);
+  const studioStage = focused && view === 'studio';
+  useEffect(() => {
+    if (!studioStage) return;
+    let unsubscribe: (() => void) | undefined;
+    const refreshStage = () => {
+      if (document.hidden) {
+        unsubscribe?.();
+        unsubscribe = undefined;
+      } else {
+        unsubscribe ??= player.watchStage();
+      }
+    };
+    refreshStage();
+    document.addEventListener('visibilitychange', refreshStage);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshStage);
+      unsubscribe?.();
+    };
+  }, [studioStage, player]);
+  const readVisuals = useCallback(() => {
+    const live = i.audio.getVisuals();
+    if (!studioStage) return live;
+    return {...live, voices: [...live.voices, ...player.stageVoices(live.time)].slice(0, 16)};
+  }, [i, player, studioStage]);
   const refresh = useCallback(() => {
     try {
       setSessions(listSessions());
@@ -518,6 +543,31 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   }
   const savingProject = useRef(false),
     sessionGeneration = useRef(0);
+  const bounceSource = useRef(studio);
+  bounceSource.current = studio;
+  const renderGeneration = sessionGeneration.current;
+  async function addBouncedTrack(request: BounceRequest) {
+    const source = studio.tracks.find((track) => track.id === request.trackId);
+    if (!source) throw Error('Choose an existing Studio track.');
+    const check = () => {
+      request.signal.throwIfAborted();
+      if (
+        sessionGeneration.current !== renderGeneration ||
+        bounceSource.current !== studio ||
+        i.loop.getSnapshot().phrase.bpm !== loop.phrase.bpm
+      )
+        throw Error('The project or its arrangement changed. Select the track and bounce again.');
+    };
+    check();
+    const { bounceToTimeline } = await import('./studio/bounceToTimeline');
+    return bounceToTimeline(timeline, source, request, (options) => player.renderArrangement(options), check, (next) => {
+      history.setTimeline((current) => {
+        check();
+        if (current !== timeline) throw Error('The Timeline changed. Select the track and bounce again.');
+        return next;
+      });
+    });
+  }
   async function save(copy = false) {
     if (savingProject.current) return false;
     if (takeBusy) {
@@ -649,6 +699,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const songRequestOpened = useCallback(() => setSongImportRequest(0), []);
   const startAudition = useCallback((p: Patch) => i.audio.audition(p), [i]);
   const endAudition = useCallback(() => i.audio.stopAudition(), [i]);
+  const subscribeToPanic = useCallback((handler: () => void) => i.audio.onPanic(handler), [i]);
   useEffect(() => {
     if (studioMode === 'arrangement') reportLearnAction('studio-arrangement-played');
   }, [studioMode]);
@@ -759,7 +810,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         await timelineControls.current?.toggle();
         return;
       }
-      if (view === 'studio' && !focused) {
+      if (view === 'studio') {
         if (studioMode !== 'stopped') player.stop();
         else if (studio.tracks.length) {
           await start();
@@ -777,20 +828,40 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notify(errorText(e));
     }
   }
-  const studioTop = view === 'studio' && !focused;
+  const studioTop = view === 'studio';
   const linearTop = view === 'timeline' && !focused;
   const playingTop = linearTop ? timelinePlaying : studioTop ? studioMode !== 'stopped' : isPlaying;
-  const effectiveTempo = linearTop ? timeline.tempo[0].bpm : loop.phrase.bpm;
+  const audibleBpm = useSyncExternalStore(player.subscribe, () => player.getSnapshot().currentBpm);
+  const mappedStudioTempo = studioTop && studioMode !== 'scene' && !!studio.conductor?.tempo.length;
+  const effectiveTempo = linearTop
+    ? timeline.tempo[0].bpm
+    : mappedStudioTempo
+      ? Number(
+          (studioMode === 'arrangement' && audibleBpm
+            ? audibleBpm
+            : studio.conductor!.tempo[0].bpm
+          ).toFixed(3),
+        )
+      : loop.phrase.bpm;
+  const minTempo = linearTop ? 20 : mappedStudioTempo ? CONDUCTOR_LIMITS.minBpm : 30;
+  const maxTempo = linearTop ? 400 : mappedStudioTempo ? CONDUCTOR_LIMITS.maxBpm : 300;
+  const tempoLocked = takeBusy || (mappedStudioTempo && studioMode === 'arrangement');
   const taps = useRef<number[]>([]);
   function changeTempo(value: number) {
-    const min = linearTop ? 20 : 30,
-      max = linearTop ? 400 : 300;
+    const min = minTempo,
+      max = maxTempo;
     if (!Number.isFinite(value) || value < min || value > max) {
       notify('Choose a tempo from ' + min + ' to ' + max + ' BPM.');
       return false;
     }
     try {
-      if (linearTop) {
+      if (mappedStudioTempo && studio.conductor) {
+        if (tempoLocked) return false;
+        const tempo = studio.conductor.tempo.map((m, index) =>
+          index === 0 ? { ...m, bpm: value } : m,
+        );
+        setStudio({ ...studio, conductor: { ...studio.conductor, tempo } });
+      } else if (linearTop) {
         const next = changeTempoPoint(timeline, 0, { beat: 0, bpm: value });
         timelineControls.current?.stop();
         history.setTimeline(next);
@@ -1061,7 +1132,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           <div className="title-group">
             <span className="section-dash" />
             <h2>
-              {view === 'design' && !focused
+              {studioStage ? 'Studio stage' : view === 'design' && !focused
                 ? 'Sound design'
                 : view === 'studio' && !focused
                   ? 'Production studio'
@@ -1089,9 +1160,9 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               <TriangleAlert size={13} />
               Panic
             </button>
-            <button className="text-button fullscreen" onClick={() => void full()}>
+            <button className="text-button fullscreen" title={view==='studio' ? 'View notes from sounding Studio tracks on the spectral field' : undefined} onClick={() => void full()}>
               {focused ? <Minimize2 /> : <Maximize2 />}
-              {focused ? 'Exit fullscreen' : 'Fullscreen'}
+              {view==='studio'?(focused?'Exit Studio stage':'Open Studio stage'):(focused?'Exit fullscreen':'Fullscreen')}
             </button>
           </div>
         </div>
@@ -1140,19 +1211,24 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </div>
           </div>
           <div className="clock-module">
-            <label htmlFor="bpm">{linearTop ? 'TIMELINE BASE' : 'TEMPO'}</label>
+            <label htmlFor="bpm">
+              {linearTop ? 'TIMELINE BASE' : mappedStudioTempo ? 'SONG TEMPO' : 'TEMPO'}
+            </label>
             <div>
               <input
                 id="bpm"
                 aria-label="Tempo in BPM"
                 type="number"
-                min={linearTop ? 20 : 30}
-                max={linearTop ? 400 : 300}
-                disabled={takeBusy}
+                min={minTempo}
+                max={maxTempo}
+                step={mappedStudioTempo ? 'any' : 1}
+                disabled={tempoLocked}
                 key={(linearTop ? 'timeline' : 'studio') + effectiveTempo}
                 defaultValue={effectiveTempo}
                 onBlur={(e) => {
-                  const v = Math.round(e.currentTarget.valueAsNumber);
+                  const v = mappedStudioTempo
+                    ? e.currentTarget.valueAsNumber
+                    : Math.round(e.currentTarget.valueAsNumber);
                   if (v !== effectiveTempo && !changeTempo(v))
                     e.currentTarget.value = String(effectiveTempo);
                 }}
@@ -1166,7 +1242,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 title="Tap a beat to set tempo"
                 aria-label="Tap tempo"
                 onClick={tapTempo}
-                disabled={takeBusy}
+                disabled={tempoLocked}
               >
                 Tap
               </button>
@@ -1276,6 +1352,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                       studio.scenes.length !== 1 ||
                       studio.scenes[0].name !== 'Scene 1' ||
                       studio.scenes[0].bars !== 2 ||
+                      !!studio.conductor ||
                       studio.masterGain !== 1
                     }
                     onImport={applyMidiSong}
@@ -1302,6 +1379,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               {performanceKeys}
             </details>
             <StudioExports
+              onBounceToTimeline={addBouncedTrack}
               onWavReady={presentWav}
               timeline={timeline}
               player={player}
@@ -1420,6 +1498,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 </div>
                 <ClipSources
                   onImportSong={openSongImport}
+                  onPanic={subscribeToPanic}
+                  timelineAssets={timeline.assets}
                   bpm={loop.phrase.bpm}
                   hasPhrase={!!loop.phrase.layers.length}
                   blocked={loop.mode !== 'stopped'}

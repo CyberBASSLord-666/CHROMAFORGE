@@ -1,6 +1,7 @@
 /** The stage samples the voice envelopes on the audio timeline. Rendering never
  * schedules synth events or owns any part of the performance clock. */
 export interface LightVoice {
+  bend?: number;
   note: number;
   velocity: number;
   level: number;
@@ -179,9 +180,14 @@ export function drawFilaments(
     }
   }
   for (const voice of voices) {
-    const pc = ((voice.note % 12) + 12) % 12;
-    const hue = (frame.pitchHues?.[pc] ?? pc * 30) + frame.hue;
-    const register = Math.max(-3, Math.min(3, (voice.note - 60) / 12));
+    const pitch = voice.note + (voice.bend ?? 0),
+      lower = Math.floor(pitch);
+    const pc = ((lower % 12) + 12) % 12,
+      upper = (pc + 1) % 12;
+    const a = frame.pitchHues?.[pc] ?? pc * 30,
+      b = frame.pitchHues?.[upper] ?? upper * 30;
+    const hue = a + (((b - a + 540) % 360) - 180) * (pitch - lower) + frame.hue;
+    const register = Math.max(-3, Math.min(3, (pitch - 60) / 12));
     // Bound the total work at high polyphony while retaining every pitch.
     const n = Math.max(2, Math.min(quality === 'low' ? 3 : 6, Math.floor(24 / voices.length)));
     ctx.strokeStyle = hueColor(hue, 64, 1);

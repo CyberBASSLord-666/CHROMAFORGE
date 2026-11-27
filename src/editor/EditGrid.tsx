@@ -25,8 +25,10 @@ type GridProps = {
   bipolar: boolean;
   pedal: boolean;
   noteKey: string;
+  marked: Set<string>;
+  previewNotes: Map<string, NoteValues> | null;
   pointIndex: number;
-  selectNote: (n: EditorNote) => void;
+  selectNote: (n: EditorNote, additive: boolean) => void;
   selectPoint: (p: Point) => void;
   changeNote: (n: EditorNote, values: NoteValues) => void;
   addNote: (beat: number, pitch: number) => void;
@@ -115,25 +117,46 @@ export function EditGrid(p: GridProps) {
       ctx.rect(LEFT, TOP, w - LEFT, h - TOP);
       ctx.clip();
       if (p.mode === 'notes') {
-        const paint = (n: NoteValues, active: boolean) => {
+        const paint = (n: NoteValues, active: boolean, marked = false) => {
+          if (n.pitch < p.base || n.pitch >= p.base + ROWS || n.start >= span) return;
           const x = xFor(n.start, w, span),
             y = yFor(n.pitch, h, p.base) + 1,
             width = Math.max(5, (n.length / span) * (w - LEFT));
           ctx.globalAlpha = active ? 1 : 0.55 + 0.4 * n.velocity;
-          ctx.fillStyle = active ? '#c9a5ff' : '#72d6c1';
+          ctx.fillStyle = active ? '#c9a5ff' : marked ? '#ae8be2' : '#72d6c1';
           ctx.fillRect(x, y, width, rowHeight - 2);
+          if (marked) {
+            ctx.fillStyle = '#e6d5ff';
+            ctx.fillRect(x, y, Math.min(3, width), rowHeight - 2);
+          }
           if (active) {
             ctx.fillStyle = '#fff';
             ctx.fillRect(x + width - 2, y, 2, rowHeight - 2);
           }
         };
-        for (const n of p.notes) if (n.key !== p.noteKey) paint(n, false);
+        for (const n of p.notes) if (n.key !== p.noteKey) paint(n, false, p.marked.has(n.key));
         const selected = p.notes.find((n) => n.key === p.noteKey);
         if (selected)
           paint(
             preview?.note && preview.preview ? (preview.preview as NoteValues) : selected,
             true,
           );
+        if (p.previewNotes?.size) {
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#ffe8b5';
+          ctx.fillStyle = '#ffe8b5';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([3, 2]);
+          for (const n of p.previewNotes.values()) {
+            if (n.pitch < p.base || n.pitch >= p.base + ROWS || n.start >= span) continue;
+            const x = xFor(n.start, w, span) + 1,
+              y = yFor(n.pitch, h, p.base) + 2,
+              width = Math.max(4, (n.length / span) * (w - LEFT) - 2);
+            ctx.strokeRect(x, y, width, rowHeight - 4);
+            ctx.fillRect(x + 1, y + rowHeight - 7, Math.max(1, (width - 2) * n.velocity), 2);
+          }
+          ctx.setLineDash([]);
+        }
       } else {
         const y = (v: number) => TOP + 4 + ((1 - v) / (1 - min)) * (h - TOP - 8);
         ctx.strokeStyle = '#558e8b';
@@ -187,6 +210,8 @@ export function EditGrid(p: GridProps) {
     p.tail,
     p.beats,
     p.noteKey,
+    p.marked,
+    p.previewNotes,
     p.notes,
     p.pointIndex,
     p.points,
@@ -226,7 +251,8 @@ export function EditGrid(p: GridProps) {
         if (n.pitch === c.pitch && c.x >= x && c.x <= x + width) {
           g.note = n;
           g.resize = c.x >= x + width - Math.min(width * 0.4, 10);
-          p.selectNote(n);
+          p.selectNote(n, e.shiftKey);
+          if (e.shiftKey) return;
           break;
         }
       }
@@ -242,6 +268,7 @@ export function EditGrid(p: GridProps) {
       }
       if (g.point) p.selectPoint(g.point);
     }
+    if (e.shiftKey && p.mode === 'notes') return;
     gesture.current = g;
   }
   function move(e: PointerEvent<HTMLCanvasElement>) {

@@ -432,3 +432,43 @@
     min-width: 42px;
   }
 }
+
+.cd-filters button[aria-pressed='true'] {
+  color: #d5f6b8;
+  background: #29362a;
+  border-color: #70845d;
+}
+.cd-similar-info {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--cd-muted);
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 0 0 8px;
+}
+.cd-similar-info strong {
+  color: var(--cd-ink);
+}
+
+.cd-fm-voicings {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cd-fm-voicings button {
+  min-height: 36px;
+}
+.cd-fm-voicings [aria-pressed='true'] {
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.tuning-editor { grid-column: 1 / -1; }
+.tuning-editor h3 { margin: 0 0 4px; }
+.tuning-editor p { color: var(--cd-muted); margin: 4px 0 12px; }
+.tuning-editor form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.tuning-editor form label { display: grid; gap: 5px; font-size: 12px; }
+.tuning-editor form input { width: 100%; max-width: 140px; min-width: 0; }
+.tuning-editor [role='alert'] { color: #ffbcb4; margin-top: 8px; }

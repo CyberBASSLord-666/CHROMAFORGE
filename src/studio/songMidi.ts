@@ -1,10 +1,18 @@
+import {
+  arrangementEndBeat,
+  studioTempoMap,
+  studioMeterMap,
+  studioBeatToSeconds,
+  studioSecondsToBeat,
+} from './conductor';
+import type { Layer } from '../loop/phrase';
+import { canContinue, clipEvents, type SynthClip } from './continuity';
 import { drumDuration, drumHits, drumPeriod } from './percussion';
 import type { PerformanceEvent } from '../model/types';
 import {
   EXPORT_CC,
   PPQ,
   Track,
-  conductorTrack,
   finishMidi,
   partName,
   setBendRange,
@@ -26,7 +34,7 @@ const MELODIC_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 const EVENT_LIMIT = 250_000,
   FILE_LIMIT = 16 * 1024 * 1024;
 const text = (value: string) => Array.from(new TextEncoder().encode(value));
-const ticks = (beat: number) => Math.round(beat * PPQ);
+
 interface SceneVisit {
   scene: StudioScene;
   start: number;
@@ -40,6 +48,8 @@ interface Run {
   end: number;
   clip: StudioClip;
   period: number;
+  layers?: Layer[];
+  sceneBeats: number;
 }
 interface Budget {
   count: number;
@@ -54,10 +64,12 @@ function cost(b: Budget, n = 1) {
 function visitsOf(s: StudioState): SceneVisit[] {
   const visits: SceneVisit[] = [];
   let cursor = 0;
+  const endBeat = arrangementEndBeat(s);
   for (const step of s.arrangement) {
     const scene = s.scenes.find((x) => x.id === step.sceneId)!;
     for (let repeat = 1; repeat <= step.repeats; repeat++) {
-      const end = cursor + scene.bars * 4;
+      if (cursor >= endBeat) return visits;
+      const end = Math.min(endBeat, cursor + scene.bars * 4);
       visits.push({ scene, start: cursor, end, repeat, repeats: step.repeats });
       cursor = end;
     }
@@ -80,12 +92,21 @@ function runsOf(track: StudioTrack, visits: SceneVisit[]): Run[] {
     const prior = runs.at(-1);
     if (
       prior &&
+      !(clip.kind === 'synth' && clip.continuity) &&
       prior.end === v.start &&
       prior.scene === v.scene.id &&
       (v.start - prior.start) % period === 0
     )
       prior.end = v.end;
-    else runs.push({ scene: v.scene.id, start: v.start, end: v.end, clip, period });
+    else
+      runs.push({
+        scene: v.scene.id,
+        start: v.start,
+        end: v.end,
+        clip,
+        period,
+        sceneBeats: v.scene.bars * 4,
+      });
   }
   return runs;
 }
@@ -101,7 +122,33 @@ interface SourceState {
   expression: Map<string, Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' | 'automation' }>>;
   last: number;
 }
-function synthParts(runs: Run[], budget: Budget) {
+// Yield one continuous section at a time. Edited, reordered, or independently
+// repeated clips remain self-contained. The editable phrases supply every note.
+function* stitchedRuns(runs: Run[]): Generator<Run> {
+  for (let i = 0; i < runs.length; ) {
+    const begin = i++,
+      head = runs[begin];
+    while (
+      i < runs.length &&
+      runs[i].period === runs[i].sceneBeats &&
+      runs[i - 1].end === runs[i].start &&
+      canContinue(runs[i - 1].clip, runs[i].clip, runs[i - 1].end - runs[i - 1].start)
+    )
+      i++;
+    if (i === begin + 1) {
+      yield head;
+      continue;
+    }
+    const first = (head.clip as SynthClip).phrase.layers[0],
+      layer: Layer = { id: first.id, events: [] };
+    for (let j = begin; j < i; j++)
+      for (const item of clipEvents(runs[j].clip as SynthClip, j > begin, j < i - 1))
+        layer.events.push({ ...item, beat: runs[j].start - head.start + item.beat });
+    const end = runs[i - 1].end;
+    yield { ...head, end, period: end - head.start, layers: [layer] };
+  }
+}
+function synthParts(runs: Run[], budget: Budget, ticks: (beat: number) => number) {
   const parts = new Map<string, Part>(),
     global: PartEvent[] = [];
   const spillSources = new WeakMap<StudioClip, Set<string>>();
@@ -111,9 +158,9 @@ function synthParts(runs: Run[], budget: Budget) {
     cost(budget);
     target.push({ tick, event, order: sequence++ });
   }
-  for (const r of runs) {
+  for (const r of stitchedRuns(runs)) {
     if (r.clip.kind !== 'synth') continue;
-    const { layers } = r.clip.phrase;
+    const layers = r.layers ?? r.clip.phrase.layers;
     let spill = spillSources.get(r.clip);
     if (!spill) {
       spill = new Set();
@@ -198,6 +245,10 @@ export function encodeArrangementMidi(
   const state = parseStudio(input),
     visits = visitsOf(state);
   if (!visits.length) throw Error('Add a scene to the arrangement before exporting MIDI.');
+  const division = state.conductor?.sourcePpq ?? PPQ,
+    ticks = (beat: number) => Math.round(beat * division);
+  const tempos = studioTempoMap(state, bpm),
+    meters = studioMeterMap(state);
   const end = ticks(visits.at(-1)!.end),
     solo = state.tracks.some((t) => t.solo),
     budget = { count: 0 };
@@ -255,7 +306,17 @@ export function encodeArrangementMidi(
               const natural =
                 hit.duration !== undefined
                   ? Math.max(t + 1, ticks(beat + hit.duration))
-                  : t + Math.max(1, ticks((drumDuration(note) * bpm) / 60));
+                  : t +
+                    Math.max(
+                      1,
+                      ticks(
+                        studioSecondsToBeat(
+                          state,
+                          studioBeatToSeconds(state, beat, bpm) + drumDuration(note),
+                          bpm,
+                        ),
+                      ) - t,
+                    );
               const off = {
                 t: hit.duration !== undefined || last ? natural : Math.min(natural, until),
                 note,
@@ -282,7 +343,7 @@ export function encodeArrangementMidi(
       hasPerformance = true;
       continue;
     }
-    const { parts, global } = synthParts(runs, budget);
+    const { parts, global } = synthParts(runs, budget, ticks);
     if (!parts.length && global.length)
       parts.push({ source: 'automation', layer: 1, events: [], lanes: [[]], expression: [] });
     const ccNames = [
@@ -339,7 +400,8 @@ export function encodeArrangementMidi(
         ? 'This arrangement contains only audio samples. Export a WAV mix or stems.'
         : 'No audible MIDI performance in this arrangement. Check clips, levels, mute and solo.',
     );
-  const conductor = conductorTrack('CHROMAFORGE arrangement', bpm);
+  const conductor = new Track();
+  conductor.meta(0, 3, text('CHROMAFORGE arrangement'));
   const warnings: string[] = [];
   if (largestPort)
     warnings.push(
@@ -350,14 +412,36 @@ export function encodeArrangementMidi(
   if (hasSamples)
     warnings.push('Audio samples are named cue markers. Use WAV stems for their audio.');
   for (const warning of warnings) conductor.meta(0, 1, text(warning));
+  const markers: { tick: number; type: number; data: number[] }[] = [];
+  for (const p of tempos) {
+    const us = Math.round(60_000_000 / p.bpm);
+    markers.push({
+      tick: ticks(p.beat),
+      type: 0x51,
+      data: [us >>> 16, (us >>> 8) & 255, us & 255],
+    });
+  }
+  for (const m of meters)
+    markers.push({
+      tick: ticks(m.beat),
+      type: 0x58,
+      data: [
+        m.numerator,
+        Math.log2(m.denominator),
+        m.clocksPerClick ?? 24,
+        m.thirtySecondsPerQuarter ?? 8,
+      ],
+    });
   for (const v of visits)
-    conductor.meta(
-      ticks(v.start),
-      6,
-      text(v.scene.name + (v.repeats > 1 ? ' (' + v.repeat + '/' + v.repeats + ')' : '')),
-    );
+    markers.push({
+      tick: ticks(v.start),
+      type: 6,
+      data: text(v.scene.name + (v.repeats > 1 ? ' (' + v.repeat + '/' + v.repeats + ')' : '')),
+    });
+  markers.sort((a, b) => a.tick - b.tick);
+  for (const m of markers) if (m.tick <= end) conductor.meta(m.tick, m.type, m.data);
   conductor.meta(end, 6, text('Arrangement end'));
-  const result = finishMidi([conductor.finish(end), ...chunks]);
+  const result = finishMidi([conductor.finish(end), ...chunks], division);
   if (result.byteLength > FILE_LIMIT)
     throw Error('Arrangement MIDI exceeds the 16 MiB file limit.');
   if (warnings.length) onWarning?.(warnings.join(' '));

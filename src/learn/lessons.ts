@@ -220,7 +220,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Bring the song into Studio',
-        'Keep a melodic part so you can edit its notes. Choose the sounds and tempo, then Import selected tracks. If Studio already contains music, review the replacement prompt and save your current project first if needed.',
+        'Keep a melodic part so you can edit its notes. Choose the sounds and whether to follow the file’s tempo map, then Import selected tracks. If Studio already contains music, review the replacement prompt and save your current project first if needed.',
         'studio-midi-imported',
         'midi-song',
       ),
@@ -265,6 +265,26 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'studio-conductor',
+    title: 'Set the song’s tempo and meter',
+    group: 'Studio',
+    intro: 'Change the pace and establish a new bar length in an arrangement.',
+    steps: [
+      step(
+        'Change the tempo',
+        'In Arrange, stop Studio and find Conductor. Choose New tempo marker, set Quarter-note position to 4, enter a different Tempo (BPM) and choose Add tempo marker. If a marker already sits there, select it, change the tempo and choose Apply tempo marker.',
+        'studio-tempo-edited',
+        'arrange',
+      ),
+      step(
+        'Change the meter',
+        'Choose Meter markers and New meter marker. At quarter-note position 4, set Beats per bar to 3 and Beat unit to 1/4, then Add meter marker. You can also change an existing meter marker. Read the new bar labels in Arrange. Studio Undo restores the previous map.',
+        'studio-meter-edited',
+        'arrange',
+      ),
+    ],
+  },
+  {
     id: 'deliver-arrangement',
     title: 'Export a song or aligned stems',
     group: 'Connect & share',
@@ -272,7 +292,7 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       step(
         'Export the arrangement',
-        'Use an arrangement with at least one populated scene. Open Export song, choose the stereo mix, a single track, stems or arrangement MIDI, then choose Render WAV, Render stems or Export arrangement MIDI. Leave an effects tail for fading echoes.',
+        'Use an arrangement with at least one populated scene. Open Export song, choose the stereo mix, a single track, stems or arrangement MIDI, then choose Render WAV, Render stems or Export arrangement MIDI. Leave an effects tail for fading echoes. Longer renders show progress and can be cancelled.',
         'song-exported',
         'song-export',
       ),

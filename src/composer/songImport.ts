@@ -1,3 +1,5 @@
+import { CONDUCTOR_LIMITS, parseConductor, type StudioConductor } from '../studio/conductor';
+import { phraseFingerprint } from '../studio/continuity';
 import { FACTORY_PRESETS } from '../model/presets';
 import type { ControlTarget } from '../model/types';
 import { emptyPhrase, MAX_EVENTS, type Bars } from '../loop/phrase';
@@ -149,6 +151,8 @@ export interface SongImportPreview {
   tempo: number;
   sourceTempo: number;
   tempoChanges: number;
+  conductor: StudioConductor;
+  sourceTempoError?: string;
   nonFourFour: boolean;
   warnings: string[];
   /** Parsed sources are retained so changing voices or track selection never rereads a file. */
@@ -376,33 +380,33 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
       programChanges,
     });
   }
-  const sourceTempo = lastAtTempo(song.tempos),
-    tempo = Math.max(30, Math.min(300, Math.round(sourceTempo)));
-  let bpm = sourceTempo,
-    tempoChanges = 0;
-  for (const t of song.tempos)
-    if (t.beat > 0 && t.bpm !== bpm) {
-      bpm = t.bpm;
-      tempoChanges++;
-    }
+  if (song.invalidMeterEvents)
+    throw Error(
+      'The file contains an unsupported MIDI time signature. Use a positive numerator, a denominator up to 128, and a valid notation unit.',
+    );
+  const tempoMarkers = effectiveMarkers(song.tempos, { beat: 0, bpm: 120 });
+  const meterMarkers = effectiveMarkers(song.meters, { beat: 0, numerator: 4, denominator: 4 });
+  const sourceTempo = tempoMarkers[0].bpm;
+  const tempo = Math.max(30, Math.min(300, Math.round(sourceTempo)));
+  const tempoChanges = tempoMarkers.slice(1).filter((t, i) => t.bpm !== tempoMarkers[i].bpm).length;
+  const sourceTempoError = song.invalidTempoEvents
+    ? 'The file contains an invalid MIDI tempo.'
+    : tempoMarkers.length > CONDUCTOR_LIMITS.markers
+      ? 'The file contains more than 2,048 tempo markers.'
+      : tempoMarkers.some((t) => t.bpm < CONDUCTOR_LIMITS.minBpm || t.bpm > CONDUCTOR_LIMITS.maxBpm)
+        ? 'The source tempo falls outside 10–1,000 BPM.'
+        : undefined;
+  const endBeat = song.beats > lastAttack ? song.beats : lastAttack + 1 / song.ppq;
+  const conductor = parseConductor({
+    tempo: sourceTempoError ? [] : tempoMarkers,
+    meter: meterMarkers,
+    endBeat,
+    sourcePpq: song.ppq,
+  });
   if (song.ignoredSysex)
     warnings.push('Device-specific SysEx messages are omitted. Studio uses its local instruments.');
-  if (tempoChanges)
-    warnings.push(
-      'The file changes tempo. Studio uses one tempo for the entire song and preserves the original beat positions.',
-    );
-  if (Math.abs(sourceTempo - tempo) > 0.005)
-    warnings.push(
-      'The opening tempo of ' +
-        Number(sourceTempo.toFixed(2)) +
-        ' BPM is represented as ' +
-        tempo +
-        ' BPM in Studio.',
-    );
-  if (song.varyingMeter)
-    warnings.push(
-      'The file contains a meter other than 4/4. Studio groups the original beats into four-beat bars.',
-    );
+  if (sourceTempoError)
+    warnings.push(sourceTempoError + ' Keep project tempo to import the original beat positions.');
   if (parts.some((p) => p.programChanges))
     warnings.push(
       'Some parts change program after their first note. Each Studio track uses its selected sound for the full song.',
@@ -413,14 +417,14 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     );
   if (sceneBars.length > 1)
     warnings.push(
-      'Notes and pedal-held tones crossing scene boundaries re-attack in the next scene.',
+      'Held notes follow adjacent imported scenes in Arrange. Launch a scene on its own to hear its starting notes.',
     );
   if (parts.length > TRACK_LIMIT)
     warnings.push('Select up to eight parts. Only the selected tracks will enter Studio.');
   const arrangedBars = sceneBars.reduce<number>((n, x) => n + x, 0);
   if (arrangedBars * 4 > song.beats + 1e-8)
     warnings.push(
-      'The final scene extends to bar ' + arrangedBars + ' to fit Studio’s scene lengths.',
+      'The last scene has editable space beyond the song end. Arrangement playback stops at the source length.',
     );
   if ([...sources.values()].some((s) => s.movingPan))
     warnings.push(
@@ -444,18 +448,22 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     sources,
     tempo,
     sourceTempo,
+    conductor,
+    ...(sourceTempoError ? { sourceTempoError } : {}),
     tempoChanges,
     nonFourFour: song.varyingMeter,
     warnings,
   };
 }
-function lastAtTempo(tempos: { beat: number; bpm: number }[]) {
-  let first = 120;
-  for (const t of tempos) {
-    if (t.beat > 0) break;
-    first = t.bpm;
+/** Concurrent SMF metadata can contain several changes on one tick. The final
+ * event on that tick governs the following time interval. */
+function effectiveMarkers<T extends { beat: number }>(markers: T[], initial: T): T[] {
+  const result = [initial];
+  for (const marker of markers) {
+    if (result[result.length - 1].beat === marker.beat) result[result.length - 1] = marker;
+    else result.push(marker);
   }
-  return first;
+  return result;
 }
 
 function applyChannelSetup(track: StudioTrack, messages: MidiMessage[], warnings: string[]) {
@@ -655,7 +663,12 @@ export function buildStudioSong(
   preview: SongImportPreview,
   choices: SongPartChoice[],
   bpm: number,
+  tempoPolicy: 'source' | 'project' = 'source',
 ): { studio: StudioState; warnings: string[] } {
+  if (tempoPolicy !== 'source' && tempoPolicy !== 'project')
+    throw Error('Choose a Studio tempo policy.');
+  if (tempoPolicy === 'source' && preview.sourceTempoError)
+    throw Error(preview.sourceTempoError + ' Choose project tempo.');
   if (!Number.isInteger(bpm) || bpm < 30 || bpm > 300)
     throw Error('Choose a whole-number Studio tempo from 30 to 300 BPM.');
   if (
@@ -666,6 +679,10 @@ export function buildStudioSong(
     throw Error('Select one to eight distinct parts.');
   const studio: StudioState = {
     masterGain: 1,
+    conductor: {
+      ...preview.conductor,
+      tempo: tempoPolicy === 'source' ? preview.conductor.tempo : [],
+    },
     scenes: preview.sceneBars.map((bars, i) => ({
       id: 'midi-scene-' + (i + 1),
       name: 'Scene ' + (i + 1),
@@ -717,14 +734,22 @@ export function buildStudioSong(
         start += scene.bars * 4;
         if (
           !result.expressionChanges &&
+          !result.boundary.releases.length &&
           !result.layer.events.some((x) => x.event.type === 'noteOn')
         )
           continue;
-        events += result.layer.events.length;
+        events += result.layer.events.length + result.boundary.releases.length;
         carried += result.reattacks;
+        const phrase = { ...emptyPhrase(), bars: scene.bars, bpm, layers: [result.layer] };
         track.clips[scene.id] = {
           kind: 'synth',
-          phrase: { ...emptyPhrase(), bars: scene.bars, bpm, layers: [result.layer] },
+          phrase,
+          continuity: {
+            ...result.boundary,
+            chain: track.id,
+            index: studio.scenes.indexOf(scene),
+            fingerprint: phraseFingerprint(phrase),
+          },
         };
       }
     }
@@ -734,6 +759,10 @@ export function buildStudioSong(
       );
     studio.tracks.push(track);
   }
-  if (carried) warnings.push(carried + ' held note attack(s) were restarted at scene boundaries.');
+  if (carried)
+    warnings.push(
+      carried +
+        ' held note transition(s) continue across adjacent imported scenes. Launching a scene alone restarts its held notes.',
+    );
   return { studio: parseStudio(studio), warnings };
 }

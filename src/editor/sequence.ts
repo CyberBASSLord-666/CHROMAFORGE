@@ -49,12 +49,16 @@ export function collectNotes(layer: Layer): EditorNote[] {
   });
   return result;
 }
-export function checkNote(v: NoteValues, beats: number) {
+export function checkNote(v: NoteValues, beats: number, allowInstant = false) {
   if (!Number.isInteger(v.pitch) || v.pitch < 0 || v.pitch > 127)
     throw Error('Pitch must be a MIDI note from 0 to 127.');
   if (!Number.isFinite(v.start) || v.start < 0 || v.start >= beats)
     throw Error('A note must start inside the loop.');
-  if (!Number.isFinite(v.length) || v.length <= 0 || v.start + v.length > beats * 2 + 1e-10)
+  if (
+    !Number.isFinite(v.length) ||
+    (allowInstant ? v.length < 0 : v.length <= 0) ||
+    v.start + v.length > beats * 2 + 1e-10
+  )
     throw Error('Choose a positive length within the loop and its release tail.');
   if (!Number.isFinite(v.velocity) || v.velocity < 0 || v.velocity > 1)
     throw Error('Velocity must be between 0 and 127.');
@@ -94,7 +98,7 @@ export function updateNotes(
   let changed = false;
   for (const n of notes) {
     const v = transform(n);
-    checkNote(v, beats);
+    checkNote(v, beats, n.length === 0);
     if (
       v.start === n.start &&
       v.length === n.length &&

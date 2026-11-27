@@ -9,6 +9,7 @@ import {
   PARAM_RANGES,
   SOUND_TARGETS,
   WAVES,
+  OSCILLATOR_WAVES,
   getControl,
   isControlTarget,
   newId,
@@ -25,10 +26,14 @@ import {
   writeFavorite,
   searchLibrary,
 } from '../model/banks/search';
+import { similarSounds } from '../model/banks/similar';
+import { applyFmVoicing, FM_VOICINGS } from './fm';
+import { TuningEditor } from './TuningEditor';
 import './design.css';
 
 const DESIGN_SECTIONS = [
   'Oscillators',
+  'Tuning',
   'Envelopes',
   'Modulation',
   'Effects',
@@ -37,7 +42,7 @@ const DESIGN_SECTIONS = [
 ] as const;
 type Section = (typeof DESIGN_SECTIONS)[number];
 type NumericKey = keyof typeof PARAM_RANGES;
-type NumberUnit = 's' | 'Hz' | '%' | 'st' | 'ct' | 'Q' | 'beats';
+type NumberUnit = 's' | 'Hz' | '%' | 'st' | 'ct' | 'Q' | 'beats' | '×' | 'rad';
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const divisions: [string, number][] = [
   ['1/32', 0.125],
@@ -222,7 +227,8 @@ export function SoundDesigner({
             <Group title="Oscillator A">
               <Pick
                 label="Wave shape"
-                options={WAVES}
+                options={OSCILLATOR_WAVES}
+                names={{ fm: 'Two-operator FM' }}
                 value={p.osc1}
                 onChange={(v) => change('osc1', v)}
               />
@@ -231,13 +237,40 @@ export function SoundDesigner({
             <Group title="Oscillator B">
               <Pick
                 label="Wave shape"
-                options={WAVES}
+                options={OSCILLATOR_WAVES}
+                names={{ fm: 'Two-operator FM' }}
                 value={p.osc2}
                 onChange={(v) => change('osc2', v)}
               />
               {field('tune2', 'Tuning', 'st')}
               {field('detune', 'Fine detune', 'ct')}
             </Group>
+            {(p.osc1 === 'fm' || p.osc2 === 'fm') && (
+              <Group title="Two-operator FM">
+                {field('fmRatio', 'Modulator / carrier', '×')}
+                {field('fmIndex', 'FM index', 'rad')}
+                {field('fmDecay', 'Index decay · 0 = steady', 's')}
+                <p>
+                  Ratio sets the modulator frequency relative to the played note. Index sets the
+                  strength of the sidebands.
+                </p>
+                <div className="cd-fm-voicings" aria-label="FM starting sounds">
+                  {FM_VOICINGS.map(({ name, values }) => (
+                    <button
+                      type="button"
+                      key={name}
+                      aria-pressed={Object.entries(values).every(
+                        ([k, v]) => p[k as keyof Patch] === v,
+                      )}
+                      title={'Apply the ' + name + ' oscillators, envelope, filter and effects'}
+                      onClick={() => onChange(applyFmVoicing(p, values))}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              </Group>
+            )}
             <Group title="Source mix">
               {field('mix', 'Blend A → B')}
               {field('sub', 'Sub oscillator')}
@@ -257,6 +290,7 @@ export function SoundDesigner({
             </Group>
           </>
         )}
+        {tab === 'Tuning' && <TuningEditor key={p.id} patch={p} onChange={onChange} />}
         {tab === 'Envelopes' && (
           <>
             <Group title="Amplitude envelope">
@@ -501,10 +535,11 @@ export function PresetManager({
   const [pack, setPack] = useState('');
   const [role, setRole] = useState('');
   const [limit, setLimit] = useState(24);
+  const [reference, setReference] = useState<Patch | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     list.current?.scrollTo({ top: 0 });
-  }, [scope, query, pack, role]);
+  }, [scope, query, pack, role, reference]);
   function showMore() {
     const firstNewIndex = limit;
     setLimit(limit + 24);
@@ -558,10 +593,10 @@ export function PresetManager({
     [shelf, pack],
   );
   const packs = useMemo(() => [...new Set(shelf.map((e) => e.pack))], [shelf]);
-  const results = useMemo(
-    () => searchLibrary(shelf, query, pack, role),
-    [shelf, query, pack, role],
-  );
+  const results = useMemo(() => {
+    const matches = searchLibrary(shelf, query, pack, role);
+    return reference ? similarSounds(matches, reference) : matches;
+  }, [shelf, query, pack, role, reference]);
   function show(next: Shelf) {
     setScope(next);
     setQuery('');
@@ -693,11 +728,41 @@ export function PresetManager({
             ))}
           </select>
         </label>
+        <button
+          type="button"
+          aria-pressed={!!reference}
+          title="Rank these sounds by similarity to the current patch"
+          onClick={() => {
+            setReference(reference ? null : patch);
+            setLimit(24);
+          }}
+        >
+          Similar sounds
+        </button>
         <span className="cd-count">
           {results.length} {results.length === 1 ? 'sound' : 'sounds'}
         </span>
       </div>
-      {scope === 'all' && !query && !pack && !role && (
+      {reference && (
+        <div className="cd-similar-info">
+          <span>
+            Closest to <strong>{reference.name}</strong> by oscillator tone, filter, envelopes and
+            effects.
+          </span>
+          {patch.id !== reference.id && (
+            <button
+              type="button"
+              onClick={() => {
+                setReference(patch);
+                setLimit(24);
+              }}
+            >
+              Compare with {patch.name}
+            </button>
+          )}
+        </div>
+      )}
+      {!reference && scope === 'all' && !query && !pack && !role && (
         <p className="cd-bank-note">
           {PRESET_LIBRARY_INFO.originals} originals + {PRESET_LIBRARY_INFO.families} instrument
           families with {PRESET_LIBRARY_INFO.articulations} articulations each.
@@ -752,11 +817,13 @@ export function PresetManager({
         ))}
         {!results.length && (
           <p className="cd-empty">
-            {query || role || pack
-              ? 'No matching sounds. Try another search or filter.'
-              : scope === 'favorites'
-                ? 'Use the star beside a sound to keep it here.'
-                : 'Save a sound below to start your collection.'}
+            {reference
+              ? 'No other sounds match these filters. Clear a filter or choose All sounds.'
+              : query || role || pack
+                ? 'No matching sounds. Try another search or filter.'
+                : scope === 'favorites'
+                  ? 'Use the star beside a sound to keep it here.'
+                  : 'Save a sound below to start your collection.'}
           </p>
         )}
         {results.length > limit && (

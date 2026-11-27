@@ -46,6 +46,8 @@ function targetValue(p: Patch, t: ControlTarget) {
   if (t === 'cutoff')
     return value >= 1000 ? (value / 1000).toFixed(1) + ' kHz' : Math.round(value) + ' Hz';
   if (t === 'resonance') return value.toFixed(1) + ' Q';
+  if(t==='fmRatio')return Number(value.toFixed(2))+'×';
+  if(t==='fmIndex')return value.toFixed(2)+' rad';
   if (t === 'detune') return Math.round(value) + ' ct';
   if (t === 'glide') return Math.round(value * 1000) + ' ms';
   return Math.round(value * 100) + '%';

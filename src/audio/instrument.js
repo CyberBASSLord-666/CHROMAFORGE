@@ -7,7 +7,16 @@ const sine = Float64Array.from({ length: TABLE_SIZE + 1 }, (_, i) =>
   Math.sin((i * 2 * Math.PI) / TABLE_SIZE),
 );
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
-const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+function hz(note, tuning) {
+  if (!tuning) return 440 * 2 ** ((note - 69) / 12);
+  const steps = tuning.cents;
+  const delta = note - tuning.referenceNote;
+  const cycle = Math.floor(delta / steps.length);
+  const degree = delta - cycle * steps.length;
+  const cents = cycle * steps[steps.length - 1] + (degree ? steps[degree - 1] : 0);
+  // Keep extreme repeated periods finite. The limits are far outside the audio band.
+  return tuning.referenceHz * 2 ** clamp(cents / 1200, -64, 64);
+}
 function sinus(p) {
   const index = p * TABLE_SIZE;
   const i = index | 0;
@@ -26,7 +35,14 @@ function blep(p, dt) {
   }
   return 0;
 }
-function oscillator(shape, p, dt) {
+// Digital sine FM implements the carrier phase displacement in radians. The
+// modulator has its own continuous phase, including for inharmonic ratios.
+function fmCarrier(carrier, modulator, index) {
+  const phase = carrier + (sinus(modulator) * index) / (2 * Math.PI);
+  return sinus(phase - Math.floor(phase));
+}
+function oscillator(shape, p, dt, fm = 0) {
+  if (shape === 'fm') return fm;
   if (shape === 'sine') return sinus(p);
   if (shape === 'triangle') return 1 - 4 * Math.abs(p - 0.5);
   if (shape === 'sawtooth') return 2 * p - 1 - blep(p, dt);
@@ -38,10 +54,14 @@ function envelopeStep(level, held, attack, decay, sustain, release, stage) {
   return level + (sustain - level) * decay;
 }
 const initial = {
+  tuning: null,
   mode: 'poly',
   glide: 0,
   osc1: 'sawtooth',
   osc2: 'triangle',
+  fmRatio: 2,
+  fmIndex: 2,
+  fmDecay: 0,
   tune1: 0,
   tune2: 0,
   detune: 7,
@@ -77,6 +97,8 @@ const initial = {
   bendRange: 2,
 };
 const smoothKeys = [
+  'fmRatio',
+  'fmIndex',
   'mix',
   'sub',
   'noise',
@@ -132,7 +154,7 @@ export class InstrumentDSP {
     this.chorusL = new Float32Array(Math.ceil(0.036 * rate));
     this.chorusR = new Float32Array(this.chorusL.length);
     this.cpos = 0;
-    // Up to eight seconds at the slowest supported tempo.
+    // Bound delay line memory per synth, including at slow conductor tempos.
     this.echoL = new Float32Array(8 * rate + 4);
     this.echoR = new Float32Array(this.echoL.length);
     this.epos = 0;
@@ -210,7 +232,7 @@ export class InstrumentDSP {
     v.source = key.source;
     v.note = key.note;
     v.velocity = key.velocity;
-    v.targetHz = hz(key.note);
+    v.targetHz = hz(key.note, this.p.tuning);
     v.expr = this.source(key.source);
     v.key = key;
   }
@@ -252,10 +274,13 @@ export class InstrumentDSP {
       filterDrop: 0,
       p1: 0,
       p2: 0.19,
+      modPhase1: 0,
+      modPhase2: 0,
+      fmEnv: 1,
       ps: 0,
       ic1: 0,
       ic2: 0,
-      freq: hz(key.note),
+      freq: hz(key.note, this.p.tuning),
       bend: 0,
       pressure: 0,
       mod: 0,
@@ -332,12 +357,15 @@ export class InstrumentDSP {
       }
       // Avoid ramping from the default patch before the first note.
       if (e.instant) Object.assign(this.p, this.target);
+      if ('tuning' in e.values) {
+        for (const v of this.voices) v.targetHz = hz(v.note, this.p.tuning);
+      }
       this.updateControls();
       if (previousMode !== this.p.mode) this.changeMode();
       return;
     }
     if (e.type === 'tempo') {
-      this.bpm = clamp(e.value, 20, 400);
+      this.bpm = clamp(e.value, 10, 1000);
       return;
     }
     if (e.type === 'clearSource') {
@@ -402,6 +430,9 @@ export class InstrumentDSP {
     this.lfo = oscillator(p.lfoShape, this.phase, this.lfoStep);
     this.cutIndex = Math.log2(Math.max(20, p.cutoff) / 20);
     this.qInv = 1 / clamp(p.resonance, 0.1, 16);
+    this.fmA = p.osc1 === 'fm' || (this.shapes.osc1.previous === 'fm' && this.shapes.osc1.fade < 1);
+    this.fmB = p.osc2 === 'fm' || (this.shapes.osc2.previous === 'fm' && this.shapes.osc2.fade < 1);
+    this.fmDecayFactor = p.fmDecay > 0 ? Math.exp(-CONTROL_STRIDE / (this.rate * p.fmDecay)) : 1;
     this.osc1Ratio = 2 ** (p.tune1 / 12 - p.detune / 2400);
     this.osc2Ratio = 2 ** (p.tune2 / 12 + p.detune / 2400);
     const delay = clamp(
@@ -431,6 +462,21 @@ export class InstrumentDSP {
     v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
     v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
     v.freqSub = Math.min(0.465, freq * 0.5);
+    if (this.fmA || this.fmB) {
+      if (p.fmDecay > 0) v.fmEnv *= this.fmDecayFactor;
+      else v.fmEnv += (1 - v.fmEnv) * this.smooth;
+      const depth = p.fmIndex * v.fmEnv * (1 - 0.55 * p.velocitySensitivity * (1 - v.velocity));
+      // Taper the upper sidebands near Nyquist; preserve the unshifted carrier
+      // when there is no spectral room for the requested modulation.
+      if (this.fmA) {
+        v.modStep1 = Math.min(0.49, v.freq1 * p.fmRatio);
+        v.index1 = Math.min(depth, Math.max(0, (0.47 - v.freq1) / (v.freq1 * p.fmRatio) - 1));
+      }
+      if (this.fmB) {
+        v.modStep2 = Math.min(0.49, v.freq2 * p.fmRatio);
+        v.index2 = Math.min(depth, Math.max(0, (0.47 - v.freq2) / (v.freq2 * p.fmRatio) - 1));
+      }
+    }
     const fc =
       this.cutIndex +
       3.5 * v.env * p.filterAmount +
@@ -468,13 +514,25 @@ export class InstrumentDSP {
     );
     if (v.amp >= 1) v.attack = false;
     if (v.env >= 1) v.filterAttack = false;
-    let osc1 = oscillator(p.osc1, v.p1, v.freq1),
-      osc2 = oscillator(p.osc2, v.p2, v.freq2);
+    let fm1 = 0,
+      fm2 = 0;
+    if (this.fmA) {
+      fm1 = fmCarrier(v.p1, v.modPhase1, v.index1);
+      v.modPhase1 += v.modStep1;
+      if (v.modPhase1 >= 1) v.modPhase1--;
+    }
+    if (this.fmB) {
+      fm2 = fmCarrier(v.p2, v.modPhase2, v.index2);
+      v.modPhase2 += v.modStep2;
+      if (v.modPhase2 >= 1) v.modPhase2--;
+    }
+    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1),
+      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2);
     const swaps = this.shapes;
     if (swaps.osc1.fade < 1)
-      osc1 += (oscillator(swaps.osc1.previous, v.p1, v.freq1) - osc1) * (1 - swaps.osc1.fade);
+      osc1 += (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1) - osc1) * (1 - swaps.osc1.fade);
     if (swaps.osc2.fade < 1)
-      osc2 += (oscillator(swaps.osc2.previous, v.p2, v.freq2) - osc2) * (1 - swaps.osc2.fade);
+      osc2 += (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2) - osc2) * (1 - swaps.osc2.fade);
     let x = osc1 * (1 - p.mix) + osc2 * p.mix + p.sub * sinus(v.ps) * 0.85;
     v.p1 += v.freq1;
     if (v.p1 >= 1) v.p1--;
@@ -595,6 +653,7 @@ export class InstrumentDSP {
         note: v.note,
         velocity: v.velocity,
         level: Math.min(1, v.amp * v.gain),
+        bend: v.bend,
       }));
   }
 }
@@ -607,7 +666,20 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
       this.visuals = options.processorOptions?.visuals !== false;
       this.synth = new InstrumentDSP(sampleRate, options.processorOptions?.voiceLimit);
       this.nextVisual = 0;
+      this.visualEpoch = options.processorOptions?.visualEpoch ?? 0;
       this.port.onmessage = ({ data }) => {
+        if (data.event.type === 'confirmQueue') {
+          // MessagePort ordering guarantees earlier timestamped events are now
+          // installed before an offline clock advances past its checkpoint.
+          this.port.postMessage({ queueAcknowledged: data.event.sequence });
+          return;
+        }
+        if (data.event.type === 'visualSubscription') {
+          this.visuals = data.event.enabled;
+          this.visualEpoch = data.event.epoch;
+          this.nextVisual = 0;
+          return;
+        }
         if (data.event.type === 'dispose') {
           this.alive = false;
           this.port.close();
@@ -624,6 +696,7 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
         this.port.postMessage({
           time: currentFrame / sampleRate,
           voices: this.synth.visualVoices(),
+          visualEpoch: this.visualEpoch,
         });
         this.nextVisual = currentFrame + sampleRate / 48;
       }

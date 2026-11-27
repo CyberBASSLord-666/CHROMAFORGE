@@ -237,7 +237,7 @@ test('a nine-bar type-1 song plays through Studio, renders real late and early a
   await exports.getByLabel('File to export').selectOption('midi');
   assertScore((await downloaded(page, button(exports, 'Export arrangement MIDI'))).bytes);
   const before = await projectCopy(page);
-  expect(before.version).toBe(5);
+  expect(before.version).toBe(6);
   expect(before.studio.tracks).toHaveLength(2);
   expect(before.studio.tracks.find((t) => t.kind === 'synth')?.midiProgram).toEqual({
     program: 4,
@@ -333,7 +333,7 @@ test('cancelling, rejecting or undoing an import preserves an existing song and 
   await button(modal, 'Replace Studio song').click();
   await expect(modal).toHaveCount(0);
   const imported = await projectCopy(page);
-  expect(imported.version).toBe(5);
+  expect(imported.version).toBe(6);
   expect(imported.studio.tracks).toHaveLength(1);
   expect(imported.phrase.bpm).toBe(BPM);
   expect({

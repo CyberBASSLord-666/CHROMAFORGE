@@ -12,7 +12,10 @@ self.onmessage = ({ data }: MessageEvent<SongReaderRequest>) => {
       reply = { type: 'preview', value: details };
     } else {
       if (!source) throw Error('Choose a MIDI file before importing.');
-      reply = { type: 'studio', value: buildStudioSong(source, data.choices, data.bpm) };
+      reply = {
+        type: 'studio',
+        value: buildStudioSong(source, data.choices, data.bpm, data.tempoPolicy),
+      };
     }
   } catch (error) {
     reply = {

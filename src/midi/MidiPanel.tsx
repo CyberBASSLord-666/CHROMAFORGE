@@ -20,6 +20,7 @@ const STATUS: Record<MidiStatus, string> = {
 
 export function MidiPanel({ manager }: { manager: MidiManager }) {
   const s = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
+  const out = useSyncExternalStore(manager.output.subscribe, manager.output.snapshot);
   const [target, setTarget] = useState<ControlTarget>('heat');
   const blocked =
     s.status === 'blocked' ||
@@ -32,7 +33,11 @@ export function MidiPanel({ manager }: { manager: MidiManager }) {
       <section className="midi-status-box">
         <div className="midi-status-title">
           <Cable size={18} aria-hidden="true" />
-          <strong>{STATUS[s.status]}</strong>
+          <strong>
+            {s.status === 'empty' && out.available.length
+              ? 'No input devices detected'
+              : STATUS[s.status]}
+          </strong>
           <span
             className={'midi-pulse' + (s.activity ? ' active' : '')}
             title="Incoming MIDI activity"
@@ -101,6 +106,53 @@ export function MidiPanel({ manager }: { manager: MidiManager }) {
           hear them.
         </p>
       ) : null}
+      <details className="midi-output">
+        <summary>External MIDI output</summary>
+        <p>
+          Start audio and choose an output to play an external instrument from the onscreen keys,
+          computer keyboard and chord pads. The port receives your original key gestures, sustain,
+          bend, modulation and pressure. Hardware input, arpeggiator steps and song playback stay
+          local.
+        </p>
+        <div className="midi-routing">
+          <label>
+            Send local keys to
+            <select
+              aria-label="Send local keys to"
+              value={out.selected}
+              disabled={!out.available.length}
+              onChange={(e) => void manager.output.select(e.target.value)}
+            >
+              <option value="">Off</option>
+              {out.available.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Output channel
+            <select
+              value={out.channel}
+              onChange={(e) => manager.output.setChannel(Number(e.target.value))}
+            >
+              {Array.from({ length: 16 }, (_, i) => (
+                <option key={i} value={i + 1}>
+                  Channel {i + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <p role="status">
+          {!out.available.length && out.message === 'Output is off.'
+            ? s.status === 'connected' || s.status === 'empty' || s.status === 'missing'
+              ? 'No system MIDI outputs detected.'
+              : 'Connect MIDI to list available system outputs.'
+            : out.message}
+        </p>
+      </details>
       <section className="midi-learn">
         <h3>MIDI Learn</h3>
         <p>Choose a sound control, press Learn, then move a knob or fader on your controller.</p>

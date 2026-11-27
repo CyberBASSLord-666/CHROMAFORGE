@@ -1,3 +1,5 @@
+import type { MeterMarker } from '../studio/conductor';
+import type { SceneBoundary } from '../studio/continuity';
 // Read Standard MIDI File type 0/1 into an editable, bounded 4/4 phrase.
 import {
   parsePhrase,
@@ -32,6 +34,10 @@ export interface MidiPart {
 export interface MidiSong {
   parts: MidiPart[];
   tempos: { beat: number; bpm: number }[];
+  meters?: MeterMarker[];
+  ppq?: number;
+  invalidTempoEvents?: boolean;
+  invalidMeterEvents?: boolean;
   beats: number;
   loopEnd: number | null;
   varyingMeter: boolean;
@@ -69,7 +75,8 @@ class Reader {
   }
 }
 const decoder = new TextDecoder();
-export function readMidi(bytes: Uint8Array): MidiSong {
+type ParsedMidiSong = MidiSong & { meters: MeterMarker[]; ppq: number };
+export function readMidi(bytes: Uint8Array): ParsedMidiSong {
   if (bytes.length > MAX_MIDI_FILE) throw Error('Choose a MIDI file smaller than 4 MiB.');
   const r = new Reader(bytes);
   if (decoder.decode(r.take(4)) !== 'MThd')
@@ -81,7 +88,15 @@ export function readMidi(bytes: Uint8Array): MidiSong {
   if ((format !== 0 && format !== 1) || !tracks || tracks > 256 || (format === 0 && tracks !== 1))
     throw Error('Use MIDI type 0 or 1 with up to 256 tracks.');
   if (!ppq || ppq & 0x8000) throw Error('Use a MIDI file timed in beats (PPQ).');
-  const song: MidiSong = { parts: [], tempos: [], beats: 0, loopEnd: null, varyingMeter: false };
+  const song: ParsedMidiSong = {
+    parts: [],
+    tempos: [],
+    meters: [],
+    ppq,
+    beats: 0,
+    loopEnd: null,
+    varyingMeter: false,
+  };
   let count = 0;
   for (let i = 0; i < tracks; i++) {
     if (decoder.decode(r.take(4)) !== 'MTrk') throw Error('Missing MIDI track header.');
@@ -120,12 +135,25 @@ export function readMidi(bytes: Uint8Array): MidiSong {
         if (type === 3) part.name = decoder.decode(data.subarray(0, 96));
         if (type === 6 && data.length < 20 && decoder.decode(data) === 'Loop end' && beat > 0)
           song.loopEnd = beat;
-        if (type === 0x51 && data.length === 3) {
-          const us = data[0] * 65536 + data[1] * 256 + data[2];
+        if (type === 0x51) {
+          const us = data.length === 3 ? data[0] * 65536 + data[1] * 256 + data[2] : 0;
           if (us) song.tempos.push({ beat, bpm: 60000000 / us });
+          else song.invalidTempoEvents = true;
         }
-        if (type === 0x58 && data.length >= 2 && (data[0] !== 4 || data[1] !== 2))
-          song.varyingMeter = true;
+        if (type === 0x58) {
+          if (data.length !== 4 || !data[0] || data[1] > 7 || !data[3])
+            song.invalidMeterEvents = true;
+          else {
+            song.meters.push({
+              beat,
+              numerator: data[0],
+              denominator: 2 ** data[1],
+              clocksPerClick: data[2],
+              thirtySecondsPerQuarter: data[3],
+            });
+            if (data[0] !== 4 || data[1] !== 2) song.varyingMeter = true;
+          }
+        }
         if (type === 0x2f) break;
       } else if (status === 0xf0 || status === 0xf7) {
         running = 0;
@@ -154,6 +182,7 @@ export function readMidi(bytes: Uint8Array): MidiSong {
   if (!song.parts.some((p) => p.messages.some((m) => m.kind === 9 && m.b > 0)))
     throw Error('The file contains no played notes.');
   song.tempos.sort((a, b) => a.beat - b.beat);
+  song.meters.sort((a, b) => a.beat - b.beat);
   return song;
 }
 
@@ -222,11 +251,12 @@ export function midiTrackWindowReader(part: MidiPart, pi: number) {
     preserveTail = false,
     limit = MAX_EVENTS,
     includeEnd = false,
-  ): { layer: Layer; reattacks: number; expressionChanges: boolean } => {
+  ): { layer: Layer; reattacks: number; expressionChanges: boolean; boundary: SceneBoundary } => {
     if (start < previousEnd) throw Error('MIDI windows must be read in time order.');
     const end = start + length;
     previousEnd = end;
     const events: TimedEvent[] = [];
+    const boundary: SceneBoundary = { seed: 0, tail: 0, releases: [] };
     const emitted = new Map<string, { source: string; note: number }>();
     let budget = 0,
       seeded = false,
@@ -294,6 +324,7 @@ export function midiTrackWindowReader(part: MidiPart, pi: number) {
             event(0, { type: 'noteOff', source: on.source, id: on.id, note: on.note });
           }
         }
+      boundary.seed = events.length;
     };
     for (; index < part.messages.length; index++) {
       const m = part.messages[index];
@@ -320,6 +351,11 @@ export function midiTrackWindowReader(part: MidiPart, pi: number) {
         }
         if (inside && emitted.has(hit.id))
           event(beat - start, { type: 'noteOff', source, note: a, id: hit.id });
+        else if (beat === start)
+          boundary.releases.push({
+            before: events.length - boundary.seed,
+            event: { type: 'noteOff', source, note: a, id: hit.id },
+          });
       } else {
         let e: Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' }> | undefined;
         if (m.automation)
@@ -374,9 +410,11 @@ export function midiTrackWindowReader(part: MidiPart, pi: number) {
           event(m.beat - start, { type: 'sustain', source, value: 0 });
       }
     const close = preserveTail ? Math.max(length, events.at(-1)?.beat ?? 0) : length;
+    const beforeCleanup = events.length;
     for (const [id, v] of emitted) event(close, { type: 'noteOff', id, ...v });
     for (const source of sustain) event(close, { type: 'sustain', source, value: 0 });
 
-    return { layer: { id: 'midi-track-' + pi, events }, reattacks, expressionChanges };
+    boundary.tail = events.length - beforeCleanup;
+    return { boundary, layer: { id: 'midi-track-' + pi, events }, reattacks, expressionChanges };
   };
 }

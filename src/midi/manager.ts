@@ -1,5 +1,6 @@
 import type { ControlTarget, PerformanceEvent } from '../model/types';
 import { decodeMidi, type ChannelMessage } from './protocol';
+import { LocalMidiOutput } from './output';
 import {
   defaultMidiSettings,
   parseMidiSettings,
@@ -79,6 +80,7 @@ const EMBED_HELP =
 
 /** Owns one selected input. Hooks run synchronously, directly in the MIDI callback. */
 export class MidiManager {
+  readonly output = new LocalMidiOutput();
   private readonly hooks: Hooks;
   private readonly env: Environment;
   private settings = defaultMidiSettings();
@@ -164,6 +166,7 @@ export class MidiManager {
   }
   restoreSettings(settings: MidiSettings) {
     const checked = parseMidiSettings(settings);
+    this.output.disable();
     this.detach();
     this.settings = checked;
     this.save();
@@ -218,11 +221,15 @@ export class MidiManager {
     }
   }
   private onStateChange = (event: MIDIConnectionEvent) => {
-    if (event.port?.type !== 'input') return;
-    void this.scan();
+    if (event.port?.type === 'output') {
+      this.output.setPorts(this.access?.outputs?.values() ?? []);
+      return;
+    }
+    if (event.port?.type === 'input') void this.scan();
   };
   private async scan() {
     if (!this.access || this.disposed) return;
+    this.output.setPorts(this.access.outputs?.values() ?? []);
     const available = Array.from(this.access.inputs.values()).filter(
       (p) => p.state === 'connected',
     );
@@ -517,6 +524,7 @@ export class MidiManager {
     ++this.requestId;
     this.access?.removeEventListener('statechange', this.onStateChange);
     this.access = undefined;
+    this.output.dispose();
     this.detach();
     this.listeners.clear();
   }

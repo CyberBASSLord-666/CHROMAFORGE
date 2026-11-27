@@ -113,3 +113,28 @@ test('a queued clip replaces only its own track at the next bar and global panic
     playback.dispose();
   }
 });
+
+test('playing from a later section skips prior repeats and starts on its mapped tempo', async () => {
+  const { project, playback, stems, advance, b } = rig();
+  project.conductor = {
+    tempo: [{ beat: 0, bpm: 120 }, { beat: 8, bpm: 200 }],
+    meter: [{ beat: 0, numerator: 4, denominator: 4 }],
+  };
+  playback.setSession(project);
+  try {
+    await playback.playArrangement(1);
+    advance(.18);
+    const snapshot = playback.getSnapshot();
+    assert.equal(snapshot.sceneId, b);
+    assert.equal(snapshot.arrangementIndex, 1);
+    assert.equal(snapshot.repetition, 1);
+    assert.equal(snapshot.currentBpm, 200);
+    assert.ok(snapshot.songBeat >= 8 && snapshot.songBeat < 9);
+    assert.ok(stems.flatMap(s => s.events).some(x => x.e.type === 'noteOn' && Math.abs(x.at - .04) < 1e-6));
+    advance(1.4);
+    assert.equal(playback.getSnapshot().mode, 'stopped');
+    await assert.rejects(playback.playArrangement(2),/scene|section/i);
+  } finally {
+    playback.dispose();
+  }
+});

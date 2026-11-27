@@ -36,6 +36,9 @@ export interface TimelineTrack {
   gain: number;
   pan: number;
   mute: boolean;
+  /** A Studio print placed on an otherwise unused Timeline participates in the
+   * linked master only when unmuted. An isolated stem can still include it. */
+  studioPrint?: true;
   solo: boolean;
   takes: TimelineTake[];
   sections: CompSection[];
@@ -90,10 +93,11 @@ function unique(ids: string[], label: string) {
   if (new Set(ids).size !== ids.length) throw Error('Duplicate ' + label + '.');
 }
 
+export const DEFAULT_TIMELINE_BEATS = 64;
 export function emptyTimeline(bpm = 120): TimelineState {
   return {
     version: 1,
-    lengthBeats: 64,
+    lengthBeats: DEFAULT_TIMELINE_BEATS,
     tempo: [{ beat: 0, bpm: range(bpm, 20, 400, 'tempo') }],
     tracks: [],
     assets: [],
@@ -256,12 +260,15 @@ export function parseTimeline(value: unknown): TimelineState {
     );
     if (sections.some((c, i) => i > 0 && c.startBeat < sections[i - 1].endBeat - eps))
       throw Error('Comp sections on the same track overlap.');
+    if (t.studioPrint !== undefined && t.studioPrint !== true)
+      throw Error('Invalid Studio print marker.');
     return {
       id: name(t.id, 'track ID'),
       name: name(t.name, 'track name'),
       gain: range(t.gain, 0, 2, 'track gain'),
       pan: range(t.pan, -1, 1, 'track pan'),
       mute: flag(t.mute, 'track mute'),
+      ...(t.studioPrint === true ? { studioPrint: true as const } : {}),
       solo: flag(t.solo, 'track solo'),
       takes,
       sections,
