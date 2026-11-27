@@ -16,7 +16,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4;
+  version: 4 | 5;
   timeline: TimelineState;
   studio: StudioState;
   arp: ArpSettings;
@@ -46,15 +46,24 @@ function json(input: unknown): unknown {
 export function parseProject(input: unknown): Project {
   const p = record(json(input));
   if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
-  if (p.version !== 1 && p.version !== 2 && p.version !== 3 && p.version !== 4)
+  if (p.version !== 1 && p.version !== 2 && p.version !== 3 && p.version !== 4 && p.version !== 5)
     throw new Error('Unsupported CHROMAFORGE project version');
   const phrase = parsePhrase(p.phrase);
+  const studio = p.version >= 3 ? parseStudio(p.studio) : emptyStudio();
+  // Older instruments can open ordinary Studio sessions but cannot interpret timed hits or GM programs.
+  const extended =
+    studio.scenes.length > 8 ||
+    studio.tracks.some(
+      (track) =>
+        !!track.midiProgram ||
+        Object.values(track.clips).some((clip) => clip.kind === 'drums' && clip.hits !== undefined),
+    );
   return {
     format: 'chromaforge.project',
-    version: 4,
-    timeline: p.version === 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm),
+    version: extended ? 5 : 4,
+    timeline: p.version >= 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm),
     arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
-    studio: p.version >= 3 ? parseStudio(p.studio) : emptyStudio(),
+    studio,
     name: textField(p.name, 'project name'),
     patch: parsePatch(p.patch),
     phrase,

@@ -26,11 +26,46 @@ export interface SampleClip {
   reverse?: boolean;
   transpose?: number;
 }
+export interface DrumHit {
+  beat: number;
+  note: number;
+  velocity: number;
+  duration?: number;
+}
+export type TimedDrumClip = {
+  kind: 'drums';
+  beats: number;
+  hits: DrumHit[];
+  steps?: never;
+};
+export type DrumClip =
+  | TimedDrumClip
+  | { kind: 'drums'; steps: boolean[][]; hits?: never; beats?: never };
+export const DRUM_HIT_LIMIT = 16384;
 export type StudioClip =
   | { kind: 'synth'; phrase: Phrase }
-  | { kind: 'drums'; steps: boolean[][] }
+  | DrumClip
   | SampleClip;
+export interface MidiProgram {
+  program: number;
+  bankMsb?: number;
+  bankLsb?: number;
+}
+function parseMidiProgram(raw: unknown): MidiProgram {
+  const data = record(raw);
+  const midiByte = (value: unknown) => {
+    const n = bounded(value, 0, 127, 'MIDI program or bank');
+    if (!Number.isInteger(n)) throw Error('MIDI program and bank numbers must be integers');
+    return n;
+  };
+  return {
+    program: midiByte(data.program),
+    ...(data.bankMsb === undefined ? {} : { bankMsb: midiByte(data.bankMsb) }),
+    ...(data.bankLsb === undefined ? {} : { bankLsb: midiByte(data.bankLsb) }),
+  };
+}
 export interface StudioTrack {
+  midiProgram?: MidiProgram;
   id: string;
   name: string;
   kind: TrackKind;
@@ -65,7 +100,7 @@ export interface StudioState {
   assets: StudioAsset[];
 }
 export const TRACK_LIMIT = 8,
-  SCENE_LIMIT = 8,
+  SCENE_LIMIT = 32,
   ARRANGEMENT_LIMIT = 64;
 export const ASSET_BYTES = 2 * 1024 * 1024,
   ASSET_POOL_CHARS = 4 * 1024 * 1024,
@@ -133,6 +168,50 @@ function parseBars(raw: unknown): Bars {
     throw Error('Invalid scene length');
   return raw;
 }
+function parseDrums(c: Record<string, unknown>): DrumClip {
+  if (c.hits !== undefined || c.beats !== undefined) {
+    const beats = bounded(c.beats, 1, 32, 'percussion pattern length');
+    if (c.steps !== undefined)
+      throw Error('A drum clip must use either timed hits or a step pattern.');
+    const hits = list(c.hits, DRUM_HIT_LIMIT, 'percussion hits')
+      .map((h) => {
+        const beat = bounded(h.beat, 0, beats, 'percussion beat');
+        const note = bounded(h.note, 0, 127, 'percussion note'),
+          velocity = bounded(h.velocity, 1, 127, 'percussion velocity');
+        if (
+          beat >= beats ||
+          !Number.isInteger(note) ||
+          !Number.isInteger(velocity)
+        )
+          throw Error('Invalid percussion hit position, key or velocity.');
+        const hit: DrumHit = { beat, note, velocity };
+        if (h.duration !== undefined) {
+          const duration = bounded(
+            h.duration,
+            Number.MIN_VALUE,
+            64,
+            'percussion duration',
+          );
+          hit.duration = duration;
+        }
+        return hit;
+      })
+      .sort((a, b) => a.beat - b.beat);
+    return { kind: 'drums', beats, hits };
+  }
+  if (!Array.isArray(c.steps) || c.steps.length !== 4)
+    throw Error('Drum clips need four lanes');
+  const steps = c.steps.map((row) => {
+    if (
+      !Array.isArray(row) ||
+      row.length !== 16 ||
+      row.some((v) => typeof v !== 'boolean')
+    )
+      throw Error('Drum lanes need sixteen on/off steps');
+    return [...row] as boolean[];
+  });
+  return { kind: 'drums', steps };
+}
 export function parseStudio(value: unknown): StudioState {
   const raw = record(value);
   const scenes = list(raw.scenes, SCENE_LIMIT, 'scenes').map((s) => ({
@@ -180,21 +259,14 @@ export function parseStudio(value: unknown): StudioState {
       if (kind === 'synth') {
         const phrase = parsePhrase(c.phrase);
         for (const layer of phrase.layers) events += layer.events.length;
-        if (events > 64000) throw Error('Studio exceeds 64,000 phrase events');
+        if (events > 64000) throw Error('Studio exceeds 64,000 performance events');
         clips[scene] = { kind, phrase };
       } else if (kind === 'drums') {
-        if (!Array.isArray(c.steps) || c.steps.length !== 4)
-          throw Error('Drum clips need four lanes');
-        const steps = c.steps.map((row) => {
-          if (
-            !Array.isArray(row) ||
-            row.length !== 16 ||
-            row.some((v) => typeof v !== 'boolean')
-          )
-            throw Error('Drum lanes need sixteen on/off steps');
-          return [...row] as boolean[];
-        });
-        clips[scene] = { kind, steps };
+        const drums = parseDrums(c);
+        events += drums.hits?.length ?? 0;
+        if (events > 64000)
+          throw Error('Studio exceeds 64,000 performance events');
+        clips[scene] = drums;
       } else {
         const assetId = id(c.assetId, 'clip sample');
         if (!assetIds.has(assetId))
@@ -219,6 +291,7 @@ export function parseStudio(value: unknown): StudioState {
       }
     }
     return {
+      ...(t.midiProgram === undefined ? {} : { midiProgram: parseMidiProgram(t.midiProgram) }),
       id: id(t.id, 'track ID'),
       name: textField(t.name, 'track name'),
       kind,

@@ -1,0 +1,621 @@
+import { useEffect, useRef, useState } from 'react';
+import { AudioLines, ChevronDown, FileMusic, Headphones, Music2, Upload } from 'lucide-react';
+import type { SongImportPart, SongPartChoice } from '../composer/songImport';
+import { MidiSongReader, type SongPreviewDetails } from '../composer/MidiSongReader';
+import { FACTORY_PRESETS } from '../model/presets';
+import type { Patch } from '../model/types';
+import { reportLearnAction } from '../learn/model';
+import { LessonPanelHost } from '../learn/panelHost';
+import { Dialog } from '../ui/Dialog';
+import { TRACK_LIMIT, type StudioState } from './model';
+import { MAX_MIDI_FILE } from '../composer/midiImport';
+import './midi-song-import.css';
+
+export interface MidiSongImportResult {
+  studio: StudioState;
+  bpm: number;
+  name: string;
+  warnings: string[];
+}
+export interface MidiSongImportProps {
+  currentBpm: number;
+  replacingSong: boolean;
+  openRequest?: number;
+  onRequestOpened?: () => void;
+  onImport: (result: MidiSongImportResult) => void | Promise<void>;
+  onAudition?: (patch: Patch) => void | Promise<void>;
+  onStopAudition?: () => void;
+}
+type Row = SongPartChoice & { included: boolean };
+type Song = { name: string; preview: SongPreviewDetails };
+const exampleUrl = import.meta.env.BASE_URL + 'examples/midnight-switchboard.mid';
+const pageSize = 8;
+const sounds = new Map(FACTORY_PRESETS.map((p) => [p.id, p]));
+const groups = new Map<string, Patch[]>();
+for (const p of FACTORY_PRESETS) {
+  if (!groups.has(p.category)) groups.set(p.category, []);
+  groups.get(p.category)!.push(p);
+}
+const secondsText = (s: number) =>
+  Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const labelFor = (p: SongImportPart) => p.name + ', channel ' + p.channel;
+const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.');
+
+export function MidiSongImport(props: MidiSongImportProps) {
+  const [open, setOpen] = useState(false);
+  const [song, setSong] = useState<Song | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [tempo, setTempo] = useState<'source' | 'current'>('source');
+  const [editing, setEditing] = useState<string | null>(null);
+  const [page, setPage] = useState(0);
+  const [reading, setReading] = useState('');
+  const [error, setError] = useState('');
+  const [proposal, setProposal] = useState<MidiSongImportResult | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const reader = useRef<MidiSongReader | null>(null),
+    buildInFlight = useRef(false);
+  const [hover, setHover] = useState(false);
+  const busy = useRef(false),
+    generation = useRef(0),
+    audition = useRef(0),
+    hasAudition = useRef(false),
+    lastRequest = useRef<number | undefined>(undefined);
+  const cancel = useRef<AbortController | null>(null),
+    input = useRef<HTMLInputElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null),
+    focused = useRef<HTMLElement | null>(null);
+  const latest = useRef(props);
+  latest.current = props;
+
+  function stopPreview() {
+    audition.current++;
+    if (hasAudition.current) {
+      hasAudition.current = false;
+      latest.current.onStopAudition?.();
+    }
+  }
+  function cleanup() {
+    generation.current++;
+    reader.current?.close();
+    reader.current = null;
+    buildInFlight.current = false;
+    cancel.current?.abort();
+    cancel.current = null;
+    stopPreview();
+  }
+  useEffect(() => () => cleanup(), []);
+  function reset() {
+    setSong(null);
+    setRows([]);
+    setTempo('source');
+    setEditing(null);
+    setPage(0);
+    setError('');
+    setProposal(null);
+    setReading('');
+    setBuilding(false);
+    setHover(false);
+  }
+  function launch() {
+    if (busy.current || open) return;
+    focused.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    reset();
+    setOpen(true);
+  }
+  useEffect(() => {
+    if (props.openRequest !== lastRequest.current) {
+      lastRequest.current = props.openRequest;
+      if ((props.openRequest ?? 0) > 0) {
+        if (!open) launch();
+        latest.current.onRequestOpened?.();
+      }
+    }
+  }, [props.openRequest, open]);
+  function close() {
+    if (busy.current) return;
+    cleanup();
+    setOpen(false);
+    reset();
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) {
+        const target =
+          focused.current?.isConnected && focused.current !== document.body
+            ? focused.current
+            : launcher.current;
+        target?.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  async function load(file?: File) {
+    if (busy.current) return;
+    cleanup();
+    reset();
+    const token = generation.current;
+    const controller = new AbortController();
+    cancel.current = controller;
+    const name = file?.name || 'Midnight Switchboard.mid';
+    setReading(name);
+    try {
+      let bytes: ArrayBuffer;
+      if (file) {
+        if (file.size > MAX_MIDI_FILE) throw Error('Choose a Standard MIDI File up to 4 MiB.');
+        bytes = await file.arrayBuffer();
+      } else {
+        const response = await fetch(exampleUrl, { signal: controller.signal });
+        if (!response.ok)
+          throw Error(
+            'The example file could not be opened. Try again or choose a local MIDI file.',
+          );
+        bytes = await response.arrayBuffer();
+      }
+      if (token !== generation.current) return;
+      if (bytes.byteLength > MAX_MIDI_FILE) throw Error('Choose a Standard MIDI File up to 4 MiB.');
+      const currentReader = new MidiSongReader();
+      reader.current = currentReader;
+      const preview = await currentReader.read(bytes);
+      if (token !== generation.current) return;
+      if (!preview.parts.length) throw Error('This file contains no playable note parts.');
+      setSong({ name, preview });
+      setRows(
+        preview.parts.map((p, i) => ({
+          id: p.id,
+          kind: p.kind,
+          patchId: sounds.has(p.patchId) ? p.patchId : FACTORY_PRESETS[0].id,
+          included: i < TRACK_LIMIT,
+        })),
+      );
+      reportLearnAction('studio-midi-prepared');
+    } catch (e) {
+      if (token === generation.current) {
+        reader.current?.close();
+        reader.current = null;
+        setError(name + ' · ' + errorText(e));
+      }
+    } finally {
+      if (token === generation.current) {
+        setReading('');
+        cancel.current = null;
+      }
+    }
+  }
+  function change(id: string, edit: Partial<Row>) {
+    if (busy.current) return;
+    stopPreview();
+    setError('');
+    setProposal(null);
+    setRows((old) => old.map((r) => (r.id === id ? { ...r, ...edit } : r)));
+  }
+  async function hear(row: Row) {
+    const sound = sounds.get(row.patchId);
+    if (!sound || !props.onAudition) return;
+    stopPreview();
+    const token = audition.current;
+    hasAudition.current = true;
+    setError('');
+    try {
+      await props.onAudition(sound);
+    } catch (e) {
+      if (token === audition.current) setError('Sound preview unavailable. ' + errorText(e));
+    }
+  }
+  async function apply(result: MidiSongImportResult) {
+    if (busy.current) return;
+    busy.current = true;
+    setApplying(true);
+    const token = generation.current;
+    try {
+      await latest.current.onImport(result);
+      reportLearnAction('studio-midi-imported');
+      if (token === generation.current) {
+        busy.current = false;
+        setApplying(false);
+        close();
+      }
+    } catch (e) {
+      if (token === generation.current) setError(errorText(e));
+    } finally {
+      busy.current = false;
+      if (token === generation.current) setApplying(false);
+    }
+  }
+  const selected = rows.filter((r) => r.included),
+    count = selected.length;
+  const bpm = song && tempo === 'source' ? song.preview.tempo : props.currentBpm;
+  async function submit() {
+    if (!song || !count || busy.current || buildInFlight.current || !reader.current) return;
+    const token = generation.current;
+    buildInFlight.current = true;
+    setBuilding(true);
+    setError('');
+    stopPreview();
+    try {
+      const { studio, warnings } = await reader.current.build(
+        selected.map(({ id, kind, patchId }) => ({ id, kind, patchId })),
+        bpm,
+      );
+      if (token !== generation.current) return;
+      const result = {
+        studio,
+        bpm,
+        name: song.name.replace(/\.midi?$/i, ''),
+        warnings: [...new Set([...song.preview.warnings, ...warnings])],
+      };
+      if (latest.current.replacingSong) setProposal(result);
+      else await apply(result);
+    } catch (e) {
+      if (token === generation.current) setError(errorText(e));
+    } finally {
+      if (token === generation.current) {
+        buildInFlight.current = false;
+        setBuilding(false);
+      }
+    }
+  }
+  const preview = song?.preview;
+  const arrangedBars = preview?.sceneBars.reduce<number>((sum, bars) => sum + bars, 0) ?? 0;
+  const first = page * pageSize,
+    pages = Math.ceil(rows.length / pageSize);
+  const warningList = proposal
+    ? [...new Set([...(preview?.warnings ?? []), ...proposal.warnings])]
+    : (preview?.warnings ?? []);
+  return (
+    <>
+      <button ref={launcher} type="button" className="midi-song-launcher" onClick={launch}>
+        <FileMusic size={16} aria-hidden="true" />
+        Import MIDI song
+      </button>
+      {open && (
+        <Dialog title="Import MIDI song" onClose={close}>
+          <LessonPanelHost />
+          <fieldset className="midi-song-import" disabled={applying || building}>
+            {proposal ? (
+              <>
+                <h3>Replace the current Studio song?</h3>
+                <p>
+                  <strong>{song?.name}</strong> will replace the Studio tracks, clips and
+                  arrangement with {count} {count === 1 ? 'track' : 'tracks'} at {proposal.bpm} BPM.
+                  Studio and the phrase looper share this tempo. You can undo the import.
+                </p>
+                {warningList.length > 0 && (
+                  <details>
+                    <summary>Import details ({warningList.length})</summary>
+                    <ul>
+                      {warningList.map((w, i) => (
+                        <li key={i}>{w}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                <div className="midi-song-actions">
+                  <button
+                    type="button"
+                    className="midi-song-primary"
+                    disabled={applying}
+                    onClick={() => void apply(proposal)}
+                  >
+                    {applying ? 'Importing…' : 'Replace Studio song'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={applying}
+                    onClick={() => {
+                      setProposal(null);
+                      setError('');
+                    }}
+                  >
+                    Back to preview
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div
+                  className={'midi-song-file' + (hover ? ' dragging' : '')}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'copy';
+                    setHover(true);
+                  }}
+                  onDragLeave={(e) => {
+                    if (
+                      !(e.relatedTarget instanceof Node) ||
+                      !e.currentTarget.contains(e.relatedTarget)
+                    )
+                      setHover(false);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setHover(false);
+                    if (e.dataTransfer.files.length === 1) void load(e.dataTransfer.files[0]);
+                    else setError('Drop one MIDI file at a time.');
+                  }}
+                >
+                  <div className="midi-song-file-copy">
+                    <FileMusic aria-hidden="true" size={22} />
+                    <p>
+                      {song
+                        ? 'Choose another file to replace this preview.'
+                        : 'Turn a MIDI file into editable Studio tracks. Choose a file or drop it here.'}
+                    </p>
+                  </div>
+                  <div className="midi-song-actions">
+                    <button
+                      type="button"
+                      onClick={() => input.current?.click()}
+                      disabled={applying}
+                    >
+                      <Upload size={15} aria-hidden="true" />
+                      Choose MIDI file
+                    </button>
+                    <button type="button" onClick={() => void load()} disabled={applying}>
+                      <Music2 size={15} aria-hidden="true" />
+                      Try example song
+                    </button>
+                  </div>
+                  <input
+                    ref={input}
+                    hidden
+                    type="file"
+                    aria-label="MIDI song file"
+                    accept=".mid,.midi,audio/midi,audio/x-midi"
+                    onChange={(e) => {
+                      const f = e.currentTarget.files?.[0];
+                      e.currentTarget.value = '';
+                      if (f) void load(f);
+                    }}
+                  />
+                </div>
+                {reading && <p role="status">Reading {reading}…</p>}
+                {song && preview && (
+                  <>
+                    <div className="midi-song-overview">
+                      <h3>{song.name}</h3>
+                      <span>
+                        {preview.bars} {preview.bars === 1 ? 'bar' : 'bars'} · {preview.scenes}{' '}
+                        {preview.scenes === 1 ? 'scene' : 'scenes'} ·{' '}
+                        {arrangedBars !== preview.bars ? arrangedBars + ' arranged bars · ' : ''}
+                        {secondsText((arrangedBars * 4 * 60) / bpm)} at {bpm} BPM
+                      </span>
+                    </div>
+                    <label className="midi-song-tempo">
+                      Import tempo
+                      <select
+                        value={tempo}
+                        onChange={(e) => {
+                          setTempo(e.target.value as 'source' | 'current');
+                          setError('');
+                        }}
+                      >
+                        <option value="source">File tempo · {preview.tempo} BPM</option>
+                        <option value="current">Keep session tempo · {props.currentBpm} BPM</option>
+                      </select>
+                    </label>
+                    <p className="midi-song-note">
+                      Studio uses one tempo and a 4/4 grid.
+                      {preview.tempoChanges > 0 ? ' This file contains later tempo changes.' : ''}
+                      {preview.nonFourFour ? ' This file uses a different time signature.' : ''}
+                    </p>
+                    <div className="midi-song-part-head">
+                      <div>
+                        <h4>Tracks to import</h4>
+                        <span aria-live="polite">
+                          {count} of {rows.length} selected
+                          {rows.length > TRACK_LIMIT ? ' · maximum 8' : ''}
+                        </span>
+                      </div>
+                      {rows.length > TRACK_LIMIT && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            stopPreview();
+                            setRows(rows.map((r) => ({ ...r, included: false })));
+                          }}
+                        >
+                          Clear selection
+                        </button>
+                      )}
+                    </div>
+                    {rows.length > TRACK_LIMIT && (
+                      <p className="midi-song-note">
+                        Choose up to eight parts. Deselect a part to make room for another.
+                      </p>
+                    )}
+                    <div className="midi-song-parts">
+                      {preview.parts.slice(first, first + pageSize).map((part, i) => {
+                        const row = rows[first + i],
+                          sound = sounds.get(row.patchId),
+                          label = labelFor(part),
+                          expanded = editing === part.id;
+                        if (!row) return null;
+                        return (
+                          <section key={part.id} className="midi-song-part" aria-label={label}>
+                            <div className="midi-song-row">
+                              <label className="midi-song-inclusion">
+                                <input
+                                  type="checkbox"
+                                  checked={row.included}
+                                  disabled={applying || (!row.included && count >= TRACK_LIMIT)}
+                                  aria-label={'Include ' + label}
+                                  onChange={(e) => change(row.id, { included: e.target.checked })}
+                                />
+                                <span>
+                                  <strong>{part.name}</strong>
+                                  <small>
+                                    Channel {part.channel} · {part.noteCount.toLocaleString()}{' '}
+                                    {part.noteCount === 1 ? 'note' : 'notes'}
+                                  </small>
+                                </span>
+                              </label>
+                              <button
+                                type="button"
+                                aria-label={'Edit sound for ' + label}
+                                aria-expanded={expanded}
+                                onClick={() => setEditing(expanded ? null : part.id)}
+                              >
+                                Edit sound
+                                <ChevronDown size={13} aria-hidden="true" />
+                              </button>
+                            </div>
+                            <div className="midi-song-voice">
+                              <span>
+                                {row.kind === 'drums' ? 'General MIDI percussion' : sound?.name}
+                              </span>
+                              {row.kind === 'synth' && props.onAudition && (
+                                <button
+                                  type="button"
+                                  title="Play a short preset phrase"
+                                  aria-label={'Audition sound for ' + label}
+                                  onClick={() => void hear(row)}
+                                >
+                                  <Headphones size={13} aria-hidden="true" />
+                                  Audition sound
+                                </button>
+                              )}
+                            </div>
+                            {expanded && (
+                              <div className="midi-song-mapping">
+                                <p>
+                                  {part.kind === 'drums'
+                                    ? 'Source · General MIDI percussion'
+                                    : 'Source · ' +
+                                      part.programName +
+                                      ' (GM ' +
+                                      (part.program + 1) +
+                                      ')'}
+                                </p>
+                                <label>
+                                  Instrument
+                                  <select
+                                    aria-label={'Instrument for ' + label}
+                                    value={row.kind}
+                                    onChange={(e) =>
+                                      change(row.id, {
+                                        kind: e.target.value as SongPartChoice['kind'],
+                                      })
+                                    }
+                                  >
+                                    <option value="synth">Synthesizer</option>
+                                    <option value="drums">General MIDI percussion</option>
+                                  </select>
+                                </label>
+                                {row.kind === 'synth' && (
+                                  <label>
+                                    Sound
+                                    <select
+                                      aria-label={'Sound for ' + label}
+                                      value={row.patchId}
+                                      onChange={(e) => change(row.id, { patchId: e.target.value })}
+                                    >
+                                      {[...groups].map(([category, patches]) => (
+                                        <optgroup key={category} label={category}>
+                                          {patches.map((p) => (
+                                            <option key={p.id} value={p.id}>
+                                              {p.name}
+                                            </option>
+                                          ))}
+                                        </optgroup>
+                                      ))}
+                                    </select>
+                                  </label>
+                                )}
+                                {row.kind === 'drums' && part.unmappedDrums > 0 && (
+                                  <p>
+                                    {part.unmappedDrums}{' '}
+                                    {part.unmappedDrums === 1 ? 'strike uses' : 'strikes use'} the
+                                    auxiliary percussion sound.
+                                  </p>
+                                )}
+                                {row.kind === 'synth' && part.programChanges > 0 && (
+                                  <p>
+                                    This part changes programs during the file. Studio uses the
+                                    selected sound for the whole track.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                          </section>
+                        );
+                      })}
+                    </div>
+                    {pages > 1 && (
+                      <div className="midi-song-pages">
+                        <button
+                          type="button"
+                          disabled={page === 0}
+                          onClick={() => {
+                            setEditing(null);
+                            setPage(page - 1);
+                          }}
+                        >
+                          Previous parts
+                        </button>
+                        <span>
+                          {page + 1} / {pages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={page === pages - 1}
+                          onClick={() => {
+                            setEditing(null);
+                            setPage(page + 1);
+                          }}
+                        >
+                          Next parts
+                        </button>
+                      </div>
+                    )}
+                    {warningList.length > 0 && (
+                      <details>
+                        <summary>Source notes ({warningList.length})</summary>
+                        <ul>
+                          {warningList.map((w, i) => (
+                            <li key={i}>{w}</li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                    <div className="midi-song-actions">
+                      <button
+                        type="button"
+                        className="midi-song-primary"
+                        disabled={!count || applying}
+                        onClick={submit}
+                      >
+                        <AudioLines size={15} aria-hidden="true" />
+                        {building
+                          ? 'Preparing tracks…'
+                          : applying
+                            ? 'Importing…'
+                            : 'Import selected tracks'}
+                      </button>
+                    </div>
+                  </>
+                )}
+                {!reading && (
+                  <details>
+                    <summary>Supported MIDI files and example</summary>
+                    <p>
+                      Type 0 and 1 Standard MIDI Files up to 4 MiB. Import up to eight parts and 256
+                      four-beat bars into Studio scenes. Instrument sounds come from the synth
+                      library and percussion kit.
+                    </p>
+                    <a href={exampleUrl} download="Midnight Switchboard.mid">
+                      Download example MIDI
+                    </a>
+                  </details>
+                )}
+              </>
+            )}
+            {error && (
+              <p className="midi-song-error" role="alert">
+                {error}
+              </p>
+            )}
+          </fieldset>
+        </Dialog>
+      )}
+    </>
+  );
+}

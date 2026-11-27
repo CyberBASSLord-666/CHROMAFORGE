@@ -45,11 +45,15 @@ import {
   type StudioTrack,
   type TrackKind,
 } from './model';
+import type { ReactNode } from 'react';
 import { MicrophoneTake, SampleEditor, PeakMeter } from './Sampler';
+import { TimedDrumEditor } from './TimedDrumEditor';
 import './studio.css';
 
 export type StudioSection = 'session' | 'arrange' | 'mixer';
 interface Props {
+  importSong?: ReactNode;
+  importNotes?: string[];
   studio: StudioState;
   onChange: (state: StudioState) => void;
   playback: StudioPlayback;
@@ -91,7 +95,7 @@ const clipSummary = (c: StudioClip | undefined) =>
   !c
     ? 'Empty'
     : c.kind === 'drums'
-      ? c.steps.flat().filter(Boolean).length + ' hits'
+      ? (c.hits ? c.hits.length : c.steps.flat().filter(Boolean).length) + ' hits'
       : c.kind === 'synth'
         ? noteCount(c.phrase) + ' notes'
         : 'Audio';
@@ -127,6 +131,8 @@ function NameField({
   );
 }
 export function Studio({
+  importSong,
+  importNotes,
   studio,
   onChange,
   playback,
@@ -409,6 +415,7 @@ export function Studio({
           <h2>Studio</h2>
         </div>
         <div className="studio-actions">
+          {importSong}
           <button
             aria-label="Undo Studio edit"
             onClick={onUndo}
@@ -470,6 +477,12 @@ export function Studio({
           </button>
         </div>
       </div>
+      {!!importNotes?.length && (
+        <details className="studio-import-notes">
+          <summary>MIDI import notes ({importNotes.length})</summary>
+          <ul>{importNotes.map(note => <li key={note}>{note}</li>)}</ul>
+        </details>
+      )}
       {transport.error && (
         <p role="alert" className="studio-alert">
           {transport.error}
@@ -525,7 +538,9 @@ export function Studio({
                         c &&
                         (c.kind === 'sample' ||
                           (c.kind === 'drums'
-                            ? c.steps.some((r) => r.some(Boolean))
+                            ? c.hits
+                              ? c.hits.length > 0
+                              : c.steps.some((r) => r.some(Boolean))
                             : c.phrase.layers.some((l) => l.events.length)))
                       );
                     });
@@ -756,7 +771,14 @@ export function Studio({
                     </p>
                   </>
                 )}
-                {track.kind === 'drums' && (
+                {clip?.kind === 'drums' && clip.hits && (
+                  <TimedDrumEditor
+                    key={track.id + '/' + scene.id}
+                    clip={clip}
+                    onChange={changeClip}
+                  />
+                )}
+                {track.kind === 'drums' && !(clip?.kind === 'drums' && clip.hits) && (
                   <div
                     className="studio-steps"
                     aria-label="16-step drum sequencer"
@@ -766,7 +788,7 @@ export function Studio({
                         <span>{row}</span>
                         {Array.from({ length: 16 }, (_, step) => {
                           const steps =
-                            clip?.kind === 'drums' ? clip.steps : emptySteps();
+                            clip?.kind === 'drums' && clip.steps ? clip.steps : emptySteps();
                           return (
                             <button
                               key={step}

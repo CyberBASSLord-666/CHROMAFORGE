@@ -396,3 +396,7 @@
     margin: 0;
   }
 }
+
+.cf-learn-host:empty {
+  display: none;
+}

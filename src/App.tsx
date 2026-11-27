@@ -62,6 +62,7 @@ import { QuickActions, type WorkspaceAction } from './ui/QuickActions';
 import { projectJSONFile } from './ui/projectTransfer';
 import { StudioExports } from './studio/Exports';
 import { StudioPlayback } from './studio/playback';
+import type { MidiSongImportResult } from './studio/MidiSongImport';
 import { emptyStudio } from './studio/model';
 import { useStudioHistory } from './studio/useStudioHistory';
 import type { Phrase } from './loop/phrase';
@@ -90,6 +91,9 @@ import {
 } from './ui/Sessions';
 const TimelineWorkspace = lazy(() =>
   import('./timeline/TimelineWorkspace').then((m) => ({ default: m.TimelineWorkspace })),
+);
+const MidiSongImport = lazy(() =>
+  import('./studio/MidiSongImport').then((m) => ({ default: m.MidiSongImport })),
 );
 const Studio = lazy(() => import('./studio/Studio').then((m) => ({ default: m.Studio })));
 const PresetManager = lazy(() =>
@@ -424,6 +428,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   }, [loop.mode, loop.phrase.layers.length]);
   const navigateLearn = (destination: LearnDestination) => {
     setLearnOpen(false);
+    if (destination === 'midi-song') {
+      openSongImport();
+      return;
+    }
     if (destination === 'midi') {
       reportLearnAction('midi-opened');
       setPanel('midi');
@@ -634,6 +642,49 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
   }
   const studioMode = useSyncExternalStore(player.subscribe, () => player.getSnapshot().mode);
+  const [songImportRequest, setSongImportRequest] = useState(0);
+  const [importReport, setImportReport] = useState<{ tracks: Set<string>; notes: string[] } | null>(
+    null,
+  );
+  const songRequestOpened = useCallback(() => setSongImportRequest(0), []);
+  const startAudition = useCallback((p: Patch) => i.audio.audition(p), [i]);
+  const endAudition = useCallback(() => i.audio.stopAudition(), [i]);
+  useEffect(() => {
+    if (studioMode === 'arrangement') reportLearnAction('studio-arrangement-played');
+  }, [studioMode]);
+  function applyMidiSong(result: MidiSongImportResult) {
+    if (locked) throw new Error(locked);
+    const bpm = i.loop.getSnapshot().phrase.bpm;
+    player.stop();
+    i.audio.stopAudition();
+    if (i.loop.getSnapshot().mode !== 'stopped') i.loop.stop();
+    setEditingClip(null);
+    setStudio(result.studio, { before: bpm, after: result.bpm });
+    setImportReport({
+      tracks: new Set(result.studio.tracks.map((t) => t.id)),
+      notes: result.warnings,
+    });
+    i.loop.setTempo(result.bpm);
+    setStudioSection('arrange');
+    notify(result.name + ' is ready. Choose Play arrangement to hear it.');
+  }
+  function studioHistoryStep(step: (bpm: number) => number | undefined) {
+    if (locked) {
+      notify(locked);
+      return;
+    }
+    const tempo = step(i.loop.getSnapshot().phrase.bpm);
+    if (tempo !== undefined) {
+      player.stop();
+      i.loop.setTempo(tempo);
+    }
+  }
+  function openSongImport() {
+    setView('studio');
+    setStudioSection('session');
+    setSongImportRequest((n) => n + 1);
+  }
+
   function editStudioPhrase(
     clipPatch: Patch,
     clipPhrase: Phrase,
@@ -695,6 +746,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     setEditingClip(null);
     setView('studio');
     setStudioSection('session');
+    if (JSON.stringify(phrase) !== JSON.stringify(editingClip.original))
+      reportLearnAction('studio-clip-written');
     notify('Edited notes and automation saved to the Studio clip.');
   }
   const ready = audio === 'running',
@@ -847,6 +900,12 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       scope: 'Sound design',
       keywords: 'envelope oscillator filter lfo macro',
       run: () => setView('design'),
+    },
+    {
+      label: 'Import MIDI song',
+      scope: 'Studio',
+      keywords: 'file midi mid tracks arrangement instruments whole song',
+      run: openSongImport,
     },
     {
       label: 'Launch clips and scenes',
@@ -1199,6 +1258,31 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           <div id={'learn-' + studioSection}>
             <Suspense fallback={loadingPanel}>
               <Studio
+                importNotes={
+                  importReport && studio.tracks.some((t) => importReport.tracks.has(t.id))
+                    ? importReport.notes
+                    : undefined
+                }
+                importSong={
+                  <MidiSongImport
+                    key={sessionId}
+                    currentBpm={loop.phrase.bpm}
+                    openRequest={songImportRequest}
+                    onRequestOpened={songRequestOpened}
+                    replacingSong={
+                      studio.tracks.length > 0 ||
+                      studio.arrangement.length > 0 ||
+                      studio.assets.length > 0 ||
+                      studio.scenes.length !== 1 ||
+                      studio.scenes[0].name !== 'Scene 1' ||
+                      studio.scenes[0].bars !== 2 ||
+                      studio.masterGain !== 1
+                    }
+                    onImport={applyMidiSong}
+                    onAudition={startAudition}
+                    onStopAudition={endAudition}
+                  />
+                }
                 studio={studio}
                 onChange={setStudio}
                 playback={player}
@@ -1209,8 +1293,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 section={studioSection}
                 onSectionChange={setStudioSection}
                 onEditPhrase={editStudioPhrase}
-                onUndo={undoStudio}
-                onRedo={redoStudio}
+                onUndo={undoStudio ? () => studioHistoryStep(undoStudio) : undefined}
+                onRedo={redoStudio ? () => studioHistoryStep(redoStudio) : undefined}
               />
             </Suspense>
             <details className="rack play-along">
@@ -1335,6 +1419,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                   <PhraseEditor looper={i.loop} notify={notify} />
                 </div>
                 <ClipSources
+                  onImportSong={openSongImport}
                   bpm={loop.phrase.bpm}
                   hasPhrase={!!loop.phrase.layers.length}
                   blocked={loop.mode !== 'stopped'}

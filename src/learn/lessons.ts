@@ -207,6 +207,44 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'studio-midi-song',
+    title: 'Make a MIDI song your own',
+    group: 'Studio',
+    intro: 'Import a multitrack song, hear it, change a note and take the result with you.',
+    steps: [
+      step(
+        'Preview the parts',
+        'In Studio, choose Import MIDI song and Try example song. Midnight Switchboard has five parts. You can also choose your own MIDI file. A preview lets you inspect the parts before importing.',
+        'studio-midi-prepared',
+        'midi-song',
+      ),
+      step(
+        'Bring the song into Studio',
+        'Keep a melodic part so you can edit its notes. Choose the sounds and tempo, then Import selected tracks. If Studio already contains music, review the replacement prompt and save your current project first if needed.',
+        'studio-midi-imported',
+        'midi-song',
+      ),
+      step(
+        'Hear the arrangement',
+        'Choose Play arrangement in Arrange. Listen for the bass and drums under the saw hook in the example. Stop playback before editing.',
+        'studio-arrangement-played',
+        'arrange',
+      ),
+      step(
+        'Change a note and keep it',
+        'In Session, select a melodic clip and choose Edit in piano roll. Select a note, change its pitch or velocity, then choose Apply note and Save notes back to Studio.',
+        'studio-clip-written',
+        'session',
+      ),
+      step(
+        'Export your new version',
+        'Open Export song. Choose Arrangement notes · MIDI, then Export arrangement MIDI for editable notes. To keep the sound you hear, choose Stereo mix · WAV and Render WAV.',
+        'song-exported',
+        'song-export',
+      ),
+    ],
+  },
+  {
     id: 'sample-instrument',
     title: 'Make an instrument from a sample',
     group: 'Studio',
@@ -400,6 +438,7 @@ export const DESTINATION_LABELS: Record<LearnDestination, string> = {
   projects: 'Project desk',
   'piano-roll': 'Phrase editor',
   capture: 'Capture last take',
+  'midi-song': 'MIDI song importer',
   'song-export': 'Export song',
   session: 'Session',
   arrange: 'Arrange',

@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { type StudioState } from './model';
 
-type History = { value: StudioState; past: StudioState[]; future: StudioState[]; lastMix: number };
+type TempoChange = { before: number; after: number };
+type Point = { value: StudioState; tempo?: TempoChange };
+type History = { value: StudioState; past: Point[]; future: Point[]; lastMix: number };
 function mixOnly(a: StudioState, b: StudioState) {
   if (
     a.scenes !== b.scenes ||
@@ -35,46 +37,52 @@ export function useStudioHistory(initial: () => StudioState) {
     future: [],
     lastMix: 0,
   }));
-  const commit = useCallback((value: StudioState) => {
-    const now = performance.now();
-    set((prev) => {
-      if (value === prev.value) return prev;
-      const mixer = mixOnly(prev.value, value);
+  const current = useRef(history);
+  const publish = useCallback((h: History) => {
+    current.current = h;
+    set(h);
+  }, []);
+  const commit = useCallback(
+    (value: StudioState, tempo?: TempoChange) => {
+      const prev = current.current;
+      if (value === prev.value) return;
+      const now = performance.now();
+      const mixer = !tempo && mixOnly(prev.value, value);
       const grouped = mixer && prev.lastMix > 0 && now - prev.lastMix < 600;
-      return {
+      publish({
         value,
-        past: grouped ? prev.past : [...prev.past.slice(-23), prev.value],
+        past: grouped ? prev.past : [...prev.past.slice(-23), { value: prev.value, tempo }],
         future: [],
         lastMix: mixer ? now : 0,
-      };
-    });
-  }, []);
-  const restore = useCallback(
-    (value: StudioState) => set({ value, past: [], future: [], lastMix: 0 }),
-    [],
+      });
+    },
+    [publish],
   );
-  const undo = () =>
-    set((h) =>
-      !h.past.length
-        ? h
-        : {
-            value: h.past[h.past.length - 1],
-            past: h.past.slice(0, -1),
-            future: [h.value, ...h.future],
-            lastMix: 0,
-          },
-    );
-  const redo = () =>
-    set((h) =>
-      !h.future.length
-        ? h
-        : { value: h.future[0], past: [...h.past, h.value], future: h.future.slice(1), lastMix: 0 },
-    );
+  const restore = useCallback(
+    (value: StudioState) => publish({ value, past: [], future: [], lastMix: 0 }),
+    [publish],
+  );
+  function move(back: boolean, bpm: number) {
+    const h = current.current;
+    const point = back ? h.past.at(-1) : h.future[0];
+    if (!point) return;
+    // A later manual tempo edit belongs to the performance, outside the Studio undo stack.
+    const expected = back ? point.tempo?.after : point.tempo?.before;
+    const tempo = bpm === expected ? point.tempo : undefined;
+    const opposite = { value: h.value, tempo };
+    publish({
+      value: point.value,
+      past: back ? h.past.slice(0, -1) : [...h.past, opposite],
+      future: back ? [opposite, ...h.future] : h.future.slice(1),
+      lastMix: 0,
+    });
+    return back ? tempo?.before : tempo?.after;
+  }
   return {
     studio: history.value,
     setStudio: commit,
     restoreStudio: restore,
-    undoStudio: history.past.length ? undo : undefined,
-    redoStudio: history.future.length ? redo : undefined,
+    undoStudio: history.past.length ? (bpm: number) => move(true, bpm) : undefined,
+    redoStudio: history.future.length ? (bpm: number) => move(false, bpm) : undefined,
   };
 }

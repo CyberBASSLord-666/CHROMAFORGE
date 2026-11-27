@@ -435,3 +435,7 @@
   width: 100%;
   height: 10px;
 }
+
+.studio-import-notes { margin: 0 1rem .75rem; font-size: .9rem; }
+.studio-import-notes summary { cursor: pointer; padding: .65rem 0; }
+.studio-import-notes ul { padding-left: 1.25rem; line-height: 1.5; }

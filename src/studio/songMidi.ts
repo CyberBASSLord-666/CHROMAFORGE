@@ -1,4 +1,4 @@
-import { DRUM_DURATIONS } from '../audio/stem';
+import { drumDuration, drumHits, drumPeriod } from './percussion';
 import type { PerformanceEvent } from '../model/types';
 import {
   EXPORT_CC,
@@ -22,7 +22,6 @@ import {
   type StudioTrack,
 } from './model';
 
-const GM_NOTES = [36, 38, 42, 39]; // Bass drum 1, acoustic snare, closed hi-hat, hand clap.
 const MELODIC_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
 const EVENT_LIMIT = 250_000,
   FILE_LIMIT = 16 * 1024 * 1024;
@@ -73,7 +72,11 @@ function runsOf(track: StudioTrack, visits: SceneVisit[]): Run[] {
     const clip = track.clips[v.scene.id];
     if (!clip) continue;
     const period =
-      clip.kind === 'synth' ? clip.phrase.bars * 4 : clip.kind === 'drums' ? 4 : v.scene.bars * 4;
+      clip.kind === 'synth'
+        ? clip.phrase.bars * 4
+        : clip.kind === 'drums'
+          ? drumPeriod(clip)
+          : v.scene.bars * 4;
     const prior = runs.at(-1);
     if (
       prior &&
@@ -238,25 +241,32 @@ export function encodeArrangementMidi(
         if (r.clip.kind === 'drums') {
           const until = ticks(r.end),
             last = r.end === visits.at(-1)!.end;
-          for (let bar = r.start; bar < r.end; bar += 4)
-            for (let i = 0; i < 16; i++)
-              for (let row = 0; row < 4; row++) {
-                if (!r.clip.steps[row][i]) continue;
-                const t = ticks(bar + i / 4),
-                  note = GM_NOTES[row],
-                  prior = previous.get(note);
-                if (prior) prior.t = Math.min(prior.t, t); // Retrigger cleanly on one GM percussion key.
-                const natural = t + Math.max(1, ticks((DRUM_DURATIONS[row] * bpm) / 60));
-                const off = {
-                  t: last ? natural : Math.min(natural, until),
-                  note,
-                  on: false,
-                  velocity: 0,
-                };
-                cost(budget, 2);
-                notes.push({ t, note, on: true, velocity: row === 2 ? 107 : 127 }, off);
-                previous.set(note, off);
-              }
+          const hits = drumHits(r.clip);
+          for (let cycle = r.start; cycle < r.end; cycle += r.period)
+            for (const hit of hits) {
+              const beat = cycle + hit.beat;
+              if (beat >= r.end) break;
+              const t = ticks(beat),
+                note = hit.note,
+                prior = previous.get(note);
+              // Unspecified one-shot lengths get a short GM release. Preserve
+              // gate lengths supplied by the original performance.
+              if (prior) prior.t = Math.min(prior.t, t);
+              const natural =
+                hit.duration !== undefined
+                  ? Math.max(t + 1, ticks(beat + hit.duration))
+                  : t + Math.max(1, ticks((drumDuration(note) * bpm) / 60));
+              const off = {
+                t: hit.duration !== undefined || last ? natural : Math.min(natural, until),
+                note,
+                on: false,
+                velocity: 0,
+              };
+              cost(budget, 2);
+              notes.push({ t, note, on: true, velocity: hit.velocity }, off);
+              if (hit.duration === undefined) previous.set(note, off);
+              else previous.delete(note);
+            }
         }
       if (!notes.length) continue;
       const track = new Track(),
@@ -264,7 +274,9 @@ export function encodeArrangementMidi(
       largestPort = Math.max(largestPort, port);
       trackName(track, strip.name, port);
       mix(track, 9, strip);
-      notes.sort((a, b) => a.t - b.t || Number(a.on) - Number(b.on));
+      // Stable order retains a zero-length retrigger's on/off pair and
+      // puts the earlier hit's release before a new strike at the same tick.
+      notes.sort((a, b) => a.t - b.t);
       for (const n of notes) track.event(n.t, [n.on ? 0x99 : 0x89, n.note, n.velocity]);
       finish(track);
       hasPerformance = true;
@@ -304,6 +316,12 @@ export function encodeArrangementMidi(
           port,
         );
         track.meta(0, 4, text(strip.patch.name));
+        if (strip.midiProgram) {
+          const { program, bankMsb, bankLsb } = strip.midiProgram;
+          if (bankMsb !== undefined) track.event(0, [0xb0 | channel, 0, bankMsb]);
+          if (bankLsb !== undefined) track.event(0, [0xb0 | channel, 32, bankLsb]);
+          track.event(0, [0xc0 | channel, program]);
+        }
         if (ccNames.length)
           track.meta(0, 1, text(ccNames.map((k) => 'CC' + EXPORT_CC[k] + '=' + k).join(', ')));
         mix(track, channel, strip);

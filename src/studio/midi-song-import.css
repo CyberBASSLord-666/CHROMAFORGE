@@ -1,0 +1,251 @@
+.midi-song-launcher,
+.midi-song-import button,
+.midi-song-import a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.midi-song-launcher {
+  min-height: 36px;
+  max-width: 100%;
+  white-space: normal;
+}
+.midi-song-import {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.midi-song-import h3,
+.midi-song-import h4,
+.midi-song-import p {
+  margin: 0;
+}
+.midi-song-import h3 {
+  font: 600 20px var(--head);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.midi-song-import h4 {
+  font: 600 16px var(--head);
+}
+.midi-song-import p,
+.midi-song-import li,
+.midi-song-import summary {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #c9ced1;
+}
+.midi-song-import summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.midi-song-import details p,
+.midi-song-import details ul {
+  margin: 8px 0;
+}
+.midi-song-import details a {
+  font-size: 13px;
+  color: var(--lime);
+  min-height: 32px;
+}
+.midi-song-import button,
+.midi-song-import select {
+  font: inherit;
+  font-size: 13px;
+  min-height: 38px;
+  border: 1px solid #4c5454;
+  border-radius: 6px;
+  background: #282d2d;
+  color: var(--ink);
+  padding: 7px 11px;
+}
+.midi-song-import button:not(:disabled):hover,
+.midi-song-launcher:hover {
+  border-color: #a1b897;
+}
+.midi-song-import button:disabled {
+  opacity: 0.5;
+}
+.midi-song-import .midi-song-primary {
+  color: #172210;
+  background: var(--lime, #d4fca4);
+  border-color: transparent;
+  font-weight: 650;
+}
+.midi-song-import :is(a, button, input, select, summary):focus-visible,
+.midi-song-launcher:focus-visible {
+  outline: 2px solid #e0ffd1;
+  outline-offset: 3px;
+}
+.midi-song-actions,
+.midi-song-part-head,
+.midi-song-pages,
+.midi-song-row,
+.midi-song-file-copy,
+.midi-song-voice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.midi-song-actions {
+  flex-wrap: wrap;
+}
+.midi-song-file {
+  display: grid;
+  gap: 12px;
+  border: 1px dashed #617264;
+  border-radius: 8px;
+  padding: 14px;
+  background: #242b27;
+}
+.midi-song-file.dragging {
+  border-color: var(--lime);
+  background: #31412d;
+}
+.midi-song-file-copy > svg {
+  flex: none;
+  color: var(--lime);
+}
+.midi-song-overview,
+.midi-song-part-head > div {
+  display: grid;
+  gap: 4px;
+}
+.midi-song-overview > span,
+.midi-song-part-head span,
+.midi-song-inclusion small,
+.midi-song-pages span {
+  font:
+    12px/1.5 'IBM Plex Mono',
+    monospace;
+  color: #b7c3c2;
+}
+.midi-song-tempo,
+.midi-song-mapping label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  color: #c3ccca;
+  min-width: 0;
+  max-width: 100%;
+}
+.midi-song-tempo select {
+  width: min(100%, 315px);
+}
+.midi-song-import .midi-song-note {
+  font-size: 12px;
+  color: #bac4bf;
+}
+.midi-song-part-head,
+.midi-song-pages,
+.midi-song-row,
+.midi-song-voice {
+  justify-content: space-between;
+}
+.midi-song-parts {
+  display: grid;
+  gap: 8px;
+}
+.midi-song-part {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #424a48;
+  background: #202524;
+  border-radius: 7px;
+  min-width: 0;
+}
+.midi-song-inclusion {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 38px;
+  min-width: 0;
+  cursor: pointer;
+}
+.midi-song-inclusion input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--lime);
+  flex: none;
+}
+.midi-song-inclusion > span {
+  display: grid;
+  min-width: 0;
+}
+.midi-song-inclusion strong,
+.midi-song-voice > span {
+  overflow-wrap: anywhere;
+}
+.midi-song-row > button,
+.midi-song-voice > button {
+  flex: none;
+  font-size: 12px;
+  min-height: 32px;
+}
+.midi-song-voice {
+  padding-left: 28px;
+  min-height: 24px;
+}
+.midi-song-voice > span {
+  font-size: 13px;
+  color: #d5edc7;
+}
+.midi-song-mapping {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(140px, 2fr);
+  gap: 10px;
+  border-top: 1px solid #3c4540;
+  padding-top: 10px;
+}
+.midi-song-mapping > p {
+  grid-column: 1/-1;
+  font-size: 12px;
+}
+.midi-song-mapping select {
+  width: 100%;
+}
+.midi-song-import .midi-song-error {
+  border-left: 3px solid #f29e97;
+  padding: 8px 11px;
+  background: #362a2a;
+  color: #ffd8d3;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .midi-song-import button,
+  .midi-song-import select,
+  .midi-song-import details a,
+  .midi-song-voice > button,
+  .midi-song-row > button,
+  .midi-song-launcher {
+    min-height: 44px;
+  }
+  .midi-song-import {
+    gap: 12px;
+  }
+  .midi-song-file,
+  .midi-song-part {
+    padding: 10px;
+  }
+  .midi-song-mapping {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .midi-song-voice {
+    padding-left: 0;
+  }
+}
+@media (max-width: 360px) {
+  .midi-song-actions > * {
+    flex: 1 1 auto;
+  }
+  .midi-song-row,
+  .midi-song-voice,
+  .midi-song-pages {
+    flex-wrap: wrap;
+  }
+}

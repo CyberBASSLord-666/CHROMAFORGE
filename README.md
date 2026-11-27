@@ -14,7 +14,7 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input.
 
-Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 19 lessons include recording a take, comping, warping and exporting audio. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
+Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 20 lessons include recording a take, comping, warping and exporting audio. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
 
 ## Find the right workspace
 
@@ -35,9 +35,13 @@ Connect USB MIDI or route MIDI OUT into the interface’s MIDI IN. The device se
 
 For hardware input, use the standalone HTTPS app or the local launcher. Permission denial, a missing device, disconnection, and a connected idle input have distinct status messages. When an embedded preview blocks MIDI, open the standalone page. Hosts that embed the app must allow the origin through Permissions-Policy and include MIDI delegation on the iframe. Onscreen and computer-key playing use the local audio engine independently. **Resume audio** recovers an interrupted context. **Panic** clears sounding notes, sustain and effects tails. [Connection guide](docs/HANDBOOK.md#connect-a-keyboard-or-korg-controller) · [Web MIDI access](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess) · [MIDI permissions policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/midi)
 
+## Bring a MIDI song into Studio
+
+Open **Studio → Import MIDI song**. Choose a local file or select **Try example song** to load *Midnight Switchboard*, an original 24-bar electronic arrangement. Review the parts, listen to a factory sound, choose up to eight tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Song export** renders the result. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
+
 ## Install or serve the app
 
-Download **CHROMAFORGE-1.3.1.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
+Download **CHROMAFORGE-1.4.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
 
 ```sh
 node scripts/play.mjs

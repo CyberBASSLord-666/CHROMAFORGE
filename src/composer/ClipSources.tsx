@@ -16,10 +16,11 @@ interface Props {
   hasPhrase: boolean;
   blocked: boolean;
   onApply: (phrase: Phrase) => void;
+  onImportSong: () => void;
   notify: (s: string) => void;
 }
 const PITCHES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
-export function ClipSources({ bpm, hasPhrase, blocked, onApply, notify }: Props) {
+export function ClipSources({ bpm, hasPhrase, blocked, onApply, onImportSong, notify }: Props) {
   const [tab, setTab] = useState<'compose' | 'file'>('compose'),
     [options, setOptions] = useState(defaultPattern);
   const [selection, setSelection] = useState<{ song: MidiSong; name: string } | null>(null),
@@ -199,6 +200,7 @@ export function ClipSources({ bpm, hasPhrase, blocked, onApply, notify }: Props)
               Bring in a type 0 or 1 MIDI file, then choose up to eight bars. Tracks become phrase
               layers played by your current sound.
             </p>
+            <button type="button" onClick={onImportSong}>Import a whole song in Studio</button>
             <label htmlFor={id}>MIDI file</label>
             <input
               id={id}

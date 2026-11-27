@@ -26,6 +26,7 @@ import {
 } from './model';
 import type { LearnCommand, LearnDestination, LearnState, Lesson, LessonRun } from './model';
 import { DESTINATION_LABELS, LESSONS } from './lessons';
+import { useLessonPanelHost } from './panelHost';
 import './learn.css';
 
 export interface LearningProps {
@@ -188,6 +189,7 @@ export function Learning({
   panelHost,
   onHandbook,
 }: LearningProps) {
+  const activePanelHost = useLessonPanelHost() ?? panelHost;
   const [state, dispatch] = useReducer(reduce, undefined, readState);
   const [saveFailed, setSaveFailed] = useState(false);
   const [message, setMessage] = useState('');
@@ -370,7 +372,7 @@ export function Learning({
           )}
         </section>
       )}
-      {panelHost &&
+      {activePanelHost &&
         !hidden &&
         !libraryOpen &&
         active &&
@@ -396,7 +398,7 @@ export function Learning({
               </button>
             )}
           </aside>,
-          panelHost,
+          activePanelHost,
         )}
       {libraryOpen && (
         <Library

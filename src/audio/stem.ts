@@ -29,6 +29,7 @@ export function masterDynamics(ctx: BaseAudioContext) {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 interface Hit {
+  choke?: string;
   source: AudioBufferSourceNode;
   gain: GainNode;
   start: number;
@@ -116,6 +117,28 @@ export class MixStem {
       this.send({ type: 'patch', values: { [target]: patch[target] }, source: e.source }, at);
     }
   }
+  percussion(buffer: AudioBuffer, at: number, level: number, note?: number) {
+    const choke =
+      note === 42 || note === 44 || note === 46
+        ? 'hat'
+        : note === 80 || note === 81
+          ? 'triangle'
+          : undefined;
+    if (choke) {
+      for (const h of this.hits) {
+        if (h.choke !== choke || h.start > at || h.end <= at) continue;
+        const end = at + 0.003;
+        h.gain.gain.cancelAndHoldAtTime(at);
+        h.gain.gain.linearRampToValueAtTime(0, end);
+        h.source.stop(end);
+        h.end = end;
+      }
+    }
+    this.sample(buffer, at, level, Infinity, 0, buffer.duration, 1, {
+      choke,
+      strict: note !== undefined,
+    });
+  }
   sample(
     buffer: AudioBuffer,
     at: number,
@@ -124,8 +147,25 @@ export class MixStem {
     offset = 0,
     region = buffer.duration,
     rate = 1,
+    drum?: { choke?: string; strict: boolean },
   ) {
-    if (this.closed || this.hits.size >= 64) return;
+    if (this.closed) return;
+    if (this.hits.size >= 64) {
+      // Offline render checkpoints can precede main-thread ended callbacks.
+      for (const hit of this.hits)
+        if (hit.end <= this.ctx.currentTime) {
+          hit.source.disconnect();
+          hit.gain.disconnect();
+          this.hits.delete(hit);
+        }
+      if (this.hits.size >= 64) {
+        if (drum?.strict)
+          throw Error(
+            'This percussion part exceeds 64 overlapping hits. Thin the part or lower the tempo.',
+          );
+        return;
+      }
+    }
     const start = Math.max(this.ctx.currentTime, at),
       length = Math.min((buffer.duration - offset) / rate, region / rate, duration);
     if (length <= 0.001) return;
@@ -140,7 +180,7 @@ export class MixStem {
     gain.gain.linearRampToValueAtTime(velocity, start + edge);
     gain.gain.setValueAtTime(velocity, end - edge);
     gain.gain.linearRampToValueAtTime(0, end);
-    const hit = { source, gain, start, end };
+    const hit = { source, gain, start, end, choke: drum?.choke };
     this.hits.add(hit);
     source.onended = () => {
       this.hits.delete(hit);

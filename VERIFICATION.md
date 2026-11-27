@@ -1,4 +1,15 @@
-# CHROMAFORGE 1.3.1 verification
+# CHROMAFORGE 1.4.0 verification
+
+## Multitrack song import
+
+The musical fixture has a melody and timed drums, an opening program and bank, sustain and pitch bend, and notes beyond the eighth bar. Google Chrome and Microsoft Edge tests captured live Studio output, measured sound in the ninth bar of its offline WAV, parsed its arrangement MIDI, opened the saved project in a separate browser profile and checked the export again. Cancellation, malformed input, an over-length song, Undo and Redo were checked against an existing project containing Studio clips, a phrase, a Timeline and its own tempo.
+
+At a 390-pixel touch viewport, the five-part example imported and played. On desktop, the guided workflow opened the original score, launched the arrangement, changed a note in the piano roll, wrote it back and verified that change in the exported MIDI. The unedited 24-bar example contains 652 note attacks. Its arrangement MIDI preserved their pitches, velocities and positions at 960 ticks per quarter note. These were browser and file-level checks. Hardware MIDI latency and Android audio output require measurements on a physical device.
+
+The new percussion checks recorded off-grid hits through the live stereo master and rendered an isolated stem. Both retained distinct attack times and velocity levels. A separate browser test exercised opening and cancelling the real import worker, choosing a new file during an older read and selecting eight parts from a larger file.
+
+
+An eight-track, 128-bar load check imported 8,064 note attacks. On the shared runner, Chrome for Testing reached the preview in 309 ms and the arrangement in another 279 ms from the commit click. Short master recordings covered the transition between the first two scenes and a passage in the last scene. Physical-controller latency requires a device measurement.
 
 ## WAV recording and download recovery
 
@@ -61,7 +72,7 @@ CHROMAFORGE_BROWSER=/opt/google/chrome/chrome npm run test:e2e
 CHROMAFORGE_BROWSER=/opt/microsoft/msedge/msedge npm run test:e2e
 ```
 
-Set `CHROMAFORGE_URL` to exercise an existing deployment. Reproduce the factory-level measurements with `node --import tsx scripts/calibrate-bank.ts`. To check the portable build, extract `dist/CHROMAFORGE-1.3.1.zip` into an empty directory and run `node scripts/play.mjs` from the extracted root.
+Set `CHROMAFORGE_URL` to exercise an existing deployment. Reproduce the factory-level measurements with `node --import tsx scripts/calibrate-bank.ts`. To check the portable build, extract `dist/CHROMAFORGE-1.4.0.zip` into an empty directory and run `node scripts/play.mjs` from the extracted root.
 
 ## Hands-on acceptance
 

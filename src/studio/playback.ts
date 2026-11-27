@@ -7,7 +7,8 @@ import {
 } from '../timeline/render';
 import type { TimelineState } from '../timeline/model';
 import { encodeWav } from '../audio/wav';
-import { drumKit, masterDynamics, MixStem } from '../audio/stem';
+import { drumHits, drumPeriod, PercussionKit } from './percussion';
+import { masterDynamics, MixStem } from '../audio/stem';
 import { newId, type PerformanceEvent } from '../model/types';
 import {
   ASSET_BYTES,
@@ -67,7 +68,7 @@ type Action =
   | { kind: 'clip'; sceneId: string; trackId: string };
 type Item =
   | { beat: number; event: PerformanceEvent | 'forget'; source: string }
-  | { beat: number; drum: number }
+  | { beat: number; drum: number; level: number; timed: boolean }
   | { beat: number; asset: string };
 type Pattern = { length: number; items: Item[]; span: number };
 type Slot = {
@@ -107,12 +108,25 @@ function makePattern(clip: StudioClip, bars: number): Pattern {
       for (const [source, beat] of endings) items.push({ beat, event: 'forget', source });
     }
   } else if (clip.kind === 'drums') {
-    length = 4;
-    clip.steps.forEach((row, drum) =>
-      row.forEach((on, i) => {
-        if (on) items.push({ beat: i / 4, drum });
-      }),
-    );
+    length = drumPeriod(clip);
+    const hits = drumHits(clip);
+    for (const hit of hits) {
+      const level = clip.hits ? hit.velocity / 127 : hit.note === 42 ? 0.84 : 1;
+      items.push({ beat: hit.beat, drum: hit.note, level, timed: !!clip.hits });
+    }
+    if (clip.hits) {
+      // Include the wrap when bounding the scheduler's largest look-ahead
+      // window (85ms at the maximum Studio tempo).
+      let first = 0;
+      const beatAt = (i: number) => hits[i % hits.length].beat + (i >= hits.length ? length : 0);
+      for (let last = 0; last < hits.length * 2; last++) {
+        while (beatAt(last) - beatAt(first) > 0.425) first++;
+        if (last - first + 1 > 64)
+          throw Error(
+            'More than 64 percussion hits are scheduled in one audio window. Thin the drum part before playback or rendering.',
+          );
+      }
+    }
   } else items.push({ beat: 0, asset: clip.assetId });
   items.sort((a, b) => a.beat - b.beat);
   // Three adjacent loops can contribute at an identical wrapped boundary.
@@ -229,7 +243,7 @@ export class StudioPlayback {
   private slots = new Map<string, Slot>();
   private stems = new Map<string, MixStem>();
   private patches = new Map<string, StudioTrack['patch']>();
-  private drumBuffers?: AudioBuffer[];
+  private kit?: PercussionKit;
   private kitContext?: BaseAudioContext;
   private cached = new Map<string, { data: string; buffer: AudioBuffer; reversed?: AudioBuffer }>();
   private timer?: ReturnType<typeof setInterval>;
@@ -410,17 +424,31 @@ export class StudioPlayback {
   private async ready(scenes: string[], onlyTrack?: string) {
     await this.engine.start();
     const needed = new Set<string>();
+    const drumNotes = new Set<number>();
     for (const t of this.session.tracks)
       if (!onlyTrack || t.id === onlyTrack)
         for (const id of scenes) {
           const c = t.clips[id];
           if (c?.kind === 'sample') needed.add(c.assetId);
+          if (c?.kind === 'drums' && c.hits) for (const hit of c.hits) drumNotes.add(hit.note);
         }
+    if (drumNotes.size) {
+      const bank = this.drumBank();
+      for (const note of drumNotes) bank.sample(note);
+    }
     for (const id of needed) {
       const a = this.session.assets.find((x) => x.id === id);
       if (!a) throw Error('A clip refers to an unavailable sample.');
       await this.getAsset(a);
     }
+  }
+  private drumBank() {
+    const ctx = this.engine.mixContext;
+    if (!this.kit || this.kitContext !== ctx) {
+      this.kit = new PercussionKit(ctx);
+      this.kitContext = ctx;
+    }
+    return this.kit;
   }
   private strip(track: StudioTrack) {
     let stem = this.stems.get(track.id);
@@ -548,13 +576,7 @@ export class StudioPlayback {
     if (!clip) return;
     const stem = this.strip(track);
     if (old && clip.kind === 'synth') stem.setPatch(track.patch, this.timeAt(at));
-    if (
-      clip.kind === 'drums' &&
-      (!this.drumBuffers || this.kitContext !== this.engine.mixContext)
-    ) {
-      this.kitContext = this.engine.mixContext;
-      this.drumBuffers = drumKit(this.kitContext);
-    }
+    if (clip.kind === 'drums') this.drumBank();
     this.slots.set(track.id, {
       trackId: track.id,
       sceneId,
@@ -666,7 +688,12 @@ export class StudioPlayback {
             if (item.event === 'forget') stem.forget(source, time);
             else stem.event({ ...item.event, source }, time);
           } else if ('drum' in item)
-            stem.sample(this.drumBuffers![item.drum], time, item.drum === 2 ? 0.84 : 1);
+            stem.percussion(
+              this.kit!.sample(item.drum),
+              time,
+              item.level,
+              item.timed ? item.drum : undefined,
+            );
           else {
             const clip = slot.clip;
             if (clip.kind !== 'sample') continue;
@@ -948,7 +975,7 @@ export class StudioPlayback {
     this.unsubscribe();
     this.listeners.clear();
     this.cached.clear();
-    this.drumBuffers = undefined;
+    this.kit = undefined;
     this.kitContext = undefined;
   }
 }

@@ -12,17 +12,30 @@ import { EXPORT_CC } from '../loop/midiFile';
 import type { ControlTarget, PerformanceEvent } from '../model/types';
 
 export const MAX_MIDI_FILE = 4 * 1024 * 1024;
-type Message = { beat: number; channel: number; kind: number; a: number; b: number };
-interface Part {
+export type MidiMessage = {
+  beat: number;
+  channel: number;
+  kind: number;
+  a: number;
+  b: number;
+  port?: number;
+  automation?: ControlTarget;
+  value?: number;
+};
+export interface MidiPart {
+  index?: number;
+  port?: number;
+  automationCCs?: number[];
   name: string;
-  messages: Message[];
+  messages: MidiMessage[];
 }
 export interface MidiSong {
-  parts: Part[];
+  parts: MidiPart[];
   tempos: { beat: number; bpm: number }[];
   beats: number;
   loopEnd: number | null;
   varyingMeter: boolean;
+  ignoredSysex?: number;
 }
 class Reader {
   pos = 0;
@@ -73,7 +86,7 @@ export function readMidi(bytes: Uint8Array): MidiSong {
   for (let i = 0; i < tracks; i++) {
     if (decoder.decode(r.take(4)) !== 'MTrk') throw Error('Missing MIDI track header.');
     const t = new Reader(r.take(r.int(4)));
-    const part: Part = { name: 'Track ' + (i + 1), messages: [] };
+    const part: MidiPart = { index: i, name: 'Track ' + (i + 1), messages: [] };
     let ticks = 0,
       running = 0;
     while (t.remaining) {
@@ -92,6 +105,18 @@ export function readMidi(bytes: Uint8Array): MidiSong {
         running = 0;
         const type = t.byte(),
           data = t.take(t.delta());
+        if (type === 0x21 && data.length === 1) part.port = data[0];
+        if (type === 1 && data.length <= 1024) {
+          const labels = decoder.decode(data);
+          if (labels.startsWith('CC'))
+            part.automationCCs = Array.from(labels.matchAll(/CC(\d+)=([a-zA-Z]+)/g))
+              .filter(
+                ([, cc, target]) =>
+                  Object.hasOwn(EXPORT_CC, target) &&
+                  EXPORT_CC[target as ControlTarget] === Number(cc),
+              )
+              .map(([, cc]) => Number(cc));
+        }
         if (type === 3) part.name = decoder.decode(data.subarray(0, 96));
         if (type === 6 && data.length < 20 && decoder.decode(data) === 'Loop end' && beat > 0)
           song.loopEnd = beat;
@@ -105,6 +130,7 @@ export function readMidi(bytes: Uint8Array): MidiSong {
       } else if (status === 0xf0 || status === 0xf7) {
         running = 0;
         t.take(t.delta());
+        song.ignoredSysex = (song.ignoredSysex ?? 0) + 1;
       } else {
         if (status >= 0xf0) throw Error('Unsupported MIDI system event in the file.');
         running = status;
@@ -113,7 +139,14 @@ export function readMidi(bytes: Uint8Array): MidiSong {
         const a = first >= 0 ? first : t.byte(),
           b = kind === 12 || kind === 13 ? 0 : t.byte();
         if (a > 127 || b > 127) throw Error('Invalid MIDI channel data.');
-        part.messages.push({ beat, channel, kind, a, b });
+        part.messages.push({
+          beat,
+          channel,
+          kind,
+          a,
+          b,
+          ...(part.port ? { port: part.port } : {}),
+        });
       }
     }
     if (part.messages.length) song.parts.push(part);
@@ -142,32 +175,74 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
     Math.min(300, Math.round(song.tempos.filter((t) => t.beat <= start).at(-1)?.bpm ?? 120)),
   );
   const layers: Layer[] = [];
-  let budget = 0;
-  for (let pi = 0; pi < song.parts.length; pi++) {
-    const part = song.parts[pi];
+  let remaining = MAX_EVENTS;
+  for (const [index, part] of song.parts.entries()) {
+    const reader = midiTrackWindowReader(part, index);
+    const window = reader(
+      start,
+      length,
+      song.loopEnd !== null && Math.abs(song.loopEnd - end) < 1e-6,
+      remaining,
+    );
+    remaining -= window.layer.events.length;
+    if (window.layer.events.length) layers.push(window.layer);
+  }
+  if (layers.length > MAX_LAYERS)
+    throw Error(
+      'This selection exceeds 24 active MIDI tracks. Export a smaller selection from your DAW.',
+    );
+  if (!layers.some((l) => l.events.some((e) => e.event.type === 'noteOn')))
+    throw Error('No notes in that range. Choose a different starting bar.');
+  return parsePhrase({ bpm, bars, quantize: 'off', countIn: false, metronome: false, layers });
+}
+
+/** Consume one source in order. Song imports reuse the cursor, controller state,
+ * and held-key queues across consecutive scenes. Boundary cleanup never changes
+ * the file-side state needed by the following window. */
+export function midiTrackWindowReader(part: MidiPart, pi: number) {
+  type Attack = Extract<PerformanceEvent, { type: 'noteOn' }>;
+  const down = new Map<number, { notes: Attack[]; next: number }>();
+  const latched = new Map<number, Attack[]>();
+  function releaseKey(key: number) {
+    const queue = down.get(key);
+    if (!queue) return;
+    const on = queue.notes[queue.next++];
+    if (queue.next === queue.notes.length) down.delete(key);
+    return on;
+  }
+  const state = new Map<string, Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' }>>();
+  const sustain = new Set<string>();
+
+  let serial = 0,
+    index = 0,
+    previousEnd = 0;
+  return (
+    start: number,
+    length: number,
+    preserveTail = false,
+    limit = MAX_EVENTS,
+    includeEnd = false,
+  ): { layer: Layer; reattacks: number; expressionChanges: boolean } => {
+    if (start < previousEnd) throw Error('MIDI windows must be read in time order.');
+    const end = start + length;
+    previousEnd = end;
     const events: TimedEvent[] = [];
     const emitted = new Map<string, { source: string; note: number }>();
-    type Attack = Extract<PerformanceEvent, { type: 'noteOn' }>;
-    const down = new Map<number, { notes: Attack[]; next: number }>();
-    const latched = new Map<number, Attack[]>();
-    function releaseKey(key: number) {
-      const queue = down.get(key);
-      if (!queue) return;
-      const on = queue.notes[queue.next++];
-      if (queue.next === queue.notes.length) down.delete(key);
-      return on;
-    }
-    const state = new Map<string, Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' }>>();
-    const sustain = new Set<string>();
+    let budget = 0,
+      seeded = false,
+      reattacks = 0,
+      expressionChanges = false;
     const event = (beat: number, e: PerformanceEvent) => {
-      if (++budget > MAX_EVENTS)
-        throw Error('Choose a shorter selection. The phrase limit is 32,000 events.');
+      if (++budget > limit)
+        throw Error(
+          limit < MAX_EVENTS
+            ? 'The selection exceeds its remaining event budget. Choose fewer tracks or a shorter MIDI file.'
+            : 'Choose a shorter selection. The phrase limit is 32,000 events.',
+        );
       events.push({ beat, event: e });
       if (e.type === 'noteOn') emitted.set(e.id, { source: e.source, note: e.note });
       if (e.type === 'noteOff') emitted.delete(e.id);
     };
-    let serial = 0,
-      seeded = false;
     const seed = (first = part.messages.length) => {
       if (seeded) return;
       seeded = true;
@@ -206,21 +281,26 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
       for (const e of state.values()) event(0, e);
       for (const q of down.values())
         for (let i = q.next; i < q.notes.length; i++) {
-          if (!ended.has(q.notes[i].id)) event(0, q.notes[i]);
+          if (!ended.has(q.notes[i].id)) {
+            event(0, q.notes[i]);
+            reattacks++;
+          }
         }
       for (const [channel, notes] of latched)
         if (lastPedalUp[channel] < 0) {
           for (const on of notes) {
+            reattacks++;
             event(0, on);
             event(0, { type: 'noteOff', source: on.source, id: on.id, note: on.note });
           }
         }
     };
-    for (const [index, m] of part.messages.entries()) {
+    for (; index < part.messages.length; index++) {
+      const m = part.messages[index];
       const { beat, channel, kind, a, b } = m,
         source = 'file-' + pi + '-' + channel,
         key = channel * 128 + a;
-      if (beat >= end) break;
+      if (beat > end || (beat === end && (!includeEnd || (kind === 9 && b > 0)))) break;
       const inside = beat >= start;
       if (inside) seed(index);
       if (kind === 9 && b > 0) {
@@ -233,7 +313,7 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
       } else if (kind === 8 || (kind === 9 && !b)) {
         const hit = releaseKey(key);
         if (!hit) continue;
-        if (!inside && sustain.has(source)) {
+        if (sustain.has(source)) {
           const notes = latched.get(channel) ?? [];
           notes.push(hit);
           latched.set(channel, notes);
@@ -242,7 +322,9 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
           event(beat - start, { type: 'noteOff', source, note: a, id: hit.id });
       } else {
         let e: Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' }> | undefined;
-        if (kind === 14) {
+        if (m.automation)
+          e = { type: 'automation', source, target: m.automation, value: m.value ?? b / 127 };
+        else if (kind === 14) {
           const raw = b * 128 + a - 8192;
           e = { type: 'bend', source, value: raw / (raw < 0 ? 8192 : 8191) };
         } else if (kind === 13 || kind === 10)
@@ -270,16 +352,19 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
               (e.type === 'pressure' ? (e.note ?? 'all') : e.type === 'automation' ? e.target : ''),
             e,
           );
-          if (inside) event(beat - start, e);
+          if (inside) {
+            expressionChanges = true;
+            event(beat - start, e);
+          }
         }
       }
     }
     seed();
     // Keep recorded release tails when reopening CHROMAFORGE's one-cycle export.
-    const preserveTail = song.loopEnd !== null && Math.abs(song.loopEnd - end) < 1e-6;
     if (preserveTail)
-      for (const m of part.messages) {
-        if (m.beat < end || m.beat > end + length) continue;
+      for (; index < part.messages.length; index++) {
+        const m = part.messages[index];
+        if (m.beat > end + length) break;
         const source = 'file-' + pi + '-' + m.channel;
         if (m.kind === 8 || (m.kind === 9 && !m.b)) {
           const hit = releaseKey(m.channel * 128 + m.a);
@@ -291,13 +376,7 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
     const close = preserveTail ? Math.max(length, events.at(-1)?.beat ?? 0) : length;
     for (const [id, v] of emitted) event(close, { type: 'noteOff', id, ...v });
     for (const source of sustain) event(close, { type: 'sustain', source, value: 0 });
-    if (events.length) layers.push({ id: 'midi-track-' + pi, events });
-  }
-  if (layers.length > MAX_LAYERS)
-    throw Error(
-      'This selection exceeds 24 active MIDI tracks. Export a smaller selection from your DAW.',
-    );
-  if (!layers.some((l) => l.events.some((e) => e.event.type === 'noteOn')))
-    throw Error('No notes in that range. Choose a different starting bar.');
-  return parsePhrase({ bpm, bars, quantize: 'off', countIn: false, metronome: false, layers });
+
+    return { layer: { id: 'midi-track-' + pi, events }, reattacks, expressionChanges };
+  };
 }
