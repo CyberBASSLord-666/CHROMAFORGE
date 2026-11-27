@@ -17,6 +17,7 @@ import {
 } from '../src/model/index';
 import { lastSession, readSession, rememberSession, storeSession } from '../src/ui/Sessions';
 import { emptyPhrase } from '../src/loop/phrase';
+import { emptyTimeline, addTimelineTrack } from '../src/timeline/model';
 import { defaultMidiSettings } from '../src/midi/settings';
 
 function storage() {
@@ -382,4 +383,17 @@ test('project format records otherwise idle FM controls and stored parameters on
   untouchedWaveforms.patch.fmDecay = 1.25;
   assertV6(untouchedWaveforms);
   assert.equal(JSON.parse(exportProject(ordinary)).version, 4);
+});
+
+test('portable projects require v9 only when the mix uses the center-unity pan law', () => {
+  const old = makeProject('Pan recall', ORIGINAL_PRESETS[0], emptyPhrase(), defaultMidiSettings());
+  const timeline = addTimelineTrack(emptyTimeline());
+  const legacy = parseProject({ ...old, timeline });
+  const balanced = parseProject({ ...legacy, timeline: {
+    ...timeline, tracks: timeline.tracks.map((track) => ({ ...track, panLaw: 'constant-power-balance' }))
+  } });
+  assert.ok(legacy.version < 9);
+  assert.equal(balanced.version, 9);
+  assert.deepEqual(parseProject(exportProject(balanced)), balanced);
+  assert.equal(parseProject({ ...balanced, timeline }).version, legacy.version);
 });

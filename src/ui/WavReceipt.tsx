@@ -3,6 +3,7 @@ import { Download, ExternalLink, FileAudio2, Share2 } from 'lucide-react';
 import { LessonPanelHost } from '../learn/panelHost';
 import { reportLearnAction } from '../learn/model';
 import { Dialog } from './Dialog';
+import { readWavMetadata } from './wavRecovery';
 import './wav-receipt.css';
 
 export interface WavReceiptProps {
@@ -30,6 +31,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
   const preview = useRef<HTMLAudioElement>(null);
   const lastDownload = useRef('');
   const generation = useRef(0);
+  const [description, setDescription] = useState('');
   const [url, setUrl] = useState('');
   const [feedback, setFeedback] = useState('');
   const [sharing, setSharing] = useState(false);
@@ -47,6 +49,17 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
 
   // The parent may replace the recording while this dialog stays open.
   useLayoutEffect(() => {
+    let current = true;
+    setDescription('');
+    void readWavMetadata(blob).then((info) => {
+      if (!current || !info) return;
+      const channels = info.channels === 2 ? 'Stereo' : info.channels === 1 ? 'Mono' : info.channels + ' channels';
+      const encoding = info.format === 3 ? ' float' : info.format === 1 ? ' PCM' : '';
+      const rounded = Math.round(info.seconds * 10);
+      const seconds = (rounded % 600 / 10).toFixed(1).padStart(4, '0');
+      setDescription(channels + ' · ' + (info.rate / 1000) + ' kHz · ' + info.bits + '-bit' + encoding
+        + ' · ' + Math.floor(rounded / 600) + ':' + seconds);
+    }).catch(() => {});
     const audio = preview.current!;
     const objectURL = URL.createObjectURL(blob);
     audio.src = objectURL;
@@ -55,6 +68,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
     setFeedback('');
     setSharing(false);
     return () => {
+      current = false;
       generation.current++;
       audio.pause();
       audio.removeAttribute('src');
@@ -125,6 +139,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
                 : (blob.size / 1048576).toFixed(1) + ' MiB'}{' '}
               · WAV audio
             </small>
+            {description && <small>{description}</small>}
           </div>
         </div>
         <audio

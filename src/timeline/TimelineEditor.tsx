@@ -647,7 +647,7 @@ export function TimelineEditor({
           <>
             <form
               className="tl-form"
-              key={[track.id, track.name, track.gain, track.pan].join('/')}
+              key={[track.id, track.name, track.gain, track.pan, track.panLaw].join('/')}
               onSubmit={submit((d) =>
                 edit(
                   () =>
@@ -656,6 +656,10 @@ export function TimelineEditor({
                       name: String(d.get('name') ?? '').trim(),
                       gain: num(d, 'Track gain'),
                       pan: num(d, 'Track pan'),
+                      panLaw:
+                        d.get('panLaw') === 'constant-power-balance'
+                          ? 'constant-power-balance'
+                          : undefined,
                     }),
                   'Track settings updated.',
                 ),
@@ -667,8 +671,24 @@ export function TimelineEditor({
               </label>
               <Amount label="Track gain" initial={track.gain} min={0} max={2} />
               <Amount label="Track pan" initial={track.pan} min={-1} max={1} />
+              <label>
+                Track pan law
+                <select
+                  name="panLaw"
+                  defaultValue={track.panLaw ?? 'stereo-pan'}
+                  aria-describedby="tl-pan-law-help"
+                >
+                  <option value="stereo-pan">Stereo pan</option>
+                  <option value="constant-power-balance">Constant-power balance</option>
+                </select>
+              </label>
               <button>Apply track settings</button>
             </form>
+            <p id="tl-pan-law-help">
+              Stereo pan folds both stereo channels to one side at the extremes. Constant-power
+              balance keeps the channels separate, with unity gain at center and a 3 dB boost on
+              the hard-panned side. Mono takes feed both sides of the balance control.
+            </p>
             <div className="tl-actions">
               <button
                 type="button"

@@ -1,4 +1,4 @@
-import { encodeWav, pcm16Code } from '../audio/wav';
+import { encodeWav, pcm16Code, writePcm24, type WavPrecision } from '../audio/wav';
 import { hasTimelineAudio, MIX_RATE, timelineSeconds, type Stereo } from './dsp';
 import { beatToSeconds, secondsToBeat, type TimelineState } from './model';
 
@@ -20,6 +20,7 @@ interface TimelineStatus {
   error: string | null;
 }
 export interface TimelineExportOptions {
+  precision?: WavPrecision;
   trackId?: string;
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
@@ -262,6 +263,37 @@ export class TimelinePlayer {
     this.listeners.clear();
   }
 }
+function protectPcm(x: number) {
+  const magnitude = Math.abs(x);
+  return magnitude <= 0.9 ? x : Math.sign(x) * (0.9 + 0.098 * Math.tanh((magnitude - 0.9) / 0.098));
+}
+
+function encodeTimelineBlock(pcm: Stereo, precision: WavPrecision) {
+  const [left, right] = pcm;
+  if (precision === 'float32') {
+    const out = new Float32Array(left.length * 2);
+    for (let i = 0; i < left.length; i++) {
+      out[2 * i] = left[i];
+      out[2 * i + 1] = right[i];
+    }
+    return out;
+  }
+  if (precision === 'pcm24') {
+    const out = new Uint8Array(left.length * 6);
+    for (let i = 0; i < left.length; i++) {
+      writePcm24(out, 6 * i, protectPcm(left[i]));
+      writePcm24(out, 6 * i + 3, protectPcm(right[i]));
+    }
+    return out;
+  }
+  const out = new Int16Array(left.length * 2);
+  for (let i = 0; i < left.length; i++) {
+    out[2 * i] = pcm16Code(protectPcm(left[i]));
+    out[2 * i + 1] = pcm16Code(protectPcm(right[i]));
+  }
+  return out;
+}
+
 export async function exportTimeline(timeline: TimelineState, options: TimelineExportOptions = {}) {
   if (options.signal?.aborted) throw cancelled();
   if (!hasTimelineAudio(timeline)) throw Error('Add a take to the audio timeline first.');
@@ -271,28 +303,17 @@ export async function exportTimeline(timeline: TimelineState, options: TimelineE
   const chunks: Blob[] = [];
   try {
     options.onProgress?.(0);
-    // Float stems keep headroom. The stereo listening mix uses a soft knee
-    // near full scale, so quieter material is bit-linear apart from PCM16 rounding.
+    const precision = options.trackId ? 'float32' : (options.precision ?? 'pcm16');
     for (let pos = 0; pos < reader.total; pos += 65536) {
       if (options.signal?.aborted) throw cancelled();
       const n = Math.min(65536, reader.total - pos),
         pcm = await reader.read(pos, n);
-      const bytes = options.trackId ? new Float32Array(n * 2) : new Int16Array(n * 2);
-      for (let i = 0; i < n; i++)
-        for (let ch = 0; ch < 2; ch++) {
-          const x = pcm[ch][i],
-            v = Math.abs(x);
-          const limited =
-            v <= 0.9 ? x : Math.sign(x) * (0.9 + 0.098 * Math.tanh((v - 0.9) / 0.098));
-          bytes[2 * i + ch] = options.trackId
-            ? x
-            : pcm16Code(limited);
-        }
+      const bytes = encodeTimelineBlock(pcm, precision);
       chunks.push(new Blob([bytes.buffer]));
       options.onProgress?.((pos + n) / reader.total);
     }
     if (options.signal?.aborted) throw cancelled();
-    return encodeWav(chunks, MIX_RATE, options.trackId ? 'float32' : 'pcm16');
+    return encodeWav(chunks, MIX_RATE, precision);
   } finally {
     reader.close();
     options.signal?.removeEventListener('abort', abort);

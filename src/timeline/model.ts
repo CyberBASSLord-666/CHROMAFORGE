@@ -36,6 +36,7 @@ export interface TimelineTrack {
   name: string;
   gain: number;
   pan: number;
+  panLaw?: 'constant-power-balance';
   mute: boolean;
   /** A Studio print placed on an otherwise unused Timeline participates in the
    * linked master only when unmuted. An isolated stem can still include it. */
@@ -262,6 +263,8 @@ export function parseTimeline(value: unknown): TimelineState {
     );
     if (sections.some((c, i) => i > 0 && c.startBeat < sections[i - 1].endBeat - eps))
       throw Error('Comp sections on the same track overlap.');
+    if (t.panLaw !== undefined && t.panLaw !== 'stereo-pan' && t.panLaw !== 'constant-power-balance')
+      throw Error('Invalid track pan law.');
     if (t.studioPrint !== undefined && t.studioPrint !== true)
       throw Error('Invalid Studio print marker.');
     return {
@@ -269,6 +272,7 @@ export function parseTimeline(value: unknown): TimelineState {
       name: name(t.name, 'track name'),
       gain: range(t.gain, 0, 2, 'track gain'),
       pan: range(t.pan, -1, 1, 'track pan'),
+      ...(t.panLaw === 'constant-power-balance' ? { panLaw: 'constant-power-balance' as const } : {}),
       mute: flag(t.mute, 'track mute'),
       ...(t.studioPrint === true ? { studioPrint: true as const } : {}),
       solo: flag(t.solo, 'track solo'),

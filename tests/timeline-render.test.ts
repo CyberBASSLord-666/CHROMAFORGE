@@ -167,3 +167,31 @@ test('source-rate conversion preserves passband pitch and suppresses out-of-band
   assert.ok(mag(400) > 0.29);
   assert.ok(mag(1500) < 0.012, 'aliased 22.5kHz component should be attenuated');
 });
+
+test('optional center-unity balance keeps stereo sides separate and duplicates mono before its sinusoidal gains', async () => {
+  for (const [channels, left, right] of [
+    [1, 0.375, 0.375],
+    [2, 0.375, 0.375],
+    [2, 0.625, -0.25],
+    [2, 0, 0.375],
+  ] as const) {
+    const { s, track, open } = fixture(1, (_, ch) => (ch ? right : left), channels);
+    track.panLaw = 'constant-power-balance';
+    for (const pan of [-1, -0.5, 0, 0.5, 1]) {
+      track.pan = pan;
+      const [l, r] = await new TimelineMixer(s, RATE, open).read(1000, 8);
+      const angle = ((pan + 1) * Math.PI) / 4;
+      const expectedLeft = pan === 1 ? 0 : pan === 0 ? left : left * Math.SQRT2 * Math.cos(angle);
+      const expectedRight =
+        pan === -1 ? 0 : pan === 0 ? right : right * Math.SQRT2 * Math.sin(angle);
+      assert.ok(
+        l.every((v) => v === Math.fround(expectedLeft)),
+        'left at pan ' + pan,
+      );
+      assert.ok(
+        r.every((v) => v === Math.fround(expectedRight)),
+        'right at pan ' + pan,
+      );
+    }
+  }
+});

@@ -1,3 +1,4 @@
+import type { WavPrecision } from './audio/wav';
 import type { Groove } from './loop/groove';
 import {
   lazy,
@@ -159,6 +160,22 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     [lastWav, setLastWav] = useState<SavedWav | null>(null),
     [wavOpen, setWavOpen] = useState(false),
     [wavStorage, setWavStorage] = useState<'saving' | 'saved' | 'unavailable'>('unavailable');
+  const [recordingFormat, setRecordingFormat] = useState<WavPrecision>(() => {
+    try {
+      const value = localStorage.getItem('chromaforge.recording-format');
+      return value === 'pcm24' || value === 'float32' ? value : 'pcm16';
+    } catch {
+      return 'pcm16';
+    }
+  });
+  function changeRecordingFormat(value: WavPrecision) {
+    setRecordingFormat(value);
+    try {
+      localStorage.setItem('chromaforge.recording-format', value);
+    } catch {
+      notify('Recording format selected for this tab.');
+    }
+  }
   const wavRevision = useRef(0);
   useEffect(() => {
     let active = true;
@@ -547,7 +564,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         finishCapture(blob);
       } else {
         if (i.audio.state !== 'running') await start();
-        i.audio.startRecording();
+        i.audio.startRecording(recordingFormat);
         reportLearnAction('wav-started');
         setRec(true);
         notify('Recording stereo output. Select Finish WAV when you’re done.');
@@ -1677,6 +1694,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                     restore(p, newId());
                     notify('Project imported. Save it to keep a local copy.');
                   }}
+                  recordingFormat={recordingFormat}
+                  onRecordingFormat={changeRecordingFormat}
+                  recordingBusy={rec || encoding}
+                  maxRecordingSeconds={i.audio.recordingSecondsFor(recordingFormat)}
                   onWav={lastWav ? () => setWavOpen(true) : undefined}
                   notify={notify}
                 />

@@ -2,6 +2,22 @@
 // PCM in batches so a busy UI cannot change the recording's time base.
 const FRAMES_PER_CHUNK = 4096;
 
+// Each format uses a packed transfer buffer. Chunk allocation stays off the
+// per-sample path and the recording cap applies to the bytes actually retained.
+function takeBuffer(format) {
+  if (format === 'pcm24') return new Uint8Array(FRAMES_PER_CHUNK * 6);
+  if (format === 'float32') return new Float32Array(FRAMES_PER_CHUNK * 2);
+  return new Int16Array(FRAMES_PER_CHUNK * 2);
+}
+
+function write24(buffer, sampleIndex, value) {
+  const code = Math.max(-8388608, Math.min(8388607, Math.round(value * 8388608)));
+  const byte = sampleIndex * 3;
+  buffer[byte] = code;
+  buffer[byte + 1] = code >> 8;
+  buffer[byte + 2] = code >> 16;
+}
+
 class ChromaforgeCapture extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -14,8 +30,9 @@ class ChromaforgeCapture extends AudioWorkletProcessor {
         this.take = {
           id: data.id,
           left: data.maxFrames,
+          format: data.format,
           used: 0,
-          pcm: new Int16Array(FRAMES_PER_CHUNK * 2),
+          pcm: takeBuffer(data.format),
         };
       }
       if (data.type === 'stop' && this.take?.id === data.id) this.finish(false);
@@ -25,10 +42,11 @@ class ChromaforgeCapture extends AudioWorkletProcessor {
   sendChunk() {
     const take = this.take;
     if (!take.used) return;
-    const pcm = take.used === FRAMES_PER_CHUNK ? take.pcm : take.pcm.slice(0, take.used * 2);
+    const elements = take.used * (take.format === 'pcm24' ? 6 : 2);
+    const pcm = take.used === FRAMES_PER_CHUNK ? take.pcm : take.pcm.slice(0, elements);
     this.port.postMessage({ type: 'pcm', id: take.id, data: pcm.buffer }, [pcm.buffer]);
     take.used = 0;
-    take.pcm = new Int16Array(FRAMES_PER_CHUNK * 2);
+    take.pcm = takeBuffer(take.format);
   }
 
   finish(limit) {
@@ -65,7 +83,10 @@ class ChromaforgeCapture extends AudioWorkletProcessor {
     for (let i = 0; i < count; i++) {
       for (let c = 0; c < 2; c++) {
         const sample = (channels[c] || channels[0])?.[i] || 0;
-        take.pcm[take.used * 2 + c] = Math.max(-32768, Math.min(32767, Math.round(sample * 32768)));
+        const index = take.used * 2 + c;
+        if (take.format === 'pcm24') write24(take.pcm, index, sample);
+        else if (take.format === 'float32') take.pcm[index] = sample;
+        else take.pcm[index] = Math.max(-32768, Math.min(32767, Math.round(sample * 32768)));
       }
       if (++take.used === FRAMES_PER_CHUNK) this.sendChunk();
     }

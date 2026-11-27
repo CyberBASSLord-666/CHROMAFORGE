@@ -391,7 +391,32 @@ type LaneRegion = {
   map: TakeMap;
   stream?: GrainStream | LinkedGrainStream;
 };
-type Lane = { gain: number; pan: number; regions: LaneRegion[]; cursor: number };
+type Lane = { gain: number; pan: number; balance: boolean; regions: LaneRegion[]; cursor: number };
+
+function panGains(pan: number, mono: boolean, balance: boolean) {
+  if (balance || mono) {
+    const angle = ((pan + 1) * Math.PI) / 4;
+    const scale = balance ? Math.SQRT2 : 1;
+    // Exact cardinal gains prevent leakage into silence and preserve centered stereo.
+    return {
+      left: pan === 1 ? 0 : balance && pan === 0 ? 1 : scale * Math.cos(angle),
+      right: pan === -1 ? 0 : balance && pan === 0 ? 1 : scale * Math.sin(angle),
+      leftToRight: 0,
+      rightToLeft: 0,
+    };
+  }
+  if (pan === 0) return { left: 1, right: 1, leftToRight: 0, rightToLeft: 0 };
+  const angle = ((pan < 0 ? pan + 1 : pan) * Math.PI) / 2;
+  return pan < 0
+    ? { left: 1, right: Math.sin(angle), leftToRight: 0, rightToLeft: Math.cos(angle) }
+    : {
+        left: pan === 1 ? 0 : Math.cos(angle),
+        right: 1,
+        leftToRight: Math.sin(angle),
+        rightToLeft: 0,
+      };
+}
+
 export class TimelineMixer {
   private pool: Sources;
   private window: GrainWindow;
@@ -470,7 +495,13 @@ export class TimelineMixer {
           b.fadeIn = overlap;
         }
       }
-      this.lanes.push({ gain: track.gain, pan: track.pan, regions, cursor: 0 });
+      this.lanes.push({
+        gain: track.gain,
+        pan: track.pan,
+        balance: track.panLaw === 'constant-power-balance',
+        regions,
+        cursor: 0,
+      });
     }
   }
   async read(start: number, count: number): Promise<Stereo> {
@@ -483,6 +514,9 @@ export class TimelineMixer {
     )
       throw Error('Invalid timeline render window.');
     const out = stereo(count);
+    // Tracks deliver float32 audio. Accumulate in double precision at this mix point:
+    // rounding to float after every track can bury quiet signals and leave null residuals.
+    const sum = this.lanes.length > 1 ? [new Float64Array(count), new Float64Array(count)] : out;
     for (const lane of this.lanes) {
       if (start !== this.last) {
         for (const r of lane.regions) r.stream = undefined;
@@ -512,15 +546,8 @@ export class TimelineMixer {
         // Completed micro-edits must not hold previous grains until the entire
         // requested window has finished. Only still-overlapping regions persist.
         if (first + n === r.end) r.stream = undefined;
-        const mono = audio.length === 1,
-          pan = lane.pan;
-        // Constant-power mono panning and the Web Audio stereo crossfeed law.
-        const a = mono ? ((pan + 1) * Math.PI) / 4 : ((pan <= 0 ? pan + 1 : pan) * Math.PI) / 2;
-        // At center stereo (or hard-right mono), the cross-channel coefficient is
-        // exactly zero. Residual cos(π/2) would leak signal into digital silence.
-        const cos = a === Math.PI / 2 ? 0 : Math.cos(a),
-          sin = Math.sin(a),
-          dst = first - start;
+        const mix = panGains(lane.pan, audio.length === 1, lane.balance);
+        const dst = first - start;
         for (let j = 0; j < n; j++) {
           const t = first + j;
           const enter = Math.max(0, Math.min(1, (t - r.start) / (r.fadeIn || 1)));
@@ -529,10 +556,18 @@ export class TimelineMixer {
           const vol = lane.gain * (edge === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * edge));
           const l = audio[0][j],
             right = (audio[1] ?? audio[0])[j];
-          out[0][dst + j] += vol * (mono ? l * cos : pan <= 0 ? l + right * cos : l * cos);
-          out[1][dst + j] += vol * (mono ? l * sin : pan <= 0 ? right * sin : right + l * sin);
+          sum[0][dst + j] += Math.fround(
+            vol * (l * mix.left + right * mix.rightToLeft),
+          );
+          sum[1][dst + j] += Math.fround(
+            vol * (right * mix.right + l * mix.leftToRight),
+          );
         }
       }
+    }
+    if (sum !== out) {
+      out[0].set(sum[0]);
+      out[1].set(sum[1]);
     }
     this.last = start + count;
     return out;

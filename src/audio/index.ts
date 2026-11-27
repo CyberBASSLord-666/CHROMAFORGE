@@ -2,7 +2,7 @@ import { STRING_DEFAULTS } from '../model/types';
 import { MasterAnalysis, type AnalysisView } from './masterAnalysis';
 import { FACTORY_PRESETS, MACROS, setControl } from '../model';
 import type { Macro, Patch, PerformanceEvent, SoundTarget } from '../model';
-import { encodeWav } from './wav';
+import { encodeWav, wavFrameBytes, type WavPrecision } from './wav';
 import { masterDynamics, MixStem } from './stem';
 
 export interface VisualVoice {
@@ -25,6 +25,7 @@ export interface VisualFrame {
   rms: number;
 }
 interface Take {
+  format: WavPrecision;
   id: number;
   chunks: ArrayBuffer[];
   sampleRate: number;
@@ -126,11 +127,16 @@ export class SynthEngine {
     }
   }
 
-  get recordingLimitSeconds() {
+  recordingSecondsFor(format: WavPrecision) {
+    const frameBytes = wavFrameBytes(format);
     return Math.min(
       TAKE_SECOND_LIMIT,
-      Math.floor(TAKE_BYTE_LIMIT / (4 * (this.sampleRate || 48000))),
+      Math.floor(TAKE_BYTE_LIMIT / (frameBytes * (this.sampleRate || 48000))),
     );
+  }
+
+  get recordingLimitSeconds() {
+    return this.recordingSecondsFor(this.take?.format ?? 'pcm16');
   }
 
   async start(): Promise<void> {
@@ -499,7 +505,7 @@ export class SynthEngine {
     };
   }
 
-  startRecording() {
+  startRecording(format: WavPrecision = 'pcm16') {
     if (this.state !== 'running' || !this.capture)
       throw new Error('Start or resume audio before recording a take.');
     if (this.take) throw new Error('A take is already recording.');
@@ -510,6 +516,7 @@ export class SynthEngine {
     });
     this.take = {
       id,
+      format,
       chunks: [],
       sampleRate: this.sampleRate,
       stopping: false,
@@ -519,6 +526,7 @@ export class SynthEngine {
     this.capture.port.postMessage({
       type: 'start',
       id,
+      format,
       maxFrames: this.recordingLimitSeconds * this.sampleRate,
     });
     this.onStateChange?.();
@@ -538,7 +546,7 @@ export class SynthEngine {
     clearTimeout(take.timer);
     this.take = undefined;
     try {
-      const wav = encodeWav(take.chunks, take.sampleRate);
+      const wav = encodeWav(take.chunks, take.sampleRate, take.format);
       if (take.resolve) take.resolve(wav);
       else this.onRecordingLimit?.(wav);
     } catch (e) {

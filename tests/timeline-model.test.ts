@@ -184,3 +184,24 @@ test('long-session edits respect two-hour playback/export bounds, including a ta
   assert.throws(() => changeTempoPoint(twoHours, 0, { beat: 0, bpm: 96 }), /two hours/);
   assert.throws(() => addTimelineTake(blank, null, source('a', 7200), 1), /two hours/);
 });
+
+test('track pan law survives JSON and track edits, and legacy projects omit the default', () => {
+  const original = pair(),
+    track = original.tracks[0];
+  assert.equal(Object.hasOwn(track, 'panLaw'), false);
+  const withLaw = setTimelineTrack(original, { ...track, panLaw: 'constant-power-balance' });
+  assert.equal(withLaw.tracks[0].panLaw, 'constant-power-balance');
+  assert.deepEqual(parseTimeline(JSON.parse(JSON.stringify(withLaw))), withLaw);
+  assert.deepEqual(
+    setTimelineTrack(withLaw, { ...withLaw.tracks[0], panLaw: undefined }),
+    original,
+  );
+  assert.deepEqual(
+    parseTimeline({ ...original, tracks: [{ ...track, panLaw: 'stereo-pan' }] }),
+    original,
+  );
+  assert.throws(
+    () => parseTimeline({ ...original, tracks: [{ ...track, panLaw: 'unknown-law' }] }),
+    /pan law/,
+  );
+});

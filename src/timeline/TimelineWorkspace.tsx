@@ -22,6 +22,7 @@ import {
   type TimelineAsset,
   type TimelineState,
 } from './model';
+import type { WavPrecision } from '../audio/wav';
 import type { SynthEngine } from '../audio';
 import { fileStem } from '../ui/Sessions';
 import { reportLearnAction } from '../learn/model';
@@ -84,7 +85,8 @@ export function TimelineWorkspace({
     [beat, setBeat] = useState(0);
   const [busy, setBusy] = useState(false),
     [bounce, setBounce] = useState<number | null>(null),
-    [format, setFormat] = useState('mix');
+    [format, setFormat] = useState('mix'),
+    [precision, setPrecision] = useState<WavPrecision>('pcm16');
   const [message, setMessage] = useState('');
   const bounceTask = useRef<AbortController | null>(null),
     begin = useRef(0);
@@ -185,6 +187,7 @@ export function TimelineWorkspace({
     try {
       const wav = await exportTimeline(timeline, {
         trackId: format === 'track' ? selected?.id : undefined,
+        precision,
         signal: task.signal,
         onProgress: (p: number) => {
           if (!task.signal.aborted) setBounce(p);
@@ -332,6 +335,20 @@ export function TimelineWorkspace({
               <option value="track">Selected audio track</option>
             </select>
           </label>
+          {format === 'mix' && (
+            <label>
+              Timeline mix WAV precision
+              <select
+                value={precision}
+                disabled={bounce !== null}
+                onChange={(e) => setPrecision(e.target.value as WavPrecision)}
+              >
+                <option value="pcm16">16-bit PCM</option>
+                <option value="pcm24">24-bit PCM</option>
+                <option value="float32">32-bit float</option>
+              </select>
+            </label>
+          )}
           <button
             className="primary"
             disabled={
@@ -351,6 +368,11 @@ export function TimelineWorkspace({
             </>
           )}
         </div>
+        <p>
+          {format === 'track' || precision === 'float32'
+            ? '32-bit float preserves peaks above 0 dBFS for further mixing.'
+            : 'PCM uses gentle peak protection above 90% of full scale.'}
+        </p>
         <p role="status">{message}</p>
       </section>
       <ProjectAudio assets={timeline.assets} notify={notify} onWavReady={onWavReady} />

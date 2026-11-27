@@ -1,3 +1,4 @@
+import type { WavPrecision } from '../audio/wav';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, FilePlus2, FolderOpen, Save, Upload } from 'lucide-react';
 import type { Project } from '../model';
@@ -19,6 +20,10 @@ export interface ProjectDeskProps {
   onExport: () => void | Promise<void>;
   onBundle: (options: PackageTransferOptions) => Promise<void>;
   onWav?: () => void;
+  recordingFormat: WavPrecision;
+  onRecordingFormat: (value: WavPrecision) => void;
+  recordingBusy: boolean;
+  maxRecordingSeconds: number;
   notify: (message: string) => void;
 }
 type Replacement =
@@ -360,6 +365,19 @@ export function ProjectDesk(props: ProjectDeskProps) {
           onChange={(e) => void readProject(e.target.files?.[0])}
         />
       </div>
+      <details>
+        <summary>Live WAV recording settings</summary>
+        <label>Recording precision
+          <select value={props.recordingFormat} disabled={props.recordingBusy}
+            onChange={(event) => props.onRecordingFormat(event.target.value as WavPrecision)}>
+            <option value="pcm16">16-bit PCM · everyday playback</option>
+            <option value="pcm24">24-bit PCM · mixing and mastering</option>
+            <option value="float32">32-bit float · further processing</option>
+          </select>
+        </label>
+        <p>Record WAV captures the stereo output with effects and master protection. At the current sample rate,
+          this format holds up to {Math.floor(props.maxRecordingSeconds / 60)}:{String(props.maxRecordingSeconds % 60).padStart(2, '0')} per take.</p>
+      </details>
       {replaceBlocked && <p role="status">{replaceBlocked}</p>}
     </div>
   );

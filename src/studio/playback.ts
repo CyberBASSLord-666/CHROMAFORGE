@@ -1,3 +1,4 @@
+import type { WavPrecision } from '../audio/wav';
 import { HardwareTimebase } from '../midi/outputTime';
 import type { StudioMidiOutput } from '../midi/studioOutput';
 import { scheduleMixLane } from './mixAutomation';
@@ -50,6 +51,8 @@ interface StudioAudio {
   createMixStem(onError: (message: string) => void, destination?: AudioNode): MixStem;
 }
 export interface RenderOptions {
+  /** Encoding for a post-limiter stereo mix. All isolated stems retain float headroom. */
+  masterPrecision?: WavPrecision;
   /** A new Timeline take ends with its Studio arrangement and effects tail. */
   studioTrackOnlyLength?: boolean;
   groupId?: string;
@@ -1475,7 +1478,12 @@ export class StudioPlayback {
           : []),
       ]);
       abort();
-      capture = new BounceCapture(offline, frames, single, Math.round(window.startSeconds * rate));
+      capture = new BounceCapture(
+        offline,
+        frames,
+        single ? 'float32' : (options.masterPrecision ?? 'pcm16'),
+        Math.round(window.startSeconds * rate),
+      );
       (single ? limiter : ceiling).connect(capture.node);
       abort();
       await player.playArrangement();

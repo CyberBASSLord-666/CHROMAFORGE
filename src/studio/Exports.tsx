@@ -1,3 +1,4 @@
+import { wavFrameBytes, type WavPrecision } from '../audio/wav';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { TIMELINE_LIMITS, type TimelineState } from '../timeline/model';
@@ -24,6 +25,17 @@ import { download, fileStem } from '../ui/Sessions';
 import { reportLearnAction } from '../learn/model';
 import './exports.css';
 
+const precisionName: Record<WavPrecision, string> = {
+  pcm16: '16-bit PCM',
+  pcm24: '24-bit PCM',
+  float32: '32-bit float',
+};
+const precisionHelp: Record<WavPrecision, string> = {
+  pcm16: 'Use 16-bit PCM for everyday playback and sharing.',
+  pcm24: 'Use 24-bit PCM for high-resolution editing in a DAW.',
+  float32: 'Use 32-bit float to keep the master’s floating-point sample values for editing.',
+};
+
 type Props = {
   player: StudioPlayback;
   studio: StudioState;
@@ -48,6 +60,7 @@ export function StudioExports({
     [tail, setTail] = useState(4),
     [track, setTrack] = useState(''),
     [groupId, setGroupId] = useState('');
+  const [precision, setPrecision] = useState<WavPrecision>('pcm16');
   const [selectionOn, setSelectionOn] = useState(false);
   const [rangeStart, setRangeStart] = useState('0'),
     [rangeEnd, setRangeEnd] = useState('');
@@ -105,18 +118,23 @@ export function StudioExports({
       : undefined;
   let regionError = '',
     duration = liveSeconds + tail,
-    clockDuration = duration;
+    clockDuration = duration,
+    startFrame = 0;
   try {
     const window = renderWindow(studio, bpm, liveSeconds, range);
     clockDuration = window.endSeconds + tail;
     duration = clockDuration - window.startSeconds;
+    startFrame = Math.round(window.startSeconds * BOUNCE_RATE);
   } catch (e) {
     regionError = (e as Error).message;
   }
   const names = musicalTracks.map(
     (part, index) => String(index + 1).padStart(2, '0') + '-' + fileStem(part.name) + '.wav',
   );
-  const stemBytes = stemZipBytes(Math.ceil(duration * BOUNCE_RATE), names);
+  const frames = Math.ceil(clockDuration * BOUNCE_RATE) - startFrame;
+  const stemBytes = stemZipBytes(frames, names);
+  const filePrecision = format === 'master' ? precision : 'float32';
+  const wavBytes = frames * wavFrameBytes(filePrecision) + (filePrecision === 'float32' ? 58 : 44);
   const reason =
     format === 'group' && !selectedGroup
       ? 'Assign an arranged track to a mixer group first.'
@@ -211,6 +229,7 @@ export function StudioExports({
         const wav = await player.renderArrangement({
           ...(single ? { ...selected.selection, includeMutedPrints: true } : {}),
           ...(group ? { groupId: selectedGroup.id } : {}),
+          ...(format === 'master' ? { masterPrecision: precision } : {}),
           range,
           tailSeconds: tail,
           signal: task.signal,
@@ -221,7 +240,13 @@ export function StudioExports({
           wav,
           prefix +
             '-' +
-            (single ? fileStem(selected.name) : group ? fileStem(selectedGroup.name) : 'mix') +
+            (single
+              ? fileStem(selected.name)
+              : group
+                ? fileStem(selectedGroup.name)
+                : precision === 'pcm16'
+                  ? 'mix'
+                  : 'mix-' + precision) +
             '.wav',
         );
         reportLearnAction('song-exported');
@@ -277,6 +302,23 @@ export function StudioExports({
               <option value="midi">Arrangement notes · MIDI</option>
             </select>
           </label>
+          {format === 'master' && (
+            <label>
+              WAV precision
+              <select
+                value={precision}
+                disabled={progress !== null}
+                aria-describedby="studio-master-precision-help"
+                onChange={(e) => setPrecision(e.target.value as WavPrecision)}
+              >
+                {Object.entries(precisionName).map(([value, name]) => (
+                  <option key={value} value={value}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {format !== 'midi' && (
             <label>
               Render range
@@ -377,6 +419,9 @@ export function StudioExports({
               ? 'The stereo mix includes mixer settings, effects and master protection.'
               : 'Stems share the same start time and duration. Each includes its track effects, level and pan. Mute and solo are ignored for isolated stems.'}
         </p>
+        {format === 'master' && (
+          <small id="studio-master-precision-help">{precisionHelp[precision]}</small>
+        )}
         {range && (
           <RangeAuditionPanel
             player={player}
@@ -390,13 +435,8 @@ export function StudioExports({
         )}
         {format !== 'midi' && !reason && (
           <small>
-            44.1 kHz stereo · {format === 'master' ? '16-bit PCM' : '32-bit float'} ·{' '}
-            {Math.ceil(
-              (format === 'stems'
-                ? stemBytes
-                : duration * BOUNCE_RATE * (format === 'master' ? 4 : 8)) / 1048576,
-            )}{' '}
-            MiB estimated
+            44.1 kHz stereo · {precisionName[filePrecision]} ·{' '}
+            {Math.ceil((format === 'stems' ? stemBytes : wavBytes) / 1048576)} MiB estimated
           </small>
         )}
         {studioSource && !range && (

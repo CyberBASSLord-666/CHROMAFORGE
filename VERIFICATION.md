@@ -1,5 +1,17 @@
 # CHROMAFORGE verification
 
+## Version 1.7.1
+
+The mastering update adds 24-bit PCM and 32-bit float files from live recording, Studio and Timeline. [Mastering workflow and measurement results](docs/MASTERING.md)
+
+| Measurement | Observation |
+| --- | --- |
+| Live WAV | Chrome and Edge produced signed PCM24 and IEEE float WAVs containing musical signal below 16-bit resolution. Changing recording quality, downloading, reloading the tab and retrieving Last WAV preserved the selected precision and exact file bytes. |
+| Studio master | FFmpeg decoded all three masters at 44.1 kHz, stereo, 132,300 frames. All first transients landed at frame 7,981. Maximum PCM24 rounding error against float was 0.000000059604645, half a 24-bit code. |
+| Timeline mix | Raw float master exports preserved a −2.0 FS input and a +1.99999976 FS input. Packed PCM24 preserved individual positive and negative least-significant bits below the peak-protection knee. Eight simultaneous pairs of signed 24-bit sine or noise signals cancelled to zero over 705,600 examined float channel samples in four exports. |
+| Pan and splits | Nine mono/stereo balance renders measured +3.0103 dB hard to each side relative to center, with exact silence opposite. Splitting the same stereo take and splitting two linked unity-warped takes each preserved the complete downloaded float WAV byte for byte. |
+| Sustained playing on 1.7.0 | A 241.05-second Chrome performance delivered 5,992 simulated attacks, sustain, expression and preset changes. The resulting 243.92-second stereo file had zero clipped frames. Panic released the final sustained chord and the recording ended with 3.308 seconds of exact digital silence. This used simulated MIDI and virtual audio output. |
+
 ## Version 1.7.0
 
 The [measurement report](docs/BENCHMARKS.md) contains raw keyboard-event and audio-frame timings, independent decoder results, a first-use walkthrough and the comparison conditions. [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml) records release-specific operating systems, browser versions, gate results and the published asset.

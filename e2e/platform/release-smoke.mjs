@@ -342,7 +342,9 @@ try {
       ? { executablePath: process.env.CHROMAFORGE_BROWSER }
       : browserName === 'msedge'
         ? { channel: 'msedge' }
-        : {};
+        : browserName === 'mac-coremidi'
+          ? { channel: 'chrome' }
+          : {};
     browser = await engine.launch({ headless: true, ...launch });
     evidence.browserVersion = browser.version();
     const ctx = await browser.newContext({
@@ -365,9 +367,14 @@ try {
   }));
   assert(evidence.runtime.secure && evidence.runtime.standalone);
   if (browserName === 'android-webview') evidence.browserVersion = evidence.runtime.userAgent;
-  await record(page);
-  await demo(page);
-  await project(page, base);
+  if (browserName === 'mac-coremidi') {
+    const { testCoreMidi } = await import('./coremidi/acceptance.mjs');
+    await testCoreMidi({ page, root, work, base, evidence, evidenceDir });
+  } else {
+    await record(page);
+    await demo(page);
+    await project(page, base);
+  }
   evidence.status = 'passed';
 } catch (e) {
   evidence.status = 'failed';

@@ -1,4 +1,4 @@
-import { encodeWav } from '../audio/wav';
+import { encodeWav, wavFrameBytes, type WavPrecision } from '../audio/wav';
 import { storedZip, type StoredEntry } from '../audio/storedZip';
 import { crcUpdate } from '../timeline/digest';
 
@@ -53,17 +53,26 @@ export class BounceCapture {
   private error?: Error;
   constructor(
     ctx: OfflineAudioContext,
-    private frames: number,
-    private floating: boolean,
-    private skipFrames = 0,
+    frames: number,
+    private format: WavPrecision,
+    skipFrames = 0,
   ) {
+    const frameBytes = wavFrameBytes(format);
+    const expectedBytes = (frames - skipFrames) * frameBytes;
+    if (
+      !Number.isSafeInteger(frames) ||
+      !Number.isSafeInteger(skipFrames) ||
+      skipFrames < 0 ||
+      skipFrames >= frames
+    )
+      throw Error('The export must contain at least one complete stereo frame.');
     this.node = new AudioWorkletNode(ctx, 'chromaforge-offline-wav', {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       outputChannelCount: [1],
       channelCount: 2,
       channelCountMode: 'explicit',
-      processorOptions: { frames, floating },
+      processorOptions: { frames, format, skipFrames },
     });
     this.done = new Promise((ok, no) => {
       this.finish = ok;
@@ -74,15 +83,11 @@ export class BounceCapture {
       if (this.error) return;
       if (data instanceof ArrayBuffer) {
         this.bytes += data.byteLength;
-        if (this.bytes > this.frames * (this.floating ? 8 : 4))
+        if (this.bytes > expectedBytes || data.byteLength % frameBytes)
           return this.reject(Error('The renderer returned excess PCM data.'));
-        const offset = Math.max(
-          0,
-          this.skipFrames * (this.floating ? 8 : 4) - (this.bytes - data.byteLength),
-        );
-        if (offset < data.byteLength) this.blocks.push(new Blob([new Uint8Array(data, offset)]));
+        this.blocks.push(new Blob([data]));
       } else if (data === 'done') {
-        if (this.bytes === this.frames * (this.floating ? 8 : 4)) this.finish();
+        if (this.bytes === expectedBytes) this.finish();
         else this.reject(Error('The renderer returned an incomplete WAV.'));
       }
     };
@@ -110,7 +115,7 @@ export class BounceCapture {
     try {
       await this.done;
       signal?.throwIfAborted();
-      return encodeWav(this.blocks, BOUNCE_RATE, this.floating ? 'float32' : 'pcm16');
+      return encodeWav(this.blocks, BOUNCE_RATE, this.format);
     } finally {
       clearTimeout(watchdog);
       signal?.removeEventListener('abort', cancel);

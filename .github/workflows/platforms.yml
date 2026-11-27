@@ -63,6 +63,51 @@ jobs:
           if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
           retention-days: 14
 
+  coremidi:
+    name: Native macOS Chrome CoreMIDI input
+    runs-on: macos-15
+    timeout-minutes: 18
+    env:
+      PLATFORM_BROWSER: mac-coremidi
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EXPECTED_ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+      EVIDENCE_DIR: platform-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - run: npm ci
+      - name: Locate branded Chrome and the macOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          chrome="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+          if [[ ! -x "$chrome" ]]; then
+            npx --no-install playwright install chrome
+          fi
+          "$chrome" --version
+          xcrun --sdk macosx --show-sdk-version
+          sw_vers
+      - name: Play the verified ZIP through a native virtual MIDI source
+        run: node e2e/platform/release-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-evidence-macos-coremidi-${{ github.run_attempt }}
+          path: platform-evidence
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          retention-days: 14
+
   android:
     name: Android system WebView package smoke
     runs-on: ubuntu-24.04

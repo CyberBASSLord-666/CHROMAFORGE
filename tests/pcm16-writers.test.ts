@@ -88,6 +88,32 @@ test('live master recorder preserves the PCM16 lattice across AudioWorklet chunk
   assert.equal(pcm.length, 17);
   await verify('master-capture', encodeWav(pcm, rate), 2);
 });
+test('live PCM24 and float encoding keeps fine detail and truncates a partial last block to the exact frame', async () => {
+  const values = [-1.25, -1, -8388607 / 8388608, -1 / 8388608, 0, 1 / 8388608, 8388607 / 8388608, 1, 1.25];
+  const expectedCodes = [-8388608, -8388608, -8388607, -1, 0, 1, 8388607, 8388607, 8388607];
+  const samples = 4099;
+  for (const format of ['pcm24', 'float32'] as const) {
+    const { node, blocks } = await processor(new URL('../src/audio/capture.js', import.meta.url));
+    node.port.onmessage({ data: { type: 'start', id: 3, maxFrames: samples, format } });
+    for (let offset = 0; offset < samples; offset += 128) {
+      const input = [0, 1].map((ch) =>
+        Float32Array.from({ length: 128 }, (_, i) => values[(offset + i + ch) % values.length]),
+      );
+      node.process([input]);
+    }
+    const chunks = blocks.flatMap((m) => m instanceof ArrayBuffer || m === 'done' || m.type !== 'pcm' ? [] : [m.data!]);
+    const stride = format === 'pcm24' ? 3 : 4;
+    assert.deepEqual(chunks.map((chunk) => chunk.byteLength), [4096 * 2 * stride, 3 * 2 * stride]);
+    const bytes = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+    for (let i = 0; i < samples; i++) {
+      for (let ch = 0; ch < 2; ch++) {
+        const at = (i * 2 + ch) * stride, index = (i + ch) % values.length;
+        if (format === 'pcm24') assert.equal(bytes.readIntLE(at, 3), expectedCodes[index]);
+        else assert.equal(bytes.readFloatLE(at), values[index]);
+      }
+    }
+  }
+});
 test('offline Studio bounce preserves every PCM16 code, and float stems retain signed over-range samples', async () => {
   for (const floating of [true, false]) {
     const { node, blocks } = await processor(
