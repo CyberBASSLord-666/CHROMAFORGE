@@ -5,6 +5,7 @@ import type { ControlTarget, Patch, VisualConfig } from '../model/types';
 import { drawFilaments } from './filaments';
 import type { LightVoice } from './filaments';
 import './stage.css';
+import { reportLearnAction } from '../learn/model';
 
 export interface StageProps {
   patch: Patch;
@@ -359,8 +360,15 @@ export function Stage(props: StageProps) {
 
   function updatePoint(event: PointerEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
-    onControl(cfg.xTarget, clamp((event.clientX - rect.left) / rect.width));
-    onControl(cfg.yTarget, clamp(1 - (event.clientY - rect.top) / rect.height));
+    const x = clamp((event.clientX - rect.left) / rect.width);
+    const y = clamp(1 - (event.clientY - rect.top) / rect.height);
+    onControl(cfg.xTarget, x);
+    onControl(cfg.yTarget, y);
+    if (
+      Math.abs(x - getControl(patch, cfg.xTarget)) > 0.0001 ||
+      Math.abs(y - getControl(patch, cfg.yTarget)) > 0.0001
+    )
+      reportLearnAction('xy-changed');
   }
   function release(event: PointerEvent<HTMLDivElement>) {
     if (pointer.current !== event.pointerId) return;
@@ -375,10 +383,10 @@ export function Stage(props: StageProps) {
     const direction = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1 : -1;
     event.preventDefault();
     event.stopPropagation();
-    onControl(
-      target,
-      clamp(getControl(patch, target) + direction * (event.shiftKey ? 0.001 : 0.025)),
-    );
+    const current = getControl(patch, target);
+    const next = clamp(current + direction * (event.shiftKey ? 0.001 : 0.025));
+    onControl(target, next);
+    if (next !== current) reportLearnAction('xy-changed');
   }
   return (
     <section className="cf-field" aria-labelledby={stageId}>

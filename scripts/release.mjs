@@ -9,6 +9,7 @@ const name = 'CHROMAFORGE-' + manifest.version,
   entries = {};
 const paths = [
   'src',
+  'docs',
   'scripts',
   'tests',
   'e2e',

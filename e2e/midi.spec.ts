@@ -113,7 +113,7 @@ test('a simulated 16-note MIDI chord sustains, releases, and survives rapid repe
   await page.getByRole('button', { name: 'Connect MIDI' }).click();
   await expect(page.getByLabel('Input device')).toHaveValue('test:keyboard');
   await page.getByRole('button', { name: 'Close dialog' }).click();
-  const count = page.locator('.statusbar').getByText(/^\d+ voices$/);
+  const count = page.getByTestId('synth-voice-count');
   await page.evaluate(() => {
     const { message } = window.chromaforgeTestMidi;
     for (let n = 48; n < 64; n++) message([0x90, n, 56 + (n - 48) * 4]);
@@ -140,7 +140,7 @@ test('a simulated 16-note MIDI chord sustains, releases, and survives rapid repe
     message([0xb0, 64, 127]);
     message([0x80, 67, 0]);
   });
-  await expect(count).not.toHaveText('0 voices');
+  await expect(count).toHaveText(/^[1-9]\d* voices?$/);
   await page.getByRole('button', { name: 'Panic', exact: true }).click();
   await expect(count).toHaveText('0 voices');
 });

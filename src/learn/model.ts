@@ -1,0 +1,179 @@
+export type LearnAction =
+  | 'audio-ready'
+  | 'note-played'
+  | 'chord-played'
+  | 'pressure-applied'
+  | 'xy-changed'
+  | 'preset-selected'
+  | 'library-filtered'
+  | 'preset-favorited'
+  | 'patch-edited'
+  | 'loop-recorded'
+  | 'loop-played'
+  | 'capture-recalled'
+  | 'wav-started'
+  | 'wav-exported'
+  | 'roll-note-added'
+  | 'roll-note-edited'
+  | 'scene-launched'
+  | 'clip-arranged'
+  | 'mix-changed'
+  | 'sample-loaded'
+  | 'sample-edited'
+  | 'song-exported'
+  | 'studio-demo'
+  | 'midi-opened'
+  | 'midi-connected'
+  | 'midi-message'
+  | 'project-saved'
+  | 'project-exported'
+  | 'midi-exported';
+
+export type LearnDestination =
+  | 'performance'
+  | 'presets'
+  | 'design'
+  | 'loop'
+  | 'midi'
+  | 'projects'
+  | 'song-export'
+  | 'capture'
+  | 'piano-roll'
+  | 'session'
+  | 'arrange'
+  | 'mixer';
+export interface Step {
+  title: string;
+  instruction: string;
+  action: LearnAction;
+  location: LearnDestination;
+}
+export interface Lesson {
+  id: string;
+  title: string;
+  intro: string;
+  group: 'Play' | 'Create' | 'Studio' | 'Connect & share';
+  steps: readonly Step[];
+}
+type Mark = 'practiced' | 'skipped' | null;
+export interface LessonRun {
+  position: number;
+  marks: Mark[];
+  learned: boolean[];
+}
+export interface LearnState {
+  version: 1;
+  dismissed: boolean;
+  active: string | null;
+  runs: Record<string, LessonRun>;
+}
+export const LEARN_STORAGE = 'chromaforge.learning.v1';
+export const blankLearnState = (): LearnState => ({
+  version: 1,
+  dismissed: false,
+  active: null,
+  runs: {},
+});
+const subscribers = new Set<(action: LearnAction) => void>();
+
+/** Desktop, touch, and hardware enter here only after the real operation succeeds.
+ * Synchronous and allocation-free when nobody is learning. */
+export function reportLearnAction(action: LearnAction): void {
+  for (const listener of subscribers) listener(action);
+}
+export function observeLearnActions(listener: (action: LearnAction) => void): () => void {
+  subscribers.add(listener);
+  return () => {
+    subscribers.delete(listener);
+  };
+}
+const fresh = (lesson: Lesson): LessonRun => ({
+  position: 0,
+  marks: Array.from(lesson.steps, () => null),
+  learned: Array.from(lesson.steps, () => false),
+});
+export function parseLearnState(raw: string | null, catalog: readonly Lesson[]): LearnState {
+  const clean = blankLearnState();
+  if (!raw) return clean;
+  try {
+    const data: unknown = JSON.parse(raw);
+    if (!data || typeof data !== 'object' || !('version' in data) || data.version !== 1)
+      return clean;
+    const input = data as Partial<LearnState>;
+    clean.dismissed = input.dismissed === true;
+    for (const lesson of catalog) {
+      const saved = input.runs?.[lesson.id];
+      if (!saved || !Array.isArray(saved.marks) || !Number.isInteger(saved.position)) continue;
+      const run = fresh(lesson);
+      run.marks = run.marks.map((_, i) =>
+        saved.marks[i] === 'practiced' || saved.marks[i] === 'skipped' ? saved.marks[i] : null,
+      );
+      run.learned = run.marks.map(
+        (mark, i) =>
+          mark === 'practiced' || (Array.isArray(saved.learned) && saved.learned[i] === true),
+      );
+      const firstPending = run.marks.findIndex((mark) => mark === null);
+      run.position = Math.max(
+        0,
+        Math.min(saved.position, firstPending < 0 ? run.marks.length : firstPending),
+      );
+      clean.runs[lesson.id] = run;
+      if (input.active === lesson.id) clean.active = lesson.id;
+    }
+  } catch {
+    /* Custom browsing or a corrupt save still permits learning. */
+  }
+  return clean;
+}
+
+export type LearnCommand =
+  | { type: 'begin'; id: string; replay?: boolean }
+  | { type: 'report'; action: LearnAction }
+  | { type: 'back' | 'forward' | 'skip' | 'pause' | 'dismiss' };
+
+export function advanceLearn(
+  state: LearnState,
+  command: LearnCommand,
+  catalog: readonly Lesson[],
+): LearnState {
+  if (command.type === 'dismiss') return { ...state, dismissed: true, active: null };
+  if (command.type === 'pause') return state.active ? { ...state, active: null } : state;
+  if (command.type === 'begin') {
+    const lesson = catalog.find((item) => item.id === command.id);
+    if (!lesson) return state;
+    const current = state.runs[lesson.id];
+    const run =
+      !current || command.replay || current.position >= lesson.steps.length
+        ? fresh(lesson)
+        : current;
+    if (current && run !== current) run.learned = [...current.learned];
+    return {
+      ...state,
+      dismissed: true,
+      active: lesson.id,
+      runs: { ...state.runs, [lesson.id]: run },
+    };
+  }
+  const lesson = catalog.find((item) => item.id === state.active);
+  if (!lesson) return state;
+  const current = state.runs[lesson.id];
+  if (!current) return state;
+  const at = current.position;
+  const step = lesson.steps[at];
+  let next: LessonRun;
+  if (command.type === 'back') {
+    if (!at) return state;
+    next = { ...current, position: at - 1 };
+  } else {
+    if (!step) return state;
+    if (command.type === 'report' && command.action !== step.action) return state;
+    if (command.type === 'forward' && !current.marks[at]) return state;
+    const marks = [...current.marks];
+    if (command.type === 'report') marks[at] = 'practiced';
+    if (command.type === 'skip' && !marks[at]) marks[at] = 'skipped';
+    const learned = [...current.learned];
+    if (command.type === 'report') learned[at] = true;
+    next = { marks, learned, position: at + 1 };
+  }
+  return { ...state, runs: { ...state.runs, [lesson.id]: next } };
+}

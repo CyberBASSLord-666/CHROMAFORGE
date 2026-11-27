@@ -1377,3 +1377,80 @@ dialog::backdrop {
   text-underline-offset: 3px;
   font-size: 13px;
 }
+
+.mast-actions .learn-entry {
+  width: auto;
+  padding: 0 11px;
+  gap: 6px;
+}
+.support-links {
+  display: flex;
+  justify-content: flex-end;
+}
+.support-links button {
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 8px 2px;
+}
+[id^='learn-'] {
+  scroll-margin-top: 12px;
+}
+@media (max-width: 720px) {
+  .mast {
+    height: auto;
+    min-height: 64px;
+    flex-wrap: wrap;
+    padding: 9px 12px 0;
+    gap: 6px 10px;
+  }
+  .mast-actions {
+    order: 1;
+  }
+  .navtabs {
+    order: 2;
+    width: 100%;
+    height: 38px;
+    gap: 18px;
+  }
+  .mast-actions .learn-entry {
+    width: auto;
+    padding-inline: 8px;
+  }
+}
+.return-clip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--lime);
+  font-size: 14px;
+}
+.return-clip button {
+  padding: 7px 12px;
+}
+.capture-last {
+  padding: 9px 13px;
+  min-height: 40px;
+  margin: 10px 0 0;
+}
+.play-along {
+  margin-top: 12px;
+}
+.play-along summary {
+  padding: 12px 18px;
+  cursor: pointer;
+  font: 600 17px var(--head);
+}
+.play-along .keyboard-rack {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.panel-loading {
+  padding: 18px;
+  font-size: 14px;
+  color: var(--muted);
+}

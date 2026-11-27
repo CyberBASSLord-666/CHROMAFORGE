@@ -105,8 +105,9 @@ function sampleDelay(line, position) {
 }
 
 export class InstrumentDSP {
-  constructor(rate) {
+  constructor(rate, voiceLimit = POLYPHONY) {
     this.rate = rate;
+    this.voiceLimit = clamp(voiceLimit, 1, POLYPHONY);
     this.target = { ...initial };
     this.p = { ...initial };
     this.bpm = 120;
@@ -157,6 +158,8 @@ export class InstrumentDSP {
         ({ event }) =>
           event.type === 'tempo' || (event.type === 'patch' && event.source === undefined),
       );
+    } else if (event.type === 'cutTrack') {
+      this.queue = this.queue.filter((item) => item.frame < frame);
     } else if (event.type === 'clearSource') {
       this.queue = this.queue.filter(
         (item) => item.event.source !== event.source || item.frame < frame,
@@ -222,7 +225,7 @@ export class InstrumentDSP {
       }
     }
     const live = this.voices.filter((v) => !v.stolen);
-    if (live.length >= POLYPHONY) {
+    if (live.length >= this.voiceLimit) {
       // Release tails are already on their way out. Next reclaim a pedal-only
       // voice before stealing a key the musician is still physically holding.
       const tails = live.filter((v) => !v.held);
@@ -232,7 +235,7 @@ export class InstrumentDSP {
       candidate.stolen = true;
       this.release(candidate, 0.003);
       // A simultaneous large chord can steal several voices within one quantum.
-      if (this.voices.length >= POLYPHONY + 4)
+      if (this.voices.length >= this.voiceLimit + 4)
         this.voices.splice(
           this.voices.findIndex((v) => v.stolen),
           1,
@@ -297,11 +300,21 @@ export class InstrumentDSP {
     const keys = this.keys
       .filter((key) => !key.down)
       .concat(this.keys.filter((key) => key.down))
-      .slice(-POLYPHONY);
+      .slice(-this.voiceLimit);
     for (const key of keys) if (!this.voices.some((v) => v.held && v.key === key)) this.noteOn(key);
   }
 
   apply(e) {
+    if (e.type === 'forgetSource') {
+      this.sources.delete(e.source);
+      return;
+    }
+    if (e.type === 'cutTrack') {
+      this.keys.length = 0;
+      this.sources.clear();
+      for (const v of this.voices) this.release(v, e.natural ? undefined : 0.005);
+      return;
+    }
     if (e.type === 'panic') {
       this.reset();
       return;
@@ -588,17 +601,26 @@ export class InstrumentDSP {
 
 if (typeof AudioWorkletProcessor !== 'undefined') {
   class ChromaforgeInstrument extends AudioWorkletProcessor {
-    constructor() {
+    constructor(options) {
       super();
-      this.synth = new InstrumentDSP(sampleRate);
+      this.alive = true;
+      this.visuals = options.processorOptions?.visuals !== false;
+      this.synth = new InstrumentDSP(sampleRate, options.processorOptions?.voiceLimit);
       this.nextVisual = 0;
-      this.port.onmessage = ({ data }) =>
+      this.port.onmessage = ({ data }) => {
+        if (data.event.type === 'dispose') {
+          this.alive = false;
+          this.port.close();
+          return;
+        }
         this.synth.enqueue(data.event, Math.max(currentFrame, Math.round(data.at * sampleRate)));
+      };
     }
     process(_inputs, outputs) {
+      if (!this.alive) return false;
       if (!outputs[0]?.[1]) return true;
       this.synth.render(outputs[0][0], outputs[0][1], currentFrame);
-      if (currentFrame >= this.nextVisual) {
+      if (this.visuals && currentFrame >= this.nextVisual) {
         this.port.postMessage({
           time: currentFrame / sampleRate,
           voices: this.synth.visualVoices(),

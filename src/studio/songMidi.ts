@@ -1,0 +1,347 @@
+import { DRUM_DURATIONS } from '../audio/stem';
+import type { PerformanceEvent } from '../model/types';
+import {
+  EXPORT_CC,
+  PPQ,
+  Track,
+  conductorTrack,
+  finishMidi,
+  partName,
+  setBendRange,
+  splitUnisons,
+  trackName,
+  writeLane,
+  type Part,
+  type PartEvent,
+} from '../loop/smf';
+import {
+  parseStudio,
+  type StudioClip,
+  type StudioScene,
+  type StudioState,
+  type StudioTrack,
+} from './model';
+
+const GM_NOTES = [36, 38, 42, 39]; // Bass drum 1, acoustic snare, closed hi-hat, hand clap.
+const MELODIC_CHANNELS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+const EVENT_LIMIT = 250_000,
+  FILE_LIMIT = 16 * 1024 * 1024;
+const text = (value: string) => Array.from(new TextEncoder().encode(value));
+const ticks = (beat: number) => Math.round(beat * PPQ);
+interface SceneVisit {
+  scene: StudioScene;
+  start: number;
+  end: number;
+  repeat: number;
+  repeats: number;
+}
+interface Run {
+  scene: string;
+  start: number;
+  end: number;
+  clip: StudioClip;
+  period: number;
+}
+interface Budget {
+  count: number;
+}
+function cost(b: Budget, n = 1) {
+  b.count += n;
+  if (b.count > EVENT_LIMIT)
+    throw Error(
+      'Arrangement MIDI exceeds 250,000 expanded events. Shorten repeats, split the arrangement or thin its controller automation.',
+    );
+}
+function visitsOf(s: StudioState): SceneVisit[] {
+  const visits: SceneVisit[] = [];
+  let cursor = 0;
+  for (const step of s.arrangement) {
+    const scene = s.scenes.find((x) => x.id === step.sceneId)!;
+    for (let repeat = 1; repeat <= step.repeats; repeat++) {
+      const end = cursor + scene.bars * 4;
+      visits.push({ scene, start: cursor, end, repeat, repeats: step.repeats });
+      cursor = end;
+    }
+  }
+  return visits;
+}
+/** StudioPlayback continues a repeated scene only on an exact pattern boundary.
+ * A longer synth phrase launched in a shorter scene restarts on that scene's downbeat. */
+function runsOf(track: StudioTrack, visits: SceneVisit[]): Run[] {
+  const runs: Run[] = [];
+  for (const v of visits) {
+    const clip = track.clips[v.scene.id];
+    if (!clip) continue;
+    const period =
+      clip.kind === 'synth' ? clip.phrase.bars * 4 : clip.kind === 'drums' ? 4 : v.scene.bars * 4;
+    const prior = runs.at(-1);
+    if (
+      prior &&
+      prior.end === v.start &&
+      prior.scene === v.scene.id &&
+      (v.start - prior.start) % period === 0
+    )
+      prior.end = v.end;
+    else runs.push({ scene: v.scene.id, start: v.start, end: v.end, clip, period });
+  }
+  return runs;
+}
+function mix(track: Track, channel: number, strip: StudioTrack) {
+  // Expression carries the track fader. CC7 remains available for patch volume automation.
+  track.event(0, [0xb0 | channel, 11, Math.round(strip.gain * 127)]);
+  track.event(0, [0xb0 | channel, 10, Math.round((strip.pan + 1) * 63.5)]);
+}
+
+interface SourceState {
+  part: Part;
+  held: Map<string, { note: number; id: string }>;
+  expression: Map<string, Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' | 'automation' }>>;
+  last: number;
+}
+function synthParts(runs: Run[], budget: Budget) {
+  const parts = new Map<string, Part>(),
+    global: PartEvent[] = [];
+  const spillSources = new WeakMap<StudioClip, Set<string>>();
+  let sequence = 0,
+    serial = 0;
+  function append(target: PartEvent[], tick: number, event: PerformanceEvent) {
+    cost(budget);
+    target.push({ tick, event, order: sequence++ });
+  }
+  for (const r of runs) {
+    if (r.clip.kind !== 'synth') continue;
+    const { layers } = r.clip.phrase;
+    let spill = spillSources.get(r.clip);
+    if (!spill) {
+      spill = new Set();
+      for (const l of layers)
+        for (const item of l.events)
+          if (item.beat > r.period && item.event.type !== 'automation')
+            spill.add(JSON.stringify([l.id, item.event.source]));
+      spillSources.set(r.clip, spill);
+    }
+    const end = ticks(r.end);
+    for (let base = r.start, cycle = 0; base < r.end; base += r.period, cycle++) {
+      ++serial;
+      // Independent source state per cycle matches the worklet routing. Two
+      // alternating banks suffice: a validated phrase can spill by at most one cycle.
+      for (const [layerIndex, layer] of layers.entries()) {
+        const states = new Map<string, SourceState>();
+        for (const { beat, event } of layer.events) {
+          if (base + beat >= r.end - 1e-7) break;
+          const t = Math.min(end - 1, ticks(base + beat));
+          if (event.type === 'automation') {
+            append(global, t, event);
+            continue;
+          }
+          let state = states.get(event.source);
+          if (!state) {
+            const group = JSON.stringify([layer.id, event.source]);
+            const key = group + (spill.has(group) ? ':' + (cycle % 2) : '');
+            let part = parts.get(key);
+            if (!part) {
+              if (parts.size >= MELODIC_CHANNELS.length * 128)
+                throw Error('Arrangement exceeds 128 independent MIDI ports.');
+              part = {
+                events: [],
+                expression: [],
+                lanes: [[]],
+                layer: layerIndex + 1,
+                source: event.source,
+              };
+              parts.set(key, part);
+            }
+            state = { part, held: new Map(), expression: new Map(), last: t };
+            states.set(event.source, state);
+          }
+          state.last = t;
+          if (event.type === 'noteOn') {
+            const id = serial + '/' + event.id;
+            state.held.set(event.id, { id, note: event.note });
+            append(state.part.events, t, { ...event, id });
+          } else if (event.type === 'noteOff') {
+            const on = state.held.get(event.id);
+            if (!on) throw Error('Arrangement contains an unmatched key release.');
+            append(state.part.events, t, { ...event, id: on.id, note: on.note });
+            state.held.delete(event.id);
+          } else {
+            append(state.part.events, t, event);
+            const key = event.type + '/' + (event.note ?? '');
+            if (event.value !== 0) state.expression.set(key, event);
+            else state.expression.delete(key);
+          }
+        }
+        for (const [source, state] of states) {
+          // A scene change cuts outstanding keys and the pedal exactly at its downbeat.
+          const release = state.held.size || state.expression.has('sustain/') ? end : state.last;
+          for (const { id, note } of state.held.values())
+            append(state.part.events, end, { type: 'noteOff', id, note, source });
+          for (const e of state.expression.values())
+            append(state.part.events, release, { ...e, value: 0 });
+        }
+      }
+    }
+  }
+  return { parts: [...parts.values()], global };
+}
+
+export function encodeArrangementMidi(
+  input: StudioState,
+  bpm: number,
+  onWarning?: (message: string) => void,
+): Uint8Array<ArrayBuffer> {
+  if (!Number.isFinite(bpm) || bpm < 30 || bpm > 300)
+    throw Error('Set a tempo between 30 and 300 BPM.');
+  const state = parseStudio(input),
+    visits = visitsOf(state);
+  if (!visits.length) throw Error('Add a scene to the arrangement before exporting MIDI.');
+  const end = ticks(visits.at(-1)!.end),
+    solo = state.tracks.some((t) => t.solo),
+    budget = { count: 0 };
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let melodic = 0,
+    drumPorts = 0,
+    largestPort = 0,
+    fileSize = 14,
+    hasPerformance = false,
+    hasSamples = false;
+  function finish(track: Track) {
+    const chunk = track.finish(end);
+    fileSize += chunk.length;
+    if (fileSize > FILE_LIMIT) throw Error('Arrangement MIDI exceeds the 16 MiB file limit.');
+    chunks.push(chunk);
+  }
+  for (const strip of state.tracks) {
+    if (strip.mute || (solo && !strip.solo) || strip.gain === 0) continue;
+    const runs = runsOf(strip, visits);
+    if (!runs.length) continue;
+    if (strip.kind === 'sample') {
+      const marker = new Track();
+      marker.meta(0, 3, text(strip.name + ' — audio cues'));
+      for (const r of runs)
+        if (r.clip.kind === 'sample') {
+          const assetId = r.clip.assetId;
+          const name = state.assets.find((a) => a.id === assetId)!.name;
+          for (let at = r.start; at < r.end; at += r.period) {
+            cost(budget);
+            marker.meta(ticks(at), 7, text('Audio only: ' + name));
+            hasSamples = true;
+          }
+        }
+      finish(marker);
+      continue;
+    }
+    if (strip.kind === 'drums') {
+      const notes: { t: number; note: number; on: boolean; velocity: number }[] = [];
+      const previous = new Map<number, { t: number }>();
+      for (const r of runs)
+        if (r.clip.kind === 'drums') {
+          const until = ticks(r.end),
+            last = r.end === visits.at(-1)!.end;
+          for (let bar = r.start; bar < r.end; bar += 4)
+            for (let i = 0; i < 16; i++)
+              for (let row = 0; row < 4; row++) {
+                if (!r.clip.steps[row][i]) continue;
+                const t = ticks(bar + i / 4),
+                  note = GM_NOTES[row],
+                  prior = previous.get(note);
+                if (prior) prior.t = Math.min(prior.t, t); // Retrigger cleanly on one GM percussion key.
+                const natural = t + Math.max(1, ticks((DRUM_DURATIONS[row] * bpm) / 60));
+                const off = {
+                  t: last ? natural : Math.min(natural, until),
+                  note,
+                  on: false,
+                  velocity: 0,
+                };
+                cost(budget, 2);
+                notes.push({ t, note, on: true, velocity: row === 2 ? 107 : 127 }, off);
+                previous.set(note, off);
+              }
+        }
+      if (!notes.length) continue;
+      const track = new Track(),
+        port = drumPorts++;
+      largestPort = Math.max(largestPort, port);
+      trackName(track, strip.name, port);
+      mix(track, 9, strip);
+      notes.sort((a, b) => a.t - b.t || Number(a.on) - Number(b.on));
+      for (const n of notes) track.event(n.t, [n.on ? 0x99 : 0x89, n.note, n.velocity]);
+      finish(track);
+      hasPerformance = true;
+      continue;
+    }
+    const { parts, global } = synthParts(runs, budget);
+    if (!parts.length && global.length)
+      parts.push({ source: 'automation', layer: 1, events: [], lanes: [[]], expression: [] });
+    const ccNames = [
+      ...new Set(
+        global.map((i) => (i.event as Extract<PerformanceEvent, { type: 'automation' }>).target),
+      ),
+    ];
+    for (const [partIndex, part] of parts.entries()) {
+      // Patch automation applies to the whole instrument, including all
+      // independently expressive overdubs and overlapping-unison channels.
+      if (partIndex > 0) cost(budget, global.length);
+      for (const event of global) part.events.push({ ...event });
+      part.events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+      const hasBend = part.events.some((i) => i.event.type === 'bend');
+      splitUnisons(part);
+      cost(budget, part.expression.length * (part.lanes.length - 1));
+      for (const [index, lane] of part.lanes.entries()) {
+        const port = Math.floor(melodic / MELODIC_CHANNELS.length);
+        if (port > 127) throw Error('Arrangement exceeds 128 independent MIDI output ports.');
+        const channel = MELODIC_CHANNELS[melodic++ % MELODIC_CHANNELS.length];
+        largestPort = Math.max(largestPort, port);
+        const track = new Track();
+        trackName(
+          track,
+          strip.name +
+            ' / L' +
+            part.layer +
+            ' / ' +
+            partName(part.source) +
+            (index ? ' / unison ' + (index + 1) : ''),
+          port,
+        );
+        track.meta(0, 4, text(strip.patch.name));
+        if (ccNames.length)
+          track.meta(0, 1, text(ccNames.map((k) => 'CC' + EXPORT_CC[k] + '=' + k).join(', ')));
+        mix(track, channel, strip);
+        track.event(0, [0xb0 | channel, 7, Math.round(strip.patch.volume * 127)]);
+        if (hasBend) setBendRange(track, channel, strip.patch.bendRange);
+        writeLane(track, channel, lane, part.expression);
+        finish(track);
+        hasPerformance = true;
+      }
+    }
+  }
+  if (!hasPerformance)
+    throw Error(
+      hasSamples
+        ? 'This arrangement contains only audio samples. Export a WAV mix or stems.'
+        : 'No audible MIDI performance in this arrangement. Check clips, levels, mute and solo.',
+    );
+  const conductor = conductorTrack('CHROMAFORGE arrangement', bpm);
+  const warnings: string[] = [];
+  if (largestPort)
+    warnings.push(
+      'Uses ' +
+        (largestPort + 1) +
+        ' MIDI ports. Preserve the port assignments in your DAW to keep expression and drum tracks separate.',
+    );
+  if (hasSamples)
+    warnings.push('Audio samples are named cue markers. Use WAV stems for their audio.');
+  for (const warning of warnings) conductor.meta(0, 1, text(warning));
+  for (const v of visits)
+    conductor.meta(
+      ticks(v.start),
+      6,
+      text(v.scene.name + (v.repeats > 1 ? ' (' + v.repeat + '/' + v.repeats + ')' : '')),
+    );
+  conductor.meta(end, 6, text('Arrangement end'));
+  const result = finishMidi([conductor.finish(end), ...chunks]);
+  if (result.byteLength > FILE_LIMIT)
+    throw Error('Arrangement MIDI exceeds the 16 MiB file limit.');
+  if (warnings.length) onWarning?.(warnings.join(' '));
+  return result;
+}

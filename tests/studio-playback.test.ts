@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { StudioPlayback } from '../src/studio/playback';
+import { demoStudio } from '../src/studio/model';
+import type { SynthEngine } from '../src/audio';
+import type { PerformanceEvent } from '../src/model';
+
+function rig() {
+  let now = 0;
+  let panic: () => void = () => {};
+  class Stem {
+    events: { e: PerformanceEvent; at: number }[] = [];
+    cuts: number[] = [];
+    mixed: number[] = [];
+    peak() {
+      return 0;
+    }
+    setTempo() {}
+    setPatch() {}
+    forget() {}
+    dispose() {}
+    sample() {}
+    mix(level: number) {
+      this.mixed.push(level);
+    }
+    event(e: PerformanceEvent, at: number) {
+      this.events.push({ e, at });
+    }
+    cut(at: number) {
+      this.cuts.push(at);
+    }
+  }
+  const stems: Stem[] = [];
+  const engine = {
+    state: 'running',
+    get now() {
+      return now;
+    },
+    async start() {},
+    onPanic(fn: () => void) {
+      panic = fn;
+      return () => {};
+    },
+    createMixStem() {
+      const s = new Stem();
+      stems.push(s);
+      return s;
+    },
+  };
+  const project = demoStudio();
+  // Leave two independent synth stems, both available from the first downbeat.
+  project.tracks = project.tracks.filter((t) => t.kind === 'synth');
+  const [a, b] = project.scenes.map((s) => s.id);
+  for (const s of project.scenes) s.bars = 1;
+  project.tracks[1].clips[a] = project.tracks[1].clips[b];
+  project.arrangement = [
+    { id: 'one', sceneId: a, repeats: 2 },
+    { id: 'two', sceneId: b, repeats: 1 },
+  ];
+  const playback = new StudioPlayback(engine as unknown as SynthEngine);
+  playback.setSession(project);
+  playback.setTempo(240);
+  const advance = (to: number) => {
+    while (now < to - 1e-8) {
+      now = Math.min(to, now + 0.018);
+      playback['tick']();
+    }
+  };
+  return { a, b, project, playback, stems, advance, panic: () => panic() };
+}
+
+test('studio clock schedules independent stems with bar launches, exact repeats and clean end', async () => {
+  const { playback, stems, advance, project, a, b } = rig();
+  try {
+    await playback.playArrangement();
+    advance(0.7);
+    assert.equal(stems.length, 2);
+    assert.equal(playback.getSnapshot().sceneId, a);
+    assert.equal(playback.getSnapshot().repetition, 1);
+    assert.ok(stems.every((st) => st.events.some((x) => x.e.type === 'noteOn')));
+    assert.ok(Math.abs(stems[0].events.find((x) => x.e.type === 'noteOn')!.at - 0.04) < 1e-10);
+    advance(1.09);
+    assert.equal(playback.getSnapshot().repetition, 2);
+    const solo = { ...project, tracks: project.tracks.map((t, i) => ({ ...t, solo: i === 1 })) };
+    playback.setSession(solo);
+    assert.equal(stems[0].mixed.at(-1), 0);
+    assert.ok(stems[1].mixed.at(-1)! > 0);
+    advance(2.09);
+    assert.equal(playback.getSnapshot().arrangementIndex, 1);
+    assert.equal(playback.getSnapshot().sceneId, b);
+    advance(3.12);
+    assert.equal(playback.getSnapshot().mode, 'stopped');
+  } finally {
+    playback.dispose();
+  }
+});
+
+test('a queued clip replaces only its own track at the next bar and global panic cancels transport', async () => {
+  const { playback, stems, advance, project, a, b, panic } = rig();
+  try {
+    await playback.launchScene(a);
+    advance(0.8);
+    const id = project.tracks[1].id;
+    await playback.launchClip(id, b);
+    assert.equal(playback.getSnapshot().activeClips[id], a);
+    advance(1.09);
+    assert.equal(playback.getSnapshot().activeClips[id], b);
+    assert.equal(playback.getSnapshot().activeClips[project.tracks[0].id], a);
+    assert.ok(stems[1].cuts.some((t) => Math.abs(t - 1.04) < 0.0001));
+    panic();
+    assert.equal(playback.getSnapshot().mode, 'stopped');
+  } finally {
+    playback.dispose();
+  }
+});

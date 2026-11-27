@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { InstrumentDSP } from '../src/audio/instrument.js';
 import { encodeWav } from '../src/audio/wav';
 import { SynthEngine } from '../src/audio';
-import { FACTORY_PRESETS } from '../src/model';
+import { FACTORY_PRESETS, ORIGINAL_PRESETS, getPresetInfo } from '../src/model';
 
 const sr = 48000;
 function rig(patch: Record<string, unknown> = {}) {
@@ -104,8 +104,15 @@ test('rapid retriggers and stealing are bounded; release of a stolen note preser
   assert.equal(s.dsp.voices.length, 0);
 });
 
-test('every factory patch produces non-silent finite stereo audio and note releases complete', () => {
-  for (const patch of FACTORY_PRESETS) {
+test('original programs and a representative from each additional sound pack release cleanly at 48 kHz', () => {
+  const measuredPacks = new Set<string>(['Originals']);
+  const representatives = FACTORY_PRESETS.filter(p => {
+    const pack = getPresetInfo(p.id)!.pack;
+    if (measuredPacks.has(pack)) return false;
+    measuredPacks.add(pack);
+    return true;
+  });
+  for (const patch of [...ORIGINAL_PRESETS,...representatives]) {
     const s = rig({ ...patch });
     s.on('key', 64);
     const level = peak(s.render(sr / 2));

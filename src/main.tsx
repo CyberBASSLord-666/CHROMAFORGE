@@ -9,11 +9,28 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import './style.css';
 import { Instrument } from './instrument';
 import { App } from './App';
-const instrument = new Instrument();
+import { lastSessionAsync } from './ui/Sessions';
 const root = createRoot(document.getElementById('root')!);
-root.render(<App instrument={instrument} />);
+let disposed = false;
+let instrument: Instrument | undefined;
+async function boot() {
+  let saved = null,
+    startupError = '';
+  try {
+    saved = await lastSessionAsync();
+  } catch (e) {
+    startupError =
+      'Could not restore the last session. ' +
+      (e instanceof Error ? e.message : String(e));
+  }
+  if (disposed) return;
+  instrument = new Instrument(saved, startupError);
+  root.render(<App instrument={instrument} />);
+}
+void boot();
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
+    disposed = true;
     root.unmount();
-    instrument.dispose();
+    instrument?.dispose();
   });

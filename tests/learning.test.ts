@@ -1,0 +1,95 @@
+import { strict as assert } from 'node:assert';
+import { test } from 'node:test';
+import { LESSONS } from '../src/learn/lessons';
+import {
+  advanceLearn,
+  blankLearnState,
+  observeLearnActions,
+  parseLearnState,
+  reportLearnAction,
+  type LearnCommand,
+} from '../src/learn/model';
+const evolve = (state: ReturnType<typeof blankLearnState>, ...commands: LearnCommand[]) =>
+  commands.reduce((current, command) => advanceLearn(current, command, LESSONS), state);
+const current = (state: ReturnType<typeof blankLearnState>) => state.runs['first-note'];
+
+test('lesson credits only the matching activity, preserves evidence across replay, and distinguishes skipped work', () => {
+  const started = evolve(blankLearnState(), { type: 'begin', id: 'first-note' });
+  assert.equal(
+    evolve(started, { type: 'forward' }, { type: 'report', action: 'note-played' }),
+    started,
+  );
+  const partial = evolve(started, { type: 'report', action: 'audio-ready' }, { type: 'skip' });
+  assert.deepEqual(current(partial).marks, ['practiced', 'skipped']);
+  assert.deepEqual(current(partial).learned, [true, false]);
+  const replay = evolve(partial, { type: 'begin', id: 'first-note', replay: true });
+  assert.deepEqual(current(replay).marks, [null, null]);
+  assert.deepEqual(current(replay).learned, [true, false]);
+  const done = evolve(
+    replay,
+    { type: 'report', action: 'audio-ready' },
+    { type: 'report', action: 'note-played' },
+  );
+  assert.deepEqual(current(done).learned, [true, true]);
+  assert.equal(current(done).position, 2);
+  assert.deepEqual(current(evolve(done, { type: 'back' })).learned, [true, true]);
+});
+
+test('pause, resume, previous and dismiss persist, including during an incomplete lesson', () => {
+  const started = evolve(
+    blankLearnState(),
+    { type: 'begin', id: 'first-note' },
+    { type: 'report', action: 'audio-ready' },
+    { type: 'pause' },
+  );
+  assert.equal(started.active, null);
+  const restored = parseLearnState(JSON.stringify(started), LESSONS);
+  assert.deepEqual(restored, started);
+  const resumed = evolve(
+    restored,
+    { type: 'begin', id: 'first-note' },
+    { type: 'back' },
+    { type: 'forward' },
+  );
+  assert.equal(current(resumed).position, 1);
+  const skippedAll = evolve(resumed, { type: 'dismiss' });
+  assert.equal(skippedAll.dismissed, true);
+  assert.equal(skippedAll.active, null);
+  assert.deepEqual(current(skippedAll).marks, ['practiced', null]);
+});
+
+test('unrecognized saved data cannot block lessons or move past a step without evidence', () => {
+  assert.deepEqual(parseLearnState('{"version":2}', LESSONS), blankLearnState());
+  assert.deepEqual(parseLearnState('bad json', LESSONS), blankLearnState());
+  const loaded = parseLearnState(
+    JSON.stringify({
+      version: 1,
+      active: 'first-note',
+      runs: { 'first-note': { position: 500, marks: ['bad', 'bad'] } },
+    }),
+    LESSONS,
+  );
+  assert.equal(current(loaded).position, 0);
+  assert.deepEqual(current(loaded).marks, [null, null]);
+  assert.equal(evolve(loaded, { type: 'begin', id: 'missing' }), loaded);
+});
+
+test('completed engine actions reach current observers and cleanup detaches them', () => {
+  const seen: string[] = [];
+  const stop = observeLearnActions((action) => seen.push(action));
+  reportLearnAction('audio-ready');
+  stop();
+  reportLearnAction('note-played');
+  assert.deepEqual(seen, ['audio-ready']);
+});
+
+test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
+  assert.equal(LESSONS.length, 15);
+  assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
+  for (const lesson of LESSONS) {
+    assert.ok(lesson.steps.length);
+    for (const step of lesson.steps) {
+      assert.ok(step.action && step.location && step.instruction.length > 20);
+    }
+  }
+});

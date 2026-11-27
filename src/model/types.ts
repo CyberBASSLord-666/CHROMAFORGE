@@ -34,7 +34,7 @@ export const CONTROL_LABELS: Record<ControlTarget, string> = {
   delay: 'Delay send',
   reverb: 'Reverb send',
   lfoDepth: 'LFO depth',
-  volume: 'Master volume',
+  volume: 'Synth level',
   sub: 'Sub oscillator',
   noise: 'Noise level',
   filterAmount: 'Filter envelope',

@@ -9,9 +9,9 @@ export interface ProjectDeskProps {
   sessions: SessionEntry[];
   isDirty: () => boolean;
   replaceBlocked?: string;
-  onSave: (copy?: boolean) => boolean;
+  onSave: (copy?: boolean) => boolean | Promise<boolean>;
   onNew: () => void;
-  onOpen: (id: string) => void;
+  onOpen: (id: string) => void | Promise<void>;
   onImport: (project: Project) => void;
   onExport: () => void;
   onWav?: () => void;
@@ -33,6 +33,8 @@ function replacementLabel(action: Replacement) {
 export function ProjectDesk(props: ProjectDeskProps) {
   const { name, onNameChange, sessions, replaceBlocked, onWav } = props;
   const [pending, setPending] = useState<Replacement | null>(null);
+  const [writing, setWriting] = useState(false);
+  const saving = useRef(false);
   const [reading, setReading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const readSequence = useRef(0);
@@ -52,7 +54,7 @@ export function ProjectDesk(props: ProjectDeskProps) {
     if (pending) cancelButton.current?.focus();
   }, [pending]);
 
-  function apply(action: Replacement) {
+  async function apply(action: Replacement) {
     const handlers = current.current;
     if (handlers.replaceBlocked) {
       handlers.notify(handlers.replaceBlocked);
@@ -60,11 +62,16 @@ export function ProjectDesk(props: ProjectDeskProps) {
     }
     try {
       if (action.kind === 'new') handlers.onNew();
-      if (action.kind === 'open') handlers.onOpen(action.entry.id);
+      if (action.kind === 'open') {
+        setReading(true);
+        await handlers.onOpen(action.entry.id);
+      }
       if (action.kind === 'import') handlers.onImport(action.project);
       setPending(null);
     } catch (e) {
       handlers.notify('Could not change session. ' + errorText(e));
+    } finally {
+      if (action.kind === 'open') setReading(false);
     }
   }
 
@@ -77,7 +84,9 @@ export function ProjectDesk(props: ProjectDeskProps) {
     try {
       if (handlers.isDirty()) {
         trigger.current =
-          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
         setPending(action);
       } else apply(action);
     } catch (e) {
@@ -90,12 +99,18 @@ export function ProjectDesk(props: ProjectDeskProps) {
     requestAnimationFrame(() => trigger.current?.focus());
   }
 
-  function save(copy = false) {
+  async function save(copy = false) {
+    if (saving.current) return false;
+    saving.current = true;
+    setWriting(true);
     try {
-      return current.current.onSave(copy);
+      return await current.current.onSave(copy);
     } catch (e) {
       current.current.notify('Save failed. ' + errorText(e));
       return false;
+    } finally {
+      saving.current = false;
+      setWriting(false);
     }
   }
 
@@ -104,7 +119,8 @@ export function ProjectDesk(props: ProjectDeskProps) {
     const sequence = ++readSequence.current;
     setReading(true);
     try {
-      if (selected.size > MAX_PROJECT_BYTES) throw Error('The import limit is 8 MB.');
+      if (selected.size > MAX_PROJECT_BYTES)
+        throw Error('The import limit is 16 MiB.');
       const text = await selected.text();
       if (sequence !== readSequence.current) return;
       request({ kind: 'import', project: parseProject(text) });
@@ -119,21 +135,24 @@ export function ProjectDesk(props: ProjectDeskProps) {
     }
   }
 
-  const blocked = Boolean(replaceBlocked) || reading;
+  const blocked = Boolean(replaceBlocked) || reading || writing;
   return (
     <div className="session-panel">
       {pending && (
         <section role="group" aria-labelledby={prefix + '-confirm'}>
           <h3 id={prefix + '-confirm'}>Unsaved changes</h3>
           <p>
-            Save “{name.trim() || 'Untitled session'}” before {replacementLabel(pending)}?
+            Save “{name.trim() || 'Untitled session'}” before{' '}
+            {replacementLabel(pending)}?
           </p>
           <div className="action-row">
             <button
               className="primary"
               disabled={blocked}
-              onClick={() => {
-                if (save()) apply(pending);
+              onClick={async () => {
+                const token = readSequence.current;
+                if ((await save()) && token === readSequence.current)
+                  await apply(pending);
               }}
             >
               <Save />
@@ -142,29 +161,36 @@ export function ProjectDesk(props: ProjectDeskProps) {
             <button disabled={blocked} onClick={() => apply(pending)}>
               Discard changes
             </button>
-            <button ref={cancelButton} onClick={cancel}>
+            <button ref={cancelButton} disabled={writing} onClick={cancel}>
               Cancel
             </button>
           </div>
         </section>
       )}
-      <div hidden={Boolean(pending)} aria-busy={reading}>
+      <div hidden={Boolean(pending)} aria-busy={reading || writing}>
         <label>
           Session name
           <input
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
             maxLength={96}
-            disabled={reading}
+            disabled={reading || writing}
           />
         </label>
-        <p>Save your patch, controller layout, MIDI mappings, colors and phrase together.</p>
+        <p>
+          Save your instrument, phrase, Studio tracks, samples, arrangement and
+          controller settings together.
+        </p>
         <div className="action-row">
-          <button className="primary" disabled={reading} onClick={() => save()}>
+          <button
+            className="primary"
+            disabled={reading || writing}
+            onClick={() => save()}
+          >
             <Save />
-            Save project
+            {writing ? 'Saving project…' : 'Save project'}
           </button>
-          <button disabled={reading} onClick={() => save(true)}>
+          <button disabled={reading || writing} onClick={() => save(true)}>
             Save as copy
           </button>
           <button
@@ -196,11 +222,15 @@ export function ProjectDesk(props: ProjectDeskProps) {
         )}
         <h3>Transfer</h3>
         <div className="action-row">
-          <button disabled={reading} onClick={props.onExport}>
+          <button disabled={reading || writing} onClick={props.onExport}>
             <Download />
             Export JSON
           </button>
-          <button disabled={blocked} title={replaceBlocked} onClick={() => file.current?.click()}>
+          <button
+            disabled={blocked}
+            title={replaceBlocked}
+            onClick={() => file.current?.click()}
+          >
             <Upload />
             {reading ? 'Reading project…' : 'Import JSON'}
           </button>

@@ -1,0 +1,76 @@
+.clip-sources {
+  margin: 12px 0;
+}
+.clip-sources summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  min-height: 48px;
+  padding: 9px 18px;
+}
+.clip-sources summary::-webkit-details-marker {
+  display: none;
+}
+.clip-sources summary svg:first-child {
+  color: var(--lime);
+}
+.clip-sources summary svg:last-child {
+  margin-left: auto;
+}
+.clip-sources h3 {
+  font: 600 19px var(--head);
+}
+.clip-sources-body {
+  border-top: 1px solid var(--line);
+  padding: 16px 18px;
+  display: grid;
+  gap: 12px;
+}
+.clip-sources-body p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.cs-tabs,
+.cs-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.cs-preview p {
+  flex-basis: 100%;
+}
+.clip-sources-body button {
+  padding: 8px 12px;
+  justify-self: start;
+}
+.cs-tabs button[aria-pressed='true'] {
+  color: var(--lime);
+  border-color: #657454;
+}
+.cs-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 12px;
+}
+.cs-fields label {
+  display: grid;
+  align-content: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #ccd4ca;
+}
+.cs-fields .cs-check {
+  display: flex;
+  align-items: center;
+}
+.cs-fields input,
+.cs-fields select {
+  max-width: 100%;
+}
+.clip-sources input[type='file'] {
+  min-width: 0;
+  width: 100%;
+}

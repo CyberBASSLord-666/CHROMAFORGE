@@ -65,6 +65,58 @@ export class PhraseLooper {
   private emitted = new Map<string, { layer: string; expires: number; lastBeat: number }>();
   private lastRefresh = -1;
   private dirty = false;
+  private editPast: Layer[][] = [];
+  private editFuture: Layer[][] = [];
+  get canUndoEdit() {
+    return this.editPast.length > 0;
+  }
+  get canRedoEdit() {
+    return this.editFuture.length > 0;
+  }
+  private resetEditHistory() {
+    this.editPast = [];
+    this.editFuture = [];
+  }
+  private ensureEditable() {
+    if (this.mode !== 'stopped') throw new Error('Stop the transport to edit the phrase.');
+  }
+  editLayers(expected: Layer[], next: Layer[]) {
+    this.ensureEditable();
+    if (expected !== this.phrase.layers)
+      throw new Error('The phrase changed. Select the note or point again.');
+    const checked = parsePhrase({ ...this.phrase, layers: next });
+    const old = new Set(expected);
+    checked.layers = checked.layers.map((l, i) => (old.has(next[i]) ? next[i] : l));
+    this.editPast.push(expected);
+    this.editFuture = [];
+    // Cap retained edit snapshots by both steps and event count.
+    let events = 0;
+    for (let i = this.editPast.length - 1; i >= 0; i--) {
+      events += this.editPast[i].reduce((n, l) => n + l.events.length, 0);
+      if (this.editPast.length - i > 32 || events > 128000) {
+        this.editPast.splice(0, i + 1);
+        break;
+      }
+    }
+    this.phrase = checked;
+    this.message = '';
+    this.publish();
+  }
+  undoEdit() {
+    this.travelEdit(this.editPast, this.editFuture);
+  }
+  redoEdit() {
+    this.travelEdit(this.editFuture, this.editPast);
+  }
+  private travelEdit(from: Layer[][], to: Layer[][]) {
+    this.ensureEditable();
+    const layers = from.pop();
+    if (!layers) return;
+    to.push(this.phrase.layers);
+    this.phrase = { ...this.phrase, layers };
+    this.message = '';
+    this.publish();
+  }
 
   constructor(private io: LoopIO) {
     this.snapshot = this.snapshotValue();
@@ -139,6 +191,7 @@ export class PhraseLooper {
   setBars(bars: Bars) {
     if (this.mode !== 'stopped' || this.phrase.layers.length || ![1, 2, 4, 8].includes(bars))
       return;
+    if (bars !== this.phrase.bars) this.resetEditHistory();
     this.phrase = { ...this.phrase, bars };
     this.publish();
   }
@@ -224,6 +277,7 @@ export class PhraseLooper {
   }
 
   private replaceLayer(layer: Layer) {
+    this.resetEditHistory();
     const layers = this.phrase.layers.filter((l) => l.id !== layer.id);
     // A tail can finish after the musician has already armed another layer.
     const index = this.phrase.layers.findIndex((l) => l.id === layer.id);
@@ -445,12 +499,14 @@ export class PhraseLooper {
     const layer = this.phrase.layers.at(-1)!;
     if (this.tail?.id === layer.id) this.tail = undefined;
     this.clearSources(layer.id);
+    this.resetEditHistory();
     this.phrase = { ...this.phrase, layers: this.phrase.layers.slice(0, -1) };
     this.message = 'Last overdub removed.';
     this.publish();
   }
   clear() {
     this.stop();
+    this.resetEditHistory();
     this.phrase = { ...this.phrase, layers: [] };
     this.message = 'Phrase cleared.';
     this.publish();
@@ -458,6 +514,7 @@ export class PhraseLooper {
   load(value: Phrase) {
     const phrase = parsePhrase(value);
     this.stop();
+    this.resetEditHistory();
     this.phrase = phrase;
     this.liveNotes.clear();
     this.pedalNotes.clear();

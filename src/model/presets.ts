@@ -12,6 +12,10 @@ import {
   WAVES,
 } from './types';
 import type { Macro, MacroMapping, Patch, VisualConfig } from './types';
+import { BANKS, type Role } from './banks/families';
+import { ARTICULATIONS, ROLE_SETTINGS } from './banks/articulations';
+import { VOLUMES } from './banks/trims';
+export { ROLES } from './banks/families';
 
 export const DEFAULT_VISUAL: VisualConfig = {
   palette: 'spectrum',
@@ -101,7 +105,7 @@ function voice(
   return patch;
 }
 
-export const FACTORY_PRESETS: Patch[] = [
+export const ORIGINAL_PRESETS: Patch[] = [
   voice('Prism Current', 'Motion Pad', {}),
   voice(
     'Subduction',
@@ -348,6 +352,100 @@ export const FACTORY_PRESETS: Patch[] = [
     { edge: { target: 'noise', min: 0, max: 0.25 } },
   ),
 ];
+
+export interface PresetInfo {
+  pack: string;
+  role: Role;
+  family: string;
+  articulation: string;
+  description: string;
+  tags: string;
+}
+
+const ROLE_MACROS: Partial<Record<Role, Partial<Record<Macro, MacroMapping>>>> = {
+  Bass: {
+    motion: { target: 'glide', min: 0, max: 0.28 },
+    edge: { target: 'drive', min: 0, max: 0.83 },
+  },
+  Lead: {
+    motion: { target: 'lfoDepth', min: 0, max: 0.6 },
+    edge: { target: 'detune', min: 0, max: 1 },
+  },
+  Pluck: {
+    motion: { target: 'delay', min: 0, max: 0.78 },
+    edge: { target: 'filterAmount', min: 0, max: 1 },
+  },
+  Keys: { motion: { target: 'chorus', min: 0, max: 1 } },
+  Sequence: {
+    space: { target: 'delay', min: 0, max: 0.8 },
+    edge: { target: 'resonance', min: 0, max: 0.83 },
+  },
+  Percussion: {
+    motion: { target: 'filterAmount', min: 0, max: 1 },
+    edge: { target: 'noise', min: 0, max: 1 },
+  },
+  Texture: { edge: { target: 'noise', min: 0, max: 1 } },
+};
+const originalRoles: Role[] = ['Pad', 'Bass', 'Pluck', 'Lead', 'Keys', 'Pad', 'Bass', 'Pad'];
+const metadata = new Map<string, PresetInfo>();
+for (const [i, p] of ORIGINAL_PRESETS.entries())
+  metadata.set(p.id, {
+    pack: 'Originals',
+    role: originalRoles[i],
+    family: p.name,
+    articulation: 'Original',
+    description: p.category,
+    tags: 'original',
+  });
+
+const expanded: Patch[] = [];
+// Present family originals first when browsing the whole bank. Within a family,
+// each named articulation changes actual synthesis, envelopes, motion and/or effects.
+for (let index = 0; index < 8; index++)
+  for (const bank of BANKS) {
+    for (const [family, role, sound, description] of bank.families) {
+      const [articulation, shape] = ARTICULATIONS[role][index];
+      const original = { ...BASE, ...ROLE_SETTINGS[role], ...sound };
+      const name = index === 0 ? family : family + ' · ' + articulation;
+      const p = voice(
+        name,
+        role,
+        {
+          ...ROLE_SETTINGS[role],
+          ...sound,
+          ...shape(original),
+          volume: VOLUMES[family]?.[index] ?? original.volume,
+        },
+        { hueOffset: bank.hue },
+        ROLE_MACROS[role],
+      );
+      p.id =
+        'factory-' +
+        family.toLowerCase().replaceAll(' ', '-') +
+        '-' +
+        articulation.toLowerCase().replaceAll(' ', '-');
+      metadata.set(p.id, {
+        pack: bank.name,
+        role,
+        family,
+        articulation,
+        description,
+        tags: bank.tags,
+      });
+      expanded.push(p);
+    }
+  }
+export const FACTORY_PRESETS: Patch[] = [...ORIGINAL_PRESETS, ...expanded];
+export function getPresetInfo(id: string): PresetInfo | undefined {
+  return metadata.get(id);
+}
+export const PRESET_LIBRARY_INFO = {
+  total: FACTORY_PRESETS.length,
+  originals: ORIGINAL_PRESETS.length,
+  families: BANKS.reduce((sum, bank) => sum + bank.families.length, 0),
+  articulations: 8,
+  packs: ['Originals', ...BANKS.map((bank) => bank.name)],
+};
 
 export const PARAM_RANGES = {
   ...CONTROL_RANGES,

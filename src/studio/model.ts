@@ -1,0 +1,400 @@
+import {
+  emptyPhrase,
+  parsePhrase,
+  type Bars,
+  type Phrase,
+  type TimedEvent,
+} from '../loop/phrase';
+import { FACTORY_PRESETS, parsePatch } from '../model/presets';
+import {
+  bool,
+  bounded,
+  choice,
+  newId,
+  record,
+  textField,
+  type Patch,
+} from '../model/types';
+
+export type TrackKind = 'synth' | 'drums' | 'sample';
+export interface SampleClip {
+  kind: 'sample';
+  assetId: string;
+  trimStart?: number;
+  trimEnd?: number;
+  gain?: number;
+  reverse?: boolean;
+  transpose?: number;
+}
+export type StudioClip =
+  | { kind: 'synth'; phrase: Phrase }
+  | { kind: 'drums'; steps: boolean[][] }
+  | SampleClip;
+export interface StudioTrack {
+  id: string;
+  name: string;
+  kind: TrackKind;
+  patch: Patch;
+  gain: number;
+  pan: number;
+  mute: boolean;
+  solo: boolean;
+  clips: Record<string, StudioClip>;
+}
+export interface StudioScene {
+  id: string;
+  name: string;
+  bars: Bars;
+}
+export interface StudioAsset {
+  id: string;
+  name: string;
+  mime: string;
+  data: string;
+}
+export interface ArrangementStep {
+  id: string;
+  sceneId: string;
+  repeats: number;
+}
+export interface StudioState {
+  masterGain: number;
+  tracks: StudioTrack[];
+  scenes: StudioScene[];
+  arrangement: ArrangementStep[];
+  assets: StudioAsset[];
+}
+export const TRACK_LIMIT = 8,
+  SCENE_LIMIT = 8,
+  ARRANGEMENT_LIMIT = 64;
+export const ASSET_BYTES = 2 * 1024 * 1024,
+  ASSET_POOL_CHARS = 4 * 1024 * 1024,
+  ASSET_LIMIT = 24;
+export const SAMPLE_TYPES = [
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+  'audio/vnd.wave',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/webm',
+  'audio/mp4',
+  'audio/x-m4a',
+  'audio/flac',
+  'audio/x-flac',
+  'audio/aac',
+] as const;
+export const DRUM_ROWS = ['Kick', 'Snare', 'Hi-hat', 'Clap'];
+export const emptySteps = (): boolean[][] =>
+  DRUM_ROWS.map(() => Array<boolean>(16).fill(false));
+export const emptyStudio = (): StudioState => ({
+  masterGain: 1,
+  scenes: [{ id: 'scene-1', name: 'Scene 1', bars: 2 }],
+  tracks: [],
+  arrangement: [],
+  assets: [],
+});
+export function newTrack(
+  kind: TrackKind,
+  name: string,
+  patch: Patch,
+): StudioTrack {
+  return {
+    id: newId(),
+    name,
+    kind,
+    patch: structuredClone(patch),
+    gain: 0.72,
+    pan: 0,
+    mute: false,
+    solo: false,
+    clips: {},
+  };
+}
+
+function id(value: unknown, label: string) {
+  const key = textField(value, label, 96);
+  if (!/^[a-zA-Z0-9_-]+$/.test(key) || Object.hasOwn(Object.prototype, key))
+    throw Error('Invalid ' + label);
+  return key;
+}
+function list(raw: unknown, limit: number, label: string) {
+  if (!Array.isArray(raw) || raw.length > limit)
+    throw Error('Invalid or oversized ' + label);
+  return raw.map(record);
+}
+function unique(items: { id: string }[], label: string) {
+  const ids = new Set(items.map((x) => x.id));
+  if (ids.size !== items.length) throw Error('Duplicate ' + label + ' ID');
+  return ids;
+}
+function parseBars(raw: unknown): Bars {
+  if (raw !== 1 && raw !== 2 && raw !== 4 && raw !== 8)
+    throw Error('Invalid scene length');
+  return raw;
+}
+export function parseStudio(value: unknown): StudioState {
+  const raw = record(value);
+  const scenes = list(raw.scenes, SCENE_LIMIT, 'scenes').map((s) => ({
+    id: id(s.id, 'scene ID'),
+    name: textField(s.name, 'scene name'),
+    bars: parseBars(s.bars),
+  }));
+  if (!scenes.length) throw Error('A Studio needs a scene');
+  const sceneIds = unique(scenes, 'scene');
+  let encodedSize = 0;
+  const assets = list(raw.assets, ASSET_LIMIT, 'sample pool').map((a) => {
+    const data = a.data;
+    if (
+      typeof data !== 'string' ||
+      !data.length ||
+      data.length % 4 ||
+      (encodedSize += data.length) > ASSET_POOL_CHARS ||
+      data.length > Math.ceil(ASSET_BYTES / 3) * 4 ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(data) ||
+      (data.length * 3) / 4 -
+        (data.endsWith('==') ? 2 : data.endsWith('=') ? 1 : 0) >
+        ASSET_BYTES
+    )
+      throw Error('Invalid or oversized audio sample');
+    return {
+      id: id(a.id, 'sample ID'),
+      name: textField(a.name, 'sample name', 180),
+      mime: choice(a.mime, SAMPLE_TYPES, 'sample format'),
+      data,
+    };
+  });
+  const assetIds = unique(assets, 'sample');
+  let events = 0;
+  const tracks = list(raw.tracks, TRACK_LIMIT, 'tracks').map((t) => {
+    const kind = choice(
+      t.kind,
+      ['synth', 'drums', 'sample'] as const,
+      'track type',
+    );
+    const clips: Record<string, StudioClip> = {};
+    for (const [scene, candidate] of Object.entries(record(t.clips))) {
+      if (!sceneIds.has(scene)) throw Error('Clip refers to a missing scene');
+      const c = record(candidate);
+      if (c.kind !== kind) throw Error('Clip type must match its track');
+      if (kind === 'synth') {
+        const phrase = parsePhrase(c.phrase);
+        for (const layer of phrase.layers) events += layer.events.length;
+        if (events > 64000) throw Error('Studio exceeds 64,000 phrase events');
+        clips[scene] = { kind, phrase };
+      } else if (kind === 'drums') {
+        if (!Array.isArray(c.steps) || c.steps.length !== 4)
+          throw Error('Drum clips need four lanes');
+        const steps = c.steps.map((row) => {
+          if (
+            !Array.isArray(row) ||
+            row.length !== 16 ||
+            row.some((v) => typeof v !== 'boolean')
+          )
+            throw Error('Drum lanes need sixteen on/off steps');
+          return [...row] as boolean[];
+        });
+        clips[scene] = { kind, steps };
+      } else {
+        const assetId = id(c.assetId, 'clip sample');
+        if (!assetIds.has(assetId))
+          throw Error('Clip refers to a missing audio sample');
+        const clip: SampleClip = { kind, assetId };
+        if (c.trimStart !== undefined)
+          clip.trimStart = bounded(c.trimStart, 0, 1, 'sample trim start');
+        if (c.trimEnd !== undefined)
+          clip.trimEnd = bounded(c.trimEnd, 0, 1, 'sample trim end');
+        if ((clip.trimStart ?? 0) >= (clip.trimEnd ?? 1))
+          throw Error('Sample end must be after its start');
+        if (c.gain !== undefined)
+          clip.gain = bounded(c.gain, 0, 2, 'sample gain');
+        if (c.reverse !== undefined)
+          clip.reverse = bool(c.reverse, 'sample reverse');
+        if (c.transpose !== undefined) {
+          clip.transpose = bounded(c.transpose, -24, 24, 'sample transpose');
+          if (!Number.isInteger(clip.transpose))
+            throw Error('Transpose must use whole semitones');
+        }
+        clips[scene] = clip;
+      }
+    }
+    return {
+      id: id(t.id, 'track ID'),
+      name: textField(t.name, 'track name'),
+      kind,
+      clips,
+      patch: parsePatch(t.patch),
+      gain: bounded(t.gain, 0, 1, 'track level'),
+      pan: bounded(t.pan, -1, 1, 'track pan'),
+      mute: bool(t.mute, 'mute'),
+      solo: bool(t.solo, 'solo'),
+    };
+  });
+  unique(tracks, 'track');
+  const arrangement = list(
+    raw.arrangement,
+    ARRANGEMENT_LIMIT,
+    'arrangement',
+  ).map((a) => {
+    const sceneId = id(a.sceneId, 'arrangement scene');
+    if (!sceneIds.has(sceneId))
+      throw Error('Arrangement refers to a missing scene');
+    const repeats = bounded(a.repeats, 1, 16, 'repeat count');
+    if (!Number.isInteger(repeats))
+      throw Error('Repeat count must be a whole number');
+    return { id: id(a.id, 'step ID'), sceneId, repeats };
+  });
+  unique(arrangement, 'arrangement step');
+  return {
+    masterGain:
+      raw.masterGain === undefined
+        ? 1
+        : bounded(raw.masterGain, 0, 1.5, 'Studio master gain'),
+    tracks,
+    scenes,
+    arrangement,
+    assets,
+  };
+}
+export function removeUnusedAssets(state: StudioState): StudioState {
+  const used = new Set(
+    state.tracks.flatMap((t) =>
+      Object.values(t.clips).flatMap((c) =>
+        c.kind === 'sample' ? [c.assetId] : [],
+      ),
+    ),
+  );
+  return { ...state, assets: state.assets.filter((a) => used.has(a.id)) };
+}
+export function removeScene(state: StudioState, sceneId: string): StudioState {
+  if (state.scenes.length === 1) return state;
+  return removeUnusedAssets({
+    ...state,
+    scenes: state.scenes.filter((s) => s.id !== sceneId),
+    arrangement: state.arrangement.filter((s) => s.sceneId !== sceneId),
+    tracks: state.tracks.map((t) => {
+      const clips = { ...t.clips };
+      delete clips[sceneId];
+      return { ...t, clips };
+    }),
+  });
+}
+export function moveStep(
+  state: StudioState,
+  index: number,
+  delta: -1 | 1,
+): StudioState {
+  const dest = index + delta;
+  if (
+    index < 0 ||
+    index >= state.arrangement.length ||
+    dest < 0 ||
+    dest >= state.arrangement.length
+  )
+    return state;
+  const arrangement = [...state.arrangement];
+  [arrangement[index], arrangement[dest]] = [
+    arrangement[dest],
+    arrangement[index],
+  ];
+  return { ...state, arrangement };
+}
+
+function score(notes: [number, number, number, number][]): StudioClip {
+  const phrase = emptyPhrase();
+  const events: TimedEvent[] = [];
+  notes.forEach(([beat, note, duration, velocity], i) => {
+    const voice = { source: 'score', id: 'n' + i, note };
+    events.push(
+      { beat, event: { type: 'noteOn', ...voice, velocity } },
+      { beat: beat + duration, event: { type: 'noteOff', ...voice } },
+    );
+  });
+  phrase.layers = [
+    { id: 'score', events: events.sort((a, b) => a.beat - b.beat) },
+  ];
+  return { kind: 'synth', phrase };
+}
+function rhythm(patterns: string[]): StudioClip {
+  return {
+    kind: 'drums',
+    steps: patterns.map((row) => [...row].map((c) => c === 'x')),
+  };
+}
+export function demoStudio(): StudioState {
+  const scenes: StudioScene[] = ['Pulse', 'Lift', 'Afterglow'].map(
+    (name, i) => ({ name, id: 'scene-' + i, bars: 2 }),
+  );
+  const [a, b, c] = scenes.map((s) => s.id);
+  const bass = newTrack('synth', 'Subduction', FACTORY_PRESETS[1]);
+  bass.gain = 0.73;
+  bass.clips[a] = score([
+    [0, 48, 0.74, 0.9],
+    [1.5, 48, 0.34, 0.65],
+    [2.5, 55, 0.45, 0.75],
+    [3.5, 50, 0.3, 0.72],
+    [4, 44, 1.2, 0.85],
+    [6, 51, 0.7, 0.7],
+    [7, 46, 0.48, 0.8],
+  ]);
+  bass.clips[b] = score([
+    [0, 48, 0.75, 0.9],
+    [1, 60, 0.4, 0.65],
+    [2, 55, 1, 0.82],
+    [3.5, 51, 0.3, 0.77],
+    [4, 46, 0.7, 0.9],
+    [5, 58, 0.36, 0.65],
+    [6, 53, 0.7, 0.7],
+    [7.25, 50, 0.5, 0.8],
+  ]);
+  const keys = newTrack('synth', 'Glass Orchard', FACTORY_PRESETS[2]);
+  keys.gain = 0.62;
+  keys.pan = 0.18;
+  keys.clips[b] = score(
+    [60, 67, 70, 75, 68, 72, 79, 70].map((n, i) => [
+      i + 0.5,
+      n,
+      0.28,
+      i % 2 ? 0.7 : 0.83,
+    ]),
+  );
+  keys.clips[c] = score([
+    [0, 60, 1.55, 0.68],
+    [0, 67, 1.55, 0.6],
+    [0, 70, 1.55, 0.54],
+    [4, 56, 2, 0.7],
+    [4, 63, 2, 0.64],
+    [4, 67, 2, 0.58],
+  ]);
+  const drums = newTrack('drums', 'Circuit kit', FACTORY_PRESETS[0]);
+  drums.gain = 0.66;
+  drums.clips[a] = rhythm([
+    'x-------x-x-----',
+    '----x-------x---',
+    'x-x-x-x-x-x-x-x-',
+    '----------------',
+  ]);
+  drums.clips[b] = rhythm([
+    'x-----x-x-----x-',
+    '----x-------x--x',
+    'x-xxx-x-x-xxx-xx',
+    '------------x---',
+  ]);
+  drums.clips[c] = rhythm([
+    'x-------x-------',
+    '------------x---',
+    '--x---x---x---x-',
+    '----------------',
+  ]);
+  return {
+    scenes,
+    tracks: [drums, bass, keys],
+    masterGain: 1,
+    arrangement: [a, b, c, b].map((sceneId, i) => ({
+      id: 'part-' + i,
+      sceneId,
+      repeats: 1,
+    })),
+    assets: [],
+  };
+}

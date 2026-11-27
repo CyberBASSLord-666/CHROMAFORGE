@@ -5,6 +5,7 @@ import {
   defaultControllerSettings,
   type ControlTarget,
   FACTORY_PRESETS,
+  ORIGINAL_PRESETS,
   exportProject,
   getControl,
   loadUserPresets,
@@ -28,10 +29,14 @@ function storage() {
   };
 }
 
-test('all eight patches round-trip without default substitutions or shared visual arrays', () => {
-  assert.equal(FACTORY_PRESETS.length, 8);
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 8);
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.visual.pitchHues)).size, 8);
+test('all catalog patches round-trip without substitutions or shared pitch maps', () => {
+  assert.equal(ORIGINAL_PRESETS.length, 8);
+  assert.deepEqual(FACTORY_PRESETS.slice(0,8).map(p=>p.id), [
+    'factory-prism-current','factory-subduction','factory-glass-orchard','factory-copper-wire',
+    'factory-felt-voltage','factory-polar-drift','factory-acid-relay','factory-silver-choir',
+  ]);
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, FACTORY_PRESETS.length);
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.visual.pitchHues)).size, FACTORY_PRESETS.length);
   for (const p of FACTORY_PRESETS) assert.deepEqual(parsePatch(p), p);
 });
 
@@ -101,7 +106,7 @@ test('local save and JSON import restore patch, automation, visual mapping and d
   }
   const damaged = { ...expected, patch: { ...expected.patch, volume: Infinity } };
   assert.throws(() => parseProject(damaged), /volume/);
-  assert.throws(() => parseProject({ ...expected, version: 3 }), /version/);
+  assert.throws(() => parseProject({ ...expected, version: 4 }), /version/);
   assert.throws(() => parseProject('{'), /JSON/);
 });
 
@@ -115,10 +120,10 @@ test('user preset shelf is versioned and prevents ambiguous identities', () => {
   assert.deepEqual(loadUserPresets(disk), [p]);
 });
 
-test('factory patches remain within 7 dB of each other on a reference phrase', async () => {
+test('original eight factory patches remain within 7 dB of each other on a reference phrase', async () => {
   const { InstrumentDSP } = await import('../src/audio/instrument.js');
   const rate = 48000;
-  const levels = FACTORY_PRESETS.map((p) => {
+  const levels = ORIGINAL_PRESETS.map((p) => {
     const synth = new InstrumentDSP(rate);
     synth.enqueue({ type: 'patch', values: p, instant: true }, 0);
     [57, 64, 60, 67].forEach((note, i) => {
@@ -159,7 +164,7 @@ test('factory patches remain within 7 dB of each other on a reference phrase', a
   assert.ok(Math.max(...levels) - Math.min(...levels) < 7, String(levels));
 });
 
-test('version 1 projects migrate to version 2 with a fresh neutral controller configuration', () => {
+test('version 1 projects migrate to version 3 with a fresh neutral controller configuration', () => {
   const original = makeProject(
     'Legacy sequence',
     FACTORY_PRESETS[6],
@@ -175,7 +180,7 @@ test('version 1 projects migrate to version 2 with a fresh neutral controller co
   assert.deepEqual(Object.keys(parsed.controller).sort(), Object.keys(controller).sort());
   const oldVersion = JSON.stringify(legacy);
   assert.equal(JSON.parse(oldVersion).version, 1);
-  assert.equal(JSON.parse(exportProject(parsed)).version, 2);
+  assert.equal(JSON.parse(exportProject(parsed)).version, 3);
 });
 
 test('version 2 projects retain all virtual-controller preferences and omit transient gestures', () => {
@@ -238,7 +243,7 @@ test('version 2 projects retain all virtual-controller preferences and omit tran
     assert.throws(() => parseProject({ ...saved, controller: { ...controller, ...invalid } }));
   assert.throws(() => parseProject({ ...saved, controller: undefined }));
   assert.throws(() => parseProject({ ...saved, controller: null }));
-  assert.throws(() => parseProject(JSON.stringify('界'.repeat(3_000_000))), /8 MB/);
+  assert.throws(() => parseProject(JSON.stringify('界'.repeat(6_000_000))), /16 MiB/);
 });
 
 test('a stale or unwritable last-session index recovers the most recent readable local project', () => {

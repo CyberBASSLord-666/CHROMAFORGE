@@ -1,9 +1,10 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
-import { ArrowRight, Check, Copy, Layers3, Plus, Save, Search, Trash2 } from 'lucide-react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check, Copy, Headphones, Plus, Save, Search, Star, Trash2 } from 'lucide-react';
 import {
   CONTROL_LABELS,
   CONTROL_TARGETS,
   FACTORY_PRESETS,
+  PRESET_LIBRARY_INFO,
   MACROS,
   PARAM_RANGES,
   SOUND_TARGETS,
@@ -15,6 +16,15 @@ import {
   setControl,
 } from '../model';
 import type { ControlTarget, Macro, MacroMapping, Patch, VisualConfig } from '../model/types';
+import { reportLearnAction } from '../learn/model';
+import {
+  FACTORY_ENTRIES,
+  FAVORITES_KEY,
+  libraryEntry,
+  readFavorites,
+  writeFavorite,
+  searchLibrary,
+} from '../model/banks/search';
 import './design.css';
 
 const DESIGN_SECTIONS = [
@@ -327,7 +337,7 @@ export function SoundDesigner({
             </Group>
             <Group title="Space & output">
               {field('reverb', 'Reverb send')}
-              {field('volume', 'Master volume')}
+              {field('volume', 'Synth level')}
             </Group>
           </>
         )}
@@ -462,6 +472,8 @@ export interface PresetManagerProps {
   userPresets: Patch[];
   onChange: (p: Patch) => void;
   onUserPresetsChange: (p: Patch[]) => void;
+  onAudition?: (p: Patch) => void | Promise<void>;
+  onStopAudition?: () => void;
   onClose?: () => void;
 }
 export function PresetManager({
@@ -469,10 +481,44 @@ export function PresetManager({
   userPresets,
   onChange,
   onUserPresetsChange,
+  onAudition,
+  onStopAudition,
   onClose,
 }: PresetManagerProps) {
-  const [scope, setScope] = useState<'all' | 'user'>('all'),
-    [query, setQuery] = useState('');
+  const stopPreview = useRef(onStopAudition);
+  const previewGeneration = useRef(0);
+  stopPreview.current = onStopAudition;
+  useEffect(
+    () => () => {
+      previewGeneration.current++;
+      stopPreview.current?.();
+    },
+    [],
+  );
+  type Shelf = 'all' | 'user' | 'favorites';
+  const [scope, setScope] = useState<Shelf>('all');
+  const [query, setQuery] = useState('');
+  const [pack, setPack] = useState('');
+  const [role, setRole] = useState('');
+  const [limit, setLimit] = useState(24);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current?.scrollTo({ top: 0 });
+  }, [scope, query, pack, role]);
+  function showMore() {
+    const firstNewIndex = limit;
+    setLimit(limit + 24);
+    requestAnimationFrame(() =>
+      list.current?.querySelectorAll<HTMLButtonElement>('.cd-preset')[firstNewIndex]?.focus(),
+    );
+  }
+  const [favorites, setFavorites] = useState<Set<string>>(() => {
+    try {
+      return readFavorites();
+    } catch {
+      return new Set();
+    }
+  });
   const [name, setName] = useState(patch.name),
     [message, setMessage] = useState(''),
     [confirm, setConfirm] = useState(false);
@@ -481,9 +527,73 @@ export function PresetManager({
     setName(patch.name);
     setConfirm(false);
   }, [patch.id, patch.name]);
-  const presets = (scope === 'all' ? [...FACTORY_PRESETS, ...userPresets] : userPresets).filter(
-    (p) => (p.name + ' ' + p.category).toLowerCase().includes(query.trim().toLowerCase()),
+  useEffect(() => {
+    function sync(e: StorageEvent) {
+      if (e.key === null || e.key === FAVORITES_KEY) {
+        try {
+          setFavorites(readFavorites());
+        } catch {
+          setMessage('Could not read favorites on this device.');
+        }
+      }
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
+  const combined = useMemo(
+    () => [...FACTORY_ENTRIES, ...userPresets.map(libraryEntry)],
+    [userPresets],
   );
+  const shelf = useMemo(
+    () =>
+      combined.filter(
+        (e) =>
+          scope === 'all' ||
+          (scope === 'favorites' ? favorites.has(e.patch.id) : e.pack === 'User'),
+      ),
+    [combined, scope, favorites],
+  );
+  const roles = useMemo(
+    () => [...new Set(shelf.filter((e) => !pack || e.pack === pack).map((e) => e.role))].sort(),
+    [shelf, pack],
+  );
+  const packs = useMemo(() => [...new Set(shelf.map((e) => e.pack))], [shelf]);
+  const results = useMemo(
+    () => searchLibrary(shelf, query, pack, role),
+    [shelf, query, pack, role],
+  );
+  function show(next: Shelf) {
+    setScope(next);
+    setQuery('');
+    setPack('');
+    setRole('');
+    setLimit(24);
+  }
+  function favorite(p: Patch) {
+    const add = !favorites.has(p.id);
+    try {
+      setFavorites(writeFavorite(p.id, add));
+      setMessage((add ? 'Favorited ' : 'Removed favorite ') + p.name + '.');
+      if (add) reportLearnAction('preset-favorited');
+    } catch (e) {
+      setMessage(
+        'Could not save favorites. ' + (e instanceof Error ? e.message : 'Storage unavailable.'),
+      );
+    }
+  }
+  async function audition(p: Patch) {
+    if (!onAudition) return;
+    const generation = ++previewGeneration.current;
+    try {
+      await onAudition(p);
+      if (generation === previewGeneration.current) setMessage('Auditioned ' + p.name + '.');
+    } catch (e) {
+      if (generation === previewGeneration.current)
+        setMessage(
+          'Audition failed. ' + (e instanceof Error ? e.message : 'Check audio settings.'),
+        );
+    }
+  }
   function commit(next: Patch[], selected: Patch, text: string) {
     try {
       saveUserPresets(next);
@@ -520,12 +630,17 @@ export function PresetManager({
     <div className="cd-library">
       <div className="cd-library-nav">
         <div className="cd-tabs">
-          <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
-            All sounds
-          </button>
-          <button type="button" aria-pressed={scope === 'user'} onClick={() => setScope('user')}>
-            My presets
-          </button>
+          {(
+            [
+              ['all', 'All sounds'],
+              ['favorites', 'Favorites'],
+              ['user', 'My presets'],
+            ] as const
+          ).map(([id, label]) => (
+            <button type="button" key={id} aria-pressed={scope === id} onClick={() => show(id)}>
+              {label}
+            </button>
+          ))}
         </div>
         <label className="cd-search">
           <Search size={15} />
@@ -533,40 +648,121 @@ export function PresetManager({
             type="search"
             aria-label="Search presets"
             value={query}
-            placeholder="Search sounds"
-            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search sounds, tags…"
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(24);
+              if (e.target.value.trim()) reportLearnAction('library-filtered');
+            }}
           />
         </label>
       </div>
-      <div className="cd-list">
-        {presets.map((p) => (
-          <button
-            key={p.id}
-            className="cd-preset"
-            type="button"
-            aria-pressed={patch.id === p.id}
-            onClick={() => {
-              onChange(structuredClone(p));
-              setMessage('Loaded ' + p.name + '.');
-              setConfirm(false);
+      <div className="cd-filters">
+        <label>
+          Pack
+          <select
+            aria-label="Sound pack"
+            value={pack}
+            onChange={(e) => {
+              setPack(e.target.value);
+              setRole('');
+              setLimit(24);
+              if (e.target.value) reportLearnAction('library-filtered');
             }}
           >
-            <span className="cd-preset-mark">
-              <Layers3 size={17} />
-            </span>
-            <span>
-              <strong>{p.name}</strong>
-              <small>
-                {p.category} · {p.id.startsWith('factory-') ? 'Factory' : 'User'}
-              </small>
-            </span>
-            {patch.id === p.id ? <Check size={17} /> : <ArrowRight size={15} />}
-          </button>
+            <option value="">All packs</option>
+            {packs.map((b) => (
+              <option key={b}>{b}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Category
+          <select
+            aria-label="Sound category"
+            value={role}
+            onChange={(e) => {
+              setRole(e.target.value);
+              setLimit(24);
+              if (e.target.value) reportLearnAction('library-filtered');
+            }}
+          >
+            <option value="">All categories</option>
+            {roles.map((r) => (
+              <option key={r}>{r}</option>
+            ))}
+          </select>
+        </label>
+        <span className="cd-count">
+          {results.length} {results.length === 1 ? 'sound' : 'sounds'}
+        </span>
+      </div>
+      {scope === 'all' && !query && !pack && !role && (
+        <p className="cd-bank-note">
+          {PRESET_LIBRARY_INFO.originals} originals + {PRESET_LIBRARY_INFO.families} instrument
+          families with {PRESET_LIBRARY_INFO.articulations} articulations each.
+        </p>
+      )}
+      <div className="cd-list" ref={list}>
+        {results.slice(0, limit).map(({ patch: p, info, role: kind, pack: bank }) => (
+          <div className={'cd-sound-row ' + (patch.id === p.id ? 'current' : '')} key={p.id}>
+            <button
+              type="button"
+              className="cd-preset"
+              aria-pressed={patch.id === p.id}
+              title={info?.description}
+              onClick={() => {
+                previewGeneration.current++;
+                stopPreview.current?.();
+                onChange(structuredClone(p));
+                setMessage('Loaded ' + p.name + '.');
+                setConfirm(false);
+              }}
+            >
+              <span>
+                <strong>{p.name}</strong>
+                <small>
+                  {kind} · {bank}
+                </small>
+              </span>
+              {patch.id === p.id && <Check size={15} />}
+            </button>
+            {onAudition && (
+              <button
+                type="button"
+                className="cd-aux"
+                aria-label={'Audition ' + p.name}
+                title={'Audition ' + p.name + ' without loading it'}
+                onClick={() => void audition(p)}
+              >
+                <Headphones size={16} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="cd-aux"
+              aria-label={(favorites.has(p.id) ? 'Unfavorite ' : 'Favorite ') + p.name}
+              aria-pressed={favorites.has(p.id)}
+              title={favorites.has(p.id) ? 'Remove favorite' : 'Add favorite'}
+              onClick={() => favorite(p)}
+            >
+              <Star size={16} />
+            </button>
+          </div>
         ))}
-        {!presets.length && (
+        {!results.length && (
           <p className="cd-empty">
-            {query ? 'No matching presets.' : 'Save a sound below to start your collection.'}
+            {query || role || pack
+              ? 'No matching sounds. Try another search or filter.'
+              : scope === 'favorites'
+                ? 'Use the star beside a sound to keep it here.'
+                : 'Save a sound below to start your collection.'}
           </p>
+        )}
+        {results.length > limit && (
+          <button type="button" className="cd-more" onClick={showMore}>
+            Show {Math.min(24, results.length - limit)} more
+          </button>
         )}
       </div>
       <div className="cd-store">

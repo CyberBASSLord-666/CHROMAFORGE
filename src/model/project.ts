@@ -1,3 +1,5 @@
+import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
+import { emptyStudio, parseStudio, type StudioState } from '../studio/model';
 import { parsePhrase } from '../loop/phrase';
 import type { Phrase } from '../loop/phrase';
 import { parseMidiSettings } from '../midi/settings';
@@ -13,7 +15,9 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 2;
+  version: 3;
+  studio: StudioState;
+  arp: ArpSettings;
   name: string;
   patch: Patch;
   phrase: Phrase;
@@ -21,7 +25,7 @@ export interface Project {
   controller: KeyboardSettings;
 }
 export const PRESETS_KEY = 'chromaforge.presets.v1';
-export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
+export const MAX_PROJECT_BYTES = 16 * 1024 * 1024;
 function json(input: unknown): unknown {
   if (typeof input !== 'string') return input;
   // UTF-8 may require more than one byte per JavaScript string code unit.
@@ -29,7 +33,7 @@ function json(input: unknown): unknown {
     input.length > MAX_PROJECT_BYTES ||
     (input.length > MAX_PROJECT_BYTES / 3 && new Blob([input]).size > MAX_PROJECT_BYTES)
   ) {
-    throw new Error('Project exceeds the 8 MB import limit');
+    throw new Error('Project exceeds the 16 MiB import limit');
   }
   try {
     return JSON.parse(input);
@@ -40,11 +44,13 @@ function json(input: unknown): unknown {
 export function parseProject(input: unknown): Project {
   const p = record(json(input));
   if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
-  if (p.version !== 1 && p.version !== 2)
+  if (p.version !== 1 && p.version !== 2 && p.version !== 3)
     throw new Error('Unsupported CHROMAFORGE project version');
   return {
     format: 'chromaforge.project',
-    version: 2,
+    version: 3,
+    arp: p.version === 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
+    studio: p.version === 3 ? parseStudio(p.studio) : emptyStudio(),
     name: textField(p.name, 'project name'),
     patch: parsePatch(p.patch),
     phrase: parsePhrase(p.phrase),
@@ -59,10 +65,14 @@ export function makeProject(
   phrase: Phrase,
   midi: MidiSettings,
   controller: KeyboardSettings = defaultControllerSettings(),
+  studio: StudioState = emptyStudio(),
+  arp: ArpSettings = defaultArpSettings(),
 ): Project {
   return parseProject({
     format: 'chromaforge.project',
-    version: 2,
+    version: 3,
+    studio,
+    arp,
     name,
     patch,
     phrase,
@@ -73,7 +83,7 @@ export function makeProject(
 export function exportProject(p: Project): string {
   const result = JSON.stringify(parseProject(p));
   if (new Blob([result]).size > MAX_PROJECT_BYTES)
-    throw new Error('Project exceeds the 8 MB export limit');
+    throw new Error('Project exceeds the 16 MiB export limit');
   return result;
 }
 function parseShelf(input: unknown): Patch[] {

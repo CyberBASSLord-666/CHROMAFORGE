@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   Activity,
   BookOpen,
@@ -8,7 +17,7 @@ import {
   Circle,
   Download,
   FolderOpen,
-  KeyboardMusic,
+  PanelsTopLeft,
   Layers3,
   Maximize2,
   Minimize2,
@@ -35,9 +44,19 @@ import {
   type Project,
 } from './model';
 import { MidiPanel } from './midi/MidiPanel';
+import { Learning } from './learn/Learning';
+import { reportLearnAction, type LearnDestination } from './learn/model';
+import { StudioExports } from './studio/Exports';
+import { StudioPlayback } from './studio/playback';
+import { emptyStudio } from './studio/model';
+import { useStudioHistory } from './studio/useStudioHistory';
+import type { Phrase } from './loop/phrase';
+import { ArpPanel } from './arp/ArpPanel';
+import { CapturePanel } from './capture/CapturePanel';
+import { PhraseEditor } from './editor/PhraseEditor';
+import { ClipSources } from './composer/ClipSources';
 import { LoopPanel } from './loop/LoopPanel';
 import { Stage } from './stage/Stage';
-import { PresetManager, SoundDesigner } from './design/Editor';
 import { emptyPhrase } from './loop/phrase';
 import { ProjectDesk } from './ui/ProjectDesk';
 import { FaderBank } from './ui/FaderBank';
@@ -48,17 +67,31 @@ import {
   download,
   fileStem,
   listSessions,
-  readSession,
+  readSessionAsync,
   rememberSession,
-  storeSession,
+  storeSessionAsync,
   type SessionEntry,
 } from './ui/Sessions';
-type Panel = 'projects' | 'midi' | 'presets' | 'guide' | 'diagnostics' | null;
+const Studio = lazy(() => import('./studio/Studio').then((m) => ({ default: m.Studio })));
+const PresetManager = lazy(() =>
+  import('./design/Editor').then((m) => ({ default: m.PresetManager })),
+);
+const SoundDesigner = lazy(() =>
+  import('./design/Editor').then((m) => ({ default: m.SoundDesigner })),
+);
+const Handbook = lazy(() => import('./ui/Handbook').then((m) => ({ default: m.Handbook })));
+const loadingPanel = (
+  <p className="panel-loading" role="status">
+    Opening workspace…
+  </p>
+);
+type Panel = 'projects' | 'midi' | 'presets' | 'guide' | 'handbook' | 'diagnostics' | null;
 const titles = {
   projects: 'Project desk',
   midi: 'MIDI connections',
   presets: 'Preset browser',
   guide: 'Quick start',
+  handbook: 'Musician’s handbook',
   diagnostics: 'Instrument diagnostics',
 };
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -76,9 +109,10 @@ function Prism() {
 export function App({ instrument: i }: { instrument: Instrument }) {
   const patch = useSyncExternalStore(i.subscribe, i.getPatch),
     midi = useSyncExternalStore(i.midi.subscribe, i.midi.getSnapshot),
-    loop = useSyncExternalStore(i.loop.subscribe, i.loop.getSnapshot);
+    loop = useSyncExternalStore(i.loop.subscribe, i.loop.getSnapshot),
+    arp = useSyncExternalStore(i.arp.subscribe, i.arp.getSnapshot);
   const [panel, setPanel] = useState<Panel>(null),
-    [view, setView] = useState<'perform' | 'design'>('perform'),
+    [view, setView] = useState<'perform' | 'design' | 'studio'>('perform'),
     [designSection, setDesignSection] = useState<'Mappings' | 'Oscillators'>('Oscillators');
   const [audio, setAudio] = useState<string>(i.audio.state),
     [starting, setStarting] = useState(false),
@@ -87,6 +121,13 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     [rec, setRec] = useState(false),
     [encoding, setEncoding] = useState(false),
     [lastWav, setLastWav] = useState<Blob | null>(null);
+  const previousArpEnabled = useRef(arp.enabled);
+  useEffect(() => {
+    if (previousArpEnabled.current !== arp.enabled) {
+      previousArpEnabled.current = arp.enabled;
+      setResetKey((value) => value + 1);
+    }
+  }, [arp.enabled]);
   const [name, setName] = useState(i.initialSession?.project.name || 'Untitled session'),
     [sessionId, setSessionId] = useState(() => i.initialSession?.id || newId()),
     [sessions, setSessions] = useState<SessionEntry[]>([]);
@@ -101,14 +142,28 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       return [];
     }
   });
-  const [notice, setNotice] = useState(i.startupMessage),
-    [guideHint, setGuideHint] = useState(() => {
-      try {
-        return localStorage.getItem('chromaforge.guide') !== 'seen';
-      } catch {
-        return true;
-      }
-    });
+  const [notice, setNotice] = useState(i.startupMessage);
+  const [learnOpen, setLearnOpen] = useState(false);
+  const handbookTrigger = useRef<HTMLButtonElement | null>(null);
+  const learnButton = useRef<HTMLButtonElement>(null);
+  const [learnHost, setLearnHost] = useState<HTMLDivElement | null>(null);
+  const [studioSection, setStudioSection] = useState<'session' | 'arrange' | 'mixer'>('session');
+  const { studio, setStudio, restoreStudio, undoStudio, redoStudio } = useStudioHistory(
+    () => i.initialSession?.project.studio ?? emptyStudio(),
+  );
+  const [editingClip, setEditingClip] = useState<{
+    trackId: string;
+    sceneId: string;
+    original: Phrase;
+  } | null>(null);
+  const [player] = useState(() => new StudioPlayback(i.audio));
+  useEffect(() => {
+    player.setSession(studio);
+  }, [player, studio]);
+  useEffect(() => {
+    player.setTempo(loop.phrase.bpm);
+  }, [player, loop.phrase.bpm]);
+  useEffect(() => () => player.dispose(), [player]);
   const [tele, setTele] = useState({ peak: 0, notes: new Set<number>(), count: 0 });
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notify = useCallback((s: string) => {
@@ -131,6 +186,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       i.loop.save(),
       i.midi.exportSettings(),
       controller,
+      studio,
+      { order: arp.order, division: arp.division, octaves: arp.octaves, gate: arp.gate },
     );
   const [baseline, setBaseline] = useState(() => JSON.stringify(pack()));
   const waveName = () =>
@@ -138,6 +195,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const saveWav = (blob: Blob) => {
     setLastWav(blob);
     download(blob, waveName());
+    reportLearnAction('wav-exported');
     notify('Stereo WAV exported.');
   };
   const start = useCallback(async () => {
@@ -147,6 +205,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       setAudio(i.audio.state);
       if (i.audio.state !== 'running')
         throw Error('Audio is suspended. Select Resume audio to try again.');
+      reportLearnAction('audio-ready');
     } catch (e) {
       setAudio(i.audio.state);
       notify('Audio could not start. ' + errorText(e));
@@ -217,13 +276,51 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     window.addEventListener('keydown', fn);
     return () => window.removeEventListener('keydown', fn);
   }, [i, focused, notify]);
-  const dismissHint = () => {
-    setGuideHint(false);
-    try {
-      localStorage.setItem('chromaforge.guide', 'seen');
-    } catch {
-      /* Session-only preference. */
+  useEffect(() => {
+    if (midi.status === 'connected') reportLearnAction('midi-connected');
+  }, [midi.status]);
+  useEffect(() => {
+    if (midi.received) reportLearnAction('midi-message');
+  }, [midi.received, midi.lastActivity]);
+  const previousMode = useRef(loop.mode);
+  useEffect(() => {
+    if (loop.mode === 'playing') reportLearnAction('loop-played');
+    if (
+      ['recording', 'overdubbing'].includes(previousMode.current) &&
+      !['recording', 'overdubbing'].includes(loop.mode) &&
+      loop.phrase.layers.length
+    )
+      reportLearnAction('loop-recorded');
+    previousMode.current = loop.mode;
+  }, [loop.mode, loop.phrase.layers.length]);
+  const navigateLearn = (destination: LearnDestination) => {
+    setLearnOpen(false);
+    if (destination === 'midi') {
+      reportLearnAction('midi-opened');
+      setPanel('midi');
+      return;
     }
+    if (destination === 'projects' || destination === 'presets') {
+      setPanel(destination);
+      return;
+    }
+    setPanel(null);
+    if (destination === 'song-export') {
+      setView('studio');
+      setStudioSection('arrange');
+    } else if (destination === 'session' || destination === 'arrange' || destination === 'mixer') {
+      setView('studio');
+      setStudioSection(destination);
+    } else setView(destination === 'design' ? 'design' : 'perform');
+    requestAnimationFrame(() => {
+      const region = document.getElementById('learn-' + destination);
+      if (destination === 'song-export' && region instanceof HTMLDetailsElement) region.open = true;
+      if (destination === 'piano-roll') {
+        const details = region?.querySelector('details');
+        if (details) details.open = true;
+      }
+      region?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
   };
   async function full() {
     if (focused) {
@@ -239,10 +336,12 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
   }
   function choose(p: Patch) {
+    i.audio.stopAudition();
     i.select(p);
+    reportLearnAction('preset-selected');
     setResetKey((v) => v + 1);
   }
-  const library = [...FACTORY_PRESETS, ...shelf],
+  const library = useMemo(() => [...FACTORY_PRESETS, ...shelf], [shelf]),
     cursor = Math.max(
       0,
       library.findIndex((p) => p.id === patch.id),
@@ -258,6 +357,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       } else {
         if (i.audio.state !== 'running') await start();
         i.audio.startRecording();
+        reportLearnAction('wav-started');
         setRec(true);
         notify('Recording stereo output. Select Finish WAV when you’re done.');
       }
@@ -268,18 +368,30 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       setEncoding(false);
     }
   }
-  function save(copy = false) {
+  async function save(copy = false) {
     try {
       const id = copy ? newId() : sessionId;
       const project = pack();
-      storeSession(project, id);
+      await storeSessionAsync(project, id);
       setBaseline(JSON.stringify(project));
       setSessionId(id);
       refresh();
+      reportLearnAction('project-saved');
       notify('Project saved on this device.');
       return true;
     } catch (e) {
-      notify('Save failed. ' + errorText(e));
+      notify('Save failed. ' + errorText(e) + ' Export JSON keeps a portable copy.');
+      return false;
+    }
+  }
+  async function saveCaptureBackup() {
+    try {
+      const p = pack();
+      await storeSessionAsync({ ...p, name: p.name.slice(0, 78) + ' · before capture' }, newId());
+      refresh();
+      return true;
+    } catch (e) {
+      notify('Could not back up the current session. ' + errorText(e));
       return false;
     }
   }
@@ -288,7 +400,9 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     setResetKey((v) => v + 1);
     setName(p.name);
     setController(p.controller);
-    setBaseline(JSON.stringify(p));
+    restoreStudio(p.studio);
+    setEditingClip(null);
+    setBaseline(exportProject(p));
     setSessionId(id);
     setPanel(null);
   }
@@ -298,17 +412,21 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         new Blob([exportProject(pack())], { type: 'application/json' }),
         fileStem(name) + '.chromaforge.json',
       );
+      reportLearnAction('project-exported');
       notify('Project JSON exported.');
     } catch (e) {
       notify('Export failed. ' + errorText(e));
     }
   }
-  function openSaved(id: string) {
-    const p = readSession(id);
+  async function openSaved(id: string) {
+    let recoveryMessage = '';
+    const p = await readSessionAsync(id, (message) => {
+      recoveryMessage = message;
+    });
     restore(p, id);
     try {
       rememberSession(id);
-      notify('Saved project opened.');
+      notify(recoveryMessage || 'Saved project opened.');
     } catch (e) {
       notify('Project opened. Could not remember it for next time. ' + errorText(e));
     }
@@ -328,11 +446,84 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notify('New session started. Could not remember it for next time. ' + errorText(e));
     }
   }
+  const studioMode = useSyncExternalStore(player.subscribe, () => player.getSnapshot().mode);
+  function editStudioPhrase(
+    clipPatch: Patch,
+    clipPhrase: Phrase,
+    trackId: string,
+    sceneId: string,
+  ) {
+    const current = i.loop.getSnapshot();
+    if (
+      i.audio.recording ||
+      ['count-in', 'recording', 'armed', 'overdubbing'].includes(current.mode)
+    ) {
+      notify('Finish recording before opening a clip.');
+      return;
+    }
+    if (
+      current.phrase.layers.length &&
+      JSON.stringify(i.loop.save()) !== JSON.stringify(clipPhrase) &&
+      !window.confirm(
+        'Replace the working phrase in the looper with this Studio clip? The clip in Studio stays available.',
+      )
+    )
+      return;
+    player.stop();
+    choose(clipPatch);
+    i.loop.load({ ...clipPhrase, bpm: current.phrase.bpm });
+    setEditingClip({ trackId, sceneId, original: clipPhrase });
+    navigateLearn('piano-roll');
+  }
+  function writeStudioClip() {
+    if (!editingClip) return;
+    const { sceneId, trackId } = editingClip;
+    const track = studio.tracks.find((t) => t.id === trackId);
+    if (!track || track.kind !== 'synth' || !studio.scenes.some((s) => s.id === sceneId)) {
+      notify('The original slot is gone. Choose a Studio slot to copy this phrase.');
+      setEditingClip(null);
+      return;
+    }
+    const clip = track.clips[sceneId];
+    if (
+      (!clip ||
+        clip.kind !== 'synth' ||
+        JSON.stringify(clip.phrase) !== JSON.stringify(editingClip.original)) &&
+      !window.confirm('The Studio slot changed while editing. Replace its current notes?')
+    )
+      return;
+    const phrase = i.loop.save();
+    if (!phrase.layers.length) {
+      notify('Add notes to the working phrase first.');
+      return;
+    }
+    setStudio({
+      ...studio,
+      tracks: studio.tracks.map((t) =>
+        t.id !== trackId
+          ? t
+          : { ...t, clips: { ...t.clips, [sceneId]: { kind: 'synth', phrase } } },
+      ),
+    });
+    setEditingClip(null);
+    setView('studio');
+    setStudioSection('session');
+    notify('Edited notes and automation saved to the Studio clip.');
+  }
   const ready = audio === 'running',
     mode = loop.mode as string,
     isPlaying = mode !== 'stopped' && mode !== 'idle';
   async function transport() {
     try {
+      if (view === 'studio' && !focused) {
+        if (studioMode !== 'stopped') player.stop();
+        else if (studio.tracks.length) {
+          await start();
+          if (studio.arrangement.length) await player.playArrangement();
+          else await player.launchScene(studio.scenes[0].id);
+        } else notify('Load a demo or add a Studio track first.');
+        return;
+      }
       if (isPlaying) i.loop.stop();
       else {
         await start();
@@ -342,12 +533,37 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notify(errorText(e));
     }
   }
+  const studioTop = view === 'studio' && !focused;
+  const playingTop = studioTop ? studioMode !== 'stopped' : isPlaying;
+  const playLabel = studioTop
+    ? playingTop
+      ? 'Stop Studio playback'
+      : studio.arrangement.length
+        ? 'Play Studio arrangement'
+        : 'Play Studio scene'
+    : playingTop
+      ? 'Stop phrase playback'
+      : 'Play phrase';
   const stopAll = () => {
     i.panic();
     setResetKey((v) => v + 1);
     notify('All sound stopped.');
   };
   const presetDefault = library.find((p) => p.id === patch.id) || FACTORY_PRESETS[0];
+  const performanceKeys = (
+    <Keyboard
+      emit={i.live}
+      release={i.release}
+      active={tele.notes}
+      enabled={ready}
+      canType={!panel && !learnOpen}
+      notify={notify}
+      resetKey={resetKey}
+      settings={controller}
+      onSettingsChange={setController}
+      bendRange={patch.bendRange}
+    />
+  );
   return (
     <div className={'instrument ' + (focused ? 'focus-mode' : '')}>
       <header className="mast">
@@ -377,18 +593,23 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             <SlidersHorizontal />
             Sound design
           </button>
+          <button className={view === 'studio' ? 'active' : ''} onClick={() => setView('studio')}>
+            <PanelsTopLeft />
+            Studio
+          </button>
         </nav>
         <div className="mast-actions">
           <button className="project-button" onClick={() => setPanel('projects')}>
             <FolderOpen /> Project <ChevronDown size={13} />
           </button>
           <button
-            className="icon help"
-            aria-label="Open quick start guide"
-            title="Quick start"
-            onClick={() => setPanel('guide')}
+            ref={learnButton}
+            className="help learn-entry"
+            aria-label="Learn"
+            title="Open tutorials and guides"
+            onClick={() => setLearnOpen(true)}
           >
-            <BookOpen />
+            <BookOpen size={16} /> Learn
           </button>
         </div>
       </header>
@@ -396,7 +617,13 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         <div className="workspace-top">
           <div className="title-group">
             <span className="section-dash" />
-            <h2>{view === 'design' && !focused ? 'Sound design' : 'Performance console'}</h2>
+            <h2>
+              {view === 'design' && !focused
+                ? 'Sound design'
+                : view === 'studio' && !focused
+                  ? 'Production studio'
+                  : 'Performance console'}
+            </h2>
           </div>
           <div className="view-actions">
             <button
@@ -413,7 +640,20 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </button>
           </div>
         </div>
-        <section className="command-bar" aria-label="Instrument controls">
+        <Learning
+          libraryOpen={learnOpen}
+          onLibraryChange={setLearnOpen}
+          onNavigate={navigateLearn}
+          audioRunning={ready}
+          hidden={focused}
+          panelHost={learnHost}
+          onHandbook={() => {
+            handbookTrigger.current = learnButton.current;
+            setLearnOpen(false);
+            setPanel('handbook');
+          }}
+        />
+        <section className="command-bar" id="learn-performance" aria-label="Instrument controls">
           <div className="patch-module">
             <button
               className="preset-open"
@@ -475,12 +715,12 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           </div>
           <div className="transport-module">
             <button
-              className={'icon play ' + (isPlaying ? 'selected' : '')}
-              aria-label={isPlaying ? 'Stop phrase playback' : 'Play phrase'}
-              title={isPlaying ? 'Stop phrase playback' : 'Play phrase'}
+              className={'icon play ' + (playingTop ? 'selected' : '')}
+              aria-label={playLabel}
+              title={playLabel}
               onClick={() => void transport()}
             >
-              {isPlaying ? <Square size={15} /> : <Play size={16} />}
+              {playingTop ? <Square size={15} /> : <Play size={16} />}
             </button>
             <button
               className={'wave-record ' + (rec ? 'is-recording' : '')}
@@ -498,6 +738,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               aria-label={midi.status === 'connected' ? midi.deviceName : 'Connect MIDI'}
               onClick={() => {
                 setPanel('midi');
+                reportLearnAction('midi-opened');
                 if (midi.status !== 'connected') void i.midi.connect();
               }}
             >
@@ -529,74 +770,152 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </button>
           </div>
         </section>
-        {view === 'design' && !focused ? (
-          <section className="rack designer">
-            <SoundDesigner
-              key={designSection}
-              patch={patch}
-              defaults={presetDefault}
-              onControl={i.control}
-              onChange={i.edit}
-              section={designSection}
-            />
-          </section>
-        ) : null}
-        <div className="performance-grid">
-          <Stage
-            patch={patch}
-            getVisuals={readVisuals}
-            onControl={i.control}
-            onVisualChange={(changes) =>
-              i.edit({ ...i.getPatch(), visual: { ...i.getPatch().visual, ...changes } })
-            }
-          />
-          <Macros
-            patch={patch}
-            defaults={presetDefault}
-            onControl={i.control}
-            onMap={() => {
-              setDesignSection('Mappings');
-              setView('design');
-              setFocused(false);
-              if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            peak={tele.peak}
-            volume={patch.volume}
-          />
-        </div>
-        <Keyboard
-          emit={i.live}
-          release={i.release}
-          active={tele.notes}
-          enabled={ready}
-          canType={!panel}
-          notify={notify}
-          resetKey={resetKey}
-          settings={controller}
-          onSettingsChange={setController}
-          bendRange={patch.bendRange}
-        />
-        {!focused && (
-          <>
-            <FaderBank
-              patch={patch}
-              defaults={presetDefault}
-              assignments={controller.faders}
-              onControl={i.control}
-              onAssign={(index, target) =>
-                setController((current) => ({
-                  ...current,
-                  faders: current.faders.map((old, n) => (n === index ? target : old)),
-                }))
-              }
-            />
-            <LoopPanel
-              looper={i.loop}
-              startAudio={start}
+        {view === 'studio' && !focused ? (
+          <div id={'learn-' + studioSection}>
+            <Suspense fallback={loadingPanel}>
+              <Studio
+                studio={studio}
+                onChange={setStudio}
+                playback={player}
+                patch={patch}
+                phrase={loop.phrase}
+                startAudio={start}
+                notify={notify}
+                section={studioSection}
+                onSectionChange={setStudioSection}
+                onEditPhrase={editStudioPhrase}
+                onUndo={undoStudio}
+                onRedo={redoStudio}
+              />
+            </Suspense>
+            <details className="rack play-along">
+              <summary>Play along on the virtual keyboard</summary>
+              {performanceKeys}
+            </details>
+            <StudioExports
+              player={player}
+              studio={studio}
+              bpm={loop.phrase.bpm}
+              name={name}
               notify={notify}
-              bendRange={patch.bendRange}
             />
+          </div>
+        ) : (
+          <>
+            {view === 'design' && !focused ? (
+              <section className="rack designer" id="learn-design">
+                <Suspense fallback={loadingPanel}>
+                  <SoundDesigner
+                    key={designSection}
+                    patch={patch}
+                    defaults={presetDefault}
+                    onControl={(t, v) => {
+                      i.control(t, v);
+                      reportLearnAction('patch-edited');
+                    }}
+                    onChange={(p) => {
+                      i.edit(p);
+                      reportLearnAction('patch-edited');
+                    }}
+                    section={designSection}
+                  />
+                </Suspense>
+              </section>
+            ) : null}
+            <div className="performance-grid">
+              <Stage
+                patch={patch}
+                getVisuals={readVisuals}
+                onControl={i.control}
+                onVisualChange={(changes) =>
+                  i.edit({ ...i.getPatch(), visual: { ...i.getPatch().visual, ...changes } })
+                }
+              />
+              <Macros
+                patch={patch}
+                defaults={presetDefault}
+                onControl={i.control}
+                onMap={() => {
+                  setDesignSection('Mappings');
+                  setView('design');
+                  setFocused(false);
+                  if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                peak={tele.peak}
+                volume={patch.volume}
+              />
+            </div>
+            {performanceKeys}
+            {!focused && (
+              <>
+                <ArpPanel instrument={i} />
+                <FaderBank
+                  patch={patch}
+                  defaults={presetDefault}
+                  assignments={controller.faders}
+                  onControl={i.control}
+                  onAssign={(index, target) =>
+                    setController((current) => ({
+                      ...current,
+                      faders: current.faders.map((old, n) => (n === index ? target : old)),
+                    }))
+                  }
+                />
+                <div id="learn-loop">
+                  <LoopPanel
+                    looper={i.loop}
+                    startAudio={start}
+                    notify={notify}
+                    bendRange={patch.bendRange}
+                  />
+                </div>
+                <div id="learn-capture">
+                  <CapturePanel
+                    onSaveCopy={saveCaptureBackup}
+                    instrument={i}
+                    notify={notify}
+                    onCapture={(capturedPatch, phrase) => {
+                      if (
+                        i.audio.recording ||
+                        !['playing', 'stopped'].includes(i.loop.getSnapshot().mode)
+                      )
+                        throw Error('Finish recording before recalling a take.');
+                      // Keep the current Studio, device mappings and all named saves.
+                      choose(capturedPatch);
+                      i.loop.load(phrase);
+                      setResetKey((n) => n + 1);
+                    }}
+                  />
+                </div>
+                {editingClip && (
+                  <div className="return-clip">
+                    <span>Editing a Studio clip</span>
+                    <button disabled={loop.mode !== 'stopped'} onClick={writeStudioClip}>
+                      Save notes back to Studio
+                    </button>
+                    <button
+                      onClick={() => {
+                        setEditingClip(null);
+                        setView('studio');
+                      }}
+                    >
+                      Return without writing
+                    </button>
+                  </div>
+                )}
+                <div id="learn-piano-roll">
+                  <PhraseEditor looper={i.loop} notify={notify} />
+                </div>
+                <ClipSources
+                  bpm={loop.phrase.bpm}
+                  hasPhrase={!!loop.phrase.layers.length}
+                  blocked={loop.mode !== 'stopped'}
+                  notify={notify}
+                  onApply={(p) => i.loop.load(p)}
+                />
+              </>
+            )}
           </>
         )}
         <footer className="statusbar">
@@ -605,147 +924,174 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             {ready ? 'Audio online' : 'Audio ' + (audio === 'off' ? 'offline' : audio)}
           </span>
           <span>{i.audio.sampleRate ? i.audio.sampleRate / 1000 + ' kHz' : '— kHz'}</span>
-          <span>{tele.count} voices</span>
+          <span data-testid="synth-voice-count">
+            {tele.count} {tele.count === 1 ? 'voice' : 'voices'}
+          </span>
           <button onClick={() => setPanel('diagnostics')}>
             <Activity size={13} /> Diagnostics
           </button>
         </footer>
-        {guideHint && !focused && (
-          <div className="first-tip">
-            <KeyboardMusic size={16} />
-            <span>
-              <b>First session?</b> Start audio, then play A–L for notes or 1–8 for chords.
-            </span>
-            <button onClick={() => setPanel('guide')}>Guide</button>
-            <button aria-label="Dismiss first session hint" onClick={dismissHint}>
-              ×
+        {!focused && (
+          <div className="support-links">
+            <button onClick={() => setPanel('guide')}>Quick reference &amp; download</button>
+            <button
+              onClick={(e) => {
+                handbookTrigger.current = e.currentTarget;
+                setPanel('handbook');
+              }}
+            >
+              Musician’s handbook
             </button>
           </div>
         )}
       </main>
       {panel && (
-        <Dialog title={titles[panel]} onClose={() => setPanel(null)}>
-          {panel === 'midi' && <MidiPanel manager={i.midi} />}
-          {panel === 'presets' && (
-            <PresetManager
-              patch={patch}
-              userPresets={shelf}
-              onChange={choose}
-              onUserPresetsChange={setShelf}
-              onClose={() => setPanel(null)}
-            />
-          )}
-          {panel === 'projects' && (
-            <ProjectDesk
-              name={name}
-              onNameChange={setName}
-              sessions={sessions}
-              isDirty={() => baseline !== JSON.stringify(pack())}
-              replaceBlocked={
-                rec || encoding
-                  ? 'Finish the WAV recording first.'
-                  : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
-                    ? 'Stop phrase recording first.'
-                    : undefined
-              }
-              onSave={save}
-              onOpen={openSaved}
-              onNew={newSession}
-              onExport={projectOut}
-              onImport={(p) => {
-                restore(p, newId());
-                notify('Project imported. Save it to keep a local copy.');
-              }}
-              onWav={lastWav ? () => saveWav(lastWav) : undefined}
-              notify={notify}
-            />
-          )}
-          {panel === 'guide' && (
-            <div className="guide">
-              <p>Plug in your controller, or start with the computer keyboard.</p>
-              <ol>
-                <li>
-                  <strong>Start audio.</strong> Choose a preset. Play the white keys with A, S, D,
-                  F, G, H, and J. W, E, T, Y, and U play the black keys. Hold 1–8 for chords. Choose
-                  Pads to change their root and scale.
-                </li>
-                <li>
-                  <strong>Connect MIDI.</strong> Open the instrument in its own HTTPS Chrome or Edge
-                  tab, allow MIDI, and choose your input. Use MIDI Learn to assign a knob.
-                </li>
-                <li>
-                  <strong>Shape the sound.</strong> Drag the spectral field to move two parameters.
-                  Use the virtual pitch wheel, modulation, pressure and sustain under the keyboard.
-                  Open Virtual faders to assign eight controls for a take.
-                </li>
-                <li>
-                  <strong>Capture an idea.</strong> Record into Phrase looper to edit and overdub.
-                  Export MIDI sends a recorded phrase to your DAW. Record WAV captures the stereo
-                  mix until you select Finish WAV.
-                </li>
-              </ol>
-              <p>
-                Use Panic or Escape to cut all sound. Project saves your session on this device and
-                exports a portable JSON backup.
-              </p>
-              <button
-                className="primary"
-                onClick={() => {
-                  dismissHint();
+        <Dialog
+          title={titles[panel]}
+          onClose={() => {
+            if (panel === 'presets') i.audio.stopAudition();
+            if (panel === 'handbook')
+              requestAnimationFrame(() => handbookTrigger.current?.focus({ preventScroll: true }));
+            setPanel(null);
+          }}
+        >
+          <div ref={setLearnHost} />
+          <Suspense fallback={loadingPanel}>
+            {panel === 'handbook' && (
+              <Handbook
+                onLearn={() => {
+                  setPanel(null);
+                  setLearnOpen(true);
+                }}
+              />
+            )}
+            {panel === 'midi' && <MidiPanel manager={i.midi} />}
+            {panel === 'presets' && (
+              <PresetManager
+                patch={patch}
+                userPresets={shelf}
+                onAudition={(p) => i.audio.audition(p)}
+                onStopAudition={() => i.audio.stopAudition()}
+                onChange={choose}
+                onUserPresetsChange={setShelf}
+                onClose={() => {
+                  i.audio.stopAudition();
                   setPanel(null);
                 }}
-              >
-                Back to instrument
-              </button>
-              {import.meta.env.PROD && (
-                <a
-                  className="release-download"
-                  href={
-                    document.querySelector('meta[name="chromaforge-standalone"]')
-                      ? 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v' + version
-                      : import.meta.env.BASE_URL + 'CHROMAFORGE-' + version + '.zip'
-                  }
+              />
+            )}
+            {panel === 'projects' && (
+              <ProjectDesk
+                name={name}
+                onNameChange={setName}
+                sessions={sessions}
+                isDirty={() => baseline !== JSON.stringify(pack())}
+                replaceBlocked={
+                  rec || encoding
+                    ? 'Finish the WAV recording first.'
+                    : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
+                      ? 'Stop phrase recording first.'
+                      : undefined
+                }
+                onSave={save}
+                onOpen={openSaved}
+                onNew={newSession}
+                onExport={projectOut}
+                onImport={(p) => {
+                  restore(p, newId());
+                  notify('Project imported. Save it to keep a local copy.');
+                }}
+                onWav={lastWav ? () => saveWav(lastWav) : undefined}
+                notify={notify}
+              />
+            )}
+            {panel === 'guide' && (
+              <div className="guide">
+                <p>Plug in your controller, or start with the computer keyboard.</p>
+                <ol>
+                  <li>
+                    <strong>Start audio.</strong> Choose a preset. Play the white keys with A, S, D,
+                    F, G, H, and J. W, E, T, Y, and U play the black keys. Hold 1–8 for chords.
+                    Choose Pads to change their root and scale.
+                  </li>
+                  <li>
+                    <strong>Connect MIDI.</strong> Open the instrument in its own HTTPS Chrome or
+                    Edge tab, allow MIDI, and choose your input. Use MIDI Learn to assign a knob.
+                  </li>
+                  <li>
+                    <strong>Shape the sound.</strong> Drag the spectral field to move two
+                    parameters. Use the virtual pitch wheel, modulation, pressure and sustain under
+                    the keyboard. Open Virtual faders to assign eight controls for a take.
+                  </li>
+                  <li>
+                    <strong>Capture an idea.</strong> Record into Phrase looper to edit and overdub.
+                    Export MIDI sends a recorded phrase to your DAW. Record WAV captures the stereo
+                    mix until you select Finish WAV.
+                  </li>
+                </ol>
+                <p>
+                  Use Panic or Escape to cut all sound. Project saves your session on this device
+                  and exports a portable JSON backup.
+                </p>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    setPanel(null);
+                  }}
                 >
-                  <Download size={15} /> Download app, source and guide
-                </a>
-              )}
-            </div>
-          )}
-          {panel === 'diagnostics' && (
-            <div className="diag">
-              <dl>
-                {Object.entries({
-                  'Audio state': audio,
-                  'Sample rate': i.audio.sampleRate
-                    ? i.audio.sampleRate + ' Hz'
-                    : 'Start audio to measure',
-                  'Audio latency': i.audio.latency
-                    ? (i.audio.latency * 1000).toFixed(1) + ' ms (browser estimate)'
-                    : 'Unavailable',
-                  'Active voices': tele.count,
-                  'MIDI status': midi.status,
-                  'MIDI input': midi.deviceName || 'No input selected',
-                  Context: window.isSecureContext ? 'Secure' : 'Insecure',
-                  Window: window.self === window.top ? 'Standalone' : 'Embedded',
-                  Recording: rec ? 'Capturing stereo PCM' : 'Idle',
-                }).map(([k, v]) => (
-                  <div key={k}>
-                    <dt>{k}</dt>
-                    <dd>{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              <button onClick={() => setPanel('midi')}>
-                <Unplug size={16} />
-                MIDI settings
-              </button>
-            </div>
-          )}
-          {notice && (
-            <div className="inline-notice" role="status">
-              {notice}
-            </div>
-          )}
+                  Back to instrument
+                </button>
+                {import.meta.env.PROD && (
+                  <a
+                    className="release-download"
+                    href={
+                      document.querySelector('meta[name="chromaforge-standalone"]')
+                        ? 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v' +
+                          version
+                        : import.meta.env.BASE_URL + 'CHROMAFORGE-' + version + '.zip'
+                    }
+                  >
+                    <Download size={15} /> Download app, source and guide
+                  </a>
+                )}
+              </div>
+            )}
+            {panel === 'diagnostics' && (
+              <div className="diag">
+                <dl>
+                  {Object.entries({
+                    'Audio state': audio,
+                    'Sample rate': i.audio.sampleRate
+                      ? i.audio.sampleRate + ' Hz'
+                      : 'Start audio to measure',
+                    'Audio latency': i.audio.latency
+                      ? (i.audio.latency * 1000).toFixed(1) + ' ms (browser estimate)'
+                      : 'Unavailable',
+                    'Active voices': tele.count,
+                    'MIDI status': midi.status,
+                    'MIDI input': midi.deviceName || 'No input selected',
+                    Context: window.isSecureContext ? 'Secure' : 'Insecure',
+                    Window: window.self === window.top ? 'Standalone' : 'Embedded',
+                    Recording: rec ? 'Capturing stereo PCM' : 'Idle',
+                  }).map(([k, v]) => (
+                    <div key={k}>
+                      <dt>{k}</dt>
+                      <dd>{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <button onClick={() => setPanel('midi')}>
+                  <Unplug size={16} />
+                  MIDI settings
+                </button>
+              </div>
+            )}
+            {notice && (
+              <div className="inline-notice" role="status">
+                {notice}
+              </div>
+            )}
+          </Suspense>
         </Dialog>
       )}
       {notice && !panel && (

@@ -1,0 +1,1128 @@
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  AudioLines,
+  ChevronRight,
+  Drum,
+  Layers3,
+  ListMusic,
+  Music2,
+  Play,
+  Plus,
+  SlidersHorizontal,
+  Square,
+  Trash2,
+} from 'lucide-react';
+import { reportLearnAction } from '../learn/model';
+import type { Phrase, Bars } from '../loop/phrase';
+import { newId, type Patch } from '../model/types';
+import { FACTORY_PRESETS } from '../model/presets';
+import type { StudioPlayback } from './playback';
+import {
+  ARRANGEMENT_LIMIT,
+  ASSET_LIMIT,
+  ASSET_POOL_CHARS,
+  DRUM_ROWS,
+  SCENE_LIMIT,
+  TRACK_LIMIT,
+  demoStudio,
+  emptySteps,
+  emptyStudio,
+  moveStep,
+  newTrack,
+  parseStudio,
+  removeScene,
+  removeUnusedAssets,
+  type StudioClip,
+  type StudioState,
+  type StudioTrack,
+  type TrackKind,
+} from './model';
+import { MicrophoneTake, SampleEditor, PeakMeter } from './Sampler';
+import './studio.css';
+
+export type StudioSection = 'session' | 'arrange' | 'mixer';
+interface Props {
+  studio: StudioState;
+  onChange: (state: StudioState) => void;
+  playback: StudioPlayback;
+  patch: Patch;
+  phrase: Phrase;
+  startAudio: () => Promise<void>;
+  notify: (message: string) => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  onEditPhrase?: (
+    patch: Patch,
+    phrase: Phrase,
+    trackId: string,
+    sceneId: string,
+  ) => void;
+  section?: StudioSection;
+  onSectionChange?: (view: StudioSection) => void;
+  onAction?: (name: string) => void;
+}
+const icons = { synth: Music2, drums: Drum, sample: AudioLines };
+const titles = { synth: 'Synth', drums: 'Drums', sample: 'Sample' };
+const sections = { session: 'Session', arrange: 'Arrange', mixer: 'Mixer' };
+const errorMessage = (e: unknown) =>
+  e instanceof Error ? e.message : String(e);
+const selectedStyle = (selected: boolean) =>
+  selected ? 'is-selected' : undefined;
+const phraseCounts = new WeakMap<Phrase, number>();
+function noteCount(p: Phrase) {
+  const known = phraseCounts.get(p);
+  if (known !== undefined) return known;
+  let count = 0;
+  for (const layer of p.layers)
+    for (const event of layer.events)
+      if (event.event.type === 'noteOn') count++;
+  phraseCounts.set(p, count);
+  return count;
+}
+const clipSummary = (c: StudioClip | undefined) =>
+  !c
+    ? 'Empty'
+    : c.kind === 'drums'
+      ? c.steps.flat().filter(Boolean).length + ' hits'
+      : c.kind === 'synth'
+        ? noteCount(c.phrase) + ' notes'
+        : 'Audio';
+function NameField({
+  name,
+  label,
+  commit,
+}: {
+  name: string;
+  label: string;
+  commit: (v: string) => void;
+}) {
+  const [draft, setDraft] = useState(name);
+  useEffect(() => setDraft(name), [name]);
+  return (
+    <label>
+      {label}
+      <input
+        aria-label={label}
+        maxLength={96}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={() => {
+          const v = draft.trim();
+          if (v && v !== name) commit(v);
+          setDraft(v || name);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+      />
+    </label>
+  );
+}
+export function Studio({
+  studio,
+  onChange,
+  playback,
+  patch,
+  phrase,
+  startAudio,
+  notify,
+  section,
+  onSectionChange,
+  onAction,
+  onEditPhrase,
+  onUndo,
+  onRedo,
+}: Props) {
+  // The playback clock publishes sub-beat positions to its subscribers. This
+  // panel displays whole bars and clip changes, so don't reconcile the grid
+  // or preset browser on every scheduling tick.
+  const visibleTransport = useMemo(() => {
+    let shown = playback.getSnapshot();
+    return () => {
+      const next = playback.getSnapshot();
+      if (
+        shown.mode !== next.mode ||
+        shown.sceneId !== next.sceneId ||
+        shown.queuedSceneId !== next.queuedSceneId ||
+        shown.bar !== next.bar ||
+        shown.arrangementIndex !== next.arrangementIndex ||
+        shown.error !== next.error ||
+        shown.activeClips !== next.activeClips
+      )
+        shown = next;
+      return shown;
+    };
+  }, [playback]);
+  const transport = useSyncExternalStore(playback.subscribe, visibleTransport);
+  const presetOptions = useMemo(
+    () =>
+      FACTORY_PRESETS.map((p) => (
+        <option value={p.id} key={p.id}>
+          {p.name}
+        </option>
+      )),
+    [],
+  );
+  const [internal, setInternal] = useState<StudioSection>('session'),
+    view = section ?? internal;
+  const [trackId, setTrackId] = useState(''),
+    [sceneId, setSceneId] = useState(''),
+    [addKind, setAddKind] = useState<TrackKind>('synth');
+  const [busy, setBusy] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null),
+    current = useRef(studio);
+  current.current = studio;
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const track = studio.tracks.find((t) => t.id === trackId) ?? studio.tracks[0],
+    scene = studio.scenes.find((s) => s.id === sceneId) ?? studio.scenes[0];
+  const clip = track?.clips[scene.id];
+  const swapView = (next: StudioSection) => {
+    setInternal(next);
+    onSectionChange?.(next);
+  };
+  const changeTrack = (id: string, edits: Partial<StudioTrack>) =>
+    onChange({
+      ...studio,
+      tracks: studio.tracks.map((t) => (t.id === id ? { ...t, ...edits } : t)),
+    });
+  function changeClip(next: StudioClip | null) {
+    if (!track) return;
+    const clips = { ...track.clips };
+    if (next) clips[scene.id] = next;
+    else delete clips[scene.id];
+    onChange(
+      removeUnusedAssets({
+        ...studio,
+        tracks: studio.tracks.map((t) =>
+          t.id === track.id ? { ...t, clips } : t,
+        ),
+      }),
+    );
+  }
+  function reset(demo: boolean) {
+    if (
+      (studio.tracks.length ||
+        studio.arrangement.length ||
+        studio.scenes.length > 1) &&
+      !window.confirm(
+        demo
+          ? 'Replace the Studio tracks, scenes and arrangement with the demo?'
+          : 'Clear the Studio tracks, scenes and arrangement?',
+      )
+    )
+      return;
+    playback.stop();
+    const next = demo ? demoStudio() : emptyStudio();
+    onChange(next);
+    setSceneId(next.scenes[0].id);
+    setTrackId(next.tracks[0]?.id ?? '');
+    swapView('session');
+    if (demo) {
+      reportLearnAction('studio-demo');
+      onAction?.('studio-demo');
+    }
+    notify(
+      demo
+        ? 'Loaded Circuit Bloom. Launch Pulse to hear the opening scene.'
+        : 'Blank Studio ready.',
+    );
+  }
+  function addTrack() {
+    if (studio.tracks.length >= TRACK_LIMIT) return;
+    const next = newTrack(
+      addKind,
+      titles[addKind] +
+        ' ' +
+        (studio.tracks.filter((t) => t.kind === addKind).length + 1),
+      patch,
+    );
+    if (addKind === 'drums')
+      next.clips[scene.id] = { kind: 'drums', steps: emptySteps() };
+    onChange({ ...studio, tracks: [...studio.tracks, next] });
+    setTrackId(next.id);
+    onAction?.('studio-track');
+  }
+  function addScene() {
+    if (studio.scenes.length >= SCENE_LIMIT) return;
+    const next = {
+      id: newId(),
+      name: 'Scene ' + (studio.scenes.length + 1),
+      bars: 2 as Bars,
+    };
+    onChange({ ...studio, scenes: [...studio.scenes, next] });
+    setSceneId(next.id);
+  }
+  async function play(
+    kind: 'scene' | 'clip' | 'arrange',
+    target: string,
+    trackKey = '',
+  ) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await startAudio();
+      if (kind === 'arrange') await playback.playArrangement();
+      else if (kind === 'clip') await playback.launchClip(trackKey, target);
+      else {
+        await playback.launchScene(target);
+        reportLearnAction('scene-launched');
+        onAction?.('studio-scene');
+      }
+      onAction?.('studio-play');
+    } catch (e) {
+      notify(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function capture() {
+    if (
+      !track ||
+      track.kind !== 'synth' ||
+      !phrase.layers.some((l) => l.events.length)
+    )
+      return;
+    if (
+      Object.keys(track.clips).length &&
+      !window.confirm(
+        'Use the current instrument sound for this track and copy the phrase into the selected scene?',
+      )
+    )
+      return;
+    try {
+      const next = {
+        ...track,
+        patch: structuredClone(patch),
+        clips: {
+          ...track.clips,
+          [scene.id]: {
+            kind: 'synth' as const,
+            phrase: structuredClone(phrase),
+          },
+        },
+      };
+      onChange(
+        parseStudio({
+          ...studio,
+          tracks: studio.tracks.map((t) => (t.id === track.id ? next : t)),
+        }),
+      );
+      notify('Copied the instrument sound and phrase to ' + track.name + '.');
+      onAction?.('studio-capture');
+    } catch (e) {
+      notify(errorMessage(e));
+    }
+  }
+  async function importSample(file: File) {
+    if (!track || track.kind !== 'sample') return;
+    const id = track.id,
+      slot = scene.id,
+      previousClip = track.clips[slot];
+    setBusy(true);
+    try {
+      const asset = await playback.importSample(file);
+      if (!mounted.current) return;
+      const latest = current.current,
+        target = latest.tracks.find((t) => t.id === id);
+      if (
+        !target ||
+        target.kind !== 'sample' ||
+        target.clips[slot] !== previousClip ||
+        !latest.scenes.some((s) => s.id === slot)
+      )
+        throw Error(
+          'The sample destination changed. Choose a slot and import again.',
+        );
+      const clips = {
+        ...target.clips,
+        [slot]: { kind: 'sample' as const, assetId: asset.id },
+      };
+      const next = removeUnusedAssets({
+        ...latest,
+        assets: [...latest.assets, asset],
+        tracks: latest.tracks.map((t) => (t.id === id ? { ...t, clips } : t)),
+      });
+      if (
+        next.assets.length > ASSET_LIMIT ||
+        next.assets.reduce((n, a) => n + a.data.length, 0) > ASSET_POOL_CHARS
+      )
+        throw Error(
+          'Sample pool is full. Clear an unused sample clip before importing.',
+        );
+      onChange(parseStudio(next));
+      notify('Sample ready: ' + asset.name);
+      reportLearnAction('sample-loaded');
+      onAction?.('studio-sample');
+    } catch (e) {
+      notify(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function append() {
+    if (studio.arrangement.length >= ARRANGEMENT_LIMIT) return;
+    onChange({
+      ...studio,
+      arrangement: [
+        ...studio.arrangement,
+        { id: newId(), sceneId: scene.id, repeats: 1 },
+      ],
+    });
+    reportLearnAction('clip-arranged');
+    onAction?.('studio-arrange');
+  }
+  const totalBars = studio.arrangement.reduce(
+    (n, item) =>
+      n +
+      (studio.scenes.find((s) => s.id === item.sceneId)?.bars ?? 0) *
+        item.repeats,
+    0,
+  );
+  const liveScene = studio.scenes.find((s) => s.id === transport.sceneId);
+  const queued = studio.scenes.find((s) => s.id === transport.queuedSceneId);
+  function editMixer(t: StudioTrack, edits: Partial<StudioTrack>) {
+    changeTrack(t.id, edits);
+    reportLearnAction('mix-changed');
+    onAction?.('studio-mix');
+  }
+  return (
+    <section className="studio-work" aria-label="Multitrack studio">
+      <header className="studio-head">
+        <div>
+          <span className="studio-kicker">
+            <Layers3 size={14} /> MULTITRACK
+          </span>
+          <h2>Studio</h2>
+        </div>
+        <div className="studio-actions">
+          <button
+            aria-label="Undo Studio edit"
+            onClick={onUndo}
+            disabled={!onUndo}
+          >
+            Undo
+          </button>
+          <button
+            aria-label="Redo Studio edit"
+            onClick={onRedo}
+            disabled={!onRedo}
+          >
+            Redo
+          </button>
+          <button onClick={() => reset(true)}>Load demo</button>
+          <button onClick={() => reset(false)}>Blank studio</button>
+        </div>
+      </header>
+      <div className="studio-nav">
+        <div className="studio-tabs" aria-label="Studio views">
+          {(Object.entries(sections) as [StudioSection, string][]).map(
+            ([v, name], i) => {
+              const Icon = [Layers3, ListMusic, SlidersHorizontal][i];
+              return (
+                <button
+                  key={v}
+                  className={selectedStyle(view === v)}
+                  aria-pressed={view === v}
+                  onClick={() => swapView(v)}
+                >
+                  <Icon size={15} />
+                  {name}
+                </button>
+              );
+            },
+          )}
+        </div>
+        <div className="studio-transport">
+          <span className="studio-mode">
+            {transport.mode === 'stopped'
+              ? 'Stopped'
+              : transport.mode === 'scene'
+                ? 'Session live'
+                : 'Arrangement live'}
+          </span>
+          {liveScene && transport.mode !== 'stopped' && (
+            <span>
+              {liveScene.name} · Bar {transport.bar}
+            </span>
+          )}
+          {queued && <span>Queued · {queued.name}</span>}
+          <button
+            onClick={() => playback.stop()}
+            disabled={transport.mode === 'stopped'}
+            aria-label="Stop studio"
+          >
+            <Square size={12} />
+            Stop
+          </button>
+        </div>
+      </div>
+      {transport.error && (
+        <p role="alert" className="studio-alert">
+          {transport.error}
+        </p>
+      )}
+      {view === 'session' && (
+        <>
+          <div className="studio-toolbar">
+            <div>
+              <h3>Clip launcher</h3>
+              <p>
+                Select a slot to edit. Play buttons launch clips or whole scenes
+                on the next bar.
+              </p>
+            </div>
+            <div className="studio-actions">
+              <select
+                aria-label="New track type"
+                value={addKind}
+                onChange={(e) => setAddKind(e.target.value as TrackKind)}
+              >
+                {Object.entries(titles).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={addTrack}
+                disabled={studio.tracks.length >= TRACK_LIMIT}
+              >
+                <Plus size={15} />
+                Add track
+              </button>
+              <button
+                onClick={addScene}
+                disabled={studio.scenes.length >= SCENE_LIMIT}
+              >
+                <Plus size={15} />
+                Add scene
+              </button>
+            </div>
+          </div>
+          <div className="studio-grid-scroll">
+            <table className="studio-grid">
+              <thead>
+                <tr>
+                  <th scope="col">Tracks / Scenes</th>
+                  {studio.scenes.map((s) => {
+                    const populated = studio.tracks.some((t) => {
+                      const c = t.clips[s.id];
+                      return (
+                        c &&
+                        (c.kind === 'sample' ||
+                          (c.kind === 'drums'
+                            ? c.steps.some((r) => r.some(Boolean))
+                            : c.phrase.layers.some((l) => l.events.length)))
+                      );
+                    });
+                    return (
+                      <th scope="col" key={s.id}>
+                        <div className="studio-slot">
+                          <button
+                            className={selectedStyle(scene.id === s.id)}
+                            onClick={() => setSceneId(s.id)}
+                          >
+                            {s.name}
+                            <small>{s.bars} bars</small>
+                          </button>
+                          <button
+                            aria-label={'Launch ' + s.name}
+                            title="Launch scene"
+                            disabled={!populated || busy}
+                            onClick={() => void play('scene', s.id)}
+                          >
+                            <Play size={14} />
+                          </button>
+                        </div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {studio.tracks.map((t) => {
+                  const Icon = icons[t.kind];
+                  return (
+                    <tr key={t.id} data-kind={t.kind}>
+                      <th scope="row">
+                        <button
+                          aria-pressed={t.id === track?.id}
+                          onClick={() => setTrackId(t.id)}
+                        >
+                          <Icon size={15} />
+                          {t.name}
+                        </button>
+                      </th>
+                      {studio.scenes.map((s) => {
+                        const c = t.clips[s.id],
+                          active =
+                            transport.activeClips[t.id] === s.id &&
+                            transport.mode !== 'stopped';
+                        return (
+                          <td key={s.id}>
+                            <div
+                              className={
+                                'studio-slot ' + (active ? 'is-playing' : '')
+                              }
+                            >
+                              <button
+                                className={selectedStyle(
+                                  track?.id === t.id && scene.id === s.id,
+                                )}
+                                aria-label={'Edit ' + t.name + ' in ' + s.name}
+                                onClick={() => {
+                                  setTrackId(t.id);
+                                  setSceneId(s.id);
+                                }}
+                              >
+                                {active && <span className="studio-pulse" />}
+                                {clipSummary(c)}
+                              </button>
+                              <button
+                                title="Launch clip"
+                                aria-label={
+                                  'Launch ' + t.name + ' in ' + s.name
+                                }
+                                disabled={!c || busy}
+                                onClick={() => void play('clip', s.id, t.id)}
+                              >
+                                <Play size={12} />
+                              </button>
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {!studio.tracks.length && (
+            <p className="studio-empty">
+              Add a synth, drum or sample track to build a scene, or load the
+              three-track demo.
+            </p>
+          )}
+          <div className="studio-details">
+            <section className="studio-scene">
+              <h3>Scene settings</h3>
+              <div className="studio-field-row">
+                <NameField
+                  key={scene.id}
+                  label="Scene name"
+                  name={scene.name}
+                  commit={(name) =>
+                    onChange({
+                      ...studio,
+                      scenes: studio.scenes.map((s) =>
+                        s.id === scene.id ? { ...s, name } : s,
+                      ),
+                    })
+                  }
+                />
+                <label>
+                  Length
+                  <select
+                    aria-label="Scene length"
+                    value={scene.bars}
+                    onChange={(e) =>
+                      onChange({
+                        ...studio,
+                        scenes: studio.scenes.map((s) =>
+                          s.id === scene.id
+                            ? { ...s, bars: Number(e.target.value) as Bars }
+                            : s,
+                        ),
+                      })
+                    }
+                  >
+                    {[1, 2, 4, 8].map((b) => (
+                      <option key={b} value={b}>
+                        {b} bars
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <div className="studio-actions">
+                <button
+                  disabled={studio.arrangement.length >= ARRANGEMENT_LIMIT}
+                  onClick={append}
+                >
+                  Add to arrangement
+                </button>
+                <button
+                  disabled={studio.scenes.length === 1}
+                  title="Delete selected scene"
+                  aria-label="Delete selected scene"
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        'Delete this scene, its clips and its arrangement entries?',
+                      )
+                    ) {
+                      playback.stop();
+                      onChange(removeScene(studio, scene.id));
+                    }
+                  }}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            </section>
+            {track && (
+              <section className="studio-clip">
+                <h3>
+                  {track.name}
+                  <ChevronRight size={13} />
+                  {scene.name}
+                </h3>
+                <div className="studio-field-row">
+                  <NameField
+                    key={track.id}
+                    label="Track name"
+                    name={track.name}
+                    commit={(name) => changeTrack(track.id, { name })}
+                  />
+                  {track.kind === 'synth' && (
+                    <label>
+                      Track sound
+                      <select
+                        aria-label="Track sound"
+                        value={track.patch.id}
+                        onChange={(e) => {
+                          const chosen = FACTORY_PRESETS.find(
+                            (p) => p.id === e.target.value,
+                          );
+                          if (chosen)
+                            changeTrack(track.id, {
+                              patch: structuredClone(chosen),
+                            });
+                        }}
+                      >
+                        {!FACTORY_PRESETS.some(
+                          (p) => p.id === track.patch.id,
+                        ) && (
+                          <option value={track.patch.id}>
+                            {track.patch.name}
+                          </option>
+                        )}
+                        {presetOptions}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                {track.kind === 'synth' && (
+                  <>
+                    <button
+                      disabled={!phrase.layers.some((l) => l.events.length)}
+                      onClick={capture}
+                    >
+                      Copy instrument phrase + sound
+                    </button>
+                    {clip?.kind === 'synth' && onEditPhrase && (
+                      <button
+                        onClick={() =>
+                          onEditPhrase(
+                            structuredClone(track.patch),
+                            structuredClone(clip.phrase),
+                            track.id,
+                            scene.id,
+                          )
+                        }
+                      >
+                        Edit in piano roll
+                      </button>
+                    )}
+                    <p>
+                      {phrase.layers.some((l) => l.events.length)
+                        ? 'Copies the current phrase into this slot. Its sound applies to the whole track.'
+                        : 'Record or compose an instrument phrase to copy it here.'}
+                    </p>
+                  </>
+                )}
+                {track.kind === 'drums' && (
+                  <div
+                    className="studio-steps"
+                    aria-label="16-step drum sequencer"
+                  >
+                    {DRUM_ROWS.map((row, r) => (
+                      <div className="studio-step-row" key={row}>
+                        <span>{row}</span>
+                        {Array.from({ length: 16 }, (_, step) => {
+                          const steps =
+                            clip?.kind === 'drums' ? clip.steps : emptySteps();
+                          return (
+                            <button
+                              key={step}
+                              className={
+                                (step % 4 === 0 ? 'beat-start ' : '') +
+                                (steps[r][step] ? 'step-on' : '')
+                              }
+                              aria-label={row + ' step ' + (step + 1)}
+                              aria-pressed={steps[r][step]}
+                              onClick={() => {
+                                const next = steps.map((lane, l) =>
+                                  l === r
+                                    ? lane.map((v, k) => (k === step ? !v : v))
+                                    : lane,
+                                );
+                                changeClip({ kind: 'drums', steps: next });
+                                onAction?.('studio-drums');
+                              }}
+                            >
+                              {step + 1}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {track.kind === 'sample' && (
+                  <div className="studio-sample">
+                    <input
+                      ref={fileInput}
+                      hidden
+                      type="file"
+                      accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a"
+                      onChange={(e) => {
+                        const file = e.currentTarget.files?.[0];
+                        e.currentTarget.value = '';
+                        if (file) void importSample(file);
+                      }}
+                    />
+                    <button
+                      disabled={busy}
+                      onClick={() => fileInput.current?.click()}
+                    >
+                      Import audio sample
+                    </button>
+                    <p>
+                      {clip?.kind === 'sample'
+                        ? studio.assets.find((a) => a.id === clip.assetId)?.name
+                        : 'Choose a mono or stereo sample up to 15 seconds and 2 MiB. The project includes the audio.'}
+                    </p>
+                    <MicrophoneTake
+                      key={track.id + ' ' + scene.id}
+                      importFile={importSample}
+                      disabled={busy}
+                      notify={notify}
+                    />
+                    {clip?.kind === 'sample' && (
+                      <SampleEditor
+                        clip={clip}
+                        asset={
+                          studio.assets.find((a) => a.id === clip.assetId)!
+                        }
+                        playback={playback}
+                        change={changeClip}
+                      />
+                    )}
+                    {studio.assets.length > 0 && (
+                      <label>
+                        Sample pool
+                        <select
+                          value={clip?.kind === 'sample' ? clip.assetId : ''}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              changeClip({
+                                kind: 'sample',
+                                assetId: e.target.value,
+                              });
+                              reportLearnAction('sample-loaded');
+                            }
+                          }}
+                        >
+                          <option value="">Select sample</option>
+                          {studio.assets.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                )}
+                <div className="studio-actions studio-maintenance">
+                  <button
+                    disabled={!clip}
+                    onClick={() => {
+                      if (window.confirm('Clear this clip?')) changeClip(null);
+                    }}
+                  >
+                    Clear clip
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (
+                        window.confirm('Delete this track and all its clips?')
+                      ) {
+                        playback.stop();
+                        onChange(
+                          removeUnusedAssets({
+                            ...studio,
+                            tracks: studio.tracks.filter(
+                              (t) => t.id !== track.id,
+                            ),
+                          }),
+                        );
+                      }
+                    }}
+                  >
+                    Delete track
+                  </button>
+                </div>
+              </section>
+            )}
+          </div>
+        </>
+      )}
+      {view === 'arrange' && (
+        <>
+          <div className="studio-toolbar">
+            <div>
+              <h3>Arrangement</h3>
+              <p>
+                {totalBars} bars · {studio.arrangement.length} sections
+              </p>
+            </div>
+            <div className="studio-actions">
+              <select
+                aria-label="Scene to arrange"
+                value={scene.id}
+                onChange={(e) => setSceneId(e.target.value)}
+              >
+                {studio.scenes.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                onClick={append}
+                disabled={studio.arrangement.length >= ARRANGEMENT_LIMIT}
+              >
+                <Plus size={14} />
+                Add to arrangement
+              </button>
+              <button
+                className="studio-launch"
+                disabled={!studio.arrangement.length || busy}
+                onClick={() => void play('arrange', '')}
+              >
+                <Play size={14} />
+                Play arrangement
+              </button>
+            </div>
+          </div>
+          {!studio.arrangement.length && (
+            <p className="studio-empty">
+              Choose a scene and add it to the arrangement. Sections play from
+              top to bottom.
+            </p>
+          )}
+          <ol className="studio-arrangement">
+            {studio.arrangement.map((a, index) => {
+              const s = studio.scenes.find((x) => x.id === a.sceneId)!;
+              return (
+                <li
+                  key={a.id}
+                  className={
+                    transport.mode === 'arrangement' &&
+                    transport.arrangementIndex === index
+                      ? 'live-step'
+                      : ''
+                  }
+                >
+                  <span className="studio-index">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <strong>{s.name}</strong>
+                  <small>{s.bars * a.repeats} bars</small>
+                  <label>
+                    Repeats
+                    <select
+                      aria-label={'Repeats for section ' + (index + 1)}
+                      value={a.repeats}
+                      onChange={(e) => {
+                        onChange({
+                          ...studio,
+                          arrangement: studio.arrangement.map((item) =>
+                            item.id === a.id
+                              ? { ...item, repeats: Number(e.target.value) }
+                              : item,
+                          ),
+                        });
+                        reportLearnAction('clip-arranged');
+                      }}
+                    >
+                      {Array.from({ length: 16 }, (_, i) => (
+                        <option key={i}>{i + 1}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="studio-actions">
+                    {([-1, 1] as const).map((d) => (
+                      <button
+                        key={d}
+                        disabled={
+                          d === -1
+                            ? index === 0
+                            : index === studio.arrangement.length - 1
+                        }
+                        aria-label={
+                          'Move section ' +
+                          (index + 1) +
+                          (d === -1 ? ' up' : ' down')
+                        }
+                        onClick={() => {
+                          onChange(moveStep(studio, index, d));
+                          reportLearnAction('clip-arranged');
+                        }}
+                      >
+                        {d === -1 ? (
+                          <ArrowUp size={14} />
+                        ) : (
+                          <ArrowDown size={14} />
+                        )}
+                      </button>
+                    ))}
+                    <button
+                      aria-label={'Remove section ' + (index + 1)}
+                      onClick={() => {
+                        onChange({
+                          ...studio,
+                          arrangement: studio.arrangement.filter(
+                            (x) => x.id !== a.id,
+                          ),
+                        });
+                        reportLearnAction('clip-arranged');
+                      }}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      {view === 'mixer' && (
+        <>
+          <div className="studio-toolbar">
+            <div>
+              <h3>Track mixer</h3>
+              <p>
+                Balance the tracks before the stereo output and WAV recorder.
+              </p>
+            </div>
+            <label className="studio-master">
+              Studio master{' '}
+              <output>{Math.round(studio.masterGain * 100)}%</output>
+              <input
+                type="range"
+                aria-label="Studio master gain"
+                min="0"
+                max="150"
+                value={Math.round(studio.masterGain * 100)}
+                onChange={(e) => {
+                  onChange({
+                    ...studio,
+                    masterGain: Number(e.target.value) / 100,
+                  });
+                  reportLearnAction('mix-changed');
+                }}
+              />
+            </label>
+          </div>
+          {!studio.tracks.length && (
+            <p className="studio-empty">
+              Add tracks in Session to use the mixer.
+            </p>
+          )}
+          <div className="studio-strips">
+            {studio.tracks.map((t) => {
+              const Icon = icons[t.kind];
+              return (
+                <article className="studio-strip" data-kind={t.kind} key={t.id}>
+                  <Icon size={18} />
+                  <strong>{t.name}</strong>
+                  <small>{titles[t.kind]}</small>
+                  <PeakMeter playback={playback} id={t.id} name={t.name} />
+                  <label>
+                    Level <output>{Math.round(t.gain * 100)}%</output>
+                    <input
+                      aria-label={t.name + ' level'}
+                      type="range"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value={Math.round(t.gain * 100)}
+                      onChange={(e) =>
+                        editMixer(t, { gain: Number(e.target.value) / 100 })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Pan{' '}
+                    <output>
+                      {Math.abs(t.pan) < 0.005
+                        ? 'Center'
+                        : Math.round(Math.abs(t.pan) * 100) +
+                          (t.pan < 0 ? ' L' : ' R')}
+                    </output>
+                    <input
+                      aria-label={t.name + ' pan'}
+                      type="range"
+                      min="-100"
+                      max="100"
+                      step="1"
+                      value={Math.round(t.pan * 100)}
+                      onChange={(e) =>
+                        editMixer(t, { pan: Number(e.target.value) / 100 })
+                      }
+                    />
+                  </label>
+                  <div className="studio-actions">
+                    <button
+                      aria-label={'Mute ' + t.name}
+                      aria-pressed={t.mute}
+                      onClick={() => editMixer(t, { mute: !t.mute })}
+                    >
+                      Mute
+                    </button>
+                    <button
+                      aria-label={'Solo ' + t.name}
+                      aria-pressed={t.solo}
+                      onClick={() => editMixer(t, { solo: !t.solo })}
+                    >
+                      Solo
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

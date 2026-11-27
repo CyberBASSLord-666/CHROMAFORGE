@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { FACTORY_PRESETS, type Project } from '../src/model';
 
 const projectDesk = (page: Page) => page.getByRole('dialog', { name: 'Project desk' });
-const voices = (page: Page) => page.locator('.cf-field-voices');
+// The spectral canvas pauses offscreen. The audio status keeps measuring while editing below it.
+const voices = (page: Page) => page.getByTestId('synth-voice-count');
 
 async function exportFromDesk(page: Page): Promise<Project> {
   const [file] = await Promise.all([
@@ -68,7 +69,7 @@ test('virtual chord, velocity, pressure and pedal round-trip through recording, 
   await desk.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(desk.getByRole('button', { name: /Virtual pedal study/ })).toBeVisible();
   const take = await exportFromDesk(page);
-  expect(take.version).toBe(2);
+  expect(take.version).toBe(3);
   expect(take.controller).toMatchObject({
     velocity: 126,
     velocityMode: 'fixed',
@@ -138,7 +139,7 @@ test('virtual chord, velocity, pressure and pedal round-trip through recording, 
   await expect(keys.getByRole('button', { name: 'Play C3', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const migrated = await exportFromDesk(page);
-  expect(migrated.version).toBe(2);
+  expect(migrated.version).toBe(3);
   expect(migrated.phrase).toEqual(take.phrase);
   expect(migrated.patch).toEqual(take.patch);
   expect(migrated.midi).toEqual(take.midi);

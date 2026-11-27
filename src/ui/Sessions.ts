@@ -1,4 +1,6 @@
 import { exportProject, parseProject, type Project } from '../model';
+import { newId } from '../model/types';
+
 const PREFIX = 'chromaforge.session.v1.',
   LAST = 'chromaforge.last-session';
 export interface SessionEntry {
@@ -6,14 +8,21 @@ export interface SessionEntry {
   name: string;
   time: number;
 }
+export interface LoadedSession {
+  id: string;
+  project: Project;
+  recoveryMessage?: string;
+}
 export function listSessions(): SessionEntry[] {
   const entries: SessionEntry[] = [];
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(PREFIX)) continue;
     try {
       const data = JSON.parse(localStorage.getItem(key)!);
-      if (typeof data?.project?.name === 'string' && Number.isFinite(data.time))
-        entries.push({ id: key.slice(PREFIX.length), name: data.project.name, time: data.time });
+      const name =
+        data?.backend === 'indexeddb-v1' ? data.name : data?.project?.name;
+      if (typeof name === 'string' && Number.isFinite(data.time))
+        entries.push({ id: key.slice(PREFIX.length), name, time: data.time });
     } catch {
       /* A damaged entry does not hide other sessions. */
     }
@@ -25,7 +34,7 @@ export function readSession(id: string) {
   if (!raw) throw Error('This session is no longer saved on this device.');
   return parseProject(JSON.parse(raw).project);
 }
-export function lastSession(): { id: string; project: Project; recoveryMessage?: string } | null {
+export function lastSession(): LoadedSession | null {
   const selected = localStorage.getItem(LAST);
   if (selected === '') return null; // The musician explicitly opened a new, unsaved session.
   if (selected) {
@@ -45,7 +54,9 @@ export function lastSession(): { id: string; project: Project; recoveryMessage?:
             id,
             project,
             recoveryMessage:
-              'The previous session was unavailable. Restored “' + project.name + '”.',
+              'The previous session was unavailable. Restored “' +
+              project.name +
+              '”.',
           }
         : { id, project };
     } catch {
@@ -65,7 +76,16 @@ export function storeSession(project: Project, id: string) {
   // exportProject has already validated and encoded this value. Embed the JSON
   // directly to avoid reparsing and re-encoding every note in a long take.
   const value = exportProject(project);
-  localStorage.setItem(PREFIX + id, '{"time":' + Date.now() + ',"project":' + value + '}');
+  writeInline(id, value);
+}
+function writeInline(id: string, value: string) {
+  localStorage.setItem(
+    PREFIX + id,
+    '{"time":' + Date.now() + ',"project":' + value + '}',
+  );
+  selectAfterWrite(id);
+}
+function selectAfterWrite(id: string) {
   try {
     rememberSession(id);
   } catch {
@@ -95,4 +115,215 @@ export function fileStem(name: string) {
       .replace(/^-+|-+$/g, '')
       .slice(0, 80) || 'Chromaforge'
   );
+}
+
+// Large payloads use immutable keys. A small local index switches revisions
+// only once the write transaction has durably completed.
+export const LARGE_PROJECT_BYTES = 1024 * 1024;
+const DB_NAME = 'chromaforge-projects',
+  PAYLOADS = 'revisions';
+interface DiskIndex {
+  backend: 'indexeddb-v1';
+  name: string;
+  time: number;
+  revision: string;
+  previous?: string;
+}
+function pointer(raw: string | null): DiskIndex | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw);
+    if (
+      v?.backend !== 'indexeddb-v1' ||
+      typeof v.revision !== 'string' ||
+      !v.revision ||
+      typeof v.name !== 'string'
+    )
+      return null;
+    return v;
+  } catch {
+    return null;
+  }
+}
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) {
+      reject(Error('Large project storage is unavailable in this browser.'));
+      return;
+    }
+    const req = indexedDB.open(DB_NAME, 1);
+    let cancelled = false;
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(PAYLOADS))
+        req.result.createObjectStore(PAYLOADS);
+    };
+    req.onerror = () =>
+      reject(req.error || Error('Could not open project storage.'));
+    req.onblocked = () => {
+      cancelled = true;
+      reject(
+        Error('Close other CHROMAFORGE tabs to upgrade local project storage.'),
+      );
+    };
+    req.onsuccess = () => {
+      const db = req.result;
+      if (cancelled) db.close();
+      else {
+        db.onversionchange = () => db.close();
+        resolve(db);
+      }
+    };
+  });
+}
+async function transact<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  const db = await openDB();
+  try {
+    return await new Promise<T>((resolve, reject) => {
+      const tx = db.transaction(PAYLOADS, mode, {
+        durability: mode === 'readwrite' ? 'strict' : 'default',
+      });
+      const req = operation(tx.objectStore(PAYLOADS));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onabort = () =>
+        reject(
+          tx.error ||
+            req.error ||
+            Error('The project storage transaction was interrupted.'),
+        );
+    });
+  } finally {
+    db.close();
+  }
+}
+const revKey = (id: string, revision: string) => JSON.stringify([id, revision]);
+function forget(id: string, revision: unknown) {
+  if (typeof revision === 'string')
+    void transact('readwrite', (store) =>
+      store.delete(revKey(id, revision)),
+    ).catch(() => {});
+}
+
+export async function storeSessionAsync(
+  project: Project,
+  id: string,
+): Promise<void> {
+  if (!id.trim()) throw Error('Invalid session ID');
+  const value = exportProject(project);
+  // Serializing the metadata switch also orders same-origin writers from other tabs.
+  async function write() {
+    const old = pointer(localStorage.getItem(PREFIX + id));
+    if (new Blob([value]).size <= LARGE_PROJECT_BYTES) {
+      writeInline(id, value);
+      if (old) {
+        forget(id, old.revision);
+        forget(id, old.previous);
+      }
+      return;
+    }
+    const revision = newId();
+    await transact('readwrite', (store) =>
+      store.add(value, revKey(id, revision)),
+    );
+    // Read after the asynchronous transaction in case Web Locks are unavailable.
+    let obsolete: DiskIndex | null;
+    try {
+      obsolete = pointer(localStorage.getItem(PREFIX + id));
+      const next: DiskIndex = {
+        backend: 'indexeddb-v1',
+        name: project.name,
+        time: Date.now(),
+        revision,
+      };
+      if (obsolete) next.previous = obsolete.revision;
+      localStorage.setItem(PREFIX + id, JSON.stringify(next));
+    } catch (error) {
+      forget(id, revision);
+      throw error;
+    }
+    selectAfterWrite(id);
+    if (obsolete) forget(id, obsolete.previous);
+  }
+  if (globalThis.navigator?.locks)
+    await navigator.locks.request('chromaforge.save.' + id, write);
+  else await write();
+}
+
+async function loadRevision(id: string): Promise<LoadedSession> {
+  const raw = localStorage.getItem(PREFIX + id);
+  const entry = pointer(raw);
+  if (!entry) return { id, project: readSession(id) };
+  const read = async (revision: string) => {
+    const bytes: unknown = await transact('readonly', (store) =>
+      store.get(revKey(id, revision)),
+    );
+    if (typeof bytes !== 'string')
+      throw Error('Saved audio or project data is missing.');
+    return parseProject(bytes);
+  };
+  try {
+    return { id, project: await read(entry.revision) };
+  } catch (error) {
+    // If the index changed while the payload was being read, try the newly committed record.
+    const current = localStorage.getItem(PREFIX + id);
+    if (current !== raw) {
+      const next = pointer(current);
+      return {
+        id,
+        project: next ? await read(next.revision) : readSession(id),
+      };
+    }
+    if (entry.previous) {
+      try {
+        return {
+          id,
+          project: await read(entry.previous),
+          recoveryMessage:
+            'The newest project revision was unreadable. Restored the previous saved revision.',
+        };
+      } catch {
+        /* Try another independently saved session at startup. */
+      }
+    }
+    throw error;
+  }
+}
+export async function readSessionAsync(
+  id: string,
+  onRecovery?: (message: string) => void,
+): Promise<Project> {
+  const loaded = await loadRevision(id);
+  if (loaded.recoveryMessage) onRecovery?.(loaded.recoveryMessage);
+  return loaded.project;
+}
+export async function lastSessionAsync(): Promise<LoadedSession | null> {
+  const selected = localStorage.getItem(LAST);
+  if (selected === '') return null;
+  if (selected) {
+    try {
+      return await loadRevision(selected);
+    } catch {
+      /* Fall through to other sessions. */
+    }
+  }
+  const candidates = listSessions();
+  for (const { id } of candidates) {
+    if (id === selected) continue;
+    try {
+      const result = await loadRevision(id);
+      if (selected)
+        result.recoveryMessage =
+          'The previous session was unavailable. Restored “' +
+          result.project.name +
+          '”.';
+      return result;
+    } catch {
+      /* An independent session can remain readable. */
+    }
+  }
+  if (selected || candidates.length)
+    throw Error('No readable saved session was available to restore.');
+  return null;
 }

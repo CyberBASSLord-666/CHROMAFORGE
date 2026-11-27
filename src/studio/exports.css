@@ -1,0 +1,53 @@
+.studio-exports {
+  margin: 12px 0;
+}
+.studio-exports summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  padding: 10px 18px;
+  min-height: 48px;
+}
+.studio-exports summary::-webkit-details-marker {
+  display: none;
+}
+.studio-exports summary svg:first-child {
+  color: var(--lime);
+}
+.studio-exports summary svg:last-child {
+  margin-left: auto;
+}
+.studio-exports summary h3 {
+  font: 600 19px var(--head);
+}
+.export-body {
+  padding: 14px 18px 18px;
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+}
+.export-body p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.export-fields,
+.export-run {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.export-fields label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+}
+.export-run button {
+  padding: 8px 15px;
+}
+.export-run span {
+  font: 11px var(--mono);
+  color: var(--muted);
+}

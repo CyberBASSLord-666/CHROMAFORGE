@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { type Bars, type Grid, noteSpans } from './phrase';
 import { PhraseLooper } from './PhraseLooper';
 import { Download } from 'lucide-react';
+import { reportLearnAction } from '../learn/model';
 import { download } from '../ui/Sessions';
 import { encodeMidiFile } from './midiFile';
 import './loop.css';
@@ -159,6 +160,7 @@ export function LoopPanel({
           (saved.bars === 1 ? 'bar' : 'bars') +
           '.mid',
       );
+      reportLearnAction('midi-exported');
       notify?.('MIDI phrase exported. Instrument automation is on channel 16.');
     } catch (error) {
       notify?.(error instanceof Error ? error.message : 'MIDI export failed.');

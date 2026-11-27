@@ -314,3 +314,121 @@
     height: 36px;
   }
 }
+.cd-filters {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+  margin: 8px 0;
+  color: var(--cd-muted);
+}
+.cd-filters label {
+  display: grid;
+  gap: 4px;
+  font:
+    500 11px 'IBM Plex Mono',
+    monospace;
+}
+.cd-filters select {
+  font:
+    500 12px 'DM Sans',
+    system-ui;
+  color: var(--cd-ink);
+  background: #161a20;
+  border: 1px solid var(--cd-line);
+  border-radius: 5px;
+  min-height: 34px;
+  padding: 3px 9px;
+}
+.cd-count {
+  font:
+    500 11px 'IBM Plex Mono',
+    monospace;
+  margin-left: auto;
+}
+.cd-bank-note {
+  margin: 5px 0 10px;
+  font-size: 12px;
+  color: var(--cd-muted);
+}
+.cd-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+  align-content: start;
+  scrollbar-gutter: stable;
+  max-height: clamp(170px, 37dvh, 410px);
+}
+.cd-sound-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid var(--cd-line);
+  border-radius: 7px;
+  background: #181b20;
+  padding: 0 4px 0 0;
+}
+.cd-sound-row.current {
+  border-color: #537468;
+  background: #1c2d29;
+}
+.cd-sound-row > .cd-preset,
+.cd-sound-row > .cd-preset[aria-pressed='true'] {
+  background: transparent;
+  border: 0;
+  flex: 1;
+  gap: 3px;
+  padding: 8px 7px;
+  min-height: 48px;
+}
+.cd-sound-row .cd-preset span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cd-sound-row .cd-preset strong {
+  font-size: 13px;
+}
+.cd-sound-row .cd-preset small {
+  font-size: 10px;
+}
+.cd-sound-row .cd-aux {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: #abb7b5;
+  padding: 0;
+  width: 29px;
+  min-width: 29px;
+  min-height: 38px;
+  border: 0;
+}
+.cd-sound-row .cd-aux:hover,
+.cd-sound-row .cd-preset:hover {
+  color: #ecfff2;
+  background: #27312d;
+}
+.cd-sound-row .cd-aux[aria-pressed='true'] {
+  color: #d2e891;
+}
+.cd-sound-row .cd-aux[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.cd-more {
+  grid-column: 1/-1;
+  text-align: center;
+  min-height: 34px;
+  background: #232b27;
+  color: #c4e0d5;
+  border: 1px solid var(--cd-line);
+  border-radius: 5px;
+}
+@media (pointer: coarse) {
+  .cd-sound-row .cd-aux,
+  .cd-filters select,
+  .cd-more {
+    min-height: 44px;
+  }
+  .cd-sound-row .cd-aux {
+    width: 42px;
+    min-width: 42px;
+  }
+}

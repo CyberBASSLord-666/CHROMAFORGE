@@ -134,7 +134,7 @@ export function Macros({
       <div className="master">
         <label htmlFor="master-volume">
           <Volume2 size={15} />
-          <strong>Master</strong>
+          <strong>Synth level</strong>
         </label>
         <input
           id="master-volume"

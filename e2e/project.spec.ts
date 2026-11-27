@@ -57,7 +57,7 @@ test('patch design, saved preset rename, duplication and deletion survive reload
   await page.getByRole('button', { name: /Browse presets/ }).click();
   await rack.getByRole('button', { name: 'My presets' }).click();
   await expect(rack.locator('.cd-preset')).toHaveCount(1);
-  await rack.getByRole('button', { name: /Night glass/ }).click();
+  await rack.locator('.cd-preset').filter({ hasText: 'Night glass' }).click();
   await rack.getByRole('button', { name: 'Done', exact: true }).click();
   const projectDesk = await openDesk(page);
   await projectDesk.getByLabel('Session name').fill('Midnight rehearsal');

@@ -1,0 +1,398 @@
+.cf-learning,
+.cf-learn-library {
+  --learn-line: var(--line, #383d40);
+  --learn-hi: var(--lime, #c5f780);
+  --learn-dim: var(--muted, #a1a8ac);
+  color: var(--ink, #f2f2ee);
+}
+.cf-learning {
+  margin: 0 0 14px;
+  border: 1px solid var(--learn-line);
+  border-radius: 9px;
+  background: linear-gradient(120deg, #232b22, #191d1d 65%);
+  padding: 13px 16px;
+}
+.cf-learning h2,
+.cf-learning h3,
+.cf-learn-library h2 {
+  letter-spacing: -0.025em;
+  font-family: var(--head, sans-serif);
+}
+.cf-learning h2,
+.cf-learning h3 {
+  font-size: 19px;
+  line-height: 1.15;
+  margin: 0;
+}
+.cf-learning p,
+.cf-learn-library p {
+  margin: 3px 0 0;
+  color: #bac0bd;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cf-learning button,
+.cf-learn-library button {
+  min-height: 34px;
+  padding: 6px 10px;
+  line-height: 1.2;
+}
+.cf-learning .cf-learn-primary {
+  background: var(--learn-hi);
+  color: #17220e;
+  border-color: #a9cd77;
+}
+.cf-learning .cf-learn-primary:hover {
+  background: #dbffb1;
+  color: #141b0e;
+}
+.cf-learning .cf-learn-text,
+.cf-learn-library footer button {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #c0c6c4;
+}
+.cf-learning .cf-learn-text:hover,
+.cf-learn-library footer button:hover {
+  color: #fff;
+  background: #303633;
+}
+.cf-learn-buttons,
+.cf-learn-invite,
+.cf-learn-step-line,
+.cf-learn-topline,
+.cf-learn-topline > span,
+.cf-learn-topline > div,
+.cf-learn-coach-actions,
+.cf-learn-coach-actions > div,
+.cf-learn-finished,
+.cf-learn-finished h3,
+.cf-learn-title,
+.cf-learn-library-head,
+.cf-learn-card-meta,
+.cf-learn-card-action,
+.cf-learn-library-stats,
+.cf-learn-library footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.cf-learn-invite {
+  gap: 12px;
+}
+.cf-learn-invite .cf-learn-buttons,
+.cf-learn-finished .cf-learn-buttons {
+  margin-left: auto;
+}
+.cf-learn-emblem {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  flex: none;
+  color: var(--learn-hi);
+  background: #303c2c;
+  border: 1px solid #4c5e43;
+  border-radius: 8px;
+}
+.cf-learn-topline {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-bottom: 7px;
+}
+.cf-learn-topline > span {
+  font: 500 11px var(--mono, monospace);
+  color: var(--learn-hi);
+}
+.cf-learn-topline button {
+  font-size: 12px;
+}
+.cf-learn-step-count {
+  white-space: nowrap;
+  color: #b9c3b6;
+  font: 500 10px var(--mono, monospace);
+  border: 1px solid #475046;
+  border-radius: 4px;
+  padding: 4px 6px;
+}
+.cf-learn-coach-actions {
+  justify-content: space-between;
+  gap: 5px 12px;
+  margin-top: 9px;
+  flex-wrap: wrap;
+}
+.cf-learn-coach-actions > div {
+  gap: 3px;
+}
+.cf-learn-location {
+  border-color: #4a5749;
+  background: #263025;
+  color: #dbedcf;
+}
+.cf-learn-finished {
+  justify-content: space-between;
+}
+.cf-learn-finished h3 svg {
+  color: var(--learn-hi);
+}
+.cf-learn-library {
+  padding: 0;
+  display: none;
+  width: min(760px, calc(100vw - 24px));
+  max-height: min(85dvh, 790px);
+  flex-direction: column;
+  overflow: hidden;
+  background: #191d1f;
+  border: 1px solid #454b49;
+  border-radius: 12px;
+  box-shadow: 0 18px 90px #0009;
+}
+.cf-learn-library[open] {
+  display: flex;
+}
+.cf-learn-library::backdrop {
+  background: #0b0e10d9;
+}
+.cf-learn-library-head {
+  padding: 18px 20px;
+  justify-content: space-between;
+  flex: none;
+  background: #202523;
+  border-bottom: 1px solid var(--learn-line);
+}
+.cf-learn-library-head h2 {
+  margin: 0;
+  font-size: 25px;
+  line-height: 1.1;
+}
+.cf-learn-title {
+  gap: 13px;
+}
+.cf-learn-title > svg {
+  color: var(--learn-hi);
+  flex: none;
+}
+.cf-learn-library-head > button {
+  width: 38px;
+  flex: none;
+}
+.cf-learn-library-body {
+  padding: 16px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.cf-learn-library-stats {
+  justify-content: space-between;
+  gap: 15px;
+  color: #cad3c8;
+  font: 11px var(--mono, monospace);
+}
+.cf-learn-library-stats progress {
+  appearance: none;
+  width: min(27%, 130px);
+  height: 5px;
+  border: 0;
+  border-radius: 5px;
+  background: #38403a;
+}
+.cf-learn-library-stats progress::-webkit-progress-bar {
+  background: #38403a;
+  border-radius: 5px;
+}
+.cf-learn-library-stats progress::-webkit-progress-value {
+  background: var(--learn-hi);
+  border-radius: 5px;
+}
+.cf-learn-filters {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.cf-learn-filters button {
+  font-size: 12px;
+}
+.cf-learn-filters button[aria-pressed='true'] {
+  color: var(--learn-hi);
+  background: #283325;
+  border-color: #728665;
+}
+.cf-learn-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.cf-learn-library .cf-learn-card {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  text-align: left;
+  background: #202526;
+  border: 1px solid #3c4342;
+  border-radius: 7px;
+  color: inherit;
+}
+.cf-learn-library .cf-learn-card:hover {
+  background: #282e2d;
+  border-color: #758170;
+}
+.cf-learn-card-meta {
+  gap: 5px;
+  color: #bac4bc;
+  font: 500 10px var(--mono, monospace);
+}
+.cf-learn-card-meta svg {
+  color: #b9ceaa;
+}
+.cf-learn-card-meta span:last-child {
+  margin-left: auto;
+}
+.cf-learn-card strong {
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.cf-learn-intro {
+  font-size: 12px;
+  color: #b2bdb6;
+  line-height: 1.43;
+  font-weight: 400;
+}
+.cf-learn-card-action {
+  font-size: 11px;
+  margin-top: auto;
+  padding-top: 3px;
+  color: var(--learn-hi);
+  gap: 3px;
+}
+.cf-learn-library footer {
+  flex: none;
+  padding: 9px 16px;
+  border-top: 1px solid var(--learn-line);
+  justify-content: space-between;
+  color: var(--learn-dim);
+  font-size: 11px;
+}
+.cf-learn-library footer button {
+  font-size: 12px;
+}
+.cf-learn-save-error {
+  display: block;
+  color: #e3c9a9;
+  margin: 7px 0 0;
+}
+.cf-learn-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 590px) {
+  .cf-learning {
+    padding: 10px;
+  }
+  .cf-learn-invite {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .cf-learn-invite .cf-learn-buttons,
+  .cf-learn-finished .cf-learn-buttons {
+    margin-left: 0;
+    flex-wrap: wrap;
+  }
+  .cf-learn-invite .cf-learn-emblem {
+    display: none;
+  }
+  .cf-learn-invite h2,
+  .cf-learn-step-line h3 {
+    font-size: 17px;
+  }
+  .cf-learn-topline > div {
+    gap: 2px;
+  }
+  .cf-learn-topline button {
+    padding: 5px;
+  }
+  .cf-learn-step-line,
+  .cf-learn-finished {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .cf-learn-library {
+    width: calc(100vw - 16px);
+    max-height: 92dvh;
+  }
+  .cf-learn-library-head,
+  .cf-learn-library-body {
+    padding: 12px;
+  }
+  .cf-learn-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cf-learn-library footer {
+    gap: 5px;
+    flex-wrap: wrap;
+    padding: 6px 9px;
+  }
+  .cf-learn-filters {
+    gap: 4px;
+  }
+  .cf-learn-filters button {
+    padding: 5px 7px;
+  }
+}
+@media (pointer: coarse) {
+  .cf-learning button,
+  .cf-learn-library button {
+    min-height: 40px;
+  }
+}
+.cf-learn-panel-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 12px;
+  border: 1px solid #495545;
+  border-radius: 6px;
+  background: #252e24;
+  padding: 9px;
+  color: #e0efda;
+}
+.cf-learn-panel-hint > svg {
+  flex: none;
+  color: var(--lime);
+  margin-top: 2px;
+}
+.cf-learn-panel-hint strong {
+  font-size: 13px;
+}
+.cf-learn-panel-hint p {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 3px 0 0;
+  color: #bdc9b9;
+}
+.cf-learn-panel-hint button {
+  flex: none;
+  margin-left: auto;
+  min-height: 32px;
+  font-size: 11px;
+  padding: 4px 7px;
+}
+@media (max-width: 420px) {
+  .cf-learn-panel-hint {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+  }
+  .cf-learn-panel-hint button {
+    grid-column: 2;
+    justify-self: start;
+    margin: 0;
+  }
+}

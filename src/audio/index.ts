@@ -1,6 +1,7 @@
 import { FACTORY_PRESETS, MACROS, setControl } from '../model';
 import type { Macro, Patch, PerformanceEvent, SoundTarget } from '../model';
 import { encodeWav } from './wav';
+import { masterDynamics, MixStem } from './stem';
 
 export interface VisualVoice {
   id: string;
@@ -44,6 +45,12 @@ export class SynthEngine {
   private pending?: Promise<void>;
   private patch: Patch = FACTORY_PRESETS[0];
   private bpm = 120;
+  private masterInput?: AudioNode;
+  private auditionStem?: MixStem;
+  private auditionCeiling?: WaveShaperNode;
+  private auditionTimer?: ReturnType<typeof setTimeout>;
+  private auditionEpoch = 0;
+  private panicHandlers = new Set<() => void>();
   private wave = new Float32Array(1024);
   private snapshots: Snapshot[] = [];
   private peak = 0;
@@ -149,21 +156,7 @@ export class SynthEngine {
       numberOfOutputs: 1,
       outputChannelCount: [2],
     });
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -4;
-    limiter.knee.value = 2;
-    limiter.ratio.value = 20;
-    limiter.attack.value = 0.002;
-    limiter.release.value = 0.085;
-    // Final soft ceiling protects fast transients that pass during compressor attack.
-    const ceiling = ctx.createWaveShaper();
-    ceiling.curve = Float32Array.from({ length: 8193 }, (_, i) => {
-      const x = i / 4096 - 1,
-        magnitude = Math.abs(x);
-      return magnitude <= 0.84
-        ? x
-        : Math.sign(x) * (0.84 + 0.13 * Math.tanh((magnitude - 0.84) / 0.13));
-    });
+    const { limiter, ceiling } = masterDynamics(ctx);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = this.wave.length;
     const capture = new AudioWorkletNode(ctx, 'chromaforge-capture', {
@@ -173,12 +166,13 @@ export class SynthEngine {
       channelCount: 2,
       channelCountMode: 'explicit',
     });
-    instrument.connect(limiter).connect(ceiling);
+    instrument.connect(limiter);
     ceiling.connect(analyser);
     ceiling.connect(capture);
     analyser.connect(ctx.destination);
     // Capture's output is silent. This destination connection keeps its input pulled.
     capture.connect(ctx.destination);
+    this.masterInput = limiter;
     this.analyser = analyser;
     this.capture = capture;
     this.instrument = instrument;
@@ -290,7 +284,75 @@ export class SynthEngine {
     oscillator.stop(start + 0.045);
   }
 
+  /** Global panic also cancels auxiliary transports. Preset selection only needs panicLive(). */
+  onPanic(handler: () => void) {
+    this.panicHandlers.add(handler);
+    return () => {
+      this.panicHandlers.delete(handler);
+    };
+  }
+  get mixContext() {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.masterInput)
+      throw new Error('Start audio before playing the studio.');
+    return this.ctx;
+  }
+  createMixStem(onError: (message: string) => void) {
+    return new MixStem(this.mixContext, this.masterInput!, onError, true);
+  }
+
+  async audition(patch: Patch) {
+    this.stopAudition();
+    const epoch = this.auditionEpoch;
+    await this.start();
+    if (epoch !== this.auditionEpoch) return;
+    const ctx = this.mixContext,
+      ceiling = ctx.createWaveShaper();
+    ceiling.curve = Float32Array.from(
+      { length: 1025 },
+      (_, i) => 0.68 * Math.tanh((i / 512 - 1) / 0.68),
+    );
+    ceiling.connect(ctx.destination);
+    this.auditionCeiling = ceiling;
+    const stem = new MixStem(ctx, ceiling, (msg) => {
+      this.onError?.(msg);
+      this.stopAudition();
+    });
+    this.auditionStem = stem;
+    const at = ctx.currentTime + 0.02;
+    stem.mix(0.62, 0, ctx.currentTime);
+    stem.setTempo(this.bpm, at);
+    stem.setPatch(patch, at);
+    const notes = patch.mode === 'mono' ? [48, 55, 60] : [60, 64, 67];
+    notes.forEach((note, i) => {
+      const start = at + (patch.mode === 'mono' ? i * 0.24 : i * 0.04),
+        duration = patch.mode === 'mono' ? 0.21 : 0.73;
+      stem.event(
+        { type: 'noteOn', source: 'audition', id: String(i), note, velocity: 0.77 },
+        start,
+      );
+      stem.event({ type: 'noteOff', source: 'audition', id: String(i), note }, start + duration);
+    });
+    this.auditionTimer = setTimeout(
+      () => {
+        if (epoch === this.auditionEpoch) this.stopAudition();
+      },
+      Math.min(6500, 1800 + patch.release * 1000),
+    );
+  }
+  stopAudition() {
+    ++this.auditionEpoch;
+    clearTimeout(this.auditionTimer);
+    this.auditionStem?.dispose();
+    this.auditionStem = undefined;
+    this.auditionCeiling?.disconnect();
+    this.auditionCeiling = undefined;
+  }
   panic() {
+    this.panicLive();
+    for (const handler of this.panicHandlers) handler();
+  }
+  panicLive() {
+    this.stopAudition();
     this.send({ type: 'panic' });
     this.snapshots = [];
     this.visual = [];
@@ -402,6 +464,7 @@ export class SynthEngine {
     if (ctx) ctx.onstatechange = null;
     if (take && !take.stopping) this.requestFinish(take);
     this.ctx = undefined;
+    this.masterInput = undefined;
     this.instrument = undefined;
     this.capture = undefined;
     this.analyser = undefined;
