@@ -15,8 +15,11 @@ async function installDevice(page: Page, count: number, settings = count, disabl
         });
       const tracks: MediaStreamTrack[] = [];
       const contexts: AudioContext[] = [];
-      Object.assign(window, { __recordingFixture: { tracks, contexts } });
-      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+      // WebKit may collect an unreferenced WebIDL wrapper between mounting the
+      // fixture and pressing Enable input, dropping overrides on that wrapper.
+      const devices = navigator.mediaDevices;
+      Object.assign(window, { __recordingFixture: { tracks, contexts, devices } });
+      Object.defineProperty(devices, 'getUserMedia', {
         configurable: true,
         value: async (request: MediaStreamConstraints) => {
           Object.assign(window, { __inputRequest: request });
@@ -59,6 +62,21 @@ async function installDevice(page: Page, count: number, settings = count, disabl
     },
     { count, settings, disableDirect },
   );
+}
+async function requireDiscreteInput(rec: Locator, browserName: string, count: number) {
+  if (browserName !== 'webkit') return;
+  await expect(rec).toContainText(
+    new RegExp(count + ' input channels delivered|Separate device lanes are unavailable'),
+  );
+  if (await rec.getByText(/Separate device lanes are unavailable/).isVisible()) {
+    await expect(rec.getByRole('combobox', { name: 'Recording layout' })).toHaveCount(0);
+    test.skip(
+      true,
+      'This WebKit capture route delivered a stereo downmix; discrete ' +
+        count +
+        '-channel capture needs a preserving input route.',
+    );
+  }
 }
 async function countReceipts(page: Page) {
   return page.evaluate(
@@ -128,6 +146,7 @@ function edges(pcm: number[]) {
 test('a four-channel audio device records separate stereo pairs with distinct tones, identical sample markers, one undo and a portable project', async ({
   page,
   browser,
+  browserName,
   baseURL,
 }) => {
   await installDevice(page, 4);
@@ -135,6 +154,7 @@ test('a four-channel audio device records separate stereo pairs with distinct to
   await button(page, 'Timeline').click();
   const rec = recorder(page);
   await button(rec, 'Enable input').click();
+  await requireDiscreteInput(rec, browserName, 4);
   await expect(rec).toContainText('4 input channels delivered');
   await rec.getByRole('combobox', { name: 'Recording layout' }).selectOption('pairs');
   await button(rec, 'Record take').click();
@@ -225,7 +245,20 @@ test('single-channel negotiation and a stereo downmix do not expose phantom hard
         device.count === 1 ? 'one input channel' : 'Separate device lanes are unavailable',
       );
       await expect(rec.getByRole('combobox', { name: 'Recording layout' })).toHaveCount(0);
-      await button(rec, 'Release input').click();
+      if (device.count === 2) {
+        await button(rec, 'Record take').click();
+        await expect(button(rec, 'Finish take')).toBeVisible();
+        await p.waitForTimeout(720);
+        await button(rec, 'Finish take').click();
+        await expect(rec.getByRole('status')).toContainText('added at beat');
+        const { timeline, archive } = await projectFile(p);
+        const mixed = inspectWav(archive['audio/' + timeline.assets[0].id + '.wav']);
+        expect(mixed.pcm).toHaveLength(2);
+        for (const [i, hz] of [220, 440].entries())
+          expect(amplitude(mixed.pcm[i], mixed.rate, hz)).toBeGreaterThan(0.06);
+      } else {
+        await button(rec, 'Release input').click();
+      }
       expect(await p.evaluate(() => (window as any).__recordingFixture.tracks[0].readyState)).toBe(
         'ended',
       );
@@ -236,6 +269,7 @@ test('single-channel negotiation and a stereo downmix do not expose phantom hard
 });
 test('cancel captures no tracks, then select nonadjacent mono inputs and recover a retriable failed group write', async ({
   page,
+  browserName,
 }) => {
   await installDevice(page, 8);
   await page.addInitScript(() => {
@@ -254,17 +288,19 @@ test('cancel captures no tracks, then select nonadjacent mono inputs and recover
   });
   await page.goto('/');
   await button(page, 'Timeline').click();
-  await button(page,'Add audio track').click();
+  await button(page, 'Add audio track').click();
   const rec = recorder(page);
   const arm = async () => {
     await button(rec, 'Enable input').click();
+    await requireDiscreteInput(rec, browserName, 8);
     await rec.getByRole('combobox', { name: 'Recording layout' }).selectOption('mono');
-    for (const ch of [2,3,4,5,6,8])
+    for (const ch of [2, 3, 4, 5, 6, 8])
       await rec.getByRole('checkbox', { name: 'Arm Input ' + ch, exact: true }).uncheck();
-    const left=rec.getByLabel('Destination for Input 1',{exact:true});
-    const right=rec.getByLabel('Destination for Input 7',{exact:true});
-    await left.selectOption({index:1});await right.selectOption({index:1});
-    await expect(button(rec,'Record take')).toBeDisabled();
+    const left = rec.getByLabel('Destination for Input 1', { exact: true });
+    const right = rec.getByLabel('Destination for Input 7', { exact: true });
+    await left.selectOption({ index: 1 });
+    await right.selectOption({ index: 1 });
+    await expect(button(rec, 'Record take')).toBeDisabled();
     await right.selectOption('');
   };
   await arm();
