@@ -114,6 +114,7 @@ jobs:
     timeout-minutes: 32
     env:
       PLATFORM_BROWSER: android-webview
+      CHROMAFORGE_ANDROID_VARIANT: lean
       DISTRIBUTION_DIR: .platform-input
       EXPECT_NATIVE_WORKFLOW: '1'
       EXPECTED_ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
