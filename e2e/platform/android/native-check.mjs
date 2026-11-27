@@ -58,6 +58,7 @@ async function debuggerConnection(url, events) {
   await send('Runtime.enable');
   return {
     close: () => ws.close(),
+    insertText: text => send('Input.insertText', {text}, 12000),
     evaluate: async (expression, timeout) => {
       const r = await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true},timeout);
       if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
@@ -180,6 +181,9 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       evidence.androidPadEvents=events;
       assert(events.some(x=>x.kind==='pointerdown'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad down');
       assert(events.some(x=>x.kind==='pointerup'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad up');
+      const down=events.find(x=>x.kind==='pointerdown'),up=events.find(x=>x.kind==='pointerup');
+      evidence.androidPadDurationMs=up.eventMs-down.eventMs;
+      assert(evidence.androidPadDurationMs>0,'Native pad release preceded its press');
     });
     await delay(180);await tap('Finish WAV');
     const first=await action('Decode first WAV export bytes',()=>capture(path.join(evidenceDir,'performance.wav')));evidence.wave=first.decoded;
@@ -196,17 +200,35 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
     evidence.checks.push('Launched the factory Pulse scene and observed the live and stopped transports');
     const name='Platform check android webview';
     await tap('Project');await tap('Session name');
-    await action('Type project name with Android input',async()=>{
-      const selected=await evaluate('(()=>{const e=document.activeElement;if(e?.tagName!=="INPUT"||!e.closest("label")?.innerText.includes("Session name"))return false;e.select();return true})()');
-      assert(selected,'Native input did not focus Session name');await adb('shell','input','text',name.replaceAll(' ','%s'));
-      await until('native project name entry',()=>evaluate('document.activeElement?.value === '+JSON.stringify(name)));
-      if(/mInputShown=true|mIsInputViewShown=true/.test(await adb('shell','dumpsys','input_method')))await adb('shell','input','keyevent','KEYCODE_BACK');
+    await action('Enter name with WebView IME protocol after native touch',async()=>{
+      evidence.androidTextEntry = {method:'DevTools Input.insertText after ADB touchscreen focus'};
+      const fieldProof=`(() => {
+        const field=[...document.querySelectorAll('dialog[open] label')].find(l=>l.textContent.trim() === 'Session name')?.querySelector('input');
+        if (!field) return null;
+        return {focused:field===document.activeElement,value:field.value,selection:[field.selectionStart,field.selectionEnd],viewport:[innerWidth,innerHeight,visualViewport.width,visualViewport.height]};
+      })()`;
+      const initial=await until('native focus on project name',async()=>{const v=await evaluate(fieldProof);return v?.focused && v;});
+      evidence.androidTextEntry.before=initial;
+      await evaluate(`(() => {
+        const field=document.activeElement;
+        field.setSelectionRange(0,field.value.length);
+        window.__qaTextEvents=[];
+        for (const type of ['beforeinput','input']) field.addEventListener(type,e=>window.__qaTextEvents.push({type:e.type,trusted:e.isTrusted,inputType:e.inputType}),{once:true});
+        return true;
+      })()`);
+      evidence.androidTextEntry.selection=await evaluate(fieldProof);
+      await cd.insertText(name);
+      evidence.androidTextEntry.after=await evaluate(fieldProof);
+      await until('new field text',async()=>{const v=await evaluate(fieldProof);return v?.value===name;});
+      evidence.androidTextEntry.events=await evaluate('window.__qaTextEvents');
+      assert(evidence.androidTextEntry.events.some(e=>e.type==='input'&&e.trusted),'WebView did not report a trusted text input');
+      await evaluate('document.activeElement?.blur(); true');
     });
     await tap('Save project');
     await action('Verify named save',()=>until('saved name in project list',()=>evaluate('[...document.querySelectorAll("dialog[open] .session-row")].some(e=>e.textContent.startsWith('+JSON.stringify(name)+'))')));
     await reload();await tap('Project');
     await action('Read reopened project name',()=>until('matching restored project name',()=>evaluate('document.querySelector("dialog[open] label input:not([type])")?.value === '+JSON.stringify(name))));
-    evidence.checks.push('Created a named project via Android input and verified the name after reloading the WebView');
+    evidence.checks.push('Tapped the project name on Android, entered it with WebView Input.insertText, saved by native touch and verified its restoration after reload');
   } catch(error) {
     evidence.androidFailure={stage,error:String(error.message??error)};
     if (cd) {
