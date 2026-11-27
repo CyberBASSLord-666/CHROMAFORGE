@@ -89,13 +89,13 @@ export function helpResults<T>(
 }
 
 export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
-  'Find, rename and download recordings': 'recordings library older takes archive history locate missing wavs preview WAV download search rename level loudness mastering meter integrated LUFS true peak dBTP sample peak',
+  'Find, rename and download recordings': 'recordings library older takes archive history locate saved files preview WAV download search rename recording recording levels loudness mastering meter integrated LUFS true peak dBTP sample peak',
   'Play recorded instruments': 'sampled multisample multilayer guitar steel string acoustic velocity dynamics round robin alternate take multisampling soft hard recordings Session Steel',
   'Make a first song': 'getting started beginner compose first song desktop',
   'Play and save a take on a phone':
     'phone mobile iphone ipad android touch one finger download audio share wav',
   'Find a missing recording or silent output':
-    'troubleshooting no sound silent cannot hear output headphones mute blank waveform zero missing lost download where is my wav recording blocked denied disconnected stuck frozen',
+    'troubleshooting no sound silent cannot hear output headphones mute blank waveform zero missing download lost download download missing failed download missing WAV lost WAV where is my wav recording blocked denied disconnected stuck frozen',
   'Read the tuner and spectrum': 'tuner chromatic cents intonation flat sharp reference A4 frequency hertz harmonics spectral analyzer analyser FFT frequency spectrum tune pitch detection',
   'Choose a field view while playing':
     'ribbons pitch map oscilloscope waveform energy pitch color velocity visual stage',

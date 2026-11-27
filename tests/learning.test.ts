@@ -150,3 +150,25 @@ test('search ranks task phrases, partial terms and aliases and omits misses', as
   assert.ok(find('microphone').includes('timeline-record'));
   assert.deepEqual(find('unmatchable87813'), []);
 });
+
+test('the handbook distinguishes missing downloads from browsing, renaming and measuring saved takes', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { CHAPTER_TERMS, helpResults } = await import('../src/learn/search');
+  const markdown = await readFile(new URL('../docs/HANDBOOK.md', import.meta.url), 'utf8');
+  const chapters = markdown.split(/^## /m).slice(1).map((section) => {
+    const title = section.slice(0, section.indexOf('\n')).trim();
+    return { title, text: section, terms: CHAPTER_TERMS[title] };
+  });
+  const troubleshooting = 'Find a missing recording or silent output';
+  const recordings = 'Find, rename and download recordings';
+  for (const [query, expected] of [
+    ['missing download', troubleshooting],
+    ['download missing', troubleshooting],
+    ['lost WAV', troubleshooting],
+    ['older takes', recordings],
+    ['rename recording', recordings],
+    ['recording levels', recordings],
+  ]) {
+    assert.equal(helpResults(chapters, query, (chapter) => chapter)[0]?.title, expected, query);
+  }
+});
