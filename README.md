@@ -1,6 +1,6 @@
 # CHROMAFORGE
 
-CHROMAFORGE is a browser synthesizer and clip-based music workspace. Play its 16-voice synth from a MIDI keyboard, touch screen or computer keyboard. Turn an idea into a phrase, edit its notes and automation, arrange scenes across eight tracks, and export music you can play or continue editing elsewhere. Synthesis, scheduling, sample playback and recording run on your device.
+CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio workstation. Play its 16-voice synth from a MIDI keyboard, touch screen or computer keyboard. Turn an idea into a phrase, edit its notes and automation, arrange Studio scenes, or record longer performances onto the audio Timeline. Choose the best passage from each take, align its timing and export a mix or stems. Synthesis, scheduling, sample playback and recording run on your device.
 
 [Open CHROMAFORGE in the owner’s workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) · [Musician’s handbook](docs/HANDBOOK.md)
 
@@ -12,7 +12,9 @@ CHROMAFORGE is a browser synthesizer and clip-based music workspace. Play its 16
 4. Choose a tempo and loop length, select **Record** in **Phrase looper**, and play. Stop or let the take wrap into playback. Overdub another part or open **Phrase editor** to draw notes and automation.
 5. Choose **Record WAV**, perform or play the phrase, then select **Finish WAV**. Open **Project** to save the editable session locally or back it up as JSON.
 
-For a guided first song, open **Learn** at any time. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Learning controls](docs/learning.md)
+To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input.
+
+Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 19 lessons include recording a take, comping, warping and exporting audio. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
 
 ## Find the right workspace
 
@@ -24,7 +26,8 @@ For a guided first song, open **Learn** at any time. The lessons can be skipped,
 | Recover an improvised phrase | **Capture last take** recalls 1, 2, 4 or 8 bars of recent live input, including expression. |
 | Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase or imports an excerpt. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
 | Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Load demo** supplies a playable session called Circuit Bloom. |
-| Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export project JSON for an editable CHROMAFORGE backup. |
+| Record and edit longer audio | **Timeline** holds audio tracks, takes, comp sections, warp markers and a tempo map. Record several performances onto one track, select the best range from each and export the result. |
+| Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export a project bundle for an editable backup with its audio takes. |
 
 ## Connect a Korg or another controller
 
@@ -34,7 +37,7 @@ For hardware input, use the standalone HTTPS app or the local launcher. Permissi
 
 ## Install or serve the app
 
-Download **CHROMAFORGE-1.2.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
+Download **CHROMAFORGE-1.3.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
 
 ```sh
 node scripts/play.mjs
@@ -54,8 +57,8 @@ Use `npm run dev` during development. For static hosting, serve the contents of 
 
 ## Storage, timing and interoperability
 
-Version 3 project JSON includes the working patch, effects, colors, mappings, virtual controller, arpeggiator settings, phrase and Studio session with its sample assets. Versions 1 and 2 open with defaults for newer features. Local storage belongs to one browser profile and origin. Export JSON before clearing site data or moving devices. Stereo recordings and learning progress are managed separately.
+Version 4 projects include the patch, effects, colors, mappings, virtual controller, arpeggiator, phrase, Studio and audio Timeline. Earlier projects open with defaults for newer features. **Save project** stores a named session in this browser. **Project** also offers recovery of an interrupted edit. For a portable copy, use **Export project bundle** and keep the resulting `.chromaforge` file. **Export JSON** includes the audio when the full project fits the 16 MiB file limit. Use a bundle for larger sessions. Local sessions and recovery drafts belong to the current browser profile and origin.
 
 An AudioWorklet generates sound. The live note path sends input immediately. Phrase and Studio playback schedule against the audio clock. Canvas 2D renders color from audible voice envelopes and the measured output. A separate capture worklet records the final stereo signal. Fonts and worklets ship with the application.
 
-For a desktop DAW handoff, use MIDI for editable note and controller data, track stems for further mixing, or the stereo WAV for the finished sound. Long multitrack input recording, comping, elastic audio warping, native plug-in hosting and Ableton project interchange are outside this browser workstation’s feature set. [Export formats and MIDI CC routing](docs/HANDBOOK.md#choose-an-export-and-back-up-the-session) · [Verification and repeatable tests](VERIFICATION.md) · [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions) · [Third-party notices](public/licenses)
+For a desktop DAW handoff, use MIDI for editable note and controller data, track stems for further mixing, or the stereo WAV for the finished sound. The audio Timeline exports recorded takes and comps as audio. For native plug-ins or an Ableton project, import the rendered audio and editable MIDI into your DAW. [Export formats and MIDI CC routing](docs/HANDBOOK.md#choose-an-export-and-back-up-the-session) · [Verification and repeatable tests](VERIFICATION.md) · [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions) · [Third-party notices](public/licenses)

@@ -31,12 +31,24 @@ function storage() {
 
 test('all catalog patches round-trip without substitutions or shared pitch maps', () => {
   assert.equal(ORIGINAL_PRESETS.length, 8);
-  assert.deepEqual(FACTORY_PRESETS.slice(0,8).map(p=>p.id), [
-    'factory-prism-current','factory-subduction','factory-glass-orchard','factory-copper-wire',
-    'factory-felt-voltage','factory-polar-drift','factory-acid-relay','factory-silver-choir',
-  ]);
+  assert.deepEqual(
+    FACTORY_PRESETS.slice(0, 8).map((p) => p.id),
+    [
+      'factory-prism-current',
+      'factory-subduction',
+      'factory-glass-orchard',
+      'factory-copper-wire',
+      'factory-felt-voltage',
+      'factory-polar-drift',
+      'factory-acid-relay',
+      'factory-silver-choir',
+    ],
+  );
   assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, FACTORY_PRESETS.length);
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.visual.pitchHues)).size, FACTORY_PRESETS.length);
+  assert.equal(
+    new Set(FACTORY_PRESETS.map((p) => p.visual.pitchHues)).size,
+    FACTORY_PRESETS.length,
+  );
   for (const p of FACTORY_PRESETS) assert.deepEqual(parsePatch(p), p);
 });
 
@@ -106,7 +118,7 @@ test('local save and JSON import restore patch, automation, visual mapping and d
   }
   const damaged = { ...expected, patch: { ...expected.patch, volume: Infinity } };
   assert.throws(() => parseProject(damaged), /volume/);
-  assert.throws(() => parseProject({ ...expected, version: 4 }), /version/);
+  assert.throws(() => parseProject({ ...expected, version: 99 }), /version/);
   assert.throws(() => parseProject('{'), /JSON/);
 });
 
@@ -164,7 +176,7 @@ test('original eight factory patches remain within 7 dB of each other on a refer
   assert.ok(Math.max(...levels) - Math.min(...levels) < 7, String(levels));
 });
 
-test('version 1 projects migrate to version 3 with a fresh neutral controller configuration', () => {
+test('version 1 projects migrate to version 4 with a fresh neutral controller configuration', () => {
   const original = makeProject(
     'Legacy sequence',
     FACTORY_PRESETS[6],
@@ -180,7 +192,7 @@ test('version 1 projects migrate to version 3 with a fresh neutral controller co
   assert.deepEqual(Object.keys(parsed.controller).sort(), Object.keys(controller).sort());
   const oldVersion = JSON.stringify(legacy);
   assert.equal(JSON.parse(oldVersion).version, 1);
-  assert.equal(JSON.parse(exportProject(parsed)).version, 3);
+  assert.equal(JSON.parse(exportProject(parsed)).version, 4);
 });
 
 test('version 2 projects retain all virtual-controller preferences and omit transient gestures', () => {
@@ -324,4 +336,15 @@ test('the longest supported MIDI port ID can be saved together with its recorded
   });
   const p = makeProject('Long device ID', FACTORY_PRESETS[1], phrase, midi);
   assert.deepEqual(parseProject(exportProject(p)), p);
+});
+
+test('version 3 keeps Studio arrangement and starts its migrated audio timeline at the same tempo', () => {
+  const phrase = { ...emptyPhrase(), bpm: 143 };
+  const original = makeProject('Older song', FACTORY_PRESETS[0], phrase, defaultMidiSettings());
+  const { timeline: _unused, ...v3 } = original;
+  const migrated = parseProject({ ...v3, version: 3 });
+  assert.equal(migrated.version, 4);
+  assert.deepEqual(migrated.studio, original.studio);
+  assert.deepEqual(migrated.timeline.tempo, [{ beat: 0, bpm: 143 }]);
+  assert.throws(() => parseProject({ ...migrated, timeline: {} }), /timeline|tempo|version/i);
 });

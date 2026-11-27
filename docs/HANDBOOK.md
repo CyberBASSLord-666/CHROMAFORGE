@@ -10,7 +10,9 @@
 6. Choose **Add to arrangement**. In **Arrange**, set the repeat count to two. Use **Mixer** to lower the drum level until the pluck remains clear. To capture this performance, select **Record WAV**, then **Play arrangement**. After the last reverb tail, select **Finish WAV**.
 7. Open **Project**, name your session, then choose **Save project** and **Export JSON**. The JSON is your editable backup. The WAV plays in a media player.
 
-For guided practice, open **Learn** in the top bar. Choose **Start first lesson** to begin, or **Skip all tutorials** to play immediately. Reopen Learn later to resume or replay a lesson. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 15 lessons contain 32 activity-checked steps covering playing, creating phrases, Studio, MIDI, and sharing. Learning progress belongs to this browser profile.
+For guided practice, open **Learn** in the top bar. Choose **Start first lesson** to begin, or **Skip all tutorials** to play immediately. Reopen Learn later to resume or replay a lesson. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 19 lessons contain 38 activity-checked steps covering playing, phrase editing, Studio, the audio Timeline, MIDI and sharing. Learning progress belongs to this browser profile.
+
+**Commands** opens a searchable list of workspaces and actions. Press **Ctrl+K** or **⌘K**, enter words such as “record” or “comping”, then use Up, Down and Enter. Choose **Record and edit long takes** for Timeline. **Ctrl+S** or **⌘S** saves the current project.
 
 ## Connect a keyboard or Korg controller
 
@@ -89,21 +91,49 @@ To edit a synth clip, select its slot, choose **Edit in piano roll**, and make t
 
 Import mono or stereo samples the current browser can decode. Each asset is limited to 2 MiB and 15 seconds. A project may hold 24 assets with an aggregate 4 MiB base64-text budget. Short samples retrigger when their scene loops. Longer samples end at the clip boundary. To reuse an asset, choose it from **Sample pool**. **Record microphone** requests microphone access and records a dry mono take of up to 15 seconds. Monitoring stays off during capture. **Stop + use take** places it in the slot. **Cancel mic take** discards it. In the sample editor, trim the start and end, adjust clip gain, transpose by up to 24 semitones in either direction or reverse the sound. Each clip keeps its own settings while sharing the original asset. Transpose changes playback speed and duration. The drum voices are synthesized locally.
 
+## Record a take on the audio Timeline
+
+Open **Timeline** for a long performance such as a vocal, guitar line or live synth part. **Performance** plays the current instrument, **Studio** arranges repeating clips, and **Timeline** places recorded audio along a beat ruler. Keep short one-shot or looping samples in Studio. Use a timeline take when you want to choose different performances for different sections of a song.
+
+1. Select an existing audio track, or start in an empty timeline to create the first track with your recording. Place the cursor where the take should begin. Choose **Microphone / line input** under **Recording source**. Use **Enable input**, grant the browser permission and select the microphone or audio interface under **Audio input device**. Sing or play and check the meter before recording. The app keeps live input out of the speakers.
+2. For a synth part, start audio, select **Instrument output** and choose **Enable input**. Play a few notes to set the patch and level. This source captures the synth with its effects while other timeline tracks can play as a backing take.
+3. For a touchscreen synth take, open **Play along on the virtual keyboard**. Select **Record take**, perform, then choose **Finish take**. Choose **Audition take** to check the source. Record a second pass on the same track when you want performances to compare.
+4. To bring in an existing recording, select the track and choose **Import audio**. Finishing a take releases the input. To disarm without recording, choose **Release input**. If a take was interrupted, choose **Recover interrupted takes**, review the entry, then use **Place at cursor**. Recovery can restore blocks already written before interruption. While another timeline part plays, **Input offset (ms)** moves a microphone take earlier by the measured interface delay, from 0 to 500 ms.
+
+Long takes use browser audio storage. For existing WAVs, use mono or stereo 16-, 24- or 32-bit PCM, or 32-bit float at 8–192 kHz. Large files stream from WAV. Other browser-decodable audio formats may be imported up to two minutes and 20 MiB. A WAV source can be up to two hours or 512 MiB, whichever limit it reaches first. The timeline holds up to 16 tracks, 64 takes per track and 128 audio assets with a total budget of 1.75 GiB. Available browser storage can be smaller. Expand **Project audio & storage** on Timeline to inspect the app’s storage estimate and download a source with **Download original WAV**. Browsers that support it also offer **Request persistent storage**. Export a project bundle to keep an independent copy of the audio.
+
+## Assemble a comp and align its timing
+
+A take is a recorded performance. A comp is the sequence of take ranges heard on a track. To use the first verse from take one and the second verse from take two, select the first take lane, set the first verse’s start and end beats, then choose **Use take in range**. Repeat for the second verse with take two. Listen across the join. The original takes remain available for another choice. The renderer uses short fades at section boundaries or crossfades where both recordings have usable material.
+
+**Split at cursor** divides a selected section. **Apply section** updates its settings. **Remove section** leaves the corresponding space in the comp. Drag a take lane to select a range against the chosen grid, or enter exact session beats in **Range start beat** and **Range end beat**. Beat zero is the start of bar one. **Session & track settings** lets you move a selected take with **Take start beat** and **Move take**. Use **Undo** to restore the earlier edit.
+
+A warp marker pairs one instant in a source recording with a beat relative to that take. In **Warp markers**, enter the source time in seconds and the beat where its attack should land. Choose **Add warp marker**. Source seconds and take-relative beats must both increase from one marker to the next. To adjust a marker, select it, change its values and choose **Apply warp marker**. Listen to the attacks on either side of the anchor.
+
+**Tempo map** changes the time between timeline beats. Choose **New tempo point**, enter **Tempo beat** and **Tempo BPM**, then choose **Add tempo point**. Use this when all Timeline tracks change tempo. Use a take’s warp markers when only a particular performance needs timing corrections. Warp changes use pitch-preserving time stretching. Listen closely at sustained vowels or fast transients after large changes.
+
 ## Choose an export and back up the session
 
 | Deliverable | When to choose it |
 | --- | --- |
 | **Record WAV / Finish WAV** | Record the live stereo master, including effects. Let the last delay or reverb finish before ending the take. Output is 16-bit PCM at the active device rate, bounded at eight minutes or 112 MiB of captured PCM. The metronome and preset preview stay in the monitor. |
 | **Export MIDI** | Move the instrument phrase into a DAW. The file holds one pass, notes, expression, automation and releases beyond the loop marker. Assign instruments in the receiving application. |
-| **Project / Export JSON** | Preserve the editable instrument, phrase, visuals, mappings, virtual controls, arpeggiator settings and Studio arrangement with embedded sample assets. The project file limit is 16 MiB. Browser storage quotas may be lower. |
+| **Export timeline WAV** | Under **Export timeline audio**, choose **Stereo timeline mix**, or select a track and choose **Selected audio track** for its aligned stem. Repeat for the other tracks and place the WAVs at the same start in the receiving DAW. |
+| **Project / Export project bundle** | Back up the editable session and all its audio in one portable `.chromaforge` file. **Export JSON** also carries audio within its 16 MiB file limit. |
+
+Timeline WAVs are stereo at 44.1 kHz. The listening mix uses 16-bit PCM. An individual track stem uses 32-bit float and follows its track gain and pan. It includes the track even when muted or excluded by another solo. Exports cover the timeline length, including silence between sections. Set **Session length in beats** and choose **Set length** if you want the file to end shortly after the last section. You can cancel a render before downloading.
 
 ### Render Studio audio for a DAW
+
+For a song with both Studio scenes and Timeline recordings, **Play arrangement** starts both at bar one. Studio scenes follow the Studio tempo and the audio tracks follow their Timeline tempo map. **Export song** combines both, using the longer duration plus the selected effects tail. Choose Timeline’s own export for longer audio-only material.
 
 In Studio’s **Export song** panel, choose **Stereo mix · WAV** for the complete master, **All track stems · ZIP** for a set of aligned stems, or **One track stem · WAV** for a single part. The master is stereo 16-bit PCM at 44.1 kHz and follows the mixer. Stems are stereo 32-bit float at the same rate, follow their track’s gain and pan, and bypass mute/solo and master limiting so they can be remixed. Import all stems at the same starting time in your DAW.
 
 Choose 0, 2, 4, 8 or 12 seconds of effects tail. The audio render limit is four minutes including the tail. A complete stem ZIP has a 96 MiB expanded-audio budget. Export tracks individually for a larger set. Rendering uses a separate offline audio context and supports cancellation. **Arrangement notes · MIDI** writes the scene order and repeats, section markers, per-track pan and level, synth gestures, automation, and drum hits on GM channel 10. Muted or excluded solo tracks follow the mix. Sample clips appear as named cue markers in a file with MIDI instruments. Choose WAV or stems for an all-audio song. Long MIDI exports are bounded at 250,000 expanded events and 16 MiB.
 
-**Save project** writes to this browser profile and origin. Export JSON before clearing site data, moving from localhost to HTTPS, or changing machines. Versions 1 and 2 import into version 3 with defaults for newer features. WAV files, transient playing state and learning progress are separate from project JSON.
+**Save project** writes a named session to the current browser profile and origin. Edits also create a recovery draft after about one second idle or at intervals of about six seconds while editing continuously. An abrupt shutdown can lose changes since the last completed checkpoint. If IndexedDB is unavailable, a smaller backup of up to 1 MiB may fit in local storage. If work is interrupted, open **Project** and choose **Restore draft**. Save the project when you want those changes in the named session. Choose **Discard draft** to remove a recovery copy you no longer need.
+
+To carry a session to another device, choose **Export project bundle**. Keep the resulting `.chromaforge` file, then choose **Import project bundle** in the destination browser. The bundle holds the editable project and its audio, up to 2 GiB per package. **Export JSON** also includes the audio for sessions under the 16 MiB file limit. Use the bundle for larger projects. Export a portable copy before clearing site data, changing the localhost port or switching browser profiles. Earlier project versions open with defaults for newer features. Live output WAV downloads and learning progress are separate from the session.
 
 MIDI export uses SMF 1 at 960 ticks per quarter. Its conductor track marks the nominal loop start and end. Notes, bend range, CC1 modulation, CC64 sustain and channel/polyphonic pressure use independent channels per layer and source. Overlapping unisons can need extra channels. The exporter allocates 14 melodic channels per port, leaving channel 10 available for percussion and channel 16 for automation. Multi-port files need a DAW that respects port metadata or manual routing.
 
@@ -118,4 +148,4 @@ Global automation is on channel 16, port 0. Map the following CC numbers to the 
 
 ## Working alongside a desktop DAW
 
-CHROMAFORGE covers synthesis, phrase editing, scene launching, short-sample and drum clips, arrangement, mixing and file exchange in the browser. For long multitrack microphone takes, comping, tempo-map editing, elastic audio warping, external plug-in hosting, Max for Live devices or native Ableton project interchange, hand off a WAV or MIDI file to your DAW. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)
+Use CHROMAFORGE for synthesis, phrase editing, clip launching, multitrack recording, comping, and warp or tempo-map edits. Move the stereo mix, aligned stems and MIDI into your desktop DAW to continue with native plug-ins, Max for Live devices or a native Ableton project. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)

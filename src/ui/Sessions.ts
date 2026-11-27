@@ -2,7 +2,8 @@ import { exportProject, parseProject, type Project } from '../model';
 import { newId } from '../model/types';
 
 const PREFIX = 'chromaforge.session.v1.',
-  LAST = 'chromaforge.last-session';
+  LAST = 'chromaforge.last-session',
+  TAB_SESSION = 'chromaforge.draft-session.v1';
 export interface SessionEntry {
   id: string;
   name: string;
@@ -67,9 +68,27 @@ export function lastSession(): LoadedSession | null {
     throw Error('No readable saved session was available to restore.');
   return null;
 }
+function tabSessionId(): string | null {
+  try {
+    return sessionStorage.getItem(TAB_SESSION);
+  } catch {
+    return null;
+  }
+}
+export function initialDraftSessionId(): string {
+  return tabSessionId() || newId();
+}
+export function rememberDraftSession(id: string) {
+  try {
+    sessionStorage.setItem(TAB_SESSION, id);
+  } catch {
+    /* Cross-tab draft discovery remains available. */
+  }
+}
 export function rememberSession(id: string | null): void {
   if (id !== null && !id.trim()) throw Error('Invalid session ID');
   localStorage.setItem(LAST, id ?? '');
+  rememberDraftSession(id ?? '');
 }
 export function storeSession(project: Project, id: string) {
   if (!id.trim()) throw Error('Invalid session ID');
@@ -78,12 +97,12 @@ export function storeSession(project: Project, id: string) {
   const value = exportProject(project);
   writeInline(id, value);
 }
-function writeInline(id: string, value: string) {
+function writeInline(id: string, value: string, select = true) {
   localStorage.setItem(
     PREFIX + id,
     '{"time":' + Date.now() + ',"project":' + value + '}',
   );
-  selectAfterWrite(id);
+  if (select) selectAfterWrite(id);
 }
 function selectAfterWrite(id: string) {
   try {
@@ -209,6 +228,7 @@ function forget(id: string, revision: unknown) {
 export async function storeSessionAsync(
   project: Project,
   id: string,
+  select: () => boolean = () => true,
 ): Promise<void> {
   if (!id.trim()) throw Error('Invalid session ID');
   const value = exportProject(project);
@@ -216,7 +236,7 @@ export async function storeSessionAsync(
   async function write() {
     const old = pointer(localStorage.getItem(PREFIX + id));
     if (new Blob([value]).size <= LARGE_PROJECT_BYTES) {
-      writeInline(id, value);
+      writeInline(id, value, select());
       if (old) {
         forget(id, old.revision);
         forget(id, old.previous);
@@ -243,7 +263,7 @@ export async function storeSessionAsync(
       forget(id, revision);
       throw error;
     }
-    selectAfterWrite(id);
+    if (select()) selectAfterWrite(id);
     if (obsolete) forget(id, obsolete.previous);
   }
   if (globalThis.navigator?.locks)
@@ -299,7 +319,15 @@ export async function readSessionAsync(
   return loaded.project;
 }
 export async function lastSessionAsync(): Promise<LoadedSession | null> {
-  const selected = localStorage.getItem(LAST);
+  // Existing tabs return to their own working session. Fresh tabs pick up the last
+  // selected named save. An anonymous tab can still choose its recovery draft.
+  const tabId = tabSessionId();
+  const selected =
+    tabId === null
+      ? localStorage.getItem(LAST)
+      : tabId && localStorage.getItem(PREFIX + tabId) !== null
+        ? tabId
+        : '';
   if (selected === '') return null;
   if (selected) {
     try {

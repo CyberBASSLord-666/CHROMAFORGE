@@ -1,4 +1,5 @@
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
+import { emptyTimeline, parseTimeline, type TimelineState } from '../timeline/model';
 import { emptyStudio, parseStudio, type StudioState } from '../studio/model';
 import { parsePhrase } from '../loop/phrase';
 import type { Phrase } from '../loop/phrase';
@@ -15,7 +16,8 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 3;
+  version: 4;
+  timeline: TimelineState;
   studio: StudioState;
   arp: ArpSettings;
   name: string;
@@ -44,16 +46,18 @@ function json(input: unknown): unknown {
 export function parseProject(input: unknown): Project {
   const p = record(json(input));
   if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
-  if (p.version !== 1 && p.version !== 2 && p.version !== 3)
+  if (p.version !== 1 && p.version !== 2 && p.version !== 3 && p.version !== 4)
     throw new Error('Unsupported CHROMAFORGE project version');
+  const phrase = parsePhrase(p.phrase);
   return {
     format: 'chromaforge.project',
-    version: 3,
-    arp: p.version === 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
-    studio: p.version === 3 ? parseStudio(p.studio) : emptyStudio(),
+    version: 4,
+    timeline: p.version === 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm),
+    arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
+    studio: p.version >= 3 ? parseStudio(p.studio) : emptyStudio(),
     name: textField(p.name, 'project name'),
     patch: parsePatch(p.patch),
-    phrase: parsePhrase(p.phrase),
+    phrase,
     midi: parseMidiSettings(p.midi),
     controller:
       p.version === 1 ? defaultControllerSettings() : parseControllerSettings(p.controller),
@@ -67,10 +71,12 @@ export function makeProject(
   controller: KeyboardSettings = defaultControllerSettings(),
   studio: StudioState = emptyStudio(),
   arp: ArpSettings = defaultArpSettings(),
+  timeline: TimelineState = emptyTimeline(phrase.bpm),
 ): Project {
   return parseProject({
     format: 'chromaforge.project',
-    version: 3,
+    version: 4,
+    timeline,
     studio,
     arp,
     name,

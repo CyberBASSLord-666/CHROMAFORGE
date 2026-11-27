@@ -126,7 +126,7 @@ test('import restores phrase automation and maps, exports identical data, reject
   const valid = makeProject('Portable colors', p, phrase, midi);
   const panel = await openDesk(page);
   const upload = (contents: string) =>
-    panel.locator('input[type=file]').setInputFiles({
+    panel.getByLabel('Import project JSON').setInputFiles({
       name: 'portable.chromaforge.json',
       mimeType: 'application/json',
       buffer: Buffer.from(contents),

@@ -241,6 +241,74 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'timeline-record',
+    title: 'Record and hear a take',
+    group: 'Timeline',
+    intro: 'Capture a whole performance and listen back to the source.',
+    steps: [
+      step(
+        'Record a take',
+        'Open Timeline. Your first take creates an audio track. Start audio, then choose Instrument output for a synth take or Microphone / line input for an external source. Choose Enable input, then Record take. Play a few notes and choose Finish take.',
+        'timeline-recorded',
+        'timeline',
+      ),
+      step(
+        'Check the recorded sound',
+        'Choose Audition take to hear the recorded source. Listen for the start of the performance and the decay after the final note.',
+        'timeline-auditioned',
+        'timeline',
+      ),
+    ],
+  },
+  {
+    id: 'timeline-comp',
+    title: 'Build a comp from takes',
+    group: 'Timeline',
+    intro: 'Choose the strongest part of a take for the track.',
+    steps: [
+      step(
+        'Use part of a take',
+        'Record or import two performances onto the same Timeline track. Select a take lane and set the start and end beats you want to keep. Choose Use take in range. You can choose a different take for the next range and still return to the originals.',
+        'timeline-comped',
+        'timeline',
+      ),
+    ],
+  },
+  {
+    id: 'timeline-warp',
+    title: 'Fit a performance to the beat',
+    group: 'Timeline',
+    intro: 'Align a recorded attack to a beat and set a tempo change.',
+    steps: [
+      step(
+        'Anchor a sound to a beat',
+        'Choose a Timeline take and open Warp markers. Enter the source time of an attack in seconds and the beat where it should land relative to the take. Choose Add warp marker, or edit an existing interior marker and choose Apply warp marker.',
+        'timeline-warped',
+        'timeline',
+      ),
+      step(
+        'Change the tempo map',
+        'Open Tempo map and choose New tempo point. Set Tempo beat and Tempo BPM, then choose Add tempo point. Listen across the change. The tempo map controls beat spacing across the timeline, while warp markers belong to one take.',
+        'timeline-tempo-edited',
+        'timeline',
+      ),
+    ],
+  },
+  {
+    id: 'timeline-export',
+    title: 'Export a timeline mix or stems',
+    group: 'Timeline',
+    intro: 'Make a stereo mix or aligned audio tracks for a DAW.',
+    steps: [
+      step(
+        'Download the timeline audio',
+        'In Timeline, open Export timeline audio. Choose Stereo timeline mix or Selected audio track, then choose Export timeline WAV. To mix in your DAW, export each track and place the files at the same starting time.',
+        'timeline-exported',
+        'timeline',
+      ),
+    ],
+  },
+  {
     id: 'hardware-midi',
     title: 'Connect a MIDI controller',
     group: 'Connect & share',
@@ -300,7 +368,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Export a backup',
-        'In Project, choose Export JSON. Keep this file to import the session on another browser or device.',
+        'In Project, choose Export project bundle to carry the session and all recorded audio into another browser. Export JSON also includes audio when the complete file fits the 16 MiB limit.',
         'project-exported',
         'projects',
       ),
@@ -323,6 +391,7 @@ export const LESSONS: readonly Lesson[] = [
 ];
 
 export const DESTINATION_LABELS: Record<LearnDestination, string> = {
+  timeline: 'Timeline',
   performance: 'Performance',
   presets: 'Preset browser',
   design: 'Sound design',

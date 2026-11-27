@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Download, FilePlus2, FolderOpen, Save, Upload } from 'lucide-react';
-import { MAX_PROJECT_BYTES, parseProject, type Project } from '../model';
+import type { Project } from '../model';
+import type { PackageTransferOptions } from '../timeline/package';
+import { readProjectJSON } from './projectTransfer';
 import type { SessionEntry } from './Sessions';
 
 export interface ProjectDeskProps {
@@ -10,23 +12,27 @@ export interface ProjectDeskProps {
   isDirty: () => boolean;
   replaceBlocked?: string;
   onSave: (copy?: boolean) => boolean | Promise<boolean>;
+  onDiscardChanges?: () => void | Promise<void>;
   onNew: () => void;
   onOpen: (id: string) => void | Promise<void>;
   onImport: (project: Project) => void;
-  onExport: () => void;
+  onExport: () => void | Promise<void>;
+  onBundle: (options: PackageTransferOptions) => Promise<void>;
   onWav?: () => void;
   notify: (message: string) => void;
 }
 type Replacement =
   | { kind: 'new' }
   | { kind: 'open'; entry: SessionEntry }
-  | { kind: 'import'; project: Project };
+  | { kind: 'import'; project: Project }
+  | { kind: 'bundle'; file: File };
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 function replacementLabel(action: Replacement) {
   if (action.kind === 'new') return 'starting a new session';
   if (action.kind === 'open') return 'opening “' + action.entry.name + '”';
+  if (action.kind === 'bundle') return 'opening the bundle “' + action.file.name + '”';
   return 'importing “' + action.project.name + '”';
 }
 
@@ -37,7 +43,28 @@ export function ProjectDesk(props: ProjectDeskProps) {
   const saving = useRef(false);
   const [reading, setReading] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const bundle = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState('');
+  const ongoing = useRef<AbortController | null>(null);
+  const [operation, setOperation] = useState<{ label: string; progress: number } | null>(null);
   const readSequence = useRef(0);
+  function startTransfer(label: string): PackageTransferOptions {
+    ongoing.current?.abort();
+    const task = new AbortController();
+    ongoing.current = task;
+    setOperation({ label, progress: 0 });
+    return {
+      signal: task.signal,
+      onProgress: (f) => {
+        if (!task.signal.aborted) setOperation({ label, progress: Math.min(1, Math.max(0, f)) });
+      },
+    };
+  }
+  function endTransfer() {
+    ongoing.current = null;
+    setOperation(null);
+  }
+
   const current = useRef(props);
   current.current = props;
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -47,6 +74,7 @@ export function ProjectDesk(props: ProjectDeskProps) {
   useEffect(
     () => () => {
       readSequence.current++;
+      ongoing.current?.abort();
     },
     [],
   );
@@ -54,7 +82,7 @@ export function ProjectDesk(props: ProjectDeskProps) {
     if (pending) cancelButton.current?.focus();
   }, [pending]);
 
-  async function apply(action: Replacement) {
+  async function apply(action: Replacement, discard = false) {
     const handlers = current.current;
     if (handlers.replaceBlocked) {
       handlers.notify(handlers.replaceBlocked);
@@ -66,12 +94,33 @@ export function ProjectDesk(props: ProjectDeskProps) {
         setReading(true);
         await handlers.onOpen(action.entry.id);
       }
+      if (action.kind === 'bundle') {
+        setReading(true);
+        const sequence = readSequence.current;
+        const transfer = startTransfer('Importing project bundle');
+        const { importProjectPackage } = await import('../timeline/package');
+        const project = await importProjectPackage(action.file, transfer);
+        if (sequence !== readSequence.current || transfer.signal?.aborted) return;
+        handlers.onImport(project);
+      }
       if (action.kind === 'import') handlers.onImport(action.project);
       setPending(null);
+      if (discard && handlers.onDiscardChanges) {
+        try {
+          await handlers.onDiscardChanges();
+        } catch (e) {
+          handlers.notify('Session changed. Could not remove its old draft. ' + errorText(e));
+        }
+      }
     } catch (e) {
-      handlers.notify('Could not change session. ' + errorText(e));
+      handlers.notify(
+        ongoing.current?.signal.aborted
+          ? 'Project transfer cancelled.'
+          : 'Could not change session. ' + errorText(e),
+      );
     } finally {
-      if (action.kind === 'open') setReading(false);
+      if (action.kind === 'bundle') endTransfer();
+      if (action.kind === 'open' || action.kind === 'bundle') setReading(false);
     }
   }
 
@@ -84,9 +133,7 @@ export function ProjectDesk(props: ProjectDeskProps) {
     try {
       if (handlers.isDirty()) {
         trigger.current =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setPending(action);
       } else apply(action);
     } catch (e) {
@@ -119,11 +166,9 @@ export function ProjectDesk(props: ProjectDeskProps) {
     const sequence = ++readSequence.current;
     setReading(true);
     try {
-      if (selected.size > MAX_PROJECT_BYTES)
-        throw Error('The import limit is 16 MiB.');
-      const text = await selected.text();
+      const project = await readProjectJSON(selected);
       if (sequence !== readSequence.current) return;
-      request({ kind: 'import', project: parseProject(text) });
+      request({ kind: 'import', project });
     } catch (e) {
       if (sequence === readSequence.current)
         current.current.notify('Import failed. ' + errorText(e));
@@ -135,15 +180,45 @@ export function ProjectDesk(props: ProjectDeskProps) {
     }
   }
 
+  async function transfer(send: () => void | Promise<void>) {
+    if (saving.current) return;
+    saving.current = true;
+    setWriting(true);
+    try {
+      await send();
+    } catch (e) {
+      current.current.notify(
+        ongoing.current?.signal.aborted
+          ? 'Project transfer cancelled.'
+          : 'Export failed. ' + errorText(e),
+      );
+    } finally {
+      saving.current = false;
+      setWriting(false);
+    }
+  }
+  const filtered = sessions.filter((s) =>
+    s.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
   const blocked = Boolean(replaceBlocked) || reading || writing;
   return (
     <div className="session-panel">
+      {operation && (
+        <div className="bundle-progress" role="group" aria-label={operation.label}>
+          <label>
+            {operation.label} · {Math.floor(operation.progress * 100)}%
+            <progress max={1} value={operation.progress} />
+          </label>
+          <button type="button" onClick={() => ongoing.current?.abort()}>
+            Cancel transfer
+          </button>
+        </div>
+      )}
       {pending && (
         <section role="group" aria-labelledby={prefix + '-confirm'}>
           <h3 id={prefix + '-confirm'}>Unsaved changes</h3>
           <p>
-            Save “{name.trim() || 'Untitled session'}” before{' '}
-            {replacementLabel(pending)}?
+            Save “{name.trim() || 'Untitled session'}” before {replacementLabel(pending)}?
           </p>
           <div className="action-row">
             <button
@@ -151,14 +226,13 @@ export function ProjectDesk(props: ProjectDeskProps) {
               disabled={blocked}
               onClick={async () => {
                 const token = readSequence.current;
-                if ((await save()) && token === readSequence.current)
-                  await apply(pending);
+                if ((await save()) && token === readSequence.current) await apply(pending);
               }}
             >
               <Save />
               Save and continue
             </button>
-            <button disabled={blocked} onClick={() => apply(pending)}>
+            <button disabled={blocked} onClick={() => apply(pending, true)}>
               Discard changes
             </button>
             <button ref={cancelButton} disabled={writing} onClick={cancel}>
@@ -178,17 +252,13 @@ export function ProjectDesk(props: ProjectDeskProps) {
           />
         </label>
         <p>
-          Save your instrument, phrase, Studio tracks, samples, arrangement and
-          controller settings together.
+          Save your instrument, phrase, Studio tracks, samples, arrangement and controller settings
+          together.
         </p>
         <div className="action-row">
-          <button
-            className="primary"
-            disabled={reading || writing}
-            onClick={() => save()}
-          >
+          <button className="primary" disabled={reading || writing} onClick={() => save()}>
             <Save />
-            {writing ? 'Saving project…' : 'Save project'}
+            {writing && !operation ? 'Saving project…' : 'Save project'}
           </button>
           <button disabled={reading || writing} onClick={() => save(true)}>
             Save as copy
@@ -203,8 +273,18 @@ export function ProjectDesk(props: ProjectDeskProps) {
           </button>
         </div>
         <h3>On this device</h3>
+        {sessions.length > 4 && (
+          <input
+            type="search"
+            aria-label="Find a saved project"
+            placeholder="Find a saved project"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
+        {sessions.length && !filtered.length ? <p>No matching project.</p> : null}
         {sessions.length ? (
-          sessions.map((entry) => (
+          filtered.map((entry) => (
             <button
               className="session-row"
               key={entry.id}
@@ -221,16 +301,45 @@ export function ProjectDesk(props: ProjectDeskProps) {
           <p>Your saved sessions will appear here.</p>
         )}
         <h3>Transfer</h3>
+        <p>
+          A project bundle includes every take and edit for transfer to another device. JSON backups
+          support projects up to 16 MiB.
+        </p>
         <div className="action-row">
-          <button disabled={reading || writing} onClick={props.onExport}>
+          <button
+            disabled={reading || writing}
+            onClick={() => {
+              const options = startTransfer('Exporting project bundle');
+              void transfer(() => props.onBundle(options)).finally(endTransfer);
+            }}
+          >
+            <Download />
+            Export project bundle
+          </button>
+          <button disabled={blocked} title={replaceBlocked} onClick={() => bundle.current?.click()}>
+            <Upload />
+            Import project bundle
+          </button>
+        </div>
+        <input
+          ref={bundle}
+          type="file"
+          accept=".chromaforge,.zip,application/zip"
+          aria-label="Import portable project bundle"
+          hidden
+          disabled={blocked}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = '';
+            if (f) request({ kind: 'bundle', file: f });
+          }}
+        />
+        <div className="action-row">
+          <button disabled={reading || writing} onClick={() => void transfer(props.onExport)}>
             <Download />
             Export JSON
           </button>
-          <button
-            disabled={blocked}
-            title={replaceBlocked}
-            onClick={() => file.current?.click()}
-          >
+          <button disabled={blocked} title={replaceBlocked} onClick={() => file.current?.click()}>
             <Upload />
             {reading ? 'Reading project…' : 'Import JSON'}
           </button>

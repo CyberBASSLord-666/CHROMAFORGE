@@ -1,3 +1,11 @@
+import {
+  hasTimelineAudio,
+  queuePCM,
+  RenderStream,
+  TimelinePlayer,
+  timelineSeconds,
+} from '../timeline/render';
+import type { TimelineState } from '../timeline/model';
 import { encodeWav } from '../audio/wav';
 import { drumKit, masterDynamics, MixStem } from '../audio/stem';
 import { newId, type PerformanceEvent } from '../model/types';
@@ -17,11 +25,13 @@ interface StudioAudio {
   readonly now: number;
   readonly state: string;
   readonly mixContext: BaseAudioContext;
+  readonly masterMixInput?: AudioNode;
   start(): Promise<void>;
   onPanic(fn: () => void): () => void;
   createMixStem(onError: (message: string) => void): MixStem;
 }
 export interface RenderOptions {
+  timelineTrackId?: string;
   trackId?: string;
   tailSeconds?: number;
   signal?: AbortSignal;
@@ -229,6 +239,13 @@ export class StudioPlayback {
   private token = 0;
   private request = 0;
   private rendering = false;
+  private timeline?: TimelineState;
+  private linearPlayer?: TimelinePlayer;
+  private preparingLinear?: TimelinePlayer;
+  setTimeline(next: TimelineState) {
+    if (this.timeline !== next && (this.linearPlayer || this.preparingLinear)) this.stop();
+    this.timeline = next;
+  }
   private unsubscribe: () => void;
   constructor(
     private engine: StudioAudio,
@@ -272,6 +289,7 @@ export class StudioPlayback {
   }
   setSession(state: StudioState) {
     this.session = state;
+    this.linearPlayer?.setLevel(state.masterGain ?? 1);
     for (const [id, entry] of this.cached)
       if (!state.assets.some((a) => a.id === id && a.data === entry.data)) this.cached.delete(id);
     const solo = state.tracks.some((t) => t.solo);
@@ -470,12 +488,37 @@ export class StudioPlayback {
     const req = ++this.request;
     await this.ready([...new Set(this.session.arrangement.map((s) => s.sceneId))]);
     if (req !== this.request) return;
-    this.begin(first.sceneId, 'arrangement');
+    if (!this.timeline || !hasTimelineAudio(this.timeline)) {
+      this.begin(first.sceneId, 'arrangement');
+      return;
+    }
+    if (!this.engine.masterMixInput) throw Error('The master audio output is unavailable.');
+    this.preparingLinear?.dispose();
+    const linear = new TimelinePlayer(
+      this.engine as StudioAudio & { readonly masterMixInput: AudioNode },
+    );
+    this.preparingLinear = linear;
+    try {
+      await linear.prepare(this.timeline);
+      if (req !== this.request) return;
+      this.preparingLinear = undefined;
+      this.begin(first.sceneId, 'arrangement', undefined, 0.12);
+      this.linearPlayer = linear;
+      linear.setLevel(this.session.masterGain ?? 1);
+      linear.startPrepared(this.originTime);
+    } catch (error) {
+      if (this.linearPlayer === linear)
+        this.fail(error instanceof Error ? error.message : 'Timeline playback failed.');
+      throw error;
+    } finally {
+      if (this.preparingLinear === linear) this.preparingLinear = undefined;
+      if (this.linearPlayer !== linear) linear.dispose();
+    }
   }
-  private begin(sceneId: string, mode: Mode, onlyTrack?: string) {
+  private begin(sceneId: string, mode: Mode, onlyTrack?: string, lead = 0.04) {
     this.stop(false);
     this.originBeat = 0;
-    this.originTime = this.engine.now + (this.manualClock ? 0 : 0.04);
+    this.originTime = this.engine.now + (this.manualClock ? 0 : lead);
     this.cursor = 0;
     try {
       this.enter(sceneId, mode, 0, mode === 'arrangement' ? 0 : -1, 1, onlyTrack);
@@ -548,8 +591,11 @@ export class StudioPlayback {
     this.mark(at);
   }
   private command(action: Action, beat: number) {
-    if (action.kind === 'scene') this.enter(action.sceneId, 'scene', beat, -1, 1);
-    else {
+    if (action.kind === 'scene') {
+      this.linearPlayer?.dispose(this.timeAt(beat));
+      this.linearPlayer = undefined;
+      this.enter(action.sceneId, 'scene', beat, -1, 1);
+    } else {
       const track = this.session.tracks.find((t) => t.id === action.trackId);
       if (!track || !track.clips[action.sceneId]) return;
       this.assign(track, action.sceneId, beat);
@@ -650,7 +696,9 @@ export class StudioPlayback {
       }
       const now = Math.max(0, this.beatAt(this.engine.now)),
         end = Math.max(0, this.beatAt(this.engine.now + AHEAD));
-      if (now - this.cursor > (this.tempo / 60) * 0.45) {
+      const linearState = this.linearPlayer?.getSnapshot();
+      if (linearState?.error) throw Error(linearState.error);
+      if (this.planned?.mode !== 'stopped' && now - this.cursor > (this.tempo / 60) * 0.45) {
         this.fail('Studio playback was interrupted. Press Play to restart on a downbeat.');
         return;
       }
@@ -662,6 +710,9 @@ export class StudioPlayback {
       }
       this.refresh();
       if (this.planned?.mode === 'stopped' && now >= this.planned.at - EPS) {
+        if (linearState?.state === 'playing') return;
+        this.linearPlayer?.dispose();
+        this.linearPlayer = undefined;
         clearInterval(this.timer);
         this.timer = undefined;
         this.history = [];
@@ -681,7 +732,10 @@ export class StudioPlayback {
     if (!active) return;
     const beat = Math.max(0, now - active.start);
     this.publish({
-      mode: active.mode,
+      mode:
+        active.mode === 'stopped' && this.linearPlayer?.getSnapshot().state === 'playing'
+          ? 'arrangement'
+          : active.mode,
       sceneId: active.sceneId,
       queuedSceneId: this.queued.at(-1)?.sceneId ?? null,
       arrangementIndex: active.step,
@@ -712,7 +766,13 @@ export class StudioPlayback {
       (sum, step) => sum + this.scene(step.sceneId).bars * 4 * step.repeats,
       0,
     );
-    const duration = (beats * 60) / bpm + tail;
+    const timeline = this.timeline;
+    const linearDuration = timeline && hasTimelineAudio(timeline) ? timelineSeconds(timeline) : 0;
+    if (options.timelineTrackId && !timeline?.tracks.some((t) => t.id === options.timelineTrackId))
+      throw Error('Choose an existing audio track.');
+    if (options.timelineTrackId && options.trackId) throw Error('Choose one track per stem.');
+    const single = !!(options.trackId || options.timelineTrackId);
+    const duration = Math.max((beats * 60) / bpm, linearDuration) + tail;
     if (duration > 240)
       throw Error(
         'Offline rendering supports up to four minutes including the tail. Use Record WAV for a longer arrangement.',
@@ -722,13 +782,13 @@ export class StudioPlayback {
     const { limiter, ceiling } = masterDynamics(offline);
     // Keep the native master's look-ahead delay on stems for sample alignment,
     // with unity dynamics and no ceiling. Float files can exceed full scale.
-    if (options.trackId) {
+    if (single) {
       limiter.threshold.value = 0;
       limiter.knee.value = 0;
       limiter.ratio.value = 1;
       limiter.connect(offline.destination);
     } else ceiling.connect(offline.destination);
-    const scoped = options.trackId
+    const scoped = single
       ? {
           ...state,
           masterGain: 1,
@@ -759,10 +819,30 @@ export class StudioPlayback {
       if (options.signal?.aborted) throw new DOMException('Render cancelled.', 'AbortError');
     };
     let render: Promise<AudioBuffer> | undefined;
+    let linear: RenderStream | undefined;
+    const takeBus = offline.createGain();
+    takeBus.gain.value = single ? 1 : (state.masterGain ?? 1);
+    takeBus.connect(limiter);
+    let takeFrame = 0;
+    const queueTakes = async () => {
+      if (!linear) return;
+      while (takeFrame < linear.total && takeFrame / rate < offline.currentTime + 0.25) {
+        const pcm = await linear.read(takeFrame, Math.min(16384, linear.total - takeFrame));
+        abort();
+        queuePCM(offline, takeBus, pcm, takeFrame / rate);
+        takeFrame += pcm[0].length;
+      }
+    };
+    const cancelTakes = () => linear?.close();
     try {
       this.rendering = true;
       abort();
       options.onProgress?.(0);
+      if (timeline && linearDuration && !options.trackId) {
+        linear = new RenderStream(timeline, options.timelineTrackId);
+        options.signal?.addEventListener('abort', cancelTakes, { once: true });
+        await queueTakes();
+      }
       if (!offline.audioWorklet)
         throw Error(
           'Offline AudioWorklet is unavailable. Use Record WAV or a standalone Chrome or Edge tab.',
@@ -784,6 +864,7 @@ export class StudioPlayback {
         await Promise.race([gate, render]);
         abort();
         if (fault) throw Error(fault);
+        await queueTakes();
         if (player.planned) {
           player.tick();
           if (player.snapshot.error) throw Error(player.snapshot.error);
@@ -805,7 +886,7 @@ export class StudioPlayback {
         right = buffer.getChannelData(1);
       for (let pos = 0; pos < frames; pos += 16384) {
         const n = Math.min(16384, frames - pos);
-        if (options.trackId) {
+        if (single) {
           const floats = new Float32Array(n * 2);
           for (let i = 0; i < n; i++) {
             floats[2 * i] = left[pos + i];
@@ -824,9 +905,12 @@ export class StudioPlayback {
         chunks.push(pcm.buffer);
       }
       options.onProgress?.(1);
-      return encodeWav(chunks, rate, options.trackId ? 'float32' : 'pcm16');
+      return encodeWav(chunks, rate, single ? 'float32' : 'pcm16');
     } finally {
       this.rendering = false;
+      options.signal?.removeEventListener('abort', cancelTakes);
+      linear?.close();
+      takeBus.disconnect();
       player.dispose();
       ceiling.disconnect();
       limiter.disconnect();
@@ -844,6 +928,10 @@ export class StudioPlayback {
   }
   stop(invalidate = true) {
     if (invalidate) ++this.request;
+    this.preparingLinear?.dispose();
+    this.preparingLinear = undefined;
+    this.linearPlayer?.dispose();
+    this.linearPlayer = undefined;
     clearInterval(this.timer);
     this.timer = undefined;
     clearTimeout(this.tailTimer);

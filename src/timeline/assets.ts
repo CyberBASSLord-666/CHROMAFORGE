@@ -1,0 +1,720 @@
+import { newId } from '../model/types';
+import type { TimelineAsset } from './model';
+import { Sha256, crcUpdate } from './digest';
+export const MAX_AUDIO_BYTES = 512 * 1024 ** 2,
+  MAX_AUDIO_SECONDS = 7200;
+const READ_BLOCK = 1024 * 1024,
+  PEAK_BINS = 512;
+const AUDIO = 'audio',
+  DRAFTS = 'drafts',
+  PARTS = 'parts';
+interface Layout {
+  offset: number;
+  frameBytes: number;
+  bits: number;
+  format: number;
+  frames: number;
+  sampleRate: number;
+  channels: 1 | 2;
+}
+export interface PreparedAudio {
+  ref: TimelineAsset;
+  blob: Blob;
+  layout: Layout;
+  crc: number;
+  peaks: Float32Array;
+}
+const assert = (ok: unknown, message: string) => {
+  if (!ok) throw Error(message);
+};
+let opening: Promise<IDBDatabase> | undefined;
+function database() {
+  if (!opening)
+    opening = new Promise<IDBDatabase>((resolve, reject) => {
+      if (!globalThis.indexedDB) {
+        reject(Error('Local audio storage is unavailable.'));
+        return;
+      }
+      const req = indexedDB.open('chromaforge-timeline', 1);
+      let blocked = false;
+      req.onupgradeneeded = () => {
+        for (const name of [AUDIO, DRAFTS, PARTS])
+          if (!req.result.objectStoreNames.contains(name))
+            req.result.createObjectStore(name);
+      };
+      req.onblocked = () => {
+        blocked = true;
+        reject(Error('Close other CHROMAFORGE tabs to open audio storage.'));
+      };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const db = req.result;
+        if (blocked) {
+          db.close();
+          return;
+        }
+        db.onversionchange = () => {
+          opening = undefined;
+          db.close();
+        };
+        db.onclose = () => {
+          opening = undefined;
+        };
+        resolve(db);
+      };
+    }).catch((e) => {
+      opening = undefined;
+      throw e;
+    });
+  return opening;
+}
+async function transact<T>(
+  stores: string[],
+  mode: IDBTransactionMode,
+  run: (
+    tx: IDBTransaction,
+    done: (value: T) => void,
+    fail: (e: unknown) => void,
+  ) => void,
+): Promise<T> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, mode, {
+      durability: mode === 'readwrite' ? 'strict' : 'default',
+    });
+    let result: T, reason: unknown;
+    function abort(e: unknown) {
+      reason = e;
+      try {
+        tx.abort();
+      } catch {
+        /* Transaction is already completing. */
+      }
+    }
+    tx.oncomplete = () => resolve(result);
+    tx.onabort = () =>
+      reject(
+        reason || tx.error || Error('Audio storage write was interrupted.'),
+      );
+    try {
+      run(
+        tx,
+        (v) => {
+          result = v;
+        },
+        abort,
+      );
+    } catch (e) {
+      abort(e);
+    }
+  });
+}
+function get<T>(store: string, key: IDBValidKey) {
+  return transact<T | undefined>([store], 'readonly', (tx, done) => {
+    const q = tx.objectStore(store).get(key);
+    q.onsuccess = () => done(q.result);
+  });
+}
+const view = async (blob: Blob, start: number, n: number) =>
+  new DataView(await blob.slice(start, start + n).arrayBuffer());
+function rateChannels(rate: number, ch: number) {
+  assert(
+    Number.isInteger(rate) &&
+      rate >= 8000 &&
+      rate <= 192000 &&
+      (ch === 1 || ch === 2),
+    'Choose mono or stereo audio between 8 and 192 kHz.',
+  );
+}
+async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
+  assert(
+    blob.size >= 44 && blob.size <= MAX_AUDIO_BYTES,
+    'Each WAV must fit within 512 MiB.',
+  );
+  const head = await view(blob, 0, 12);
+  assert(
+    head.getUint32(0) === 0x52494646 && head.getUint32(8) === 0x57415645,
+    'Choose a little-endian PCM or float WAV.',
+  );
+  const end = head.getUint32(4, true) + 8;
+  assert(end <= blob.size && end >= 44, 'Incomplete WAV container.');
+  let pos = 12,
+    format = 0,
+    bits = 0,
+    channels = 0,
+    sampleRate = 0,
+    frameBytes = 0,
+    offset = -1,
+    length = 0,
+    chunks = 0;
+  while (pos + 8 <= end) {
+    signal?.throwIfAborted();
+    assert(++chunks <= 1024, 'Too many WAV metadata chunks.');
+    const h = await view(blob, pos, 8),
+      id = h.getUint32(0),
+      n = h.getUint32(4, true);
+    pos += 8;
+    assert(pos + n <= end, 'Truncated WAV chunk.');
+    if (id === 0x666d7420) {
+      assert(!format && n >= 16, 'Invalid WAV format chunk.');
+      const f = await view(blob, pos, Math.min(40, n));
+      format = f.getUint16(0, true);
+      channels = f.getUint16(2, true);
+      sampleRate = f.getUint32(4, true);
+      frameBytes = f.getUint16(12, true);
+      bits = f.getUint16(14, true);
+      if (format === 65534) {
+        assert(
+          f.byteLength >= 40 &&
+            f.getUint16(16, true) >= 22 &&
+            f.getUint16(18, true) === bits,
+          'Unsupported extended WAV layout.',
+        );
+        const guid = Array.from(new Uint8Array(f.buffer, 26, 14)).join(',');
+        assert(
+          guid === '0,0,0,0,16,0,128,0,0,170,0,56,155,113',
+          'Unknown extended WAV codec.',
+        );
+        format = f.getUint16(24, true);
+      }
+      rateChannels(sampleRate, channels);
+      assert(
+        ((format === 1 && [16, 24, 32].includes(bits)) ||
+          (format === 3 && bits === 32)) &&
+          frameBytes === (channels * bits) / 8 &&
+          f.getUint32(8, true) === sampleRate * frameBytes,
+        'Unsupported WAV encoding. Use 16/24/32-bit PCM or 32-bit float.',
+      );
+    }
+    if (id === 0x64617461) {
+      assert(offset < 0, 'Multiple WAV data chunks are unsupported.');
+      offset = pos;
+      length = n;
+    }
+    pos += n + (n % 2);
+  }
+  assert(
+    offset >= 0 && frameBytes > 0 && length > 0 && length % frameBytes === 0,
+    'Invalid WAV sample data.',
+  );
+  const frames = length / frameBytes;
+  assert(
+    frames / sampleRate <= MAX_AUDIO_SECONDS,
+    'The maximum length per take is two hours.',
+  );
+  return {
+    offset,
+    format,
+    channels: channels as 1 | 2,
+    frameBytes,
+    bits,
+    sampleRate,
+    frames,
+  };
+}
+function sample(v: DataView, p: number, layout: Layout) {
+  if (layout.format === 3) {
+    const f = v.getFloat32(p, true);
+    return Number.isFinite(f) ? f : 0;
+  }
+  if (layout.bits === 16) return v.getInt16(p, true) / 32768;
+  if (layout.bits === 24) {
+    const x = v.getUint16(p, true) | (v.getInt8(p + 2) << 16);
+    return x / 8388608;
+  }
+  return v.getInt32(p, true) / 2147483648;
+}
+export async function inspectTimelineAudio(
+  blob: Blob,
+  name: string,
+  options: { signal?: AbortSignal; onBytesRead?: (delta: number) => void } = {},
+): Promise<PreparedAudio> {
+  options.signal?.throwIfAborted();
+  const layout = await wavLayout(blob, options.signal),
+    hash = new Sha256(),
+    peaks = new Float32Array(PEAK_BINS);
+  let crc = -1;
+  // Align interior block boundaries to the start of a sample frame.
+  const width = Math.floor(READ_BLOCK / layout.frameBytes) * layout.frameBytes,
+    last = layout.offset + layout.frames * layout.frameBytes;
+  for (let p = 0; p < blob.size; ) {
+    const next =
+      p < layout.offset
+        ? Math.min(layout.offset, p + READ_BLOCK)
+        : p < last
+          ? Math.min(last, p + width)
+          : Math.min(blob.size, p + READ_BLOCK);
+    options.signal?.throwIfAborted();
+    const block = new Uint8Array(await blob.slice(p, next).arrayBuffer());
+    options.signal?.throwIfAborted();
+    hash.update(block);
+    crc = crcUpdate(crc, block);
+    if (p >= layout.offset && p < last) {
+      const dv = new DataView(block.buffer);
+      let frame = (p - layout.offset) / layout.frameBytes;
+      for (let i = 0; i < block.length; i += layout.frameBytes, frame++) {
+        const bin = Math.floor((frame * PEAK_BINS) / layout.frames);
+        let level = Math.abs(sample(dv, i, layout));
+        if (layout.channels === 2)
+          level = Math.max(
+            level,
+            Math.abs(sample(dv, i + layout.bits / 8, layout)),
+          );
+        if (level > peaks[bin]) peaks[bin] = Math.min(1, level);
+      }
+    }
+    options.onBytesRead?.(next - p);
+    options.signal?.throwIfAborted();
+    p = next;
+  }
+  return {
+    ref: {
+      id: hash.finish(),
+      name: name.trim().slice(0, 96) || 'Audio take',
+      bytes: blob.size,
+      sampleRate: layout.sampleRate,
+      channels: layout.channels,
+      frames: layout.frames,
+      duration: layout.frames / layout.sampleRate,
+    },
+    blob: blob.slice(0, blob.size, 'audio/wav'),
+    layout,
+    crc: (crc ^ -1) >>> 0,
+    peaks,
+  };
+}
+export function sameAudio(a: TimelineAsset, b: TimelineAsset) {
+  return (
+    a.id === b.id &&
+    a.bytes === b.bytes &&
+    a.frames === b.frames &&
+    a.channels === b.channels &&
+    a.sampleRate === b.sampleRate &&
+    Math.abs(a.duration - b.duration) < 1e-7
+  );
+}
+function putBatch(
+  tx: IDBTransaction,
+  items: PreparedAudio[],
+  fail: (e: unknown) => void,
+  repair = false,
+) {
+  const store = tx.objectStore(AUDIO);
+  for (const value of items) {
+    const q = store.get(value.ref.id);
+    q.onsuccess = () => {
+      const existing = q.result as PreparedAudio | undefined;
+      if (
+        existing &&
+        (!existing.ref ||
+          !sameAudio(existing.ref, value.ref) ||
+          existing.crc !== value.crc)
+      ) {
+        fail(
+          Error(
+            'A local audio asset conflicts with the package. Existing audio was preserved.',
+          ),
+        );
+        return;
+      }
+      if (repair || !existing || existing.blob?.size !== value.ref.bytes)
+        store.put(value, value.ref.id);
+    };
+  }
+}
+export async function persistAudioBatch(
+  items: PreparedAudio[],
+  repair = false,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  if (!items.length) return;
+  await transact<void>([AUDIO], 'readwrite', (tx, _, fail) => {
+    // Opening IndexedDB may have awaited a blocked connection. Check again
+    // before queueing writes and abort the entire batch on mid-commit cancel.
+    signal?.throwIfAborted();
+    const cancel = () =>
+      fail(
+        signal?.reason ?? new DOMException('Transfer cancelled.', 'AbortError'),
+      );
+    signal?.addEventListener('abort', cancel, { once: true });
+    const detach = () => signal?.removeEventListener('abort', cancel);
+    tx.addEventListener('complete', detach, { once: true });
+    tx.addEventListener('abort', detach, { once: true });
+    putBatch(tx, items, fail, repair);
+  });
+}
+export async function storeTimelineAudio(blob: Blob, name: string) {
+  const value = await inspectTimelineAudio(blob, name);
+  await persistAudioBatch([value]);
+  return value.ref;
+}
+export async function storedAudio(id: string) {
+  const v = await get<PreparedAudio>(AUDIO, id);
+  if (!v || v.blob?.size !== v.ref.bytes)
+    throw Error(
+      'Missing audio asset ' +
+        id.slice(0, 12) +
+        '. Import its portable project package to restore it.',
+    );
+  return v;
+}
+export async function readTimelineAudio(id: string) {
+  return (await storedAudio(id)).blob;
+}
+export async function getAssetPeaks(id: string) {
+  return (await get<PreparedAudio>(AUDIO, id))?.peaks ?? null;
+}
+export async function checkProjectAssets(assets: TimelineAsset[]) {
+  for (const a of assets) {
+    const local = await storedAudio(a.id);
+    assert(
+      sameAudio(a, local.ref),
+      'Stored audio does not match ' + a.name + '.',
+    );
+  }
+}
+export async function openTimelineAudio(asset: TimelineAsset) {
+  const v = await storedAudio(asset.id);
+  assert(
+    sameAudio(v.ref, asset),
+    'Audio reference does not match the stored WAV.',
+  );
+  const { layout, blob } = v;
+  async function readFrames(startFrame: number, frameCount: number) {
+    assert(
+      Number.isSafeInteger(startFrame) &&
+        startFrame >= 0 &&
+        Number.isSafeInteger(frameCount) &&
+        frameCount >= 0 &&
+        frameCount <= 1048576,
+      'Invalid audio read window.',
+    );
+    const count = Math.min(frameCount, Math.max(0, layout.frames - startFrame));
+    const out = Array.from(
+      { length: layout.channels },
+      () => new Float32Array(count),
+    );
+    if (!count) return out;
+    const data = await view(
+      blob,
+      layout.offset + startFrame * layout.frameBytes,
+      count * layout.frameBytes,
+    );
+    for (let i = 0; i < count; i++)
+      for (let ch = 0; ch < out.length; ch++)
+        out[ch][i] = sample(
+          data,
+          i * layout.frameBytes + (ch * layout.bits) / 8,
+          layout,
+        );
+    return out;
+  }
+  return { blob, readFrames };
+}
+export type TimelineAudioReader = Awaited<ReturnType<typeof openTimelineAudio>>;
+export async function readTimelineFrames(
+  asset: TimelineAsset,
+  start: number,
+  count: number,
+) {
+  return (await openTimelineAudio(asset)).readFrames(start, count);
+}
+
+export interface AudioDraftInfo {
+  id: string;
+  name: string;
+  sampleRate: number;
+  channels: 1 | 2;
+  frames: number;
+}
+interface Draft extends AudioDraftInfo {
+  parts: number;
+}
+const partRange = (id: string) =>
+  IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
+const activeHere = new Set<string>();
+async function lease(id: string): Promise<() => Promise<void>> {
+  if (activeHere.has(id)) throw Error('This take is currently recording.');
+  activeHere.add(id);
+  if (!globalThis.navigator?.locks)
+    return async () => {
+      activeHere.delete(id);
+    };
+  try {
+    let completed: Promise<void> | undefined;
+    const release = await new Promise<() => void>((resolve, reject) => {
+      completed = navigator.locks
+        .request(
+          'chromaforge.audio-draft.' + id,
+          { ifAvailable: true },
+          async (lock) => {
+            if (!lock) {
+              reject(Error('This take is open in another tab.'));
+              return;
+            }
+            await new Promise<void>((done) => resolve(done));
+          },
+        )
+        .then(() => {}, reject);
+    });
+    return async () => {
+      release();
+      await completed;
+      activeHere.delete(id);
+    };
+  } catch (e) {
+    activeHere.delete(id);
+    throw e;
+  }
+}
+function header(d: Draft) {
+  const bytes = new Uint8Array(44),
+    v = new DataView(bytes.buffer),
+    len = d.frames * d.channels * 2;
+  v.setUint32(0, 0x52494646);
+  v.setUint32(4, 36 + len, true);
+  v.setUint32(8, 0x57415645);
+  v.setUint32(12, 0x666d7420);
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, d.channels, true);
+  v.setUint32(24, d.sampleRate, true);
+  v.setUint32(28, d.sampleRate * d.channels * 2, true);
+  v.setUint16(32, d.channels * 2, true);
+  v.setUint16(34, 16, true);
+  v.setUint32(36, 0x64617461);
+  v.setUint32(40, len, true);
+  return bytes;
+}
+function deleteDraft(tx: IDBTransaction, id: string) {
+  tx.objectStore(PARTS).delete(partRange(id));
+  tx.objectStore(DRAFTS).delete(id);
+}
+async function finish(id: string) {
+  const draft = await get<Draft>(DRAFTS, id);
+  if (!draft?.frames) throw Error('There are no saved frames in this take.');
+  const parts = await transact<Blob[]>([PARTS], 'readonly', (tx, done) => {
+    const q = tx.objectStore(PARTS).getAll(partRange(id));
+    q.onsuccess = () => done(q.result);
+  });
+  assert(
+    parts.length === draft.parts &&
+      parts.every((p) => p instanceof Blob) &&
+      parts.reduce((n, p) => n + p.size, 0) ===
+        draft.frames * draft.channels * 2,
+    'A recorded part is missing. The draft was preserved.',
+  );
+  const prepared = await inspectTimelineAudio(
+    new Blob([header(draft), ...parts], { type: 'audio/wav' }),
+    draft.name,
+  );
+  await transact<void>([AUDIO, DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+    const q = tx.objectStore(DRAFTS).get(id);
+    q.onsuccess = () => {
+      if (
+        q.result?.parts !== draft.parts ||
+        q.result?.frames !== draft.frames
+      ) {
+        fail(Error('The draft changed. Retry recovery.'));
+        return;
+      }
+      putBatch(tx, [prepared], fail);
+      deleteDraft(tx, id);
+    };
+  });
+  return prepared.ref;
+}
+export async function recoverAudioDrafts(): Promise<AudioDraftInfo[]> {
+  const all = await transact<Draft[]>([DRAFTS], 'readonly', (tx, done) => {
+    const q = tx.objectStore(DRAFTS).getAll();
+    q.onsuccess = () => done(q.result);
+  });
+  const active = new Set(activeHere);
+  if (globalThis.navigator?.locks) {
+    const status = await navigator.locks.query();
+    for (const item of status.held ?? [])
+      if (item.name?.startsWith('chromaforge.audio-draft.'))
+        active.add(item.name.slice('chromaforge.audio-draft.'.length));
+  }
+  return all.filter((d) => !active.has(d.id)).map(({ parts: _, ...d }) => d);
+}
+export async function finishAudioDraft(id: string) {
+  const unlock = await lease(id);
+  try {
+    return await finish(id);
+  } finally {
+    await unlock();
+  }
+}
+export async function discardAudioDraft(id: string) {
+  const unlock = await lease(id);
+  try {
+    await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) =>
+      deleteDraft(tx, id),
+    );
+  } finally {
+    await unlock();
+  }
+}
+export interface AudioAssetWriter {
+  id: string;
+  append(planar: Float32Array[]): Promise<void>;
+  finalize(): Promise<TimelineAsset>;
+  abort(): Promise<void>;
+  preserve(): Promise<void>;
+}
+export async function beginAudioAsset(input: {
+  name: string;
+  sampleRate: number;
+  channels: 1 | 2;
+}): Promise<AudioAssetWriter> {
+  const { sampleRate, channels } = input;
+  rateChannels(sampleRate, channels);
+  const draft: Draft = {
+    id: newId(),
+    name: input.name.trim().slice(0, 96) || 'Audio take',
+    sampleRate,
+    channels,
+    frames: 0,
+    parts: 0,
+  };
+  const unlock = await lease(draft.id);
+  try {
+    await transact<void>([DRAFTS], 'readwrite', (tx) => {
+      tx.objectStore(DRAFTS).add(draft, draft.id);
+    });
+  } catch (e) {
+    await unlock();
+    throw e;
+  }
+  let tail = Promise.resolve(),
+    closed = false,
+    pendingBytes = 0,
+    finishTask: Promise<TimelineAsset> | undefined,
+    acceptedFrames = 0,
+    failureEpoch = 0;
+  const append = (planar: Float32Array[]) => {
+    if (closed)
+      return Promise.reject(Error('The recording is already closed.'));
+    const count = planar[0]?.length ?? 0,
+      size = count * channels * 2;
+    if (
+      !count ||
+      planar.length !== channels ||
+      planar.some((p) => !(p instanceof Float32Array) || p.length !== count)
+    )
+      return Promise.reject(Error('Invalid input audio block.'));
+    if (
+      (acceptedFrames + count) / sampleRate > MAX_AUDIO_SECONDS ||
+      (acceptedFrames + count) * channels * 2 + 44 > MAX_AUDIO_BYTES
+    )
+      return Promise.reject(
+        Error(
+          'Take reached the audio asset limit. Finish the saved recording.',
+        ),
+      );
+    if (pendingBytes + size > 16 * 1024 * 1024)
+      return Promise.reject(
+        Error('Disk cannot keep up with capture. Finish the partial take.'),
+      );
+    const bytes = new Uint8Array(size),
+      v = new DataView(bytes.buffer);
+    for (let i = 0; i < count; i++)
+      for (let ch = 0; ch < channels; ch++) {
+        const n = Math.min(1, Math.max(-1, planar[ch][i]));
+        v.setInt16(
+          (i * channels + ch) * 2,
+          Math.round(n * (n < 0 ? 32768 : 32767)),
+          true,
+        );
+      }
+    const part = new Blob([bytes]);
+    acceptedFrames += count;
+    pendingBytes += size;
+    const admittedEpoch = failureEpoch;
+    tail = tail
+      .catch(() => {})
+      .then(async () => {
+        if (admittedEpoch !== failureEpoch)
+          throw Error(
+            'An earlier audio block failed. Retry the queued blocks in order.',
+          );
+        const next = {
+          ...draft,
+          frames: draft.frames + count,
+          parts: draft.parts + 1,
+        };
+        assert(
+          next.parts <= 200000,
+          'Too many recording blocks. Finalize the current take.',
+        );
+        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+          const meta = tx.objectStore(DRAFTS),
+            q = meta.get(draft.id);
+          q.onsuccess = () => {
+            if (q.result?.parts !== draft.parts) {
+              fail(Error('The recording draft was modified elsewhere.'));
+              return;
+            }
+            tx.objectStore(PARTS).add(part, [draft.id, draft.parts]);
+            meta.put(next, draft.id);
+          };
+        });
+        Object.assign(draft, next);
+      })
+      .catch((e) => {
+        acceptedFrames -= count;
+        if (admittedEpoch === failureEpoch) failureEpoch++;
+        throw e;
+      })
+      .finally(() => {
+        pendingBytes -= size;
+      });
+    return tail;
+  };
+  return {
+    id: draft.id,
+    append,
+    finalize() {
+      if (finishTask) return finishTask;
+      if (closed) return Promise.reject(Error('The take is closed.'));
+      closed = true;
+      finishTask = tail
+        .then(() => finish(draft.id))
+        .then(
+          async (ref) => {
+            await unlock();
+            return ref;
+          },
+          (e) => {
+            closed = false;
+            finishTask = undefined;
+            throw e;
+          },
+        );
+      return finishTask;
+    },
+    async abort() {
+      if (closed) return;
+      closed = true;
+      try {
+        await tail.catch(() => {});
+        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) =>
+          deleteDraft(tx, draft.id),
+        );
+      } finally {
+        await unlock();
+      }
+    },
+    async preserve() {
+      if (closed) return;
+      closed = true;
+      try {
+        await tail.catch(() => {});
+      } finally {
+        await unlock();
+      }
+    },
+  };
+}

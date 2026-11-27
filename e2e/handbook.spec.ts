@@ -9,6 +9,11 @@ test('search the offline handbook and switch to replayable lessons', async ({ pa
   const book = page.getByRole('dialog', { name: 'Musician’s handbook' });
   await book.getByRole('searchbox', { name: 'Search handbook' }).fill('aftertouch');
   await expect(book.getByRole('article')).toContainText(/aftertouch/i);
+  await book.getByRole('searchbox', { name: 'Search handbook' }).fill('warp marker');
+  await book.getByRole('button', { name: 'Assemble a comp and align its timing' }).click();
+  await expect(book.getByRole('article')).toContainText('Add warp marker');
+  await book.getByRole('searchbox', { name: 'Search handbook' }).fill('Recover interrupted takes');
+  await expect(book.getByRole('article')).toContainText('Place at cursor');
   await book.getByRole('searchbox', { name: 'Search handbook' }).fill('xunmatchablex');
   await expect(book.getByRole('status')).toContainText('No matching chapter');
   await book.getByRole('button', { name: 'Interactive lessons' }).click();

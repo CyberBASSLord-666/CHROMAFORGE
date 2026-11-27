@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
+import type { TimelineState } from '../timeline/model';
+import { hasTimelineAudio, timelineSeconds } from '../timeline/dsp';
 import type { StudioPlayback } from './playback';
 import type { StudioState } from './model';
 import { download, fileStem } from '../ui/Sessions';
@@ -9,11 +11,12 @@ import './exports.css';
 type Props = {
   player: StudioPlayback;
   studio: StudioState;
+  timeline?: TimelineState;
   bpm: number;
   name: string;
   notify: (message: string) => void;
 };
-export function StudioExports({ player, studio, bpm, name, notify }: Props) {
+export function StudioExports({ player, studio, timeline, bpm, name, notify }: Props) {
   const [format, setFormat] = useState('master'),
     [tail, setTail] = useState(4),
     [track, setTrack] = useState('');
@@ -25,30 +28,46 @@ export function StudioExports({ player, studio, bpm, name, notify }: Props) {
       pending.current?.abort();
       pending.current = null;
     },
-    [player, studio, bpm],
+    [player, studio, timeline, bpm],
   );
   useEffect(() => {
     setProgress(null);
     setMessage('');
-  }, [studio, bpm]);
-  const musicalTracks = studio.tracks.filter((t) =>
+  }, [studio, timeline, bpm]);
+  const sceneTracks = studio.tracks.filter((t) =>
     studio.arrangement.some((step) => t.clips[step.sceneId]),
   );
+  const musicalTracks = [
+    ...sceneTracks.map((t) => ({
+      id: t.id,
+      name: t.name,
+      selection: { trackId: t.id },
+    })),
+    ...(timeline?.tracks.filter((t) => t.sections.length) ?? []).map((t) => ({
+      id: 'audio/' + t.id,
+      name: t.name,
+      selection: { timelineTrackId: t.id },
+    })),
+  ];
   const selected = musicalTracks.find((t) => t.id === track) ?? musicalTracks[0];
   const beats = studio.arrangement.reduce(
     (n, s) => n + (studio.scenes.find((x) => x.id === s.sceneId)?.bars ?? 0) * 4 * s.repeats,
     0,
   );
-  const liveSeconds = (beats * 60) / bpm,
+  const liveSeconds = Math.max(
+      (beats * 60) / bpm,
+      timeline && hasTimelineAudio(timeline) ? timelineSeconds(timeline) : 0,
+    ),
     duration = liveSeconds + tail;
   const stemBytes = duration * 44100 * 8 * musicalTracks.length;
-  const reason = !musicalTracks.length
-    ? 'Add a scene containing a clip to Arrange to enable song export.'
-    : format !== 'midi' && duration > 240
-      ? 'The audio render limit is four minutes including the tail. Shorten the arrangement or choose MIDI.'
-      : format === 'stems' && stemBytes > 96 * 1024 * 1024
-        ? 'This set of stems exceeds 96 MiB. Export one track at a time.'
-        : '';
+  const reason =
+    !beats || !(format === 'midi' ? sceneTracks.length : musicalTracks.length)
+      ? 'Add a scene containing a clip to Arrange to enable song export.'
+      : format !== 'midi' && duration > 240
+        ? 'The audio render limit is four minutes including the tail. Shorten the arrangement or choose MIDI.'
+        : format === 'stems' && stemBytes > 96 * 1024 * 1024
+          ? 'This set of stems exceeds 96 MiB. Export one track at a time.'
+          : '';
   async function render() {
     if (pending.current || reason) return;
     const task = new AbortController();
@@ -81,7 +100,7 @@ export function StudioExports({ player, studio, bpm, name, notify }: Props) {
           current();
           setMessage('Rendering ' + part.name + '…');
           const wav = await player.renderArrangement({
-            trackId: part.id,
+            ...part.selection,
             tailSeconds: tail,
             signal: task.signal,
             onProgress: (f) => begin((index + f) / musicalTracks.length),
@@ -99,7 +118,7 @@ export function StudioExports({ player, studio, bpm, name, notify }: Props) {
       } else {
         const single = format === 'track';
         const wav = await player.renderArrangement({
-          trackId: single ? selected.id : undefined,
+          ...(single ? selected.selection : {}),
           tailSeconds: tail,
           signal: task.signal,
           onProgress: begin,
@@ -137,10 +156,7 @@ export function StudioExports({ player, studio, bpm, name, notify }: Props) {
         <ChevronDown size={16} />
       </summary>
       <div className="export-body">
-        <p>
-          Render the scenes on your arrangement timeline. Studio playback and the live instrument
-          stay available.
-        </p>
+        <p>Render arranged scenes and audio timeline comps together from bar one.</p>
         <div className="export-fields">
           <label>
             File to export

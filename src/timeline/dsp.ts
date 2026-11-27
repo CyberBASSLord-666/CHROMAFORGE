@@ -1,0 +1,376 @@
+import {
+  beatToSeconds,
+  sourceAtBeat,
+  takeEnd,
+  type TimelineAsset,
+  type TimelineState,
+  type TimelineTake,
+} from './model';
+
+export type Stereo = [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
+export type OpenPCM = (
+  asset: TimelineAsset,
+) => Promise<{ readFrames(start: number, count: number): Promise<Float32Array[]> }>;
+export const MIX_RATE = 44100;
+const BLOCK = 8192;
+const stereo = (n: number): Stereo => [new Float32Array(n), new Float32Array(n)];
+export const hasTimelineAudio = (t?: TimelineState) => !!t?.tracks.some((x) => x.sections.length);
+export const timelineSeconds = (t: TimelineState) => beatToSeconds(t.lengthBeats, t.tempo);
+
+// Normalize each source to the output clock before time stretching. Windowed-sinc
+// coefficients are shared by phase, so higher-rate inputs are low-pass filtered.
+function resampleKernel(ratio: number) {
+  const radius = 12,
+    phases = 128,
+    cutoff = Math.min(1, 1 / ratio) * 0.96;
+  return Array.from({ length: phases }, (_, p) => {
+    const weights = new Float32Array(radius * 2);
+    let sum = 0;
+    for (let k = 0; k < weights.length; k++) {
+      const x = k - radius + 1 - p / phases;
+      const sinc = Math.abs(x) < 1e-9 ? cutoff : Math.sin(Math.PI * x * cutoff) / (Math.PI * x);
+      const w = sinc * (0.5 + 0.5 * Math.cos((Math.PI * x) / radius));
+      weights[k] = w;
+      sum += w;
+    }
+    for (let i = 0; i < weights.length; i++) weights[i] /= sum;
+    return weights;
+  });
+}
+class Sources {
+  private readers = new Map<string, Awaited<ReturnType<OpenPCM>>>();
+  private blocks = new Map<string, Float32Array[]>();
+  private kernels = new Map<number, ReturnType<typeof resampleKernel>>();
+  constructor(
+    private rate: number,
+    private open: OpenPCM,
+  ) {}
+  private async block(a: TimelineAsset, index: number) {
+    const key = a.id + '/' + index;
+    const cached = this.blocks.get(key);
+    if (cached) {
+      this.blocks.delete(key);
+      this.blocks.set(key, cached);
+      return cached;
+    }
+    let reader = this.readers.get(a.id);
+    if (!reader) {
+      reader = await this.open(a);
+      this.readers.set(a.id, reader);
+    }
+    const ratio = a.sampleRate / this.rate,
+      base = index * BLOCK;
+    let out: Float32Array[];
+    if (ratio === 1) out = await reader.readFrames(base, BLOCK);
+    else {
+      const from = Math.max(0, Math.floor(base * ratio) - 12);
+      const raw = await reader.readFrames(
+        from,
+        Math.max(0, Math.ceil((base + BLOCK) * ratio) + 12 - from),
+      );
+      let kernel = this.kernels.get(ratio);
+      if (!kernel) {
+        kernel = resampleKernel(ratio);
+        this.kernels.set(ratio, kernel);
+      }
+      out = Array.from({ length: a.channels }, () => new Float32Array(BLOCK));
+      for (let j = 0; j < BLOCK; j++) {
+        const src = (base + j) * ratio;
+        if (src >= a.frames) break;
+        const floor = Math.floor(src),
+          pos = floor - 11 - from,
+          weights = kernel[Math.floor((src - floor) * 128)];
+        for (let ch = 0; ch < out.length; ch++) {
+          let sum = 0;
+          const input = raw[ch];
+          for (let k = Math.max(0, -pos), end = Math.min(24, input.length - pos); k < end; k++)
+            sum += input[pos + k] * weights[k];
+          out[ch][j] = sum;
+        }
+      }
+    }
+    this.blocks.set(key, out);
+    if (this.blocks.size > 128) this.blocks.delete(this.blocks.keys().next().value!);
+    return out;
+  }
+  async window(a: TimelineAsset, start: number, n: number) {
+    const out = Array.from({ length: a.channels }, () => new Float32Array(n));
+    const end = Math.min(start + n, Math.ceil(a.duration * this.rate));
+    for (let pos = Math.max(0, start); pos < end; ) {
+      const idx = Math.floor(pos / BLOCK),
+        offset = pos - idx * BLOCK,
+        count = Math.min(BLOCK - offset, end - pos);
+      const block = await this.block(a, idx);
+      for (let c = 0; c < a.channels; c++)
+        out[c].set(block[c].subarray(offset, offset + count), pos - start);
+      pos += count;
+    }
+    return out;
+  }
+}
+
+type Point = { x: number; y: number };
+type TakeMap = { asset: TimelineAsset; points: Point[]; unity: boolean; end: number };
+function position(points: Point[], x: number) {
+  let lo = 0,
+    hi = points.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >>> 1;
+    if (points[mid].x <= x) lo = mid;
+    else hi = mid;
+  }
+  const a = points[lo],
+    b = points[hi];
+  return a.y + (b.y - a.y) * Math.max(0, Math.min(1, (x - a.x) / (b.x - a.x)));
+}
+function buildMap(s: TimelineState, t: TimelineTake, a: TimelineAsset, rate: number): TakeMap {
+  const beats = [
+    ...new Set([
+      ...t.warp.map((m) => t.startBeat + m.beat),
+      ...s.tempo.filter((m) => m.beat > t.startBeat && m.beat < takeEnd(t)).map((m) => m.beat),
+    ]),
+  ].sort((a, b) => a - b);
+  const points = beats.map((b) => ({
+    x: beatToSeconds(b, s.tempo) * rate,
+    y: sourceAtBeat(t, b) * rate,
+  }));
+  return {
+    asset: a,
+    points,
+    unity: points.every((p) => Math.abs(p.y - points[0].y - (p.x - points[0].x)) < 0.05),
+    end: Math.round(points.at(-1)!.x),
+  };
+}
+// Waveform-similarity overlap-add. Search one shared offset for both channels
+// to preserve stereo phase. Nominal source positions always come from the
+// absolute warp map, so local correlation choices cannot accumulate tempo drift.
+class GrainWindow {
+  readonly hop: number;
+  readonly sweep: number;
+  readonly weights: Float32Array;
+  constructor(rate: number) {
+    this.hop = Math.round(rate * 0.018);
+    this.sweep = Math.round(rate * 0.009);
+    this.weights = Float32Array.from(
+      { length: this.hop },
+      (_, i) => 0.5 - 0.5 * Math.cos((Math.PI * i) / this.hop),
+    );
+  }
+}
+class GrainStream {
+  private grain?: Float32Array[];
+  private tail?: Float32Array[];
+  private offset = 0;
+  private next = -1;
+  constructor(
+    private map: TakeMap,
+    private pool: Sources,
+    private window: GrainWindow,
+  ) {}
+  private async nextGrain(frame: number) {
+    const nominal = Math.round(position(this.map.points, frame)),
+      radius = this.tail ? this.window.sweep : 0;
+    const source = await this.pool.window(
+      this.map.asset,
+      nominal - radius,
+      2 * radius + 2 * this.window.hop,
+    );
+    let best = radius;
+    if (this.tail) {
+      const tail = this.tail;
+      const minSource = Math.ceil(this.map.points[0].y),
+        maxSource = Math.ceil(this.map.points.at(-1)!.y);
+      const low = Math.max(0, minSource - nominal + radius),
+        high = Math.min(2 * radius, maxSource - 1 - nominal + radius);
+      const score = (d: number) => {
+        let dot = 0,
+          power = 0;
+        for (let c = 0; c < source.length; c++) {
+          const x = source[c],
+            y = tail[c];
+          for (let i = 0; i < this.window.hop; i += 8) {
+            const v = x[d + i];
+            dot += v * y[i];
+            power += v * v;
+          }
+        }
+        return (
+          (dot / Math.sqrt(power + 1e-9)) * (1 - (0.015 * Math.abs(d - radius)) / (radius || 1))
+        );
+      };
+      let max = score(best);
+      for (let d = low; d <= high; d += 5) {
+        const v = score(d);
+        if (v > max) {
+          best = d;
+          max = v;
+        }
+      }
+      const coarse = best;
+      for (let d = Math.max(low, coarse - 4); d <= Math.min(high, coarse + 4); d++) {
+        const v = score(d);
+        if (v > max) {
+          best = d;
+          max = v;
+        }
+      }
+    }
+    // Never draw PCM beyond the take's source handles at the final grain.
+    const available = Math.max(
+      0,
+      Math.round(this.map.points.at(-1)!.y) - (nominal - radius + best),
+    );
+    if (available < 2 * this.window.hop) for (const ch of source) ch.fill(0, best + available);
+    const oldTail = this.tail;
+    this.grain = source.map((ch, c) => {
+      const head = ch.subarray(best, best + this.window.hop);
+      if (oldTail)
+        for (let i = 0; i < this.window.hop; i++)
+          head[i] = oldTail[c][i] + (head[i] - oldTail[c][i]) * this.window.weights[i];
+      return head;
+    });
+    this.tail = source.map((ch) => ch.subarray(best + this.window.hop, best + 2 * this.window.hop));
+    this.offset = 0;
+  }
+  async read(start: number, n: number) {
+    if (this.map.unity)
+      return this.pool.window(this.map.asset, Math.round(position(this.map.points, start)), n);
+    if (this.next !== start) {
+      this.grain = undefined;
+      this.tail = undefined;
+    }
+    const out = Array.from({ length: this.map.asset.channels }, () => new Float32Array(n));
+    for (let i = 0; i < n; ) {
+      if (!this.grain || this.offset === this.window.hop) await this.nextGrain(start + i);
+      const count = Math.min(n - i, this.window.hop - this.offset);
+      for (let c = 0; c < out.length; c++)
+        out[c].set(this.grain![c].subarray(this.offset, this.offset + count), i);
+      this.offset += count;
+      i += count;
+    }
+    this.next = start + n;
+    return out;
+  }
+}
+type LaneRegion = {
+  start: number;
+  end: number;
+  fadeIn: number;
+  fadeOut: number;
+  map: TakeMap;
+  stream?: GrainStream;
+};
+type Lane = { gain: number; pan: number; regions: LaneRegion[]; cursor: number };
+export class TimelineMixer {
+  private pool: Sources;
+  private window: GrainWindow;
+  private lanes: Lane[] = [];
+  private last = -1;
+  constructor(s: TimelineState, rate: number, open: OpenPCM, trackId?: string) {
+    if (trackId && !s.tracks.some((t) => t.id === trackId))
+      throw Error('Choose an existing audio track.');
+    this.pool = new Sources(rate, open);
+    this.window = new GrainWindow(rate);
+    const byId = new Map(s.assets.map((a) => [a.id, a]));
+    const anySolo = s.tracks.some((t) => t.solo);
+    const fade = Math.round(0.006 * rate);
+    for (const track of s.tracks) {
+      if (trackId ? track.id !== trackId : track.mute || (anySolo && !track.solo)) continue;
+      const maps = new Map<string, TakeMap>();
+      const regions: LaneRegion[] = [];
+      for (const r of track.sections) {
+        let map = maps.get(r.takeId);
+        if (!map) {
+          const take = track.takes.find((t) => t.id === r.takeId);
+          const asset = take && byId.get(take.assetId);
+          if (!take || !asset) throw Error('Comp source is missing.');
+          map = buildMap(s, take, asset, rate);
+          maps.set(r.takeId, map);
+        }
+        const start = Math.round(beatToSeconds(r.startBeat, s.tempo) * rate),
+          end = Math.round(beatToSeconds(r.endBeat, s.tempo) * rate);
+        if (end <= start) continue;
+        const prev = regions.at(-1);
+        if (prev?.end === start && prev.map === map) {
+          prev.end = end;
+          continue;
+        }
+        regions.push({ start, end, fadeIn: fade, fadeOut: fade, map });
+      }
+      for (let i = 0; i < regions.length; i++) {
+        const a = regions[i],
+          b = regions[i + 1],
+          length = a.end - a.start;
+        a.fadeIn = Math.min(a.fadeIn, Math.floor(length / 2));
+        a.fadeOut = Math.min(fade, Math.floor(length / 2));
+        if (b && a.end === b.start && a.map.end > a.end) {
+          const overlap = Math.min(a.fadeOut, a.map.end - a.end, Math.floor((b.end - b.start) / 2));
+          a.end += overlap;
+          a.fadeOut = overlap;
+          b.fadeIn = overlap;
+        }
+      }
+      this.lanes.push({ gain: track.gain, pan: track.pan, regions, cursor: 0 });
+    }
+  }
+  async read(start: number, count: number): Promise<Stereo> {
+    if (
+      !Number.isSafeInteger(start) ||
+      start < 0 ||
+      !Number.isSafeInteger(count) ||
+      count < 1 ||
+      count > 65536
+    )
+      throw Error('Invalid timeline render window.');
+    const out = stereo(count);
+    for (const lane of this.lanes) {
+      if (start !== this.last) {
+        for (const r of lane.regions) r.stream = undefined;
+        let lo = 0,
+          hi = lane.regions.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >>> 1;
+          if (lane.regions[mid].end <= start) lo = mid + 1;
+          else hi = mid;
+        }
+        lane.cursor = lo;
+      }
+      while (lane.cursor < lane.regions.length && lane.regions[lane.cursor].end <= start) {
+        lane.regions[lane.cursor].stream = undefined;
+        lane.cursor++;
+      }
+      for (let k = lane.cursor; k < lane.regions.length; k++) {
+        const r = lane.regions[k];
+        if (r.start >= start + count) break;
+        const first = Math.max(start, r.start),
+          n = Math.min(start + count, r.end) - first;
+        if (n <= 0) continue;
+        const stream = (r.stream ??= new GrainStream(r.map, this.pool, this.window));
+        const audio = await stream.read(first, n);
+        // Completed micro-edits must not hold previous grains until the entire
+        // requested window has finished. Only still-overlapping regions persist.
+        if (first + n === r.end) r.stream = undefined;
+        const mono = audio.length === 1,
+          pan = lane.pan;
+        // Constant-power mono panning and the Web Audio stereo crossfeed law.
+        const a = mono ? ((pan + 1) * Math.PI) / 4 : ((pan <= 0 ? pan + 1 : pan) * Math.PI) / 2;
+        const cos = Math.cos(a),
+          sin = Math.sin(a),
+          dst = first - start;
+        for (let j = 0; j < n; j++) {
+          const t = first + j;
+          const enter = Math.max(0, Math.min(1, (t - r.start) / (r.fadeIn || 1)));
+          const exit = Math.max(0, Math.min(1, (r.end - 1 - t) / (r.fadeOut || 1)));
+          const edge = Math.min(enter, exit);
+          const vol = lane.gain * (edge === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * edge));
+          const l = audio[0][j],
+            right = (audio[1] ?? audio[0])[j];
+          out[0][dst + j] += vol * (mono ? l * cos : pan <= 0 ? l + right * cos : l * cos);
+          out[1][dst + j] += vol * (mono ? l * sin : pan <= 0 ? right * sin : right + l * sin);
+        }
+      }
+    }
+    this.last = start + count;
+    return out;
+  }
+}

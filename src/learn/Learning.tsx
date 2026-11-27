@@ -14,6 +14,7 @@ import {
   Pause,
   Piano,
   SlidersHorizontal,
+  Layers3,
   X,
 } from 'lucide-react';
 import {
@@ -37,11 +38,12 @@ export interface LearningProps {
   onHandbook?: () => void;
 }
 
-const GROUPS = ['Play', 'Create', 'Studio', 'Connect & share'] as const;
+const GROUPS = ['Play', 'Create', 'Studio', 'Timeline', 'Connect & share'] as const;
 const icons = {
   Play: Piano,
   Create: AudioLines,
   Studio: SlidersHorizontal,
+  Timeline: Layers3,
   'Connect & share': Headphones,
 };
 function readState() {

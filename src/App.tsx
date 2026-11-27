@@ -17,6 +17,8 @@ import {
   Circle,
   Download,
   FolderOpen,
+  Search,
+  AudioLines,
   PanelsTopLeft,
   Layers3,
   Maximize2,
@@ -46,6 +48,18 @@ import {
 import { MidiPanel } from './midi/MidiPanel';
 import { Learning } from './learn/Learning';
 import { reportLearnAction, type LearnDestination } from './learn/model';
+import { emptyTimeline, changeTempoPoint } from './timeline/model';
+import { useTimelineHistory } from './timeline/useTimelineHistory';
+import type { PackageTransferOptions } from './timeline/package';
+import type { TimelineControls } from './timeline/TimelineWorkspace';
+import {
+  DraftRecovery,
+  DraftStatus,
+  initialDraftSessionId,
+  useDraftRecovery,
+} from './ui/DraftRecovery';
+import { QuickActions, type WorkspaceAction } from './ui/QuickActions';
+import { projectJSONFile } from './ui/projectTransfer';
 import { StudioExports } from './studio/Exports';
 import { StudioPlayback } from './studio/playback';
 import { emptyStudio } from './studio/model';
@@ -72,6 +86,9 @@ import {
   storeSessionAsync,
   type SessionEntry,
 } from './ui/Sessions';
+const TimelineWorkspace = lazy(() =>
+  import('./timeline/TimelineWorkspace').then((m) => ({ default: m.TimelineWorkspace })),
+);
 const Studio = lazy(() => import('./studio/Studio').then((m) => ({ default: m.Studio })));
 const PresetManager = lazy(() =>
   import('./design/Editor').then((m) => ({ default: m.PresetManager })),
@@ -85,8 +102,17 @@ const loadingPanel = (
     Opening workspace…
   </p>
 );
-type Panel = 'projects' | 'midi' | 'presets' | 'guide' | 'handbook' | 'diagnostics' | null;
+type Panel =
+  | 'projects'
+  | 'midi'
+  | 'presets'
+  | 'guide'
+  | 'handbook'
+  | 'diagnostics'
+  | 'commands'
+  | null;
 const titles = {
+  commands: 'Find a command',
   projects: 'Project desk',
   midi: 'MIDI connections',
   presets: 'Preset browser',
@@ -112,7 +138,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     loop = useSyncExternalStore(i.loop.subscribe, i.loop.getSnapshot),
     arp = useSyncExternalStore(i.arp.subscribe, i.arp.getSnapshot);
   const [panel, setPanel] = useState<Panel>(null),
-    [view, setView] = useState<'perform' | 'design' | 'studio'>('perform'),
+    [view, setView] = useState<'perform' | 'design' | 'studio' | 'timeline'>('perform'),
     [designSection, setDesignSection] = useState<'Mappings' | 'Oscillators'>('Oscillators');
   const [audio, setAudio] = useState<string>(i.audio.state),
     [starting, setStarting] = useState(false),
@@ -129,7 +155,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
   }, [arp.enabled]);
   const [name, setName] = useState(i.initialSession?.project.name || 'Untitled session'),
-    [sessionId, setSessionId] = useState(() => i.initialSession?.id || newId()),
+    [sessionId, setSessionId] = useState(() => i.initialSession?.id || initialDraftSessionId()),
     [sessions, setSessions] = useState<SessionEntry[]>([]);
   const [controller, setController] = useState<KeyboardSettings>(
     () => i.initialSession?.project.controller ?? defaultControllerSettings(),
@@ -151,6 +177,14 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const { studio, setStudio, restoreStudio, undoStudio, redoStudio } = useStudioHistory(
     () => i.initialSession?.project.studio ?? emptyStudio(),
   );
+  const history = useTimelineHistory(
+    () => i.initialSession?.project.timeline ?? emptyTimeline(loop.phrase.bpm),
+  );
+  const { timeline, resetTimeline } = history;
+  const timelineControls = useRef<TimelineControls>(null);
+  const [timelineFocus, setTimelineFocus] = useState(0);
+  const [takeBusy, setTakeBusy] = useState(false),
+    [timelinePlaying, setTimelinePlaying] = useState(false);
   const [editingClip, setEditingClip] = useState<{
     trackId: string;
     sceneId: string;
@@ -160,6 +194,9 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   useEffect(() => {
     player.setSession(studio);
   }, [player, studio]);
+  useEffect(() => {
+    player.setTimeline(timeline);
+  }, [player, timeline]);
   useEffect(() => {
     player.setTempo(loop.phrase.bpm);
   }, [player, loop.phrase.bpm]);
@@ -188,8 +225,39 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       controller,
       studio,
       { order: arp.order, division: arp.division, octaves: arp.octaves, gate: arp.gate },
+      timeline,
     );
   const [baseline, setBaseline] = useState(() => JSON.stringify(pack()));
+  const draftKey = useMemo(
+    () => ({}),
+    [
+      name,
+      patch,
+      controller,
+      studio,
+      timeline,
+      loop.phrase,
+      loop.pending,
+      midi.bindings,
+      midi.channel,
+      midi.selectedId,
+      arp.order,
+      arp.division,
+      arp.octaves,
+      arp.gate,
+    ],
+  );
+  const drafts = useDraftRecovery({
+    sessionId,
+    baseline,
+    pack,
+    changeKey: draftKey,
+    onRecover: (p, id) => {
+      restore(p, id);
+      setBaseline('');
+      notify('Draft restored. Save project to update the named save.');
+    },
+  });
   const waveName = () =>
     fileStem(name) + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.wav';
   const saveWav = (blob: Blob) => {
@@ -246,14 +314,21 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
     const timer = setInterval(() => {
       const v = i.audio.getVisuals();
-      setTele({
-        peak: v.peak,
-        notes: new Set(v.voices.filter((v) => v.level > 0.015).map((v) => v.note)),
-        count: v.voices.length,
-      });
+      const notes = new Set(
+        v.voices.filter((voice) => voice.level > 0.015).map((voice) => voice.note),
+      );
+      const peak = view === 'timeline' || view === 'studio' ? 0 : Math.round(v.peak * 100) / 100;
+      setTele((prev) =>
+        prev.count === v.voices.length &&
+        prev.peak === peak &&
+        prev.notes.size === notes.size &&
+        [...notes].every((n) => prev.notes.has(n))
+          ? prev
+          : { peak, notes, count: v.voices.length },
+      );
     }, 85);
     return () => clearInterval(timer);
-  }, [audio, i]);
+  }, [audio, i, view]);
   useEffect(() => {
     if (panel === 'projects') refresh();
   }, [panel, refresh]);
@@ -305,7 +380,14 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       return;
     }
     setPanel(null);
-    if (destination === 'song-export') {
+    if (takeBusy && destination !== 'timeline') {
+      notify('Finish or cancel the take before leaving Timeline.');
+      return;
+    }
+    if (destination === 'timeline') {
+      setView('timeline');
+      setTimelineFocus((n) => n + 1);
+    } else if (destination === 'song-export') {
       setView('studio');
       setStudioSection('arrange');
     } else if (destination === 'session' || destination === 'arrange' || destination === 'mixer') {
@@ -323,6 +405,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     });
   };
   async function full() {
+    if (takeBusy) {
+      notify('Finish or cancel the take before entering fullscreen.');
+      return;
+    }
     if (focused) {
       setFocused(false);
       if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
@@ -368,26 +454,59 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       setEncoding(false);
     }
   }
+  const savingProject = useRef(false),
+    sessionGeneration = useRef(0);
   async function save(copy = false) {
+    if (savingProject.current) return false;
+    if (takeBusy) {
+      notify('Finish the take before saving the project.');
+      return false;
+    }
+    savingProject.current = true;
+    const generation = sessionGeneration.current;
     try {
       const id = copy ? newId() : sessionId;
       const project = pack();
-      await storeSessionAsync(project, id);
-      setBaseline(JSON.stringify(project));
+      const committedJSON = JSON.stringify(project);
+      if (project.timeline.assets.length) {
+        const { checkProjectAssets } = await import('./timeline/assets');
+        await checkProjectAssets(project.timeline.assets);
+      }
+      await storeSessionAsync(project, id, () => generation === sessionGeneration.current);
+      if (generation !== sessionGeneration.current) {
+        refresh();
+        return true;
+      }
+      try {
+        await drafts.saved(sessionId, committedJSON);
+      } catch {
+        /* The named save is already committed. */
+      }
+      if (generation !== sessionGeneration.current) {
+        refresh();
+        return true;
+      }
+      setBaseline(committedJSON);
       setSessionId(id);
       refresh();
       reportLearnAction('project-saved');
       notify('Project saved on this device.');
       return true;
     } catch (e) {
-      notify('Save failed. ' + errorText(e) + ' Export JSON keeps a portable copy.');
+      notify('Save failed. ' + errorText(e) + ' Export a project bundle to keep a copy.');
       return false;
+    } finally {
+      savingProject.current = false;
     }
   }
   async function saveCaptureBackup() {
     try {
       const p = pack();
-      await storeSessionAsync({ ...p, name: p.name.slice(0, 78) + ' · before capture' }, newId());
+      await storeSessionAsync(
+        { ...p, name: p.name.slice(0, 78) + ' · before capture' },
+        newId(),
+        () => false,
+      );
       refresh();
       return true;
     } catch (e) {
@@ -396,33 +515,47 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
   }
   function restore(p: Project, id: string) {
+    sessionGeneration.current++;
+    drafts.beforeReplace();
     i.restore(p);
     setResetKey((v) => v + 1);
     setName(p.name);
     setController(p.controller);
     restoreStudio(p.studio);
+    resetTimeline(p.timeline);
+    timelineControls.current?.stop();
     setEditingClip(null);
     setBaseline(exportProject(p));
     setSessionId(id);
     setPanel(null);
   }
-  function projectOut() {
+  async function projectOut() {
     try {
-      download(
-        new Blob([exportProject(pack())], { type: 'application/json' }),
-        fileStem(name) + '.chromaforge.json',
-      );
+      download(await projectJSONFile(pack()), fileStem(name) + '.chromaforge.json');
       reportLearnAction('project-exported');
       notify('Project JSON exported.');
     } catch (e) {
       notify('Export failed. ' + errorText(e));
     }
   }
+  async function bundleOut(options: PackageTransferOptions) {
+    const { exportProjectPackage } = await import('./timeline/package');
+    const p = pack();
+    const blob = await exportProjectPackage(p, options);
+    if (options.signal?.aborted) return;
+    download(blob, fileStem(p.name) + '.chromaforge');
+    reportLearnAction('project-exported');
+    notify('Project bundle exported with audio.');
+  }
   async function openSaved(id: string) {
     let recoveryMessage = '';
     const p = await readSessionAsync(id, (message) => {
       recoveryMessage = message;
     });
+    if (p.timeline.assets.length) {
+      const { checkProjectAssets } = await import('./timeline/assets');
+      await checkProjectAssets(p.timeline.assets);
+    }
     restore(p, id);
     try {
       rememberSession(id);
@@ -515,6 +648,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     isPlaying = mode !== 'stopped' && mode !== 'idle';
   async function transport() {
     try {
+      if (view === 'timeline' && !focused) {
+        await timelineControls.current?.toggle();
+        return;
+      }
       if (view === 'studio' && !focused) {
         if (studioMode !== 'stopped') player.stop();
         else if (studio.tracks.length) {
@@ -534,21 +671,193 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
   }
   const studioTop = view === 'studio' && !focused;
-  const playingTop = studioTop ? studioMode !== 'stopped' : isPlaying;
-  const playLabel = studioTop
-    ? playingTop
-      ? 'Stop Studio playback'
-      : studio.arrangement.length
-        ? 'Play Studio arrangement'
-        : 'Play Studio scene'
-    : playingTop
-      ? 'Stop phrase playback'
-      : 'Play phrase';
+  const linearTop = view === 'timeline' && !focused;
+  const playingTop = linearTop ? timelinePlaying : studioTop ? studioMode !== 'stopped' : isPlaying;
+  const effectiveTempo = linearTop ? timeline.tempo[0].bpm : loop.phrase.bpm;
+  const taps = useRef<number[]>([]);
+  function changeTempo(value: number) {
+    const min = linearTop ? 20 : 30,
+      max = linearTop ? 400 : 300;
+    if (!Number.isFinite(value) || value < min || value > max) {
+      notify('Choose a tempo from ' + min + ' to ' + max + ' BPM.');
+      return false;
+    }
+    try {
+      if (linearTop) {
+        const next = changeTempoPoint(timeline, 0, { beat: 0, bpm: value });
+        timelineControls.current?.stop();
+        history.setTimeline(next);
+      } else {
+        const sync =
+          !timeline.tracks.length &&
+          timeline.tempo.length === 1 &&
+          timeline.tempo[0].bpm === loop.phrase.bpm;
+        const next = sync ? changeTempoPoint(timeline, 0, { beat: 0, bpm: value }) : null;
+        i.loop.setTempo(value);
+        if (next) history.setTimeline(next);
+      }
+      return true;
+    } catch (e) {
+      notify(errorText(e));
+      return false;
+    }
+  }
+  function tapTempo() {
+    const now = performance.now();
+    const row = taps.current;
+    if (row.length && (now - row[row.length - 1] > 2000 || now - row[row.length - 1] < 140))
+      row.length = 0;
+    row.push(now);
+    if (row.length > 6) row.shift();
+    if (row.length === 1) {
+      notify('Tap again on the next beat.');
+      return;
+    }
+    const differences = row
+      .slice(1)
+      .map((v, i) => v - row[i])
+      .sort((a, b) => a - b);
+    const middle = Math.floor(differences.length / 2);
+    const interval =
+      differences.length % 2
+        ? differences[middle]
+        : (differences[middle - 1] + differences[middle]) / 2;
+    changeTempo(
+      Math.max(linearTop ? 20 : 30, Math.min(linearTop ? 400 : 300, Math.round(60000 / interval))),
+    );
+  }
+  const playLabel = linearTop
+    ? timelinePlaying
+      ? 'Pause audio timeline'
+      : 'Start audio timeline'
+    : studioTop
+      ? playingTop
+        ? 'Stop Studio playback'
+        : studio.arrangement.length
+          ? 'Play Studio arrangement'
+          : 'Play Studio scene'
+      : playingTop
+        ? 'Stop phrase playback'
+        : 'Play phrase';
   const stopAll = () => {
     i.panic();
     setResetKey((v) => v + 1);
     notify('All sound stopped.');
   };
+  const locked = takeBusy
+    ? 'Finish or cancel the Timeline take first.'
+    : rec || encoding
+      ? 'Finish the WAV recording first.'
+      : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
+        ? 'Stop phrase recording first.'
+        : undefined;
+  const operations = useRef({ save, locked, takeBusy, panel, learnOpen });
+  operations.current = { save, locked, takeBusy, panel, learnOpen };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.isComposing || e.repeat || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const current = operations.current;
+      if (e.code === 'KeyS') {
+        e.preventDefault();
+        if (current.panel || current.learnOpen) return;
+        if (current.takeBusy) {
+          notify('Finish the take before saving.');
+          return;
+        }
+        void current.save();
+      }
+      if (e.code === 'KeyK') {
+        e.preventDefault();
+        if (!current.panel && !current.learnOpen && !current.takeBusy) setPanel('commands');
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [notify]);
+  const shortcuts: WorkspaceAction[] = [
+    {
+      label: 'Play the instrument',
+      scope: 'Performance',
+      keywords: 'keys keyboard pads color xy perform',
+      run: () => setView('perform'),
+    },
+    {
+      label: 'Browse sounds',
+      scope: 'Presets',
+      keywords: 'presets filter preview library sounds',
+      run: () => setPanel('presets'),
+    },
+    {
+      label: 'Design a sound',
+      scope: 'Sound design',
+      keywords: 'envelope oscillator filter lfo macro',
+      run: () => setView('design'),
+    },
+    {
+      label: 'Launch clips and scenes',
+      scope: 'Studio',
+      keywords: 'drums sampler sequence session',
+      run: () => {
+        setStudioSection('session');
+        setView('studio');
+      },
+    },
+    {
+      label: 'Arrange and export a song',
+      scope: 'Studio',
+      keywords: 'wav stems midi arrangement mix',
+      run: () => {
+        setStudioSection('arrange');
+        setView('studio');
+      },
+    },
+    {
+      label: 'Record and edit long takes',
+      scope: 'Timeline',
+      keywords: 'warp tempo comping takes vocal microphone audio record',
+      run: () => setView('timeline'),
+    },
+    {
+      label: 'Connect MIDI controller',
+      scope: 'MIDI',
+      keywords: 'korg learn channel keyboard usb',
+      run: () => {
+        setPanel('midi');
+        if (midi.status !== 'connected') void i.midi.connect();
+      },
+    },
+    {
+      label: 'Open project and backups',
+      scope: 'Project',
+      keywords: 'save open load import export backup recovery draft file',
+      run: () => setPanel('projects'),
+    },
+    {
+      label: 'Save project',
+      scope: 'Project',
+      shortcut: 'Ctrl / ⌘ S',
+      keywords: 'save current session',
+      run: () => void save(),
+    },
+    {
+      label: 'Open interactive lessons',
+      scope: 'Learn',
+      keywords: 'tutorial help learn replay',
+      run: () => setLearnOpen(true),
+    },
+    {
+      label: 'Read the handbook',
+      scope: 'Learn',
+      keywords: 'guide search manual help',
+      run: () => setPanel('handbook'),
+    },
+  ].map((a) => ({
+    ...a,
+    run: () => {
+      setPanel(null);
+      a.run();
+    },
+  }));
   const presetDefault = library.find((p) => p.id === patch.id) || FACTORY_PRESETS[0];
   const performanceKeys = (
     <Keyboard
@@ -579,11 +888,18 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           </div>
         </div>
         <nav aria-label="Workspace views" className="navtabs">
-          <button className={view === 'perform' ? 'active' : ''} onClick={() => setView('perform')}>
+          <button
+            disabled={takeBusy}
+            aria-current={view === 'perform' ? 'page' : undefined}
+            className={view === 'perform' ? 'active' : ''}
+            onClick={() => setView('perform')}
+          >
             <Activity />
             Performance
           </button>
           <button
+            disabled={takeBusy}
+            aria-current={view === 'design' ? 'page' : undefined}
             className={view === 'design' ? 'active' : ''}
             onClick={() => {
               setView('design');
@@ -593,9 +909,22 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             <SlidersHorizontal />
             Sound design
           </button>
-          <button className={view === 'studio' ? 'active' : ''} onClick={() => setView('studio')}>
+          <button
+            disabled={takeBusy}
+            aria-current={view === 'studio' ? 'page' : undefined}
+            className={view === 'studio' ? 'active' : ''}
+            onClick={() => setView('studio')}
+          >
             <PanelsTopLeft />
             Studio
+          </button>
+          <button
+            aria-current={view === 'timeline' ? 'page' : undefined}
+            className={view === 'timeline' ? 'active' : ''}
+            onClick={() => setView('timeline')}
+          >
+            <AudioLines />
+            Timeline
           </button>
         </nav>
         <div className="mast-actions">
@@ -622,10 +951,22 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 ? 'Sound design'
                 : view === 'studio' && !focused
                   ? 'Production studio'
-                  : 'Performance console'}
+                  : view === 'timeline' && !focused
+                    ? 'Recording timeline'
+                    : 'Performance console'}
             </h2>
           </div>
           <div className="view-actions">
+            <button
+              className="text-button command-open"
+              aria-label="Find a command"
+              title="Find a command (Ctrl or Command + K)"
+              disabled={takeBusy}
+              onClick={() => setPanel('commands')}
+            >
+              <Search size={16} />
+              <span>Commands</span>
+            </button>
             <button
               className="panic-top"
               title="Stop all sound and clear sustain (Escape)"
@@ -685,32 +1026,36 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </div>
           </div>
           <div className="clock-module">
-            <label htmlFor="bpm">TEMPO</label>
+            <label htmlFor="bpm">{linearTop ? 'TIMELINE BASE' : 'TEMPO'}</label>
             <div>
               <input
                 id="bpm"
                 aria-label="Tempo in BPM"
                 type="number"
-                min="30"
-                max="300"
-                key={loop.phrase.bpm}
-                defaultValue={loop.phrase.bpm}
+                min={linearTop ? 20 : 30}
+                max={linearTop ? 400 : 300}
+                disabled={takeBusy}
+                key={(linearTop ? 'timeline' : 'studio') + effectiveTempo}
+                defaultValue={effectiveTempo}
                 onBlur={(e) => {
-                  const v = Math.round(+e.target.value);
-                  if (v >= 30 && v <= 300) {
-                    try {
-                      i.loop.setTempo(v);
-                    } catch (x) {
-                      notify(errorText(x));
-                    }
-                  }
-                  e.target.value = String(i.loop.getSnapshot().phrase.bpm);
+                  const v = Math.round(e.currentTarget.valueAsNumber);
+                  if (v !== effectiveTempo && !changeTempo(v))
+                    e.currentTarget.value = String(effectiveTempo);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') e.currentTarget.blur();
                 }}
               />
               <small>BPM</small>
+              <button
+                className="tap-tempo"
+                title="Tap a beat to set tempo"
+                aria-label="Tap tempo"
+                onClick={tapTempo}
+                disabled={takeBusy}
+              >
+                Tap
+              </button>
             </div>
           </div>
           <div className="transport-module">
@@ -718,6 +1063,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               className={'icon play ' + (playingTop ? 'selected' : '')}
               aria-label={playLabel}
               title={playLabel}
+              disabled={linearTop && (takeBusy || !timeline.tracks.some((t) => t.sections.length))}
               onClick={() => void transport()}
             >
               {playingTop ? <Square size={15} /> : <Play size={16} />}
@@ -770,7 +1116,29 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </button>
           </div>
         </section>
-        {view === 'studio' && !focused ? (
+        {view === 'timeline' && !focused ? (
+          <Suspense fallback={loadingPanel}>
+            <TimelineWorkspace
+              key={sessionId}
+              ref={timelineControls}
+              focusRequest={timelineFocus}
+              engine={i.audio}
+              timeline={timeline}
+              onChange={history.setTimeline}
+              onUndo={history.undo}
+              onRedo={history.redo}
+              canUndo={history.canUndo}
+              canRedo={history.canRedo}
+              startAudio={start}
+              notify={notify}
+              name={name}
+              keyboard={performanceKeys}
+              onBusyChange={setTakeBusy}
+              onPlayChange={setTimelinePlaying}
+              beforePlay={() => player.stop()}
+            />
+          </Suspense>
+        ) : view === 'studio' && !focused ? (
           <div id={'learn-' + studioSection}>
             <Suspense fallback={loadingPanel}>
               <Studio
@@ -793,6 +1161,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               {performanceKeys}
             </details>
             <StudioExports
+              timeline={timeline}
               player={player}
               studio={studio}
               bpm={loop.phrase.bpm}
@@ -919,6 +1288,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           </>
         )}
         <footer className="statusbar">
+          <DraftStatus recovery={drafts} onOpen={() => setPanel('projects')} />
           <span className={'sys ' + (ready ? 'ready' : '')}>
             <i />
             {ready ? 'Audio online' : 'Audio ' + (audio === 'off' ? 'offline' : audio)}
@@ -965,6 +1335,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 }}
               />
             )}
+            {panel === 'commands' && <QuickActions actions={shortcuts} />}
             {panel === 'midi' && <MidiPanel manager={i.midi} />}
             {panel === 'presets' && (
               <PresetManager
@@ -981,29 +1352,28 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               />
             )}
             {panel === 'projects' && (
-              <ProjectDesk
-                name={name}
-                onNameChange={setName}
-                sessions={sessions}
-                isDirty={() => baseline !== JSON.stringify(pack())}
-                replaceBlocked={
-                  rec || encoding
-                    ? 'Finish the WAV recording first.'
-                    : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
-                      ? 'Stop phrase recording first.'
-                      : undefined
-                }
-                onSave={save}
-                onOpen={openSaved}
-                onNew={newSession}
-                onExport={projectOut}
-                onImport={(p) => {
-                  restore(p, newId());
-                  notify('Project imported. Save it to keep a local copy.');
-                }}
-                onWav={lastWav ? () => saveWav(lastWav) : undefined}
-                notify={notify}
-              />
+              <>
+                <DraftRecovery recovery={drafts} blocked={locked} />
+                <ProjectDesk
+                  name={name}
+                  onNameChange={setName}
+                  sessions={sessions}
+                  isDirty={() => baseline !== JSON.stringify(pack())}
+                  replaceBlocked={locked}
+                  onSave={save}
+                  onOpen={openSaved}
+                  onDiscardChanges={drafts.discardCurrent}
+                  onBundle={bundleOut}
+                  onNew={newSession}
+                  onExport={projectOut}
+                  onImport={(p) => {
+                    restore(p, newId());
+                    notify('Project imported. Save it to keep a local copy.');
+                  }}
+                  onWav={lastWav ? () => saveWav(lastWav) : undefined}
+                  notify={notify}
+                />
+              </>
             )}
             {panel === 'guide' && (
               <div className="guide">

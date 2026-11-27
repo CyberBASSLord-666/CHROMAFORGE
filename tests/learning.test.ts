@@ -84,7 +84,7 @@ test('completed engine actions reach current observers and cleanup detaches them
 });
 
 test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
-  assert.equal(LESSONS.length, 15);
+  assert.equal(LESSONS.length, 19);
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const lesson of LESSONS) {
     assert.ok(lesson.steps.length);
@@ -92,4 +92,19 @@ test('all lessons have stable unique IDs, actionable steps and navigable targets
       assert.ok(step.action && step.location && step.instruction.length > 20);
     }
   }
+});
+
+test('an existing library keeps its practice credit when timeline lessons are introduced', () => {
+  const earlier = LESSONS.filter((lesson) => lesson.group !== 'Timeline');
+  let saved = advanceLearn(blankLearnState(), { type: 'begin', id: 'first-note' }, earlier);
+  saved = advanceLearn(saved, { type: 'report', action: 'audio-ready' }, earlier);
+  saved = advanceLearn(saved, { type: 'report', action: 'note-played' }, earlier);
+  const upgraded = parseLearnState(JSON.stringify(saved), LESSONS);
+  assert.deepEqual(upgraded, saved);
+  const take = evolve(upgraded, { type: 'begin', id: 'timeline-record' });
+  assert.equal(evolve(take, { type: 'report', action: 'timeline-exported' }), take);
+  const recorded = evolve(take, { type: 'report', action: 'timeline-recorded' });
+  const completed = evolve(recorded, { type: 'report', action: 'timeline-auditioned' });
+  assert.deepEqual(completed.runs['timeline-record'].marks, ['practiced', 'practiced']);
+  assert.deepEqual(completed.runs['first-note'].learned, [true, true]);
 });

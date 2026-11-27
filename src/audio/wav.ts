@@ -1,14 +1,19 @@
 /** Interleaved stereo payloads. Float stems preserve headroom above digital full scale. */
 export function encodeWav(
-  chunks: ArrayBuffer[],
+  chunks: (ArrayBuffer | Blob)[],
   sampleRate: number,
   format: 'pcm16' | 'float32' = 'pcm16',
 ): Blob {
-  const byteLength = chunks.reduce((total, chunk) => total + chunk.byteLength, 0);
+  const byteLength = chunks.reduce(
+    (total, chunk) => total + (chunk instanceof Blob ? chunk.size : chunk.byteLength),
+    0,
+  );
   if (byteLength === 0) throw new Error('The take was empty. Record again while audio is running.');
   const floating = format === 'float32',
     blockAlign = floating ? 8 : 4;
   const header = new ArrayBuffer(floating ? 58 : 44);
+  if (byteLength > 0xffffffff - header.byteLength + 8 || byteLength % blockAlign)
+    throw new Error('The audio exceeds the WAV container limit or has an incomplete frame.');
   const view = new DataView(header);
   function label(offset: number, value: string) {
     [...value].forEach((char, index) => view.setUint8(offset + index, char.charCodeAt(0)));

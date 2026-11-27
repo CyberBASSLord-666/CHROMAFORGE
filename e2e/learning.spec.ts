@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { encodeWav } from '../src/audio/wav';
 
 const learn = (page: Page) => page.getByRole('button', { name: 'Learn', exact: true });
 const library = (page: Page) => page.getByRole('dialog', { name: 'Learn CHROMAFORGE' });
@@ -132,4 +133,128 @@ test('studio coaching navigates to real scene, arrangement, mixer and song-expor
   ]);
   expect(download.suggestedFilename()).toMatch(/arrangement\.mid$/);
   await expect(coach(page)).toContainText('1 of 1 steps practiced.');
+});
+
+test('a narrow-screen keyboard player can find, skip and resume a Timeline lesson', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/');
+  await learn(page).press('Enter');
+  const desk = library(page);
+  await desk.getByRole('button', { name: 'Timeline', exact: true }).press('Space');
+  const timelines = desk.getByRole('button', { name: /Start lesson:/ });
+  await expect(timelines).toHaveCount(4);
+  await desk
+    .getByRole('button', { name: 'Start lesson: Fit a performance to the beat' })
+    .press('Enter');
+  await expect(
+    coach(page).getByRole('heading', { name: 'Anchor a sound to a beat' }),
+  ).toBeFocused();
+  await coach(page).getByRole('button', { name: 'Show Timeline' }).press('Enter');
+  await expect(page.locator('#learn-timeline')).toBeVisible();
+  const sizes = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(sizes.content).toBeLessThanOrEqual(sizes.viewport + 1);
+  await coach(page).getByRole('button', { name: 'Skip step' }).press('Enter');
+  await expect(coach(page).getByRole('heading', { name: 'Change the tempo map' })).toBeVisible();
+  await coach(page).getByRole('button', { name: 'Pause and exit lesson' }).press('Space');
+  await expect(learn(page)).toBeFocused();
+  await page.reload();
+  await learn(page).press('Enter');
+  await library(page)
+    .getByRole('button', { name: 'Resume lesson: Fit a performance to the beat' })
+    .press('Enter');
+  await expect(coach(page).getByRole('heading', { name: 'Change the tempo map' })).toBeFocused();
+});
+
+test('real synth print, source audition and WAV download complete the Timeline lessons', async ({
+  page,
+}) => {
+  const startLesson = async (title: string) => {
+    await learn(page).click();
+    await library(page)
+      .getByRole('button', { name: 'Start lesson: ' + title, exact: true })
+      .click();
+    await coach(page).getByRole('button', { name: 'Show Timeline' }).click();
+  };
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
+  await startLesson('Record and hear a take');
+  const timeline = page.getByRole('region', { name: 'Audio timeline', exact: true });
+  const recorder = timeline.getByRole('region', { name: 'Timeline take recorder' });
+  await recorder.getByLabel('Recording source').selectOption('print');
+  await recorder.getByRole('button', { name: 'Enable input' }).click();
+  await recorder.getByRole('button', { name: 'Record take' }).click();
+  await expect(recorder.getByRole('button', { name: 'Finish take' })).toBeVisible();
+  await page.keyboard.down('a');
+  await expect
+    .poll(async () =>
+      Number(await recorder.getByRole('meter', { name: 'Input level' }).getAttribute('value')),
+    )
+    .toBeGreaterThan(-55);
+  await page.keyboard.up('a');
+  await recorder.getByRole('button', { name: 'Finish take' }).click();
+  await expect(
+    coach(page).getByRole('heading', { name: 'Check the recorded sound' }),
+  ).toBeVisible();
+  await recorder.getByRole('button', { name: 'Audition take' }).click();
+  await expect(coach(page)).toContainText('2 of 2 steps practiced.');
+  await startLesson('Export a timeline mix or stems');
+  const output = timeline.getByRole('region', { name: 'Timeline export' });
+  await output.getByLabel('Timeline export format').selectOption('track');
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    output.getByRole('button', { name: 'Export timeline WAV' }).click(),
+  ]);
+  expect(file.suggestedFilename()).toMatch(/\.wav$/);
+  await expect(coach(page)).toContainText('1 of 1 steps practiced.');
+});
+
+test('comp, warp and tempo lessons credit edits that actually change an imported performance', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const startLesson = async (name: string) => {
+    await learn(page).click();
+    await library(page)
+      .getByRole('button', { name: 'Start lesson: ' + name, exact: true })
+      .click();
+    await coach(page).getByRole('button', { name: 'Show Timeline' }).click();
+  };
+  await startLesson('Build a comp from takes');
+  const timeline = page.getByRole('region', { name: 'Audio timeline' });
+  const pcm = new Int16Array(16000 * 2);
+  for (let frame = 0; frame < pcm.length / 2; frame++) {
+    pcm[2 * frame] = pcm[2 * frame + 1] = Math.round(
+      4000 * Math.sin((2 * Math.PI * 220 * frame) / 8000),
+    );
+  }
+  const wav = encodeWav([pcm.buffer], 8000);
+  await timeline.getByLabel('Import timeline audio file').setInputFiles({
+    name: 'Lesson take.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wav.arrayBuffer()),
+  });
+  await timeline.getByLabel('Range start beat').fill('0');
+  await timeline.getByLabel('Range end beat').fill('1');
+  await timeline.getByRole('button', { name: 'Use take in range', exact: true }).click();
+  await expect(coach(page)).toContainText('1 of 1 steps practiced.');
+  await startLesson('Fit a performance to the beat');
+  await timeline.locator('summary').filter({ hasText: 'Warp markers' }).click();
+  await timeline.getByLabel('Take-relative beat').fill('1.25');
+  await timeline.getByLabel('Source seconds').fill('0.5');
+  await timeline.getByRole('button', { name: 'Add warp marker' }).click();
+  await expect(coach(page).getByRole('heading', { name: 'Change the tempo map' })).toBeVisible();
+  await timeline.locator('summary').filter({ hasText: 'Tempo map' }).click();
+  await timeline.getByRole('button', { name: 'New tempo point' }).click();
+  await timeline.getByLabel('Tempo beat').fill('4');
+  await timeline.getByLabel('Tempo BPM').fill('92');
+  await timeline.getByRole('button', { name: 'Add tempo point' }).click();
+  await expect(coach(page)).toContainText('2 of 2 steps practiced.');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

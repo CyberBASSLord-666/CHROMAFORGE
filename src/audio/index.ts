@@ -46,6 +46,10 @@ export class SynthEngine {
   private patch: Patch = FACTORY_PRESETS[0];
   private bpm = 120;
   private masterInput?: AudioNode;
+  private printOutputs = new Map<
+    MediaStream,
+    { source: AudioNode; limiter: DynamicsCompressorNode; ceiling: WaveShaperNode }
+  >();
   private auditionStem?: MixStem;
   private auditionCeiling?: WaveShaperNode;
   private auditionTimer?: ReturnType<typeof setTimeout>;
@@ -80,6 +84,33 @@ export class SynthEngine {
   get recording() {
     return !!this.take;
   }
+  async openPrintStream(): Promise<MediaStream> {
+    await this.start();
+    const source = this.instrument;
+    if (!source || !this.ctx || this.ctx.state !== 'running')
+      throw Error('Resume audio to print a take.');
+    const output = this.ctx.createMediaStreamDestination();
+    // Print the performed synth and its effects. Backing tracks keep playing through the master.
+    const { limiter, ceiling } = masterDynamics(this.ctx);
+    source.connect(limiter);
+    ceiling.connect(output);
+    this.printOutputs.set(output.stream, { source, limiter, ceiling });
+    return output.stream;
+  }
+
+  closePrintStream(stream: MediaStream) {
+    const route = this.printOutputs.get(stream);
+    if (!route) return;
+    this.printOutputs.delete(stream);
+    try {
+      route.source.disconnect(route.limiter);
+    } finally {
+      route.limiter.disconnect();
+      route.ceiling.disconnect();
+      for (const track of stream.getTracks()) track.stop();
+    }
+  }
+
   get recordingLimitSeconds() {
     return Math.min(
       TAKE_SECOND_LIMIT,
@@ -291,6 +322,10 @@ export class SynthEngine {
       this.panicHandlers.delete(handler);
     };
   }
+  get masterMixInput(): AudioNode {
+    if (!this.masterInput) throw Error('Start audio to play a timeline.');
+    return this.masterInput;
+  }
   get mixContext() {
     if (!this.ctx || this.ctx.state !== 'running' || !this.masterInput)
       throw new Error('Start audio before playing the studio.');
@@ -464,6 +499,7 @@ export class SynthEngine {
     if (ctx) ctx.onstatechange = null;
     if (take && !take.stopping) this.requestFinish(take);
     this.ctx = undefined;
+    for (const stream of this.printOutputs.keys()) this.closePrintStream(stream);
     this.masterInput = undefined;
     this.instrument = undefined;
     this.capture = undefined;

@@ -1,0 +1,133 @@
+.take-recorder {
+  display: grid;
+  gap: 12px;
+  margin-block: 14px;
+  padding: 16px;
+  border: 1px solid #3a3c49;
+  border-radius: 10px;
+  background: linear-gradient(125deg, #20212a, #181920);
+  color: #f4f1f7;
+  min-width: 0;
+}
+.take-recorder header,
+.take-recorder header > span,
+.take-actions,
+.take-actions button,
+.take-recovery > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.take-recorder header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.take-recorder header > span {
+  font-weight: 650;
+}
+.take-recorder header > small,
+.take-db {
+  font:
+    10px 'IBM Plex Mono',
+    monospace;
+  color: #ccbbf4;
+  letter-spacing: 0.02em;
+}
+.take-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+.take-source label,
+.take-meter {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+  color: #d0cbd8;
+}
+.take-source select,
+.take-source input {
+  min-height: 34px;
+  max-width: 100%;
+  border: 1px solid #474550;
+  border-radius: 5px;
+  background: #111219;
+  color: #faf7fc;
+  padding: 4px 8px;
+}
+.take-source input {
+  width: 80px;
+}
+.take-meter {
+  min-width: min(160px, 100%);
+  flex: 1;
+  align-self: center;
+}
+.take-meter > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.take-meter meter {
+  width: 100%;
+  height: 12px;
+  accent-color: #83d4ae;
+}
+.take-actions {
+  flex-wrap: wrap;
+}
+.take-actions button,
+.take-recovery button {
+  min-height: 34px;
+  border: 1px solid #474550;
+  background: #282731;
+  color: #eeeaf5;
+  border-radius: 5px;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.take-actions button:hover,
+.take-recovery button:hover {
+  border-color: #ac96d6;
+}
+.take-actions .take-arm {
+  border-color: #b45e71;
+  color: #ffd6de;
+  background: #492732;
+}
+.take-file {
+  display: none;
+}
+.take-status,
+.take-recovery {
+  margin: 0;
+  color: #c5c1cd;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.take-recovery {
+  display: grid;
+  gap: 8px;
+}
+.take-recovery > div {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+@media (max-width: 540px) {
+  .take-recorder {
+    padding: 12px;
+  }
+  .take-source label,
+  .take-meter {
+    flex: 1 1 138px;
+  }
+  .take-actions button,
+  .take-recovery button,
+  .take-source select {
+    min-height: 40px;
+  }
+}

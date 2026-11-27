@@ -21,6 +21,13 @@ export type LearnAction =
   | 'sample-loaded'
   | 'sample-edited'
   | 'song-exported'
+  | 'timeline-recorded'
+  | 'timeline-imported'
+  | 'timeline-auditioned'
+  | 'timeline-comped'
+  | 'timeline-warped'
+  | 'timeline-tempo-edited'
+  | 'timeline-exported'
   | 'studio-demo'
   | 'midi-opened'
   | 'midi-connected'
@@ -38,6 +45,7 @@ export type LearnDestination =
   | 'projects'
   | 'song-export'
   | 'capture'
+  | 'timeline'
   | 'piano-roll'
   | 'session'
   | 'arrange'
@@ -52,7 +60,7 @@ export interface Lesson {
   id: string;
   title: string;
   intro: string;
-  group: 'Play' | 'Create' | 'Studio' | 'Connect & share';
+  group: 'Play' | 'Create' | 'Studio' | 'Timeline' | 'Connect & share';
   steps: readonly Step[];
 }
 type Mark = 'practiced' | 'skipped' | null;
