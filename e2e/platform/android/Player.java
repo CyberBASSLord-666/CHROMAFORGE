@@ -11,6 +11,10 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebChromeClient;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 /** Isolated instrumentation host for the Android system WebView. */
 public final class Player extends Activity {
@@ -49,6 +53,22 @@ public final class Player extends Activity {
     view.getSettings().setAllowFileAccess(false);
     view.getSettings().setAllowContentAccess(false);
     view.getSettings().setMediaPlaybackRequiresUserGesture(true);
+    view.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+      int[] origin = new int[2];
+      v.getLocationOnScreen(origin);
+      String frame = origin[0] + " " + origin[1] + " " + v.getWidth() + " " + v.getHeight();
+      File pending = new File(getFilesDir(), "view-rect.tmp");
+      try {
+        try (FileOutputStream out = new FileOutputStream(pending)) {
+          out.write(frame.getBytes(StandardCharsets.US_ASCII));
+        }
+        if (!pending.renameTo(new File(getFilesDir(), "view-rect.txt"))) {
+          throw new IOException("Cannot update WebView layout");
+        }
+      } catch (IOException error) {
+        Log.e("ChromaforgeWV", "Recording WebView layout", error);
+      }
+    });
     setContentView(view);
     view.loadUrl("http://127.0.0.1:" + uri.getPort() + "/");
   }

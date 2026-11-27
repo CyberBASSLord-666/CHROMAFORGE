@@ -220,31 +220,37 @@ async function receiptBytes(p, filename) {
   await download.saveAs(filename);
   return readFile(filename);
 }
+async function activate(p, target, hold = 0) {
+  if (browserName !== 'android-webview') return target.click();
+  // Android input is in physical screen pixels. The WebView occupies a measured
+  // native rectangle and its visual viewport supplies any CSS zoom/scroll offsets.
+  await target.scrollIntoViewIfNeeded();
+  await expect(target).toBeEnabled({ timeout: 20000 });
+  const point = await target.evaluate(el => {
+    const rect = el.getBoundingClientRect(), vp = visualViewport;
+    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    if (!hit || !el.contains(hit)) throw Error('The center of the requested Android control is obscured.');
+    return [(x - vp.offsetLeft) / vp.width, (y - vp.offsetTop) / vp.height];
+  });
+  assert(point.every(n => n > 0 && n < 1), 'Android control must be inside the viewport');
+  const rect = adb('shell', 'run-as', 'org.chromaforge.smoke', 'cat', 'files/view-rect.txt');
+  assert.match(rect, /^-?\d+ -?\d+ \d+ \d+$/, 'Native WebView layout has not been measured');
+  const [left, top, width, height] = rect.split(' ').map(Number);
+  const x = String(Math.round(left + point[0] * width)), y = String(Math.round(top + point[1] * height));
+  if (hold) adb('shell','input','touchscreen','swipe',x,y,x,y,String(hold));
+  else adb('shell','input','touchscreen','tap',x,y);
+}
 async function record(p) {
-  await button(p, 'Start audio').click();
+  await activate(p, button(p, 'Start audio'));
   await expect(button(p, 'Audio on')).toBeVisible();
-  await button(p, 'Record WAV').click();
+  await activate(p, button(p, 'Record WAV'));
   await expect(button(p, 'Finish WAV')).toBeVisible();
-  await button(p, 'Pads').click();
+  await activate(p, button(p, 'Pads'));
   const pad = p.getByRole('button', { name: /^Pad 1,/ });
   await pad.scrollIntoViewIfNeeded();
   if (browserName === 'android-webview') {
-    // CDP touch input goes through Android WebView hit testing and pointer capture.
-    const client = await p.context().newCDPSession(p);
-    const box = await pad.boundingBox();
-    assert(box);
-    const x = box.x + box.width / 2,
-      y = box.y + box.height / 2;
-    try {
-      await client.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x, y, radiusX: 3, radiusY: 3, force: 0.65 }],
-      });
-      await delay(480);
-      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    } finally {
-      await client.detach();
-    }
+    await activate(p, pad, 480);
   } else {
     await pad.focus();
     await p.keyboard.down('Space');
@@ -252,14 +258,14 @@ async function record(p) {
     await p.keyboard.up('Space');
   }
   await delay(180);
-  await button(p, 'Finish WAV').click();
+  await activate(p, button(p, 'Finish WAV'));
   const bytes = await receiptBytes(p, path.join(evidenceDir, 'performance.wav'));
   evidence.wave = pcm(bytes);
   await expect(p.getByText(/You can reopen this recording from Project/i)).toBeVisible();
-  await button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog').click();
-  await p.reload();
-  await button(p, 'Project').click();
-  await button(p, 'Last WAV').click();
+  await activate(p, button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog'));
+  await p.reload(browserName === 'android-webview' ? { waitUntil: 'domcontentloaded' } : undefined);
+  await activate(p, button(p, 'Project'));
+  await activate(p, button(p, 'Last WAV'));
   const second = await receiptBytes(p, path.join(work, 'reopened.wav'));
   assert.equal(hash(second), evidence.wave.sha256);
   evidence.checks.push(
@@ -267,32 +273,37 @@ async function record(p) {
       ? 'Recorded audible output in Android WebView and re-read its identical WAV export Blob after reload'
       : 'Downloaded an audible PCM WAV and recovered identical bytes after reload',
   );
-  await button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog').click();
+  await activate(p, button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog'));
   const desk = p.getByRole('dialog', { name: 'Project desk' });
-  if (await desk.isVisible()) await button(desk, 'Close dialog').click();
+  if (await desk.isVisible()) await activate(p, button(desk, 'Close dialog'));
 }
 async function demo(p) {
-  await button(p, 'Studio').click();
+  await activate(p, button(p, 'Studio'));
   const s = p.getByRole('region', { name: 'Multitrack studio' });
-  await button(s, 'Load demo').click();
-  await button(s, 'Launch Pulse').click();
+  await activate(p, button(s, 'Load demo'));
+  await activate(p, button(s, 'Launch Pulse'));
   await expect(button(s, 'Stop studio')).toBeEnabled();
   await p
     .screenshot({ path: path.join(evidenceDir, 'demo.png'), animations: 'disabled', timeout: 5000 })
     .catch((error) => {
       evidence.screenshotWarning = error instanceof Error ? error.message : String(error);
     });
-  await button(s, 'Stop studio').click();
+  await activate(p, button(s, 'Stop studio'));
   evidence.checks.push('Launched and stopped the multitrack factory demo');
 }
 async function project(p, base) {
   const name = 'Platform check ' + browserName;
-  await button(p, 'Project').click();
-  await p.getByLabel('Session name').fill(name);
-  await button(p, 'Save project').click();
+  await activate(p, button(p, 'Project'));
+  if (browserName === 'android-webview') {
+    const field = p.getByLabel('Session name');
+    await activate(p, field);
+    await field.fill(name);
+    adb('shell','input','keyevent','KEYCODE_BACK');
+  } else await p.getByLabel('Session name').fill(name);
+  await activate(p, button(p, 'Save project'));
   await expect(p.getByRole('button', { name: new RegExp(name) })).toBeVisible();
-  await p.reload();
-  await button(p, 'Project').click();
+  await p.reload(browserName === 'android-webview' ? { waitUntil: 'domcontentloaded' } : undefined);
+  await activate(p, button(p, 'Project'));
   await expect(p.getByLabel('Session name')).toHaveValue(name);
   evidence.checks.push('Reopened named project after reload');
   if (!browser) return;
