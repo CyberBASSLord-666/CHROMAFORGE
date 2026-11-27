@@ -31,6 +31,16 @@ jobs:
           npm run test:e2e
         env:
           CHROMAFORGE_BROWSER: ${{ matrix.binary }}
+      - name: Preserve the synthetic mixer capture and measurements on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-mixer-failure-${{ matrix.channel }}-${{ github.run_attempt }}
+          path: |
+            test-results/mixer-automation-*/live-section-chase.wav
+            test-results/mixer-automation-*/live-section-chase-measurements.json
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Preserve the tested distribution
         if: matrix.channel == 'chrome' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
         uses: actions/upload-artifact@v4

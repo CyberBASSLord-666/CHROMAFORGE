@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { makeProject, FACTORY_PRESETS } from '../src/model';
 import { emptyStudio, newTrack } from '../src/studio/model';
 import { defaultRouting, directRoute } from '../src/studio/routing';
@@ -30,12 +30,29 @@ function tone(hz: number, seconds: number) {
     );
   return buf;
 }
-function strength(w: Buffer, hz: number, sec: number, ch: number) {
+// The second section starts at song time 3.5 s (one beat at 120 BPM, three at 60).
+// A burst baked into the linked source dates the capture independently of every mixer lane.
+const seekSongSeconds = 3.5;
+const marker = { hz: 2000, secondsFromSeek: 0.66, duration: 0.12 };
+function markedReference() {
+  const wav = tone(1200, 8);
+  const rate = wav.readUInt32LE(24);
+  const start = Math.round((seekSongSeconds + marker.secondsFromSeek) * rate);
+  const end = start + Math.round(marker.duration * rate);
+  for (let i = start; i < end; i++) {
+    wav.writeInt16LE(
+      Math.round(32767 * 0.12 * Math.sin((2 * Math.PI * marker.hz * i) / rate)),
+      44 + i * 2,
+    );
+  }
+  return wav;
+}
+function strength(w: Buffer, hz: number, sec: number, ch: number, seconds = 0.04) {
   const float = w.readUInt16LE(20) === 3,
     off = float ? 58 : 44,
     bytes = float ? 4 : 2,
     sr = w.readUInt32LE(24),
-    n = Math.round(sr * 0.04),
+    n = Math.round(sr * seconds),
     start = Math.round(sec * sr);
   let re = 0,
     im = 0;
@@ -46,6 +63,85 @@ function strength(w: Buffer, hz: number, sec: number, ch: number) {
     im += val * Math.sin((i * hz * 2 * Math.PI) / sr);
   }
   return (Math.hypot(re, im) * 2) / n;
+}
+async function measureSectionChase(wav: Buffer) {
+  expect([wav.readUInt16LE(20), wav.readUInt16LE(22), wav.readUInt16LE(34)]).toEqual([1, 2, 16]);
+  expect(wav.toString('ascii', 36, 40)).toBe('data');
+  expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
+  const rate = wav.readUInt32LE(24);
+  const frames = (wav.length - 44) / 4; // The live recorder returns stereo PCM16.
+  const length = frames / rate;
+  const hop = 0.005,
+    window = 0.01;
+  const markerWindows: number[] = [];
+  for (let i = 0; i * hop + window <= length; i++) {
+    if (strength(wav, marker.hz, i * hop, 0, window) > 0.025) markerWindows.push(i);
+  }
+  // Keep the marker scan even if the reference is missing, clipped, or fragmented.
+  await writeFile(
+    test.info().outputPath('live-section-chase-measurements.json'),
+    JSON.stringify(
+      {
+        rate,
+        frames,
+        hopSeconds: hop,
+        windowSeconds: window,
+        sourceMarker: marker,
+        binsAboveThreshold: markerWindows,
+      },
+      null,
+      2,
+    ),
+  );
+  expect(
+    markerWindows.length,
+    'Recorded the independent 2 kHz musical time marker',
+  ).toBeGreaterThan(0);
+  const first = markerWindows[0],
+    last = markerWindows[markerWindows.length - 1];
+  expect(markerWindows.length, 'One uninterrupted time marker').toBe(last - first + 1);
+  const width = markerWindows.length * hop;
+  expect(Math.abs(width - marker.duration), 'Full marker width in the decoded WAV').toBeLessThan(
+    0.015,
+  );
+  // Balance both marker edges. Threshold crossing on either edge alone depends on the analysis window.
+  const markerCenter = ((first + last) * hop + window) / 2;
+  const origin = markerCenter - marker.duration / 2 - marker.secondsFromSeek;
+  expect(origin, 'Capture started at or before playback').toBeGreaterThanOrEqual(-hop);
+  expect(origin + 0.86 + 0.04, 'Recorded the entire post-marker window').toBeLessThan(length);
+  const at = (hz: number, beatSeconds: number, channel: number) =>
+    strength(wav, hz, origin + beatSeconds, channel);
+  // The master must open half a second after seeking to beat four at 60 BPM.
+  // Use the first audible frame, independently of the marker used to date the seek.
+  let onset = -1;
+  for (let i = 0; i < frames; i++) {
+    if (
+      Math.max(Math.abs(wav.readInt16LE(44 + i * 4)), Math.abs(wav.readInt16LE(46 + i * 4))) > 160
+    ) {
+      onset = i;
+      break;
+    }
+  }
+  const spectrum = (time: number) => ({
+    secondsFromSeek: time,
+    frame: Math.round((origin + time) * rate),
+    trackA: at(400, time, 0) + at(400, time, 1),
+    trackB: at(800, time, 1),
+    linked: at(1200, time, 0),
+  });
+  return {
+    rate,
+    frames,
+    markerStartFrame: Math.round((markerCenter - marker.duration / 2) * rate),
+    markerWidthSeconds: width,
+    markerWindowCount: markerWindows.length,
+    inferredPlaybackStartFrame: Math.round(origin * rate),
+    firstAudibleFrame: onset,
+    gateSecondsFromSeek: onset / rate - origin,
+    fixedWindow400Hz: strength(wav, 400, 0.8, 0) + strength(wav, 400, 0.8, 1),
+    quiet: [0.14, 0.42].map(spectrum),
+    settled: [0.56, 0.86].map(spectrum),
+  };
 }
 async function saveWav(page: Page, btn: Locator) {
   const [down] = await Promise.all([page.waitForEvent('download'), btn.click()]);
@@ -201,7 +297,7 @@ test('independent PCM analysis verifies track and master envelopes, held pan, eq
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page
     .getByLabel('Import timeline audio file')
-    .setInputFiles({ name: 'Reference.wav', mimeType: 'audio/wav', buffer: tone(1200, 8) });
+    .setInputFiles({ name: 'Reference.wav', mimeType: 'audio/wav', buffer: markedReference() });
   await expect(page.locator('.take-status')).toContainText('added at beat');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const exp = page.locator('.studio-exports');
@@ -243,15 +339,29 @@ test('independent PCM analysis verifies track and master envelopes, held pan, eq
     for (let c = 0; c < 2; c++) expect(amp(master, h, 2.75, c)).toBeLessThan(0.0002);
   await page.getByRole('button', { name: 'Arrange', exact: true }).click();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
+  // Exercise recorder pre-roll explicitly. Capturing can precede transport by an arbitrary interval.
+  await page.waitForTimeout(240);
   await page.getByRole('button', { name: 'Play from section 2' }).click();
   await expect(page.getByText('Arrangement live', { exact: true })).toBeVisible();
-  await page.waitForTimeout(950);
+  await page.waitForTimeout(1300);
   const live = await saveWav(page, page.getByRole('button', { name: 'Finish WAV', exact: true }));
-  // Beat four chases the previous silent master + hard B mix. Master returns
-  // at beat 4.5; a section seek must not restart the envelope from beat zero.
-  expect(amp(live, 800, 0.25, 1)).toBeLessThan(0.001);
-  expect(amp(live, 800, 0.8, 1)).toBeGreaterThan(0.02);
-  expect(amp(live, 400, 0.8, 0) + amp(live, 400, 0.8, 1)).toBeLessThan(0.002);
+  await writeFile(test.info().outputPath('live-section-chase.wav'), live);
+  const chase = await measureSectionChase(live);
+  await writeFile(
+    test.info().outputPath('live-section-chase-measurements.json'),
+    JSON.stringify(chase, null, 2),
+  );
+  expect(Math.abs(chase.gateSecondsFromSeek - 0.5), 'Master opens at beat 4.5').toBeLessThan(0.015);
+  for (const window of chase.quiet) {
+    expect(window.trackA).toBeLessThan(0.002);
+    expect(window.trackB).toBeLessThan(0.001);
+    expect(window.linked).toBeLessThan(0.001);
+  }
+  for (const window of chase.settled) {
+    expect(window.trackA, 'Hard B excludes 400 Hz in both channels').toBeLessThan(0.002);
+    expect(window.trackB, '800 Hz right-hand track is present').toBeGreaterThan(0.02);
+    expect(window.linked, 'Original 1.2 kHz linked Timeline signal resumes').toBeGreaterThan(0.025);
+  }
 });
 
 test('fractional hold boundaries retain their sample-frame interval across a tempo marker', async ({
