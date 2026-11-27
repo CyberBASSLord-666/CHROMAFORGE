@@ -2,6 +2,47 @@ import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/model';
 
+// Digit 1 plays the real Cmaj7 pad: one trusted key event delivers all four
+// pitches together. Separate automation commands can legitimately strum a chord.
+const padPitches = [48, 52, 55, 59];
+function checkPerformedGrid(project: Project, division: number, gate: number) {
+  const events = project.phrase.layers.flatMap((layer) => layer.events);
+  const attacks = events.flatMap(({ event, beat }) =>
+    event.type === 'noteOn' ? [{ event, beat }] : [],
+  );
+  const releases = events.flatMap(({ event, beat }) =>
+    event.type === 'noteOff' ? [{ event, beat }] : [],
+  );
+  expect(attacks.length).toBeGreaterThanOrEqual(7);
+  expect(releases).toHaveLength(attacks.length);
+
+  // The very first note can have been carried across the window start, and a
+  // physical pedal/key release can shorten the final gate. Check every full
+  // interior attack against the audio grid, including pitch phase across gaps.
+  const interior = attacks.slice(1, -1);
+  const anchor = interior[0];
+  const pitchIndex = padPitches.indexOf(anchor.event.note);
+  expect(pitchIndex).toBeGreaterThanOrEqual(0);
+  let previous = -1,
+    consecutive = 0,
+    maxConsecutive = 0;
+  for (const { event, beat } of interior) {
+    const elapsed = (beat - anchor.beat) / division;
+    const slot = Math.round(elapsed);
+    expect(elapsed).toBeCloseTo(slot, 3);
+    expect(slot).toBeGreaterThan(previous);
+    expect(event.note).toBe(padPitches[(pitchIndex + slot) % padPitches.length]);
+    const off = releases.find((v) => v.event.source === event.source && v.event.id === event.id);
+    expect(off).toBeDefined();
+    expect(off!.beat - beat).toBeCloseTo(division * gate, 3);
+    consecutive = slot === previous + 1 ? consecutive + 1 : 1;
+    maxConsecutive = Math.max(maxConsecutive, consecutive);
+    previous = slot;
+  }
+  expect(maxConsecutive).toBeGreaterThanOrEqual(3);
+  expect(new Set(interior.map((v) => v.event.note)).size).toBeGreaterThanOrEqual(3);
+}
+
 test('capture recalls the heard patch and generated arpeggio after an unarmed performance and a preset change', async ({
   page,
 }) => {
@@ -12,9 +53,18 @@ test('capture recalls the heard patch and generated arpeggio after an unarmed pe
   await arp.getByRole('switch', { name: 'Enable arpeggiator' }).click();
   await arp.getByLabel('Arpeggio gate').press('Home');
   await arp.getByRole('switch').focus();
-  for (const k of ['a', 'd', 'g']) await page.keyboard.down(k);
-  await page.waitForTimeout(820);
-  for (const k of ['a', 'd', 'g']) await page.keyboard.up(k);
+  await page.keyboard.down('1');
+  await page.waitForTimeout(550);
+  // Browser input and timers share this thread. Audio keeps running through
+  // the stall, and the next sounding attack must retain its musical phase.
+  await page.evaluate(() => {
+    const end = performance.now() + 210;
+    while (performance.now() < end) {
+      /* Simulated expensive UI work. */
+    }
+  });
+  await page.waitForTimeout(920);
+  await page.keyboard.up('1');
   await page.getByRole('button', { name: 'Next preset', exact: true }).click();
   await page.getByRole('button', { name: 'Capture last take', exact: true }).click();
   const review = page.getByRole('dialog', { name: 'Capture last take' });
@@ -38,14 +88,7 @@ test('capture recalls the heard patch and generated arpeggio after an unarmed pe
   if (!path) throw Error('No project file.');
   const project: Project = JSON.parse(await readFile(path, 'utf8'));
   expect(project.phrase.bars).toBe(1);
-  const events = project.phrase.layers.flatMap((l) => l.events);
-  const attacks = events.filter((v) => v.event.type === 'noteOn'),
-    offs = events.filter((v) => v.event.type === 'noteOff');
-  expect(attacks.length).toBeGreaterThanOrEqual(5);
-  expect(offs.length).toBe(attacks.length);
-  expect(attacks.slice(0, 3).map((v) => 'note' in v.event && v.event.note)).toEqual([48, 52, 55]);
-  expect(attacks[1].beat - attacks[0].beat).toBeCloseTo(0.25, 2);
-  expect(offs[0].beat - attacks[0].beat).toBeCloseTo(0.025, 2);
+  checkPerformedGrid(project, 0.25, 0.1);
 });
 
 test('phrase recorder stores individually gated notes produced by a sustained arpeggio', async ({
@@ -62,12 +105,10 @@ test('phrase recorder stores individually gated notes produced by a sustained ar
   await loop.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(loop.locator('.cf-loop-state')).toHaveText('Recording');
   await page.keyboard.down('Backquote');
-  await page.keyboard.down('a');
-  await page.keyboard.down('g');
-  await page.waitForTimeout(310);
-  await page.keyboard.up('a');
-  await page.keyboard.up('g');
-  await page.waitForTimeout(1000);
+  await page.keyboard.down('1');
+  await page.waitForTimeout(420);
+  await page.keyboard.up('1');
+  await page.waitForTimeout(1800);
   await page.keyboard.up('Backquote');
   await loop.getByRole('button', { name: 'Stop phrase' }).click();
   await page.getByRole('button', { name: 'Project', exact: true }).click();
@@ -78,16 +119,7 @@ test('phrase recorder stores individually gated notes produced by a sustained ar
   const path = await download.path();
   if (!path) throw Error('Missing exported take');
   const project: Project = JSON.parse(await readFile(path, 'utf8'));
-  const events = project.phrase.layers.flatMap((l) => l.events);
-  const starts = events.filter((v) => v.event.type === 'noteOn'),
-    ends = events.filter((v) => v.event.type === 'noteOff');
-  expect(starts.length).toBeGreaterThanOrEqual(4);
-  expect(ends.length).toBe(starts.length);
-  expect(starts.slice(0, 4).map((v) => 'note' in v.event && v.event.note)).toEqual([
-    48, 55, 48, 55,
-  ]);
-  expect(starts[1].beat - starts[0].beat).toBeCloseTo(0.5, 2);
-  expect(ends[0].beat - starts[0].beat).toBeCloseTo(0.34, 2);
+  checkPerformedGrid(project, 0.5, 0.68);
   expect(project.arp.division).toBe('1/8');
 });
 

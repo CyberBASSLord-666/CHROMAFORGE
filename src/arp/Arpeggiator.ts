@@ -16,7 +16,9 @@ interface ArpIO {
   resetLive(): void;
 }
 type Delivery = { event: PerformanceEvent; at: number; preview: boolean };
-const LOOKAHEAD = 0.046;
+// Leave at most one unsounded attack available to cancel when the chord changes.
+const MAX_LOOKAHEAD = 0.11;
+const CLOCK_EPSILON = 1e-7;
 const PREVIEW_SOURCE = 'arp-audition';
 const keyId = (e: { source: string; id: string }) => JSON.stringify([e.source, e.id]);
 const neutral = (): SourceState => ({ bend: 0, mod: 0, pressure: 0, pedal: false });
@@ -152,10 +154,16 @@ export class Arpeggiator {
     this.next = undefined;
     this.index = 0;
   }
-  private startClock() {
-    if (this.next === undefined) this.next = this.initialTime(this.io.now());
-    this.tick();
-    if (this.automatic && this.timer === undefined) this.timer = setInterval(this.tick, 13);
+  private startClock(now: number) {
+    if (this.next !== undefined) return;
+    this.next = this.initialTime(now);
+    // An idle live strike sounds immediately. Fill future transport slots after
+    // a compound input (a chord pad) has delivered every note in the same task.
+    if (this.next <= now + CLOCK_EPSILON) this.schedule(now, 0);
+    if (this.automatic) {
+      queueMicrotask(this.tick);
+      if (this.timer === undefined) this.timer = setInterval(this.tick, 13);
+    }
   }
   private restart() {
     if (!this.keys.size) return;
@@ -167,28 +175,30 @@ export class Arpeggiator {
     }
     this.index = 0;
     this.next = this.initialTime(now);
-    this.tick();
+    this.schedule(now);
   }
   tempoChanged() {
     this.restart();
   }
-  tick = () => {
+  tick = () => this.schedule(this.io.now());
+  private schedule(now: number, horizon = Math.min(MAX_LOOKAHEAD, this.period * 0.9)) {
     if (!this.enabled || !this.io.ready()) {
       this.stop();
       return;
     }
-    const now = this.io.now();
     this.drain(now);
     if (this.previewEnd && now >= this.previewEnd) this.releaseSource(PREVIEW_SOURCE);
     if (!this.pattern.length || this.next === undefined) return;
     const dt = this.period;
-    if (this.next < now - 0.02) {
-      const missed = Math.ceil((now - this.next) / dt);
+    if (this.next < now - CLOCK_EPSILON) {
+      // Expired attacks cannot be rendered in their original audio samples.
+      // Skip their time AND sequence positions, then resume on the same grid.
+      const missed = Math.ceil((now - this.next - CLOCK_EPSILON) / dt);
       this.index += missed;
       this.next += missed * dt;
     }
-    while (this.next <= now + LOOKAHEAD) {
-      const at = Math.max(now, this.next),
+    while (this.next <= now + horizon + CLOCK_EPSILON) {
+      const at = this.next,
         entry = this.pattern[this.index++ % this.pattern.length];
       const { key, note } = entry,
         source = key.bus,
@@ -202,7 +212,7 @@ export class Arpeggiator {
       this.next += dt;
     }
     this.drain(now);
-  };
+  }
   private remove(keys: Key[], now: number) {
     for (const key of keys) {
       this.cut(key, now);
@@ -233,7 +243,7 @@ export class Arpeggiator {
       this.keys.set(id, key);
       this.sendState(key, now);
       this.rebuild();
-      this.startClock();
+      this.startClock(now);
     } else if (event.type === 'noteOff') {
       const key = this.keys.get(keyId(event));
       if (key) {

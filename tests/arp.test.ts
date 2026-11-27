@@ -42,6 +42,10 @@ function instrument(grid: number | null = null) {
     pending,
     clears,
     advance,
+    wake: (at: number) => {
+      time = at;
+      a.tick();
+    },
     bpm: (v: number) => {
       bpm = v;
       a.tempoChanged();
@@ -146,4 +150,31 @@ test('audition and missed background ticks do not manufacture recorded playing',
   a.handle(key('noteOn', 61));
   suspend();
   assert.equal(a.getSnapshot().auditioning, false);
+});
+
+test('a delayed scheduler renders only intact grid slots and advances the pattern across missed ones', () => {
+  const { a, heard, pending, wake } = instrument();
+  a.configure({ ...defaultArpSettings(), division: '1/8', gate: 0.68 });
+  a.setEnabled(true);
+  [48, 52, 55, 59].forEach((n) => a.handle(key('noteOn', n)));
+  // At t=.200 we can still dispatch .250. Subsequent callbacks miss .500 by
+  // 19.5 ms and 1.000 by 32 ms. Neither may move to the callback timestamp.
+  [0.2, 0.2695, 0.5195, 0.692, 0.782, 1.032, 1.181, 1.263, 1.429].forEach(wake);
+  const ons = pending.filter((v) => v.e.type === 'noteOn');
+  assert.deepEqual(
+    ons.map((v) => v.at),
+    [0, 0.25, 0.75, 1.25, 1.5],
+  );
+  assert.deepEqual(
+    ons.map((v) => 'note' in v.e && v.e.note),
+    [48, 52, 59, 52, 55],
+  );
+  assert.deepEqual(
+    heard.filter((v) => v.e.type === 'noteOn').map((v) => v.at),
+    [0, 0.25, 0.75, 1.25],
+  );
+  for (const { e, at } of ons) {
+    const off = pending.find((v) => v.e.type === 'noteOff' && 'id' in e && e.id === v.e.id)!;
+    assert.ok(Math.abs(off.at - at - 0.17) < 1e-8);
+  }
 });
