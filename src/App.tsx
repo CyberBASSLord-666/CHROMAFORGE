@@ -15,14 +15,13 @@ import {
   Play,
   Power,
   Radio,
-  Save,
   SlidersHorizontal,
   Square,
   TriangleAlert,
   Unplug,
-  Upload,
   Waypoints,
 } from 'lucide-react';
+import { version } from '../package.json';
 import { Instrument } from './instrument';
 import {
   FACTORY_PRESETS,
@@ -30,8 +29,8 @@ import {
   loadUserPresets,
   makeProject,
   newId,
-  MAX_PROJECT_BYTES,
-  parseProject,
+  defaultControllerSettings,
+  type KeyboardSettings,
   type Patch,
   type Project,
 } from './model';
@@ -39,6 +38,9 @@ import { MidiPanel } from './midi/MidiPanel';
 import { LoopPanel } from './loop/LoopPanel';
 import { Stage } from './stage/Stage';
 import { PresetManager, SoundDesigner } from './design/Editor';
+import { emptyPhrase } from './loop/phrase';
+import { ProjectDesk } from './ui/ProjectDesk';
+import { FaderBank } from './ui/FaderBank';
 import { Keyboard } from './ui/Keyboard';
 import { Macros } from './ui/Macros';
 import { Dialog } from './ui/Dialog';
@@ -47,6 +49,7 @@ import {
   fileStem,
   listSessions,
   readSession,
+  rememberSession,
   storeSession,
   type SessionEntry,
 } from './ui/Sessions';
@@ -87,6 +90,9 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const [name, setName] = useState(i.initialSession?.project.name || 'Untitled session'),
     [sessionId, setSessionId] = useState(() => i.initialSession?.id || newId()),
     [sessions, setSessions] = useState<SessionEntry[]>([]);
+  const [controller, setController] = useState<KeyboardSettings>(
+    () => i.initialSession?.project.controller ?? defaultControllerSettings(),
+  );
   const [shelf, setShelf] = useState<Patch[]>(() => {
     try {
       return loadUserPresets();
@@ -104,8 +110,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       }
     });
   const [tele, setTele] = useState({ peak: 0, notes: new Set<number>(), count: 0 });
-  const file = useRef<HTMLInputElement>(null),
-    toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notify = useCallback((s: string) => {
     clearTimeout(toastTimer.current);
     setNotice(s);
@@ -125,7 +130,9 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       i.getPatch(),
       i.loop.save(),
       i.midi.exportSettings(),
+      controller,
     );
+  const [baseline, setBaseline] = useState(() => JSON.stringify(pack()));
   const waveName = () =>
     fileStem(name) + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.wav';
   const saveWav = (blob: Blob) => {
@@ -264,18 +271,24 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   function save(copy = false) {
     try {
       const id = copy ? newId() : sessionId;
-      storeSession(pack(), id);
+      const project = pack();
+      storeSession(project, id);
+      setBaseline(JSON.stringify(project));
       setSessionId(id);
       refresh();
       notify('Project saved on this device.');
+      return true;
     } catch (e) {
       notify('Save failed. ' + errorText(e));
+      return false;
     }
   }
   function restore(p: Project, id: string) {
     i.restore(p);
     setResetKey((v) => v + 1);
     setName(p.name);
+    setController(p.controller);
+    setBaseline(JSON.stringify(p));
     setSessionId(id);
     setPanel(null);
   }
@@ -290,17 +303,29 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notify('Export failed. ' + errorText(e));
     }
   }
-  async function projectIn(f?: File) {
-    if (!f) return;
+  function openSaved(id: string) {
+    const p = readSession(id);
+    restore(p, id);
     try {
-      if (f.size > MAX_PROJECT_BYTES) throw Error('The import limit is 8 MB.');
-      const p = parseProject(await f.text());
-      restore(p, newId());
-      notify('Project imported. Save it to keep a local copy.');
+      rememberSession(id);
+      notify('Saved project opened.');
     } catch (e) {
-      notify('Import failed. ' + errorText(e));
-    } finally {
-      if (file.current) file.current.value = '';
+      notify('Project opened. Could not remember it for next time. ' + errorText(e));
+    }
+  }
+  function newSession() {
+    const p = makeProject(
+      'Untitled session',
+      FACTORY_PRESETS[0],
+      emptyPhrase(),
+      i.midi.exportSettings(),
+    );
+    restore(p, newId());
+    try {
+      rememberSession(null);
+      notify('New session started.');
+    } catch (e) {
+      notify('New session started. Could not remember it for next time. ' + errorText(e));
     }
   }
   const ready = audio === 'running',
@@ -509,6 +534,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             <SoundDesigner
               key={designSection}
               patch={patch}
+              defaults={presetDefault}
+              onControl={i.control}
               onChange={i.edit}
               section={designSection}
             />
@@ -546,8 +573,32 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           canType={!panel}
           notify={notify}
           resetKey={resetKey}
+          settings={controller}
+          onSettingsChange={setController}
+          bendRange={patch.bendRange}
         />
-        {!focused && <LoopPanel looper={i.loop} startAudio={start} notify={notify} />}
+        {!focused && (
+          <>
+            <FaderBank
+              patch={patch}
+              defaults={presetDefault}
+              assignments={controller.faders}
+              onControl={i.control}
+              onAssign={(index, target) =>
+                setController((current) => ({
+                  ...current,
+                  faders: current.faders.map((old, n) => (n === index ? target : old)),
+                }))
+              }
+            />
+            <LoopPanel
+              looper={i.loop}
+              startAudio={start}
+              notify={notify}
+              bendRange={patch.bendRange}
+            />
+          </>
+        )}
         <footer className="statusbar">
           <span className={'sys ' + (ready ? 'ready' : '')}>
             <i />
@@ -563,7 +614,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           <div className="first-tip">
             <KeyboardMusic size={16} />
             <span>
-              <b>First session?</b> Start audio, then play the A–L keys or connect your controller.
+              <b>First session?</b> Start audio, then play A–L for notes or 1–8 for chords.
             </span>
             <button onClick={() => setPanel('guide')}>Guide</button>
             <button aria-label="Dismiss first session hint" onClick={dismissHint}>
@@ -585,67 +636,29 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             />
           )}
           {panel === 'projects' && (
-            <div className="session-panel">
-              <label>
-                Session name
-                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={96} />
-              </label>
-              <p>Save the patch, color palette, MIDI mappings, and every phrase layer together.</p>
-              <div className="action-row">
-                <button className="primary" onClick={() => save()}>
-                  <Save />
-                  Save project
-                </button>
-                <button onClick={() => save(true)}>Save as copy</button>
-              </div>
-              <h3>On this device</h3>
-              {sessions.length ? (
-                sessions.map((s) => (
-                  <button
-                    className="session-row"
-                    key={s.id}
-                    onClick={() => {
-                      try {
-                        restore(readSession(s.id), s.id);
-                        notify('Saved project opened.');
-                      } catch (e) {
-                        notify(errorText(e));
-                      }
-                    }}
-                  >
-                    <FolderOpen />
-                    {s.name}
-                    <small>{new Date(s.time).toLocaleDateString()}</small>
-                  </button>
-                ))
-              ) : (
-                <p>Your saved sessions will appear here.</p>
-              )}
-              <h3>Transfer</h3>
-              <div className="action-row">
-                <button onClick={projectOut}>
-                  <Download />
-                  Export JSON
-                </button>
-                <button onClick={() => file.current?.click()}>
-                  <Upload />
-                  Import JSON
-                </button>
-                {lastWav && (
-                  <button onClick={() => saveWav(lastWav)}>
-                    <Download />
-                    Last WAV
-                  </button>
-                )}
-              </div>
-              <input
-                ref={file}
-                type="file"
-                accept=".json,application/json"
-                hidden
-                onChange={(e) => void projectIn(e.target.files?.[0])}
-              />
-            </div>
+            <ProjectDesk
+              name={name}
+              onNameChange={setName}
+              sessions={sessions}
+              isDirty={() => baseline !== JSON.stringify(pack())}
+              replaceBlocked={
+                rec || encoding
+                  ? 'Finish the WAV recording first.'
+                  : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
+                    ? 'Stop phrase recording first.'
+                    : undefined
+              }
+              onSave={save}
+              onOpen={openSaved}
+              onNew={newSession}
+              onExport={projectOut}
+              onImport={(p) => {
+                restore(p, newId());
+                notify('Project imported. Save it to keep a local copy.');
+              }}
+              onWav={lastWav ? () => saveWav(lastWav) : undefined}
+              notify={notify}
+            />
           )}
           {panel === 'guide' && (
             <div className="guide">
@@ -653,7 +666,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               <ol>
                 <li>
                   <strong>Start audio.</strong> Choose a preset. Play the white keys with A, S, D,
-                  F, G, H, and J. W, E, T, Y, and U play the black keys.
+                  F, G, H, and J. W, E, T, Y, and U play the black keys. Hold 1–8 for chords. Choose
+                  Pads to change their root and scale.
                 </li>
                 <li>
                   <strong>Connect MIDI.</strong> Open the instrument in its own HTTPS Chrome or Edge
@@ -661,11 +675,13 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 </li>
                 <li>
                   <strong>Shape the sound.</strong> Drag the spectral field to move two parameters.
-                  Drag a macro vertically. Hold Shift for fine control or double-click to reset it.
+                  Use the virtual pitch wheel, modulation, pressure and sustain under the keyboard.
+                  Open Virtual faders to assign eight controls for a take.
                 </li>
                 <li>
                   <strong>Capture an idea.</strong> Record into Phrase looper to edit and overdub.
-                  Record WAV captures the complete stereo mix until you select Finish WAV.
+                  Export MIDI sends a recorded phrase to your DAW. Record WAV captures the stereo
+                  mix until you select Finish WAV.
                 </li>
               </ol>
               <p>
@@ -684,8 +700,11 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               {import.meta.env.PROD && (
                 <a
                   className="release-download"
-                  href={import.meta.env.BASE_URL + 'CHROMAFORGE-1.0.0.zip'}
-                  download
+                  href={
+                    document.querySelector('meta[name="chromaforge-standalone"]')
+                      ? 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v' + version
+                      : import.meta.env.BASE_URL + 'CHROMAFORGE-' + version + '.zip'
+                  }
                 >
                   <Download size={15} /> Download app, source and guide
                 </a>

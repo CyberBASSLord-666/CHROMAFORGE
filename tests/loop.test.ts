@@ -261,3 +261,20 @@ test('a depressed pedal carries already released notes and their polyphonic pres
   f.loop.stop();
   assert.equal(f.loop.save().layers.length, 0);
 });
+
+test('the displayed phrase follows a held key through the wrap without another input event', (t) => {
+  const f = fixture();
+  t.after(() => f.loop.dispose());
+  f.loop.record();
+  f.at(1.5);
+  f.loop.capture(on());
+  f.at(1.8);
+  const before = f.loop.getSnapshot().pending!.events.at(-1)!.beat;
+  assert.ok(before > 3.3 && before <= 3.6);
+  f.at(2.2);
+  const after = f.loop.getSnapshot().phrase.layers[0].events.at(-1)!.beat;
+  assert.ok(after > 4.1 && after <= 4.4);
+  f.loop.capture(off());
+  f.at(2.35);
+  approx(f.loop.getSnapshot().phrase.layers[0].events.at(-1)!.beat, 4.4);
+});

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   CONTROL_TARGETS,
+  defaultControllerSettings,
+  type ControlTarget,
   FACTORY_PRESETS,
   exportProject,
   getControl,
@@ -12,7 +14,7 @@ import {
   saveUserPresets,
   setControl,
 } from '../src/model/index';
-import { lastSession, storeSession } from '../src/ui/Sessions';
+import { lastSession, readSession, rememberSession, storeSession } from '../src/ui/Sessions';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
 
@@ -99,7 +101,7 @@ test('local save and JSON import restore patch, automation, visual mapping and d
   }
   const damaged = { ...expected, patch: { ...expected.patch, volume: Infinity } };
   assert.throws(() => parseProject(damaged), /volume/);
-  assert.throws(() => parseProject({ ...expected, version: 2 }), /version/);
+  assert.throws(() => parseProject({ ...expected, version: 3 }), /version/);
   assert.throws(() => parseProject('{'), /JSON/);
 });
 
@@ -155,4 +157,166 @@ test('factory patches remain within 7 dB of each other on a reference phrase', a
     String(levels),
   );
   assert.ok(Math.max(...levels) - Math.min(...levels) < 7, String(levels));
+});
+
+test('version 1 projects migrate to version 2 with a fresh neutral controller configuration', () => {
+  const original = makeProject(
+    'Legacy sequence',
+    FACTORY_PRESETS[6],
+    emptyPhrase(),
+    defaultMidiSettings(),
+  );
+  const { controller, ...meta } = original;
+  const legacy = { ...meta, version: 1, controller: { sustain: true, pitchBend: 0.8, held: [60] } };
+  const parsed = parseProject(JSON.stringify(legacy));
+  assert.deepEqual(parsed, original);
+  const second = parseProject(legacy);
+  assert.notEqual(parsed.controller.faders, second.controller.faders);
+  assert.deepEqual(Object.keys(parsed.controller).sort(), Object.keys(controller).sort());
+  const oldVersion = JSON.stringify(legacy);
+  assert.equal(JSON.parse(oldVersion).version, 1);
+  assert.equal(JSON.parse(exportProject(parsed)).version, 2);
+});
+
+test('version 2 projects retain all virtual-controller preferences and omit transient gestures', () => {
+  const faders: ControlTarget[] = [
+    'volume',
+    'volume',
+    'edge',
+    'motion',
+    'chorus',
+    'sub',
+    'drive',
+    'cutoff',
+  ];
+  const controller = {
+    ...defaultControllerSettings(),
+    velocity: 117,
+    velocityMode: 'fixed' as const,
+    octave: -2,
+    padRoot: 9,
+    padScale: 'minor' as const,
+    layout: 'pads' as const,
+    faders,
+  };
+  const saved = makeProject(
+    'Fixed pads',
+    FACTORY_PRESETS[2],
+    emptyPhrase(),
+    defaultMidiSettings(),
+    controller,
+  );
+  const supplied = {
+    ...saved,
+    controller: {
+      ...controller,
+      sustain: true,
+      notes: [60, 64],
+      pressure: 1,
+      pitchBend: -1,
+      mod: 0.7,
+    },
+  };
+  assert.deepEqual(parseProject(supplied).controller, controller);
+  const exported = JSON.parse(exportProject(parseProject(supplied)));
+  assert.deepEqual(exported.controller, controller);
+  assert.notEqual(faders, saved.controller.faders);
+  faders[0] = 'noise';
+  assert.equal(saved.controller.faders[0], 'volume');
+  for (const invalid of [
+    { velocity: 0 },
+    { velocity: 128 },
+    { velocity: 98.5 },
+    { velocityMode: 'random' },
+    { octave: -4 },
+    { padRoot: 12 },
+    { padScale: 'blues' },
+    { layout: 'drum' },
+    { faders: saved.controller.faders.slice(1) },
+    { faders: [...saved.controller.faders.slice(1), 'unknown'] },
+  ])
+    assert.throws(() => parseProject({ ...saved, controller: { ...controller, ...invalid } }));
+  assert.throws(() => parseProject({ ...saved, controller: undefined }));
+  assert.throws(() => parseProject({ ...saved, controller: null }));
+  assert.throws(() => parseProject(JSON.stringify('界'.repeat(3_000_000))), /8 MB/);
+});
+
+test('a stale or unwritable last-session index recovers the most recent readable local project', () => {
+  const prefix = 'chromaforge.session.v1.',
+    index = 'chromaforge.last-session';
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const data: Record<string, string> = Object.create(null);
+  let blockIndex = false;
+  const disk = new Proxy(data, {
+    get: (target, k: string) => {
+      if (k === 'getItem') return (key: string) => target[key] ?? null;
+      if (k === 'setItem')
+        return (key: string, value: string) => {
+          if (blockIndex && key === index) throw Error('Quota exceeded');
+          target[key] = value;
+        };
+      if (k === 'removeItem')
+        return (key: string) => {
+          delete target[key];
+        };
+      return target[k];
+    },
+  });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: disk });
+  try {
+    const old = makeProject(
+      'Old project',
+      FACTORY_PRESETS[1],
+      emptyPhrase(),
+      defaultMidiSettings(),
+    );
+    const { controller: _controller, ...legacyFields } = old;
+    data[prefix + 'old'] = JSON.stringify({ time: 1, project: { ...legacyFields, version: 1 } });
+    data[index] = 'old';
+    assert.deepEqual(lastSession(), { id: 'old', project: old });
+    const next = { ...old, name: 'Recovered project' };
+    rememberSession(null);
+    assert.equal(lastSession(), null);
+    assert.deepEqual(readSession('old'), old);
+    assert.equal(lastSession(), null);
+    rememberSession('old');
+    assert.equal(lastSession()?.id, 'old');
+    blockIndex = true;
+    assert.throws(() => rememberSession(null), /Quota exceeded/);
+    storeSession(next, 'new');
+    assert.equal(data[index], undefined);
+    assert.deepEqual(lastSession(), { id: 'new', project: next });
+    data[index] = 'lost';
+    data[prefix + 'lost'] = '{malformed';
+    data[prefix + 'broken'] = JSON.stringify({
+      time: Date.now() + 10000,
+      project: { ...next, version: 99 },
+    });
+    const restored = lastSession();
+    assert.equal(restored?.id, 'new');
+    assert.match(restored?.recoveryMessage ?? '', /Restored/);
+    assert.equal(data[prefix + 'lost'], '{malformed');
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('the longest supported MIDI port ID can be saved together with its recorded keys', () => {
+  const midi = defaultMidiSettings(),
+    phrase = emptyPhrase();
+  const port = 'd'.repeat(1024),
+    source = 'midi:' + port + ':16',
+    id = source + '/10001';
+  midi.selectedId = port;
+  midi.profiles.push({ id: port, name: 'Long OS identity', bindings: [] });
+  phrase.layers.push({
+    id: 'take',
+    events: [
+      { beat: 0, event: { type: 'noteOn', source, id, note: 36, velocity: 0.9 } },
+      { beat: 1, event: { type: 'noteOff', source, id, note: 36 } },
+    ],
+  });
+  const p = makeProject('Long device ID', FACTORY_PRESETS[1], phrase, midi);
+  assert.deepEqual(parseProject(exportProject(p)), p);
 });

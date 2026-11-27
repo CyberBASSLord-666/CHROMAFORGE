@@ -1256,6 +1256,14 @@ dialog::backdrop {
   }
 }
 @media (max-width: 380px) {
+  .workspace-top {
+    flex-wrap: wrap;
+  }
+  .workspace-top .view-actions {
+    margin-left: auto;
+    gap: 8px;
+  }
+
   .wave-record {
     font-size: 10px !important;
   }

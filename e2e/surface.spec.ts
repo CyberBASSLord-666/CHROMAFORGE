@@ -53,8 +53,11 @@ test('phone viewport fits the instrument; XY, macro reset, pad chord and Panic w
   const pad = page.getByRole('button', { name: /Cmaj7/ });
   await pad.focus();
   await page.keyboard.down('Space');
-  await expect(page.locator('.cf-field-voices')).toContainText('4 voices');
+  // The canvas pauses offscreen while a narrow phone is scrolled to its pads.
+  // The illuminated key and audio status both follow the running worklet.
+  await expect(pad).toHaveClass(/lit/);
+  await expect(page.locator('.statusbar')).toContainText('4 voices');
   await page.keyboard.up('Space');
   await page.getByRole('button', { name: 'Panic', exact: true }).click();
-  await expect(page.locator('.cf-field-voices')).toContainText('0 voices');
+  await expect(page.locator('.statusbar')).toContainText('0 voices');
 });

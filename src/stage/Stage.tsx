@@ -64,13 +64,20 @@ function Settings({
     dialog?.showModal();
     return () => dialog?.close();
   }, []);
+  function dismiss() {
+    dlg.current?.close();
+    close();
+  }
   const cfg = patch.visual;
   return (
     <dialog
       ref={dlg}
       className="cf-field-dialog"
       aria-labelledby={labelId}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
       onClick={(e) => {
         if (e.target === dlg.current) {
           const r = dlg.current.getBoundingClientRect();
@@ -80,13 +87,13 @@ function Settings({
             e.clientY < r.top ||
             e.clientY > r.bottom
           )
-            close();
+            dismiss();
         }
       }}
     >
       <div className="cf-field-dialog-head">
         <h2 id={labelId}>Spectral field settings</h2>
-        <button type="button" autoFocus aria-label="Close field settings" onClick={close}>
+        <button type="button" autoFocus aria-label="Close field settings" onClick={dismiss}>
           <Glyph>
             <path d="m6 6 12 12m0-12L6 18" />
           </Glyph>
@@ -112,11 +119,14 @@ function Settings({
               </label>
               <label>
                 {CONTROL_LABELS[cfg[axis]]}
-                <output>{targetValue(patch, cfg[axis])}</output>
+                <span className="cf-field-reading" aria-hidden="true">
+                  {targetValue(patch, cfg[axis])}
+                </span>
                 <input
                   type="range"
                   min="0"
                   max="1000"
+                  aria-valuetext={targetValue(patch, cfg[axis])}
                   value={Math.round(getControl(patch, cfg[axis]) * 1000)}
                   onChange={(e) => onControl(cfg[axis], Number(e.target.value) / 1000)}
                 />
@@ -141,11 +151,15 @@ function Settings({
               </select>
             </label>
             <label>
-              Base hue <output>{cfg.pitchHues[pc]}°</output>
+              Base hue{' '}
+              <span className="cf-field-reading" aria-hidden="true">
+                {cfg.pitchHues[pc]}°
+              </span>
               <input
                 type="range"
                 min="0"
                 max="359"
+                aria-valuetext={cfg.pitchHues[pc] + ' degrees'}
                 value={cfg.pitchHues[pc]}
                 onChange={(e) => {
                   const pitchHues = [...cfg.pitchHues];
@@ -156,11 +170,15 @@ function Settings({
             </label>
           </div>
           <label>
-            Rotate all colors <output>{cfg.hueOffset}°</output>
+            Rotate all colors{' '}
+            <span className="cf-field-reading" aria-hidden="true">
+              {cfg.hueOffset}°
+            </span>
             <input
               type="range"
               min="0"
               max="360"
+              aria-valuetext={cfg.hueOffset + ' degrees'}
               value={cfg.hueOffset}
               onChange={(e) => onVisualChange({ hueOffset: Number(e.target.value) })}
             />
@@ -205,6 +223,7 @@ export function Stage(props: StageProps) {
   const pointer = useRef<number | null>(null);
   const [dragging, setDragging] = useState(false);
   const [settings, setSettings] = useState(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [noteInfo, setNoteInfo] = useState({ count: 0, label: '' });
   const stageId = useId();
   useEffect(() => {
@@ -393,6 +412,8 @@ export function Stage(props: StageProps) {
             className="cf-field-gear"
             aria-label="Open field settings"
             title="Field settings and XY assignments"
+            ref={settingsButton}
+            aria-haspopup="dialog"
             onClick={() => setSettings(true)}
           >
             <Glyph>
@@ -485,7 +506,10 @@ export function Stage(props: StageProps) {
           patch={patch}
           onControl={onControl}
           onVisualChange={onVisualChange}
-          close={() => setSettings(false)}
+          close={() => {
+            setSettings(false);
+            settingsButton.current?.focus({ preventScroll: true });
+          }}
         />
       )}
     </section>

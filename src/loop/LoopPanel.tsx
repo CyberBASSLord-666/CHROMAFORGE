@@ -1,6 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { type Bars, type Grid, noteSpans } from './phrase';
 import { PhraseLooper } from './PhraseLooper';
+import { Download } from 'lucide-react';
+import { download } from '../ui/Sessions';
+import { encodeMidiFile } from './midiFile';
 import './loop.css';
 
 const STATUS = {
@@ -54,10 +57,12 @@ export function LoopPanel({
   looper,
   startAudio,
   notify,
+  bendRange = 2,
 }: {
   looper: PhraseLooper;
   startAudio: () => Promise<unknown>;
   notify?: (message: string) => void;
+  bendRange?: number;
 }) {
   const state = useSyncExternalStore(looper.subscribe, looper.getSnapshot);
   const { phrase, mode, pending } = state;
@@ -139,6 +144,24 @@ export function LoopPanel({
       action();
     } catch (error) {
       notify?.(error instanceof Error ? error.message : 'Could not start audio.');
+    }
+  }
+  function exportMidi() {
+    try {
+      const saved = looper.save();
+      const midi = encodeMidiFile(saved, bendRange);
+      download(
+        new Blob([midi], { type: 'audio/midi' }),
+        'Chromaforge-' +
+          saved.bpm +
+          'bpm-' +
+          saved.bars +
+          (saved.bars === 1 ? 'bar' : 'bars') +
+          '.mid',
+      );
+      notify?.('MIDI phrase exported. Instrument automation is on channel 16.');
+    } catch (error) {
+      notify?.(error instanceof Error ? error.message : 'MIDI export failed.');
     }
   }
   const layerLabel = phrase.layers.length + (phrase.layers.length === 1 ? ' layer' : ' layers');
@@ -241,6 +264,15 @@ export function LoopPanel({
             onClick={() => looper.clear()}
           >
             <LoopIcon name="clear" />
+          </button>
+          <button
+            type="button"
+            disabled={!populated || taking}
+            onClick={exportMidi}
+            title="Download one loop as MIDI, including its release tail. Instrument automation uses channel 16."
+          >
+            <Download size={14} aria-hidden="true" />
+            Export MIDI
           </button>
         </div>
         <div className="cf-loop-options">

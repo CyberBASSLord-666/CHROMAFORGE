@@ -2,23 +2,35 @@ import { parsePhrase } from '../loop/phrase';
 import type { Phrase } from '../loop/phrase';
 import { parseMidiSettings } from '../midi/settings';
 import type { MidiSettings } from '../midi/settings';
+import {
+  defaultControllerSettings,
+  parseControllerSettings,
+  type KeyboardSettings,
+} from './controller';
 import { parsePatch } from './presets';
 import { record, textField } from './types';
 import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 1;
+  version: 2;
   name: string;
   patch: Patch;
   phrase: Phrase;
   midi: MidiSettings;
+  controller: KeyboardSettings;
 }
 export const PRESETS_KEY = 'chromaforge.presets.v1';
 export const MAX_PROJECT_BYTES = 8 * 1024 * 1024;
 function json(input: unknown): unknown {
   if (typeof input !== 'string') return input;
-  if (input.length > MAX_PROJECT_BYTES) throw new Error('Project exceeds the 8 MB import limit');
+  // UTF-8 may require more than one byte per JavaScript string code unit.
+  if (
+    input.length > MAX_PROJECT_BYTES ||
+    (input.length > MAX_PROJECT_BYTES / 3 && new Blob([input]).size > MAX_PROJECT_BYTES)
+  ) {
+    throw new Error('Project exceeds the 8 MB import limit');
+  }
   try {
     return JSON.parse(input);
   } catch {
@@ -28,14 +40,17 @@ function json(input: unknown): unknown {
 export function parseProject(input: unknown): Project {
   const p = record(json(input));
   if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
-  if (p.version !== 1) throw new Error('Unsupported CHROMAFORGE project version');
+  if (p.version !== 1 && p.version !== 2)
+    throw new Error('Unsupported CHROMAFORGE project version');
   return {
     format: 'chromaforge.project',
-    version: 1,
+    version: 2,
     name: textField(p.name, 'project name'),
     patch: parsePatch(p.patch),
     phrase: parsePhrase(p.phrase),
     midi: parseMidiSettings(p.midi),
+    controller:
+      p.version === 1 ? defaultControllerSettings() : parseControllerSettings(p.controller),
   };
 }
 export function makeProject(
@@ -43,8 +58,17 @@ export function makeProject(
   patch: Patch,
   phrase: Phrase,
   midi: MidiSettings,
+  controller: KeyboardSettings = defaultControllerSettings(),
 ): Project {
-  return parseProject({ format: 'chromaforge.project', version: 1, name, patch, phrase, midi });
+  return parseProject({
+    format: 'chromaforge.project',
+    version: 2,
+    name,
+    patch,
+    phrase,
+    midi,
+    controller,
+  });
 }
 export function exportProject(p: Project): string {
   const result = JSON.stringify(parseProject(p));

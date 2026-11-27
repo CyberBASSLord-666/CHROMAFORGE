@@ -39,8 +39,12 @@ export class Instrument {
       releaseSource: this.release,
     });
     try {
-      this.initialSession = lastSession();
-      if (this.initialSession) this.restore(this.initialSession.project);
+      const saved = lastSession();
+      this.initialSession = saved;
+      if (saved) {
+        this.restore(saved.project);
+        this.startupMessage = saved.recoveryMessage ?? '';
+      }
     } catch (e) {
       this.startupMessage =
         'Could not restore the last session. ' + (e instanceof Error ? e.message : '');
@@ -76,7 +80,10 @@ export class Instrument {
       this.patch = setControl(this.patch, event.target, event.value);
       changed = true;
     }
-    if (changed) this.publish();
+    if (changed) {
+      this.audio.rememberAudiblePatch(this.patch);
+      this.publish();
+    }
     if (this.automation.length && this.audio.state === 'running')
       this.timer = setTimeout(
         this.flush,

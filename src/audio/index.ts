@@ -22,7 +22,10 @@ export interface VisualFrame {
 interface Take {
   id: number;
   chunks: ArrayBuffer[];
+  sampleRate: number;
   stopping: boolean;
+  drained: Promise<void>;
+  finishDrain: () => void;
   resolve?: (blob: Blob) => void;
   reject?: (reason: Error) => void;
   timer?: ReturnType<typeof setTimeout>;
@@ -180,11 +183,13 @@ export class SynthEngine {
     this.capture = capture;
     this.instrument = instrument;
     instrument.port.onmessage = ({ data }: MessageEvent<Snapshot>) => {
+      if (epoch !== this.epoch) return;
       this.snapshots.push(data);
       if (this.snapshots.length > 72) this.snapshots.shift();
     };
     capture.port.onmessage = ({ data }) => {
       if (data.type === 'meter') {
+        if (epoch !== this.epoch) return;
         this.peak = data.peak;
         this.rms = data.rms;
         return;
@@ -232,6 +237,12 @@ export class SynthEngine {
     }
     this.patch = patch;
     this.send({ type: 'patch', values: changes }, at);
+  }
+
+  // This automation has already sounded on the audio thread. Keep the state
+  // used to rebuild a failed audio context in step without sending a second event.
+  rememberAudiblePatch(patch: Patch) {
+    this.patch = patch;
   }
 
   setTempo(bpm: number, at = this.now) {
@@ -321,7 +332,18 @@ export class SynthEngine {
       throw new Error('Start or resume audio before recording a take.');
     if (this.take) throw new Error('A take is already recording.');
     const id = ++this.takeNumber;
-    this.take = { id, chunks: [], stopping: false };
+    let finishDrain!: () => void;
+    const drained = new Promise<void>((resolve) => {
+      finishDrain = resolve;
+    });
+    this.take = {
+      id,
+      chunks: [],
+      sampleRate: this.sampleRate,
+      stopping: false,
+      drained,
+      finishDrain,
+    };
     this.capture.port.postMessage({
       type: 'start',
       id,
@@ -344,7 +366,7 @@ export class SynthEngine {
     clearTimeout(take.timer);
     this.take = undefined;
     try {
-      const wav = encodeWav(take.chunks, this.sampleRate);
+      const wav = encodeWav(take.chunks, take.sampleRate);
       if (take.resolve) take.resolve(wav);
       else this.onRecordingLimit?.(wav);
     } catch (e) {
@@ -352,6 +374,7 @@ export class SynthEngine {
       if (take.reject) take.reject(error);
       else this.onError?.(error.message);
     } finally {
+      take.finishDrain();
       this.onStateChange?.();
     }
   }
@@ -369,24 +392,31 @@ export class SynthEngine {
   }
 
   async dispose(): Promise<void> {
-    ++this.epoch;
-    const ctx = this.ctx;
+    const epoch = ++this.epoch;
+    const ctx = this.ctx,
+      instrument = this.instrument,
+      capture = this.capture,
+      analyser = this.analyser;
+    const take = this.take;
     this.panic();
-    if (this.take) this.finishTake(this.take);
     if (ctx) ctx.onstatechange = null;
-    for (const node of [this.instrument, this.capture])
-      if (node) {
-        node.onprocessorerror = null;
-        node.port.onmessage = null;
-        node.port.close();
-        node.disconnect();
-      }
-    this.analyser?.disconnect();
+    if (take && !take.stopping) this.requestFinish(take);
     this.ctx = undefined;
     this.instrument = undefined;
     this.capture = undefined;
     this.analyser = undefined;
+    // A healthy recorder can flush even if the synth processor fails. Closing
+    // its port immediately would silently drop its partial (or only) PCM block.
+    if (take) await take.drained;
+    for (const node of [instrument, capture]) {
+      if (!node) continue;
+      node.onprocessorerror = null;
+      node.port.onmessage = null;
+      node.port.close();
+      node.disconnect();
+    }
+    analyser?.disconnect();
     if (ctx && ctx.state !== 'closed') await ctx.close().catch(() => {});
-    this.onStateChange?.();
+    if (epoch === this.epoch) this.onStateChange?.();
   }
 }

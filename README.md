@@ -1,19 +1,84 @@
 # CHROMAFORGE
 
-A browser-native polyphonic instrument for MIDI keyboards, controllers, touch, and computer keys. Two oscillators, per-voice envelopes, four effects, an XY color field, a phrase looper, and a post-effects stereo recorder run on your device. No account or remote audio service is required to run the local app.
+CHROMAFORGE is a 16-voice browser synthesizer for MIDI controllers, touch, and computer keys. Play a chord, drag through its color field, and record the result as a phrase or a stereo WAV. Sound generation, recording, and project storage run on your device.
 
-## Start playing
+[Play CHROMAFORGE in the owner’s private workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest)
 
-1. Open the hosted instrument in a standalone desktop Chrome or Edge tab, or run it locally using the instructions below.
-2. Click **Start audio**. With **Prism Current** selected, hold **A + D + G** for a C-major chord. Release the keys and listen to the tail. Pointer velocity increases toward the bottom of each key.
-3. For hardware, attach the Korg by USB MIDI, or connect its MIDI OUT to an interface’s MIDI IN. Power on the device, choose **Connect MIDI**, grant access, and select the actual OS input name. Leave the channel on **All** initially. The activity indicator responds to incoming messages.
-4. Drag the spectral field or a macro. Pitch class sets hue, velocity affects energy, octave changes position, and the actual voice envelope drives brightness. The field settings let you remap both axes, change pitch colors, reduce detail, and enable reduced motion.
-5. Choose the loop length before recording. Press **Record** in **Phrase looper**, play a phrase, then use **Overdub** for another layer and **Undo** to remove it. **Record WAV** captures the stereo output, including live notes, loop playback, and effects. Press **Finish WAV** after the last tail has faded.
-6. Open **Project**, give the session a name, and choose **Save project**. **Export JSON** keeps an independent backup of the patch, macro assignments, visuals, phrase and device mappings. WAV audio is downloaded separately. The local shelf is specific to the browser profile and origin.
+## Play and capture a first phrase
 
-## Run locally
+1. Open the app in a standalone desktop Chrome or Edge tab. Click **Start audio** and choose **Prism Current**. Hold **A + D + G** for a C-major chord. Release the keys to hear the envelope and reverb tail.
+2. To play a Korg, connect it over USB MIDI, or connect its MIDI OUT to your interface’s MIDI IN. Power it on, click **Connect MIDI**, allow access, and choose the input name reported by your OS. Start with **All** channels. Press a key and watch the MIDI activity indicator.
+3. Drag the spectral field to change both assigned parameters. Pitch class selects each note’s hue, octave moves it through the field, velocity sets the initial energy, and its amplitude envelope drives its brightness. Open the field settings to change both destinations, individual pitch colors, visual quality, or reduced motion.
+4. Choose a tempo and loop length. Click **Record** in **Phrase looper**, play, then click **Stop** or let the recording reach the wrap. Play it back and use **Overdub** for another layer. **Undo** removes the last overdub.
+5. Choose **Export MIDI** to edit the phrase in a DAW. For the exact sound, click **Record WAV**, play the phrase or perform live, and click **Finish WAV** after the tail fades. Open **Project** and save the session to resume sound design later.
 
-Use Node.js 22.12 or later. From a source checkout:
+## Virtual controller
+
+The virtual keyboard and pads share one expression channel. A physical MIDI input keeps its own channel state. Labels, note names, pedal status, and parameter readouts make each control usable without relying on color.
+
+| Control | Playing behavior |
+| --- | --- |
+| **Keys** | Use the printed computer keycaps or touch the piano. Drag across keys to glissando. The octave buttons transpose the virtual keyboard and pads by up to three octaves either way. A focused onscreen key or pad also responds to Space or Enter. |
+| **Pads** | Play the eight pads with touch or number keys **1–8**. Select a root and major or minor voicing bank. Pads 1–7 play seventh chords on their scale degrees. Pad 8 plays a tonic add-nine chord. |
+| **Velocity** | The 1–127 setting sets computer-key velocity. **Fixed** applies that value to pointer strikes too. **Expressive** scales strikes up to the displayed ceiling using contact pressure when the device supplies it, or the vertical strike position. |
+| **Pitch bend** | Pull the wheel in either direction. The readout shows semitones using the patch’s bend range. Release the control to return to center. |
+| **Modulation / Aftertouch** | Modulation adds depth to the patch’s LFO destination. Channel aftertouch opens the filter on all virtual notes. Supported pressure-sensitive contacts can also shape an individual note after its attack. |
+| **Sustain** | Click to latch the pedal and click again to release it. Hold the physical backquote key for momentary sustain. Switching layouts or leaving the performance window releases virtual gestures and pedal state. |
+| **Heat, Motion, Space, Edge** | Each macro shows its current sound destination. Set the destination and range in **Sound design**. Drag vertically, hold Shift for finer changes, or use arrow keys. Double-click or Home resets a macro to the selected preset. |
+| **Virtual faders** | Expand the bank and choose **Edit assignments** to assign any of 18 destinations to each of eight faders. Readouts show the target’s units. Double-click or use **Alt+Home** to reset a fader to the selected preset. Movements during phrase recording become automation. |
+
+## MIDI connection and learning
+
+**Connect MIDI** distinguishes permission denial, unsupported Web MIDI, no detected devices, a disconnected selection, and a connected port awaiting its first message. Check USB power, the selected input, and the transmitting channel if activity stays dark. A returning OS port reopens automatically. Use **Resume audio** if the audio device was interrupted.
+
+To teach a knob, open **MIDI Learn**, select its software destination, arm learning, and move an absolute physical CC knob or fader. Adjust the range or inversion if needed. With pickup enabled, move across the current software value to take control. Assignments follow the OS port ID and MIDI channel. Changing USB ports or drivers can produce a different ID.
+
+Hardware input supports note velocity, velocity-zero note-offs, pitch bend, CC1 modulation, CC64 sustain, and channel or polyphonic pressure. CC64 is reserved for the pedal. Korg support uses standard MIDI messages and learnable absolute CCs. Relative encoder dialects, SysEx, and proprietary DAW transport modes require different handling.
+
+If MIDI was denied, adjust this origin’s browser permissions and reconnect. If AI Studio or another embedded preview blocks MIDI, open the standalone HTTPS page. An embedding application must delegate MIDI in its Permissions-Policy and grant it to the iframe with `allow="midi"`. Touch and computer keys work independently of MIDI permission. **Panic** stops phrase playback and clears voices, pedal state, and effect tails.
+
+## Sound, loops, and exports
+
+The eight factory sounds cover basses, leads, plucks, warm keys, and pads. Each patch has two tuned oscillators, sub and noise, amplitude and filter ADSRs, a resonant multimode filter, and an assignable free-running or tempo-synced LFO. Drive, chorus, beat-synced delay, and reverb feed a compressor and a final soft ceiling. In mono/legato mode, holding one key while striking another keeps the envelope open and applies the glide setting. Save, rename, duplicate, and delete user presets in the preset browser.
+
+The looper records 1, 2, 4, or 8 bars in 4/4 at 30–300 BPM. It offers a four-beat count-in, optional click, and optional onset quantization that retains note durations. Notes, velocities, pedal, bend, pressure, and modulation are recorded. Faders, macros, XY gestures, learned CCs, and edits to assignable parameters in Sound design can all write phrase automation. A release can cross the wrap into the following cycle. A project supports 24 layers and 32,000 phrase events.
+
+| Output | Contents and destination |
+| --- | --- |
+| **Export MIDI** | One pass of the recorded phrase, including note lengths, velocities, expression, and parameter automation. Import the `.mid` into a DAW and assign an instrument. Loop markers identify the bar boundary even when a held note or pedal ends later. |
+| **Record WAV → Finish WAV** | The actual post-effects stereo output, in 16-bit PCM at the active device’s sample rate. The metronome is routed only to the monitor. A take ends after eight minutes or 112 MiB of PCM, whichever comes first. **Project → Last WAV** downloads the latest finalized take again during the current session. |
+| **Project → Save project / Export JSON** | Local save or portable backup of the sound, effects, macro assignments, visual configuration, phrase, device mappings, and virtual controller setup. Keep the downloaded WAV separately. |
+
+### Routing MIDI in a DAW
+
+The Standard MIDI File uses format 1 at 960 ticks per quarter note. A conductor track contains tempo, 4/4 time, and loop markers. Individual expression tracks carry CC1, CC64, 14-bit pitch bend with the patch’s bend-range RPN where needed, and channel or polyphonic pressure. The count-in and monitor click are excluded.
+
+Each layer and source gets independent routing. Overlapping notes of the same pitch, including pedal-held unisons, can use additional channels so their releases remain independent. The exporter allocates channels 1–9 and 11–15 per MIDI port. A file using more than 14 expression tracks needs a DAW that honors port metadata, or manual routing to separate instrument instances.
+
+The global automation track uses **channel 16 on port 0**. Map its CCs to your DAW instrument. It includes this legend as file metadata. Expanded exports are bounded at 16 MiB and 128 ports.
+
+| Parameters | MIDI CC numbers, in the same order |
+| --- | --- |
+| Heat, Motion, Space, Edge | 16, 17, 18, 19 |
+| Cutoff, resonance, detune, oscillator mix | 74, 71, 85, 20 |
+| Drive, chorus, delay, reverb | 21, 93, 94, 91 |
+| LFO depth, volume, sub, noise, filter envelope amount, glide | 77, 7, 22, 23, 24, 5 |
+
+### Local sessions and upgrades
+
+Local saves belong to one browser profile and origin. Keep the same localhost URL and port across upgrades, or export JSON before moving to another origin or clearing browser data. Version 1 projects open with their original patch, phrase, and MIDI mappings. CHROMAFORGE supplies the default virtual controller and writes version 2 on the next save or JSON export.
+
+Version 2 saves the key/pad layout, octave, pad root and scale, velocity settings, and fader assignments. Held notes, bend, modulation, pressure, and pedal state start released when opening a project. Opening, importing, or starting a project offers to save unsaved changes before replacing the active session. If the last local entry is damaged, startup can recover a different readable save.
+
+## Run locally or host the build
+
+For the packaged app, download **CHROMAFORGE-1.1.0.zip** from GitHub Releases and extract it. Open a terminal in the extracted directory and run the following with Node.js 22.12 or later.
+
+```sh
+node scripts/play.mjs
+```
+
+Open [http://127.0.0.1:4173](http://127.0.0.1:4173). The built archive includes `dist/` and the launcher uses only Node’s standard library. From a source checkout, install the locked dependencies and build first.
 
 ```sh
 npm ci
@@ -21,37 +86,12 @@ npm run build
 npm start
 ```
 
-Open **http://127.0.0.1:4173** on that computer. A release archive that includes `dist/` can be launched directly with `node scripts/play.mjs`, without installing packages. `npm run dev` starts Vite for development. For static hosting, publish the **contents** of `dist/` over HTTPS with their directory structure intact. Bare file URLs and plain HTTP LAN IP addresses are unsuitable for AudioWorklet and MIDI permissions.
+`npm run dev` starts the Vite development server. For static hosting, publish the contents of `dist/` over HTTPS, preserving their directory structure. A bare file URL or plain HTTP LAN address cannot provide the secure context this app needs. Keep the instrument tab foregrounded while playing or recording because browsers can suspend background audio.
 
-## MIDI and expressive control
+## Verification and references
 
-- Select an input and channel in **MIDI connections**. **No device**, a disconnected selected device, permission errors, and an open device awaiting its first message have separate feedback. Unplugging an input clears its held notes. Reconnecting the same OS port reopens it.
-- Select a software destination in **MIDI Learn**, arm learning, and move an absolute physical CC knob/fader. Set limits, inversion, or pickup. With pickup enabled, cross the displayed software value before the control takes over. Assignments follow the OS port ID and message channel. Changing USB ports or drivers can change that ID.
-- Note-on velocity, velocity-zero note-offs, pitch bend, CC1 modulation, CC64 sustain, channel pressure and polyphonic pressure are supported. CC64 stays reserved for sustain. Relative encoders, SysEx, DAW transport protocols and model-specific Korg banks are outside the current MIDI implementation.
-- Denied access can be reset in the browser’s site permissions. If an embedded preview blocks MIDI, open the standalone HTTPS origin. For an integration you control, delegate the MIDI feature to the child origin in the parent’s Permissions-Policy and grant it on the iframe using `allow="midi"`. A restrictive parent policy takes precedence. Keyboard and touch remain available in a secure context when MIDI is denied.
-- **Panic** clears voices, pedal state, scheduled phrase playback, and effect tails. **Escape** performs Panic in the normal workspace. Within a dialog or fullscreen layout it dismisses that view first. **Resume audio** recovers a suspended audio context.
+The audio worklet schedules synthesis against the audio clock, Web MIDI sends live input directly to it, and a separate worklet captures the final stereo bus. Canvas 2D draws the field from audible-time voice envelopes and audio analysis. Fonts, worklets, and application assets are bundled.
 
-## Sound design and capture
+[Release verification and repeatable checks](VERIFICATION.md) · [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions) · [Bundled notices](public/licenses)
 
-The eight factory sounds cover motion pads, mono bass, crystalline plucks, lead, warm keys, evolving pads, sequence bass, and airy choir. Factory sounds can be used as starting points for named user presets. Knob dragging supports Shift for finer movement. Arrow keys adjust a focused knob, and double-click or Home resets it to the selected preset value.
-
-The voice renderer supports 16 simultaneous voices, last-note-priority mono/legato, glide, saw/square/triangle/sine oscillators, independent tuning, detune, sub and noise, amplitude/filter ADSRs, a resonant multimode filter, and a free or tempo-synced LFO. Drive, chorus, a beat-synced delay, and reverb feed a protective compressor and final soft ceiling. Presets, mappings and color settings are editable under **Sound design**.
-
-The phrase looper uses 4/4 at 30–300 BPM and offers 1, 2, 4 or 8 bars. A four-beat count-in and monitoring click are optional. Quantization moves note starts while retaining played durations. Pedal, bend, modulation, pressure and learned automation are recorded. Releases can extend into the following cycle. Each phrase supports up to 24 layers and 32,000 events.
-
-WAV export encodes actual interleaved 16-bit stereo PCM at the audio device’s sample rate. The metronome is monitor-only. Each take is bounded by eight minutes or 112 MiB of PCM, whichever comes first. Finalized audio can be downloaded again through **Project → Last WAV** until the page closes or another take replaces it. Keep the instrument tab foregrounded while performing. Browsers can suspend background audio or delay the scheduler.
-
-## Implementation and verification
-
-React and TypeScript own the controls. A sample-timed AudioWorklet renders voices and effects, a second worklet captures the final output, and Web MIDI feeds live events directly to the engine. Loop playback uses an audio-clock scheduler with short look-ahead. Canvas 2D draws the field from audible-time envelope snapshots and analyser data. Visual frame rate is independent of the sample clock. Fonts, worklets and program assets ship locally.
-
-```sh
-npm test
-npm run build
-npx playwright install chromium
-npm run test:e2e
-```
-
-The browser suite serves the built application over loopback and checks real Web Audio and the contents of an exported WAV. MIDI transport tests inject standard messages through a simulated Web MIDI port. The CI matrix targets branded Chrome and Edge. See [verification results](VERIFICATION.md) for release checks and hardware coverage.
-
-API references: [Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices), [requestMIDIAccess](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess), [MIDI permissions policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/midi), [MIDI 1.0 messages](https://midi.org/summary-of-midi-1-0-messages). Bundled third-party notices are in [public/licenses](public/licenses).
+[Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices) · [Web MIDI access](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess) · [MIDI permissions policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Permissions-Policy/midi) · [MIDI 1.0 messages](https://midi.org/summary-of-midi-1-0-messages)

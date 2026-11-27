@@ -14,7 +14,7 @@ import {
   saveUserPresets,
   setControl,
 } from '../model';
-import type { Macro, MacroMapping, Patch, VisualConfig } from '../model/types';
+import type { ControlTarget, Macro, MacroMapping, Patch, VisualConfig } from '../model/types';
 import './design.css';
 
 const DESIGN_SECTIONS = [
@@ -109,9 +109,17 @@ function EnvelopePlot({ a, d, s, r }: { a: number; d: number; s: number; r: numb
 export interface SoundDesignerProps {
   patch: Patch;
   onChange: (patch: Patch) => void;
+  onControl?: (target: ControlTarget, value: number) => void;
+  defaults?: Patch;
   section?: Section;
 }
-export function SoundDesigner({ patch: p, onChange, section }: SoundDesignerProps) {
+export function SoundDesigner({
+  patch: p,
+  defaults,
+  onControl,
+  onChange,
+  section,
+}: SoundDesignerProps) {
   const [tab, setTab] = useState<Section>(section ?? 'Oscillators');
   const uid = useId();
   useEffect(() => {
@@ -119,9 +127,13 @@ export function SoundDesigner({ patch: p, onChange, section }: SoundDesignerProp
   }, [section]);
   const change = <K extends keyof Patch>(k: K, v: Patch[K]) => {
     const next = { ...p, [k]: v };
-    onChange(
-      isControlTarget(k) && typeof v === 'number' ? setControl(p, k, getControl(next, k)) : next,
-    );
+    if (isControlTarget(k) && typeof v === 'number') {
+      const value = getControl(next, k);
+      if (onControl) onControl(k, value);
+      else onChange(setControl(p, k, value));
+    } else {
+      onChange(next);
+    }
   };
   const visual = <K extends keyof VisualConfig>(k: K, v: VisualConfig[K]) =>
     change('visual', { ...p.visual, [k]: v });
@@ -129,7 +141,7 @@ export function SoundDesigner({ patch: p, onChange, section }: SoundDesignerProp
     const [min, max] = PARAM_RANGES[key],
       id = uid + '-' + key,
       val = p[key],
-      def = (FACTORY_PRESETS.find((f) => f.id === p.id) ?? FACTORY_PRESETS[0])[key];
+      def = (defaults ?? FACTORY_PRESETS.find((f) => f.id === p.id) ?? FACTORY_PRESETS[0])[key];
     const toRaw = (x: number) => (log ? min * (max / min) ** x : x);
     const step = log || max <= 1.5 ? 0.001 : unit === 'st' ? 1 : max <= 50 ? 0.01 : 1;
     return (

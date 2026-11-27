@@ -32,8 +32,20 @@ function include(file) {
     for (const child of readdirSync(file).sort()) include(join(file, child));
     return;
   }
-  entries[name + '/' + local] = readFileSync(file);
+  const bytes = readFileSync(file);
+  // The distributed build cannot contain a second copy of its own archive.
+  entries[name + '/' + local] =
+    local === 'dist/index.html'
+      ? Buffer.from(
+          bytes
+            .toString('utf8')
+            .replace('</head>', '<meta name="chromaforge-standalone" content="true"></head>'),
+        )
+      : bytes;
 }
 for (const source of paths) include(join(root, source));
-writeFileSync(join(root, 'dist', name + '.zip'), zipSync(entries, { level: 6 }));
+writeFileSync(
+  join(root, 'dist', name + '.zip'),
+  zipSync(entries, { level: 6, mtime: new Date(2000, 0, 1) }),
+);
 console.log('Created dist/' + name + '.zip');

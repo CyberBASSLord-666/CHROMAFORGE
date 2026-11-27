@@ -151,7 +151,12 @@ export class InstrumentDSP {
 
   enqueue(event, frame) {
     if (event.type === 'panic') {
-      this.queue.length = 0;
+      // Silence performance events without losing an edit or tempo change that
+      // arrived in the same render quantum. Looper automation carries a source.
+      this.queue = this.queue.filter(
+        ({ event }) =>
+          event.type === 'tempo' || (event.type === 'patch' && event.source === undefined),
+      );
     } else if (event.type === 'clearSource') {
       this.queue = this.queue.filter(
         (item) => item.event.source !== event.source || item.frame < frame,
@@ -204,7 +209,7 @@ export class InstrumentDSP {
     v.velocity = key.velocity;
     v.targetHz = hz(key.note);
     v.expr = this.source(key.source);
-    v.keyPressure = 0;
+    v.key = key;
   }
 
   noteOn(key) {
@@ -218,7 +223,12 @@ export class InstrumentDSP {
     }
     const live = this.voices.filter((v) => !v.stolen);
     if (live.length >= POLYPHONY) {
-      const candidate = live.find((v) => !v.held) || live[0];
+      // Release tails are already on their way out. Next reclaim a pedal-only
+      // voice before stealing a key the musician is still physically holding.
+      const tails = live.filter((v) => !v.held);
+      const candidate = tails.length
+        ? tails.reduce((a, b) => (a.amp * a.gain <= b.amp * b.gain ? a : b))
+        : live.find((v) => !v.key.down) || live[0];
       candidate.stolen = true;
       this.release(candidate, 0.003);
       // A simultaneous large chord can steal several voices within one quantum.
@@ -244,8 +254,8 @@ export class InstrumentDSP {
       ic2: 0,
       freq: hz(key.note),
       bend: 0,
-      keyPressure: 0,
-      g: 0.1,
+      pressure: 0,
+      mod: 0,
       freq1: 0,
       freq2: 0,
       freqSub: 0,
@@ -254,15 +264,41 @@ export class InstrumentDSP {
       panR: Math.sqrt(0.5 + pan),
     };
     this.setKey(v, key);
+    // Controllers already engaged at attack apply from its first sample.
+    v.bend = v.expr.bend * p.bendRange;
+    v.pressure = Math.max(v.expr.pressure, key.pressure);
+    v.mod = v.expr.mod;
+    v.gain = 1 - p.velocitySensitivity + p.velocitySensitivity * v.velocity ** 1.35;
     this.voiceControls(v);
     this.voices.push(v);
   }
 
   reconcileMono() {
-    const top = this.keys[this.keys.length - 1];
-    const v = this.voices.find((voice) => voice.held);
-    if (v && top && (v.id !== top.id || v.source !== top.source)) this.setKey(v, top);
-    if (v && !top) this.release(v);
+    const voice = this.voices.find((v) => v.held);
+    const top =
+      this.keys.findLast((key) => key.down) ||
+      (voice && this.keys.includes(voice.key) ? voice.key : this.keys.at(-1));
+    if (!top) {
+      if (voice) this.release(voice);
+    } else if (!voice) this.noteOn(top);
+    else if (voice.key !== top) this.setKey(voice, top);
+  }
+
+  changeMode() {
+    if (this.p.mode === 'mono') {
+      const top = this.keys.findLast((key) => key.down) || this.keys.at(-1);
+      for (const voice of this.voices)
+        if (voice.held && voice.key !== top) this.release(voice, 0.006);
+      this.reconcileMono();
+      return;
+    }
+    // Restore the sounding chord when leaving mono. Reserve the available
+    // voices for held keys before considering older, pedal-only notes.
+    const keys = this.keys
+      .filter((key) => !key.down)
+      .concat(this.keys.filter((key) => key.down))
+      .slice(-POLYPHONY);
+    for (const key of keys) if (!this.voices.some((v) => v.held && v.key === key)) this.noteOn(key);
   }
 
   apply(e) {
@@ -271,10 +307,7 @@ export class InstrumentDSP {
       return;
     }
     if (e.type === 'patch') {
-      if (e.values.mode && e.values.mode !== this.p.mode) {
-        this.keys.length = 0;
-        for (const v of this.voices) this.release(v, 0.006);
-      }
+      const previousMode = this.p.mode;
       for (const [key, value] of Object.entries(e.values)) {
         if (!(key in initial)) continue;
         if (this.shapes[key] && this.p[key] !== value) {
@@ -287,6 +320,7 @@ export class InstrumentDSP {
       // Avoid ramping from the default patch before the first note.
       if (e.instant) Object.assign(this.p, this.target);
       this.updateControls();
+      if (previousMode !== this.p.mode) this.changeMode();
       return;
     }
     if (e.type === 'tempo') {
@@ -302,20 +336,24 @@ export class InstrumentDSP {
     }
     const controller = this.source(e.source);
     if (e.type === 'noteOn') {
-      this.keys.push({ ...e, down: true });
+      // Poly pressure is addressed by pitch rather than note ID. An overlapping
+      // strike on the same still-held pitch inherits its current pressure.
+      const pressed = this.keys.findLast(
+        (key) => key.down && key.source === e.source && key.note === e.note,
+      );
+      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0 };
+      this.keys.push(key);
       if (this.keys.length > 512) this.keys.shift();
-      this.noteOn(e);
+      this.noteOn(key);
     } else if (e.type === 'noteOff') {
       const key = this.keys.find((k) => k.down && k.source === e.source && k.id === e.id);
       if (!key) return;
       key.down = false;
-      if (!controller.sustain) {
-        this.keys.splice(this.keys.indexOf(key), 1);
-        if (this.p.mode === 'mono') this.reconcileMono();
-        else {
-          const v = this.voices.find((v) => v.held && v.id === e.id && v.source === e.source);
-          if (v) this.release(v);
-        }
+      if (!controller.sustain) this.keys.splice(this.keys.indexOf(key), 1);
+      if (this.p.mode === 'mono') this.reconcileMono();
+      else if (!controller.sustain) {
+        const v = this.voices.find((voice) => voice.held && voice.key === key);
+        if (v) this.release(v);
       }
     } else if (e.type === 'sustain') {
       controller.sustain = e.value >= 0.5;
@@ -332,8 +370,8 @@ export class InstrumentDSP {
           }
       }
     } else if (e.type === 'pressure' && e.note !== undefined) {
-      for (const v of this.voices)
-        if (v.source === e.source && v.note === e.note) v.keyPressure = e.value;
+      for (const key of this.keys)
+        if (key.source === e.source && key.note === e.note) key.pressure = e.value;
     } else if (['bend', 'mod', 'pressure'].includes(e.type)) controller[e.type] = e.value;
   }
 
@@ -350,7 +388,7 @@ export class InstrumentDSP {
       (p.lfoSync ? this.bpm / (60 * Math.max(0.0625, p.lfoDivision)) : p.lfoRate) / this.rate;
     this.lfo = oscillator(p.lfoShape, this.phase, this.lfoStep);
     this.cutIndex = Math.log2(Math.max(20, p.cutoff) / 20);
-    this.qInv = 1 / clamp(p.resonance, 0.45, 16);
+    this.qInv = 1 / clamp(p.resonance, 0.1, 16);
     this.osc1Ratio = 2 ** (p.tune1 / 12 - p.detune / 2400);
     this.osc2Ratio = 2 ** (p.tune2 / 12 + p.detune / 2400);
     const delay = clamp(
@@ -370,8 +408,9 @@ export class InstrumentDSP {
 
   voiceControls(v) {
     const p = this.p;
-    const pressure = Math.max(v.expr.pressure, v.keyPressure);
-    const lfoDepth = Math.min(1, p.lfoDepth + 0.75 * v.expr.mod);
+    v.pressure += (Math.max(v.expr.pressure, v.key.pressure) - v.pressure) * this.smooth;
+    v.mod += (v.expr.mod - v.mod) * this.smooth;
+    const lfoDepth = Math.min(1, p.lfoDepth + 0.75 * v.mod);
     v.bend += (v.expr.bend * p.bendRange - v.bend) * this.smooth;
     v.freq += (v.targetHz - v.freq) * this.glideStep;
     const pitch = v.bend + (p.lfoTarget === 'pitch' ? this.lfo * lfoDepth * 0.8 : 0);
@@ -382,14 +421,16 @@ export class InstrumentDSP {
     const fc =
       this.cutIndex +
       3.5 * v.env * p.filterAmount +
-      pressure * 1.45 +
+      v.pressure * 1.45 +
       (p.lfoTarget === 'cutoff' ? this.lfo * lfoDepth * 2 : 0);
     const g = this.cutoffTable[clamp(((fc * TABLE_SIZE) / 10.5) | 0, 0, TABLE_SIZE)];
     v.a1 = 1 / (1 + g * (g + this.qInv));
     v.a2 = g * v.a1;
     v.a3 = g * v.a2;
     const tremolo = p.lfoTarget === 'amp' ? 1 - (1 - this.lfo) * 0.46 * lfoDepth : 1;
-    v.gain = (1 - p.velocitySensitivity + p.velocitySensitivity * v.velocity ** 1.35) * tremolo;
+    const targetGain =
+      (1 - p.velocitySensitivity + p.velocitySensitivity * v.velocity ** 1.35) * tremolo;
+    v.gain += (targetGain - v.gain) * this.smooth;
   }
 
   sampleVoice(v) {

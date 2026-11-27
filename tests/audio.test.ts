@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InstrumentDSP } from '../src/audio/instrument.js';
 import { encodeWav } from '../src/audio/wav';
+import { SynthEngine } from '../src/audio';
 import { FACTORY_PRESETS } from '../src/model';
 
 const sr = 48000;
@@ -160,8 +161,8 @@ test('bend, poly pressure and modulation affect their own source; scheduled macr
   s.render(2000);
   const [v, other] = s.dsp.voices;
   assert.ok(v.freq1 > other.freq1 * 1.11);
-  assert.equal(v.keyPressure, 0.8);
-  assert.equal(other.keyPressure, 0);
+  assert.equal(v.key.pressure, 0.8);
+  assert.equal(other.key.pressure, 0);
   assert.ok(v.gain < other.gain);
   assert.equal(s.dsp.target.cutoff, 6700);
   assert.ok(s.dsp.p.cutoff > 5000 && s.dsp.p.cutoff < 6700, 'continuous control slew');
@@ -176,4 +177,189 @@ test('panic fades the last sample over 4ms, clears sustain, and silences existin
   s.render(256);
   assert.equal(peak(s.render(sr / 2)), 0);
   assert.equal(s.dsp.sources.size, 0);
+});
+
+test('an already-bent wheel sets the attack pitch on the first sample; ongoing pressure slews', () => {
+  const s = rig({ detune: 0, lfoDepth: 0, bendRange: 12 });
+  s.send({ type: 'bend', value: -1 });
+  s.on('bent', 69);
+  s.render(1);
+  const voice = s.dsp.voices[0];
+  assert.ok(Math.abs(voice.freq1 * sr - 220) < 0.001);
+  s.send({ type: 'pressure', note: 69, value: 1 });
+  s.render(16);
+  assert.ok(voice.pressure > 0 && voice.pressure < 0.1);
+  s.render(sr / 10);
+  assert.ok(voice.pressure > 0.99);
+  s.on('unison', 69);
+  s.on('other input', 69, 0, 'B');
+  s.render(1);
+  assert.equal(s.dsp.voices[1].pressure, 1);
+  assert.equal(s.dsp.voices[2].pressure, 0);
+});
+
+test('mono pedal holds the sounding note while physically-held keys and their pressure retain priority', () => {
+  const s = rig({ mode: 'mono' });
+  s.on('older', 60);
+  s.send({ type: 'pressure', note: 60, value: 0.8 });
+  s.render(128);
+  s.send({ type: 'sustain', value: 1 });
+  s.on('later', 67);
+  s.send({ type: 'pressure', note: 60, value: 0.3 });
+  s.render(128);
+  s.off('later');
+  s.render(128);
+  const voice = s.dsp.voices.find((v) => v.held);
+  assert.equal(voice.id, 'older');
+  assert.equal(voice.key.pressure, 0.3);
+  s.off('older');
+  s.render(128);
+  assert.equal(voice.id, 'older');
+  assert.equal(voice.held, true);
+  s.send({ type: 'sustain', value: 0 });
+  s.render(128);
+  assert.equal(voice.held, false);
+});
+
+test('a Poly/Mono/Poly switch preserves held notes, pedal state, and independent source ownership', () => {
+  const s = rig();
+  s.on('pedal', 55);
+  s.send({ type: 'sustain', value: 1 });
+  s.off('pedal');
+  s.on('lead', 69, 0, 'B');
+  s.render(256);
+  const lead = s.dsp.voices.find((v) => v.id === 'lead');
+  s.send({ type: 'patch', values: { mode: 'mono' } });
+  s.render(512);
+  assert.deepEqual(
+    s.dsp.voices.filter((v) => v.held),
+    [lead],
+  );
+  s.send({ type: 'patch', values: { mode: 'poly' } });
+  s.render(512);
+  assert.deepEqual(
+    s.dsp.voices
+      .filter((v) => v.held)
+      .map((v) => v.id)
+      .sort(),
+    ['lead', 'pedal'],
+  );
+  s.send({ type: 'sustain', value: 0 });
+  s.render(128);
+  assert.deepEqual(
+    s.dsp.voices.filter((v) => v.held),
+    [lead],
+  );
+  s.off('lead', 0, 'B');
+  s.render(128);
+  assert.equal(
+    s.dsp.voices.some((v) => v.held),
+    false,
+  );
+});
+
+test('overflow reclaims a pedal-only note before a longer-held physical key', () => {
+  const s = rig();
+  for (let n = 0; n < 16; n++) s.on(String(n), 48 + n);
+  s.send({ type: 'sustain', value: 1 });
+  s.off('7');
+  s.on('next', 72);
+  s.render(256);
+  const held = s.dsp.voices.filter((v) => v.held).map((v) => v.id);
+  assert.equal(held.length, 16);
+  assert.ok(held.includes('0') && held.includes('next') && !held.includes('7'));
+});
+
+test('panic cancels queued performance automation while retaining explicit sound and clock edits', () => {
+  const s = rig();
+  s.dsp.enqueue({ type: 'patch', values: { cutoff: 730 } }, 0);
+  s.dsp.enqueue({ type: 'tempo', value: 143 }, 0);
+  s.on('scheduled', 64, 500);
+  s.send({ type: 'patch', values: { cutoff: 2500 } }, 500);
+  s.send({ type: 'panic' });
+  s.render(1024);
+  assert.equal(s.dsp.target.cutoff, 730);
+  assert.equal(s.dsp.bpm, 143);
+  assert.equal(s.dsp.voices.length, 0);
+});
+
+test('renderer shutdown drains the final partial capture block and uses the take’s original sample rate', async (t) => {
+  // Model the async worklet message boundary. The only PCM block arrives in
+  // response to "stop", after disposal has started tearing down the graph.
+  const pcm = new Int16Array([1, -2, 13, -14]);
+  let drainCount = 0;
+  class TestNode {
+    threshold = { value: 0 };
+    knee = { value: 0 };
+    ratio = { value: 0 };
+    attack = { value: 0 };
+    release = { value: 0 };
+    connect(n: TestNode) {
+      return n;
+    }
+    disconnect() {}
+  }
+  class Worklet extends TestNode {
+    port = {
+      onmessage: null as null | ((m: { data: unknown }) => void),
+      close() {},
+      postMessage: (message: { type?: string; id: number }) => {
+        if (message.type !== 'stop') return;
+        drainCount++;
+        queueMicrotask(() => {
+          this.port.onmessage?.({ data: { type: 'pcm', id: message.id, data: pcm.buffer } });
+          this.port.onmessage?.({ data: { type: 'end', id: message.id } });
+        });
+      },
+    };
+  }
+  class Context {
+    audioWorklet = { addModule: async () => {} };
+    state = 'running';
+    sampleRate = 44100;
+    currentTime = 1;
+    destination = new TestNode();
+    resume = async () => {};
+    close = async () => {
+      this.state = 'closed';
+    };
+    createAnalyser = () => new TestNode();
+    createDynamicsCompressor = () => new TestNode();
+    createWaveShaper = () => new TestNode();
+  }
+  function install(name: string, value: unknown) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else Reflect.deleteProperty(globalThis, name);
+    });
+  }
+  install('window', { isSecureContext: true, AudioContext: Context });
+  install('AudioContext', Context);
+  install('AudioWorkletNode', Worklet);
+  const engine = new SynthEngine();
+  let saved: Blob | undefined;
+  engine.onRecordingLimit = (blob) => {
+    saved = blob;
+  };
+  await engine.start();
+  engine.startRecording();
+  await engine.dispose();
+  assert.equal(drainCount, 1);
+  assert.ok(saved);
+  const bytes = await saved.arrayBuffer();
+  assert.equal(new DataView(bytes).getUint32(24, true), 44100);
+  assert.deepEqual([...new Int16Array(bytes.slice(44))], [...pcm]);
+
+  // A pending explicit export owns the blob. Shutdown should not duplicate it
+  // or send a second stop to the recorder.
+  saved = undefined;
+  await engine.start();
+  engine.startRecording();
+  const exporting = engine.stopRecording();
+  await engine.dispose();
+  assert.equal((await exporting).size, bytes.byteLength);
+  assert.equal(drainCount, 2);
+  assert.equal(saved, undefined);
 });

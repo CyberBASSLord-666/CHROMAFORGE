@@ -143,7 +143,10 @@ export function bool(v: unknown, label: string): boolean {
 }
 export function parsePerformanceEvent(input: unknown): PerformanceEvent {
   const raw = record(input);
-  const source = textField(raw.source, 'event source', 512);
+  // MIDI port IDs can occupy 1,024 characters, with a channel and sequence number
+  // appended by the live input path before take capture.
+  const maxEventKeyLength = 1152;
+  const source = textField(raw.source, 'event source', maxEventKeyLength);
   const type = raw.type;
   function noteNumber() {
     const n = bounded(raw.note, 0, 127, 'MIDI note');
@@ -151,7 +154,7 @@ export function parsePerformanceEvent(input: unknown): PerformanceEvent {
     return n;
   }
   if (type === 'noteOn' || type === 'noteOff') {
-    const id = textField(raw.id, 'note ID', 512);
+    const id = textField(raw.id, 'note ID', maxEventKeyLength);
     const note = noteNumber();
     return type === 'noteOn'
       ? { type, id, note, source, velocity: bounded(raw.velocity, 0, 1, 'velocity') }

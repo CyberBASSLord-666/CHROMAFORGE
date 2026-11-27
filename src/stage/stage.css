@@ -386,7 +386,7 @@
   margin: 7px 0 0;
   accent-color: #b098fb;
 }
-.cf-field-dialog output {
+.cf-field-dialog .cf-field-reading {
   float: right;
   color: #e3e0f9;
   font-family: var(--field-mono);
@@ -415,14 +415,21 @@
   margin: 0;
 }
 @media (pointer: coarse) {
+  .cf-field-dialog input[type='range'],
+  .cf-field-dialog .cf-field-check {
+    min-height: 32px;
+  }
+  .cf-field-dialog select {
+    min-height: 40px;
+  }
   .cf-field .cf-field-gear,
   .cf-field .cf-field-palette,
   .cf-field-dialog-head button {
-    min-height: 38px;
+    min-height: 44px;
   }
   .cf-field .cf-field-gear,
   .cf-field-dialog-head button {
-    min-width: 38px;
+    min-width: 44px;
   }
 }
 @media (max-width: 560px) {

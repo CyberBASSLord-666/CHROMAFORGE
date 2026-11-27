@@ -78,9 +78,18 @@ export class PhraseLooper {
   getSnapshot = () => this.snapshot;
   private snapshotValue(): LoopState {
     const beat = this.mode === 'stopped' ? 0 : this.beatAt(this.io.now());
+    const tail = this.tail;
+    const phrase = tail
+      ? {
+          ...this.phrase,
+          layers: this.phrase.layers.map((layer) =>
+            layer.id === tail.id ? tail.layer(beat - tail.start) : layer,
+          ),
+        }
+      : this.phrase;
     return {
       mode: this.mode,
-      phrase: this.phrase,
+      phrase,
       pending: this.pending?.layer(Math.max(0, beat - this.pending.start)) ?? null,
       canUndo: this.phrase.layers.length > 1,
       message: this.message,
@@ -320,6 +329,7 @@ export class PhraseLooper {
       this.assignBudget(this.tail);
       this.tail.capture(event, beat - this.tail.start, true);
       if (!this.tail.hasTail) this.finishTail(beat);
+      this.dirty = true;
     }
     const take = this.pending;
     if (take && beat >= take.start && beat < take.start + this.length) {
@@ -401,7 +411,8 @@ export class PhraseLooper {
         this.io.release(source);
         this.emitted.delete(source);
       }
-    if (this.dirty && now - this.lastRefresh >= 0.09) {
+    const heldNotesGrowing = Boolean(this.pending?.held.size || this.tail?.held.size);
+    if ((this.dirty || heldNotesGrowing) && now - this.lastRefresh >= 0.09) {
       this.lastRefresh = now;
       this.publish();
     }
