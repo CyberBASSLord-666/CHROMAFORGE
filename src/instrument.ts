@@ -23,6 +23,8 @@ export class Instrument {
   readonly arp: Arpeggiator;
   private patch: Patch = structuredClone(FACTORY_PRESETS[0]);
   private listeners = new Set<() => void>();
+  private startupJob?: Promise<void>;
+  private startupInput = new Map<string, Exclude<PerformanceEvent, { type: 'automation' }>>();
   private timer?: ReturnType<typeof setTimeout>;
   private automation: { event: Extract<PerformanceEvent, { type: 'automation' }>; at: number }[] =
     [];
@@ -162,7 +164,51 @@ export class Instrument {
     } else if (e.type === 'pressure' && e.note === undefined && e.value > 0)
       reportLearnAction('pressure-applied');
   }
+  private rememberStartupInput(
+    job: Promise<void>,
+    event: Exclude<PerformanceEvent, { type: 'automation' }>,
+  ) {
+    if (job !== this.startupJob) {
+      this.startupInput.clear();
+      this.startupJob = job;
+      const finish = (ready: boolean) => {
+        if (this.startupJob !== job) return;
+        this.startupJob = undefined;
+        const held = [...this.startupInput.values()];
+        this.startupInput.clear();
+        if (!ready || this.audio.state !== 'running' || this.audio.recordedSoundState !== 'ready')
+          return;
+        // Establish channel expression before the first attack. Poly pressure
+        // needs its key to exist, just as it does on the immediate MIDI path.
+        for (const e of held)
+          if (e.type !== 'noteOn' && !(e.type === 'pressure' && e.note !== undefined))
+            this.playReadyInput(e);
+        for (const e of held) if (e.type === 'noteOn') this.playReadyInput(e);
+        for (const e of held)
+          if (e.type === 'pressure' && e.note !== undefined) this.playReadyInput(e);
+      };
+      void job.then(
+        () => finish(true),
+        () => finish(false),
+      );
+    }
+    const key =
+      'id' in event
+        ? JSON.stringify([event.source, 'note', event.id])
+        : JSON.stringify([event.source, event.type, event.note]);
+    this.startupInput.delete(key);
+    if (event.type !== 'noteOff') {
+      this.startupInput.set(key, event);
+      if (this.startupInput.size > 512)
+        this.startupInput.delete(this.startupInput.keys().next().value!);
+    }
+  }
   live = (e: PerformanceEvent) => {
+    const startup = this.audio.startup;
+    if (startup && e.type !== 'automation') {
+      this.rememberStartupInput(startup, e);
+      return;
+    }
     if (this.audio.state !== 'running') {
       if (e.type === 'automation') {
         this.route(e);
@@ -175,6 +221,9 @@ export class Instrument {
       }
       return;
     }
+    this.playReadyInput(e);
+  };
+  private playReadyInput(e: PerformanceEvent) {
     this.midi.output.send(e);
     if (this.arp.handle(e)) return;
     this.arp.drain();
@@ -188,7 +237,7 @@ export class Instrument {
       this.route(e);
       this.captureLive(e, at);
     }
-  };
+  }
   control = (target: ControlTarget, value: number) =>
     this.live({ source: 'surface', type: 'automation', target, value });
   edit = (patch: Patch) => {
@@ -204,6 +253,8 @@ export class Instrument {
     this.flush();
   };
   release = (source: string) => {
+    for (const [key, event] of this.startupInput)
+      if (event.source === source) this.startupInput.delete(key);
     if (source === 'keys') this.midi.output.panic();
     this.arp.releaseSource(source);
     this.history.releaseSource(this.audio.now, source);
@@ -211,6 +262,7 @@ export class Instrument {
     this.cancelSource(source);
   };
   clearPerformance = () => {
+    this.startupInput.clear();
     this.arp.stop();
     this.history.boundary(this.audio.now, this.patch, this.loop.getSnapshot().phrase.bpm, false);
     this.automation = [];

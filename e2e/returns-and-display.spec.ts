@@ -4,6 +4,7 @@ import { makeProject, FACTORY_PRESETS, defaultControllerSettings } from '../src/
 import { emptyStudio, newTrack } from '../src/studio/model';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
+import { installSimulatedInput } from './sim-midi-input';
 import { dismissWavReceipt } from './wav-receipt';
 
 function fixture() {
@@ -108,6 +109,113 @@ test('shared sends produce a timed echo and a room tail, group mute silences the
   const muted = await downloadMaster(page);
   expect(muted(0, 1.8)).toBe(0);
 });
+interface StartupTestWindow extends Window {
+  finishInstrumentDownload?: (fail?: boolean) => void;
+}
+
+// A slow first module request keeps the real synth graph unbuilt until the
+// test releases it. The worklet, audio clock and keyboard all remain native.
+async function gateInstrumentDownload(page: Page) {
+  await page.addInitScript(() => {
+    const addModule = Worklet.prototype.addModule;
+    Worklet.prototype.addModule = async function (url, options) {
+      if (String(url).includes('instrument')) {
+        await new Promise<void>((resolve, reject) => {
+          const target = window as StartupTestWindow;
+          target.finishInstrumentDownload = (fail) => {
+            delete target.finishInstrumentDownload;
+            if (fail) reject(new Error('Test instrument download interrupted'));
+            else resolve();
+          };
+        });
+      }
+      return addModule.call(this, url, options);
+    };
+  });
+}
+async function beginColdStart(page: Page) {
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  await page.waitForFunction(() => !!(window as StartupTestWindow).finishInstrumentDownload);
+}
+async function finishColdStart(page: Page, fail = false) {
+  await page.evaluate(
+    (fail) => (window as StartupTestWindow).finishInstrumentDownload!(fail),
+    fail,
+  );
+  await expect(
+    page.getByRole('button', { name: fail ? 'Start audio' : 'Audio on', exact: true }),
+  ).toBeVisible();
+}
+
+test('a held key survives cold audio startup while released taps stay silent', async ({ page }) => {
+  await gateInstrumentDownload(page);
+  await page.goto('./');
+  await beginColdStart(page);
+  await page.getByLabel('Field view').selectOption('pitch-map');
+  await page.locator('.cf-field-surface').focus();
+  // A retrigger starts exactly one voice. Releasing S before startup starts none.
+  await page.keyboard.press('a');
+  await page.keyboard.down('a');
+  await page.keyboard.press('s');
+  await finishColdStart(page);
+  await expect(page.locator('.cf-field-notes')).toHaveText('C3');
+  await expect(page.getByTestId('synth-voice-count')).toHaveText('1 voice');
+  await page.keyboard.up('a');
+  await expect(page.getByTestId('synth-voice-count')).toHaveText('0 voices');
+});
+
+test('MIDI and pointer holds survive cold audio startup and release independently', async ({
+  page,
+}) => {
+  await gateInstrumentDownload(page);
+  await installSimulatedInput(page);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Connect MIDI' }).click();
+  await expect(page.getByLabel('Input device')).toHaveValue('test:keyboard');
+  await page.getByRole('button', { name: 'Close dialog' }).click();
+  await beginColdStart(page);
+  await page.evaluate(() => {
+    const { message } = window.chromaforgeTestMidi;
+    message([0x90, 67, 112]);
+    message([0x90, 70, 96]);
+    message([0x80, 70, 0]);
+  });
+  const key = page.getByRole('button', { name: 'Play D3', exact: true });
+  await key.scrollIntoViewIfNeeded();
+  const box = (await key.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.85);
+  await page.mouse.down();
+  await finishColdStart(page);
+  const voices = page.getByTestId('synth-voice-count');
+  await expect(voices).toHaveText('2 voices');
+  await page.mouse.up();
+  await expect(voices).toHaveText('1 voice');
+  await page.evaluate(() => window.chromaforgeTestMidi.message([0x80, 67, 0]));
+  await expect(voices).toHaveText('0 voices');
+});
+
+test('failed startup, Panic and blur discard pending attacks before a fresh key plays', async ({
+  page,
+}) => {
+  await gateInstrumentDownload(page);
+  await page.goto('./');
+  await beginColdStart(page);
+  await page.keyboard.down('a');
+  await finishColdStart(page, true);
+  await beginColdStart(page);
+  await page.keyboard.down('s');
+  await page.keyboard.press('Escape');
+  await page.keyboard.down('d');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await finishColdStart(page);
+  await page.keyboard.down('f');
+  const voices = page.getByTestId('synth-voice-count');
+  await expect(voices).toHaveText('1 voice');
+  await page.keyboard.up('f');
+  await expect(voices).toHaveText('0 voices');
+  for (const key of ['a', 's', 'd']) await page.keyboard.up(key);
+});
+
 test('field view follows the active preset and survives a project export', async ({ page }) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();

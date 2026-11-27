@@ -125,8 +125,12 @@ export class SynthEngine {
   get now() {
     return this.ctx?.currentTime || 0;
   }
-  get state(): AudioContextState | 'off' {
+  get state(): AudioContextState | 'off' | 'starting' {
+    if (this.ctx && this.pending && this.ctx.state !== 'closed') return 'starting';
     return this.ctx?.state ?? 'off';
+  }
+  get startup() {
+    return this.pending;
   }
   get sampleRate() {
     return this.ctx?.sampleRate || 0;
@@ -179,7 +183,18 @@ export class SynthEngine {
   async start(): Promise<void> {
     if (this.pending) return this.pending;
     if (this.ctx && this.instrument && this.ctx.state !== 'closed') {
-      await this.resume(this.ctx);
+      if (this.ctx.state === 'running') return;
+      const job = this.resume(this.ctx);
+      this.pending = job;
+      this.onStateChange?.();
+      try {
+        await job;
+      } finally {
+        if (this.pending === job) {
+          this.pending = undefined;
+          this.onStateChange?.();
+        }
+      }
       return;
     }
     if (!window.isSecureContext)
@@ -193,6 +208,7 @@ export class SynthEngine {
     this.ctx = ctx;
     const job = this.initialize(ctx, epoch);
     this.pending = job;
+    this.onStateChange?.();
     try {
       await job;
       this.lastError = '';
@@ -201,7 +217,10 @@ export class SynthEngine {
       this.lastError = error instanceof Error ? error.message : 'The audio engine could not start.';
       throw error;
     } finally {
-      if (this.pending === job) this.pending = undefined;
+      if (this.pending === job) {
+        this.pending = undefined;
+        this.onStateChange?.();
+      }
     }
   }
 
@@ -302,7 +321,6 @@ export class SynthEngine {
     this.send({ type: 'patch', values: this.patch, instant: true });
     this.send({ type: 'tempo', value: this.bpm });
     if (this.patch.recordedBank) await this.prepareLiveSound();
-    this.onStateChange?.();
   }
 
   private send(event: object, at = this.now) {

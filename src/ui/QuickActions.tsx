@@ -19,7 +19,8 @@ export function QuickActions({ actions, onHelp }: { actions: WorkspaceAction[]; 
     ),
   );
   useEffect(() => {
-    field.current?.focus();
+    // Opening the parent dialog runs its native focus steps in the same commit.
+    queueMicrotask(() => field.current?.focus());
   }, []);
   return (
     <div

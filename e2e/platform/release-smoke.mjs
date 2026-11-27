@@ -166,6 +166,8 @@ async function releaseFeatureChecks(base) {
     'e2e/recordings-library.spec.ts',
     'e2e/master-levels.spec.ts',
     'e2e/borrowed-daylight.spec.ts',
+    'e2e/returns-and-display.spec.ts',
+    'e2e/startup-shortcuts.spec.ts',
   ];
   const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
     '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];
@@ -190,7 +192,7 @@ async function releaseFeatureChecks(base) {
     'All release feature scenarios must pass');
   evidence.releaseFeatures = { specs, passed: stats.expected, durationMs: stats.duration };
   evidence.checks.push(
-    'Played the recorded guitar, recovered multiple WAVs, measured exported levels and rendered the complete Borrowed Daylight arrangement from the released build',
+    'Played the recorded guitar, recovered multiple WAVs, measured exported levels, rendered Borrowed Daylight and verified key, pointer and MIDI input through cold audio startup',
   );
 }
 const adb = (...args) =>

@@ -10,10 +10,25 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import './style.css';
 import './ui/adaptive.css';
 import { Instrument } from './instrument';
-import { App } from './App';
+import { App, workspaceShortcut } from './App';
 import { lastSessionAsync } from './ui/Sessions';
 const startup = document.getElementById('instrument-startup')!;
+let commandRequested = false;
+function captureStartupCommand(event: KeyboardEvent) {
+  if (workspaceShortcut(event, 'KeyK')) {
+    event.preventDefault();
+    commandRequested = true;
+  }
+}
+window.addEventListener('keydown', captureStartupCommand);
+function takeStartupCommand() {
+  window.removeEventListener('keydown', captureStartupCommand);
+  const pending = commandRequested;
+  commandRequested = false;
+  return pending;
+}
 function startupFailed(error: unknown) {
+  takeStartupCommand();
   const detail = error instanceof Error ? error.message : String(error);
   startup.hidden = false;
   document.getElementById('startup-title')!.textContent = 'The instrument could not open';
@@ -24,7 +39,7 @@ function startupFailed(error: unknown) {
 const root = createRoot(document.getElementById('root')!, { onUncaughtError: startupFailed });
 function InstrumentWorkspace({ engine }: { engine: Instrument }) {
   useLayoutEffect(() => { startup.hidden = true; }, []);
-  return <App instrument={engine} />;
+  return <App instrument={engine} takeStartupCommand={takeStartupCommand} />;
 }
 let disposed = false;
 let instrument: Instrument | undefined;
@@ -46,6 +61,7 @@ void boot().catch(startupFailed);
 if (import.meta.hot)
   import.meta.hot.dispose(() => {
     disposed = true;
+    takeStartupCommand();
     root.unmount();
     instrument?.dispose();
   });

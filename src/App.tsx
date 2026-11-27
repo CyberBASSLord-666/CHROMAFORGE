@@ -150,7 +150,14 @@ function Prism() {
     </svg>
   );
 }
-export function App({ instrument: i }: { instrument: Instrument }) {
+export function workspaceShortcut(e: KeyboardEvent, code: 'KeyK' | 'KeyS') {
+  return e.code === code && (e.metaKey || e.ctrlKey) &&
+    !e.isComposing && !e.repeat && !e.altKey && !e.shiftKey;
+}
+export function App({ instrument: i, takeStartupCommand }: {
+  instrument: Instrument;
+  takeStartupCommand: () => boolean;
+}) {
   const patch = useSyncExternalStore(i.subscribe, i.getPatch),
     midi = useSyncExternalStore(i.midi.subscribe, i.midi.getSnapshot),
     loop = useSyncExternalStore(i.loop.subscribe, i.loop.getSnapshot),
@@ -458,7 +465,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       setRec(i.audio.recording);
       setBankState(i.audio.recordedSoundState);
       setBankMessage(i.audio.recordedSoundMessage);
-      if (i.audio.state !== 'running') {
+      if (i.audio.state !== 'running' && i.audio.state !== 'starting') {
         i.panic();
         setResetKey((v) => v + 1);
       }
@@ -929,7 +936,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       reportLearnAction('studio-clip-written');
     notify('Edited notes and automation saved to the Studio clip.');
   }
-  const ready = audio === 'running',
+  const preparingAudio = starting || audio === 'starting',
+    ready = audio === 'running',
     mode = loop.mode as string,
     isPlaying = mode !== 'stopped' && mode !== 'idle';
   async function transport() {
@@ -1067,10 +1075,14 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const operations = useRef({ save, locked, takeBusy, panel, learnOpen, wavOpen: audioModal });
   operations.current = { save, locked, takeBusy, panel, learnOpen, wavOpen: audioModal };
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.isComposing || e.repeat || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+    const openCommands = () => {
       const current = operations.current;
-      if (e.code === 'KeyS') {
+      if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy)
+        setPanel('commands');
+    };
+    const key = (e: KeyboardEvent) => {
+      const current = operations.current;
+      if (workspaceShortcut(e, 'KeyS')) {
         e.preventDefault();
         if (current.panel || current.learnOpen || current.wavOpen) return;
         if (current.takeBusy) {
@@ -1079,15 +1091,15 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         }
         void current.save();
       }
-      if (e.code === 'KeyK') {
+      if (workspaceShortcut(e, 'KeyK')) {
         e.preventDefault();
-        if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy)
-          setPanel('commands');
+        openCommands();
       }
     };
     window.addEventListener('keydown', key);
+    if (takeStartupCommand()) openCommands();
     return () => window.removeEventListener('keydown', key);
-  }, [notify]);
+  }, [notify, takeStartupCommand]);
   const shortcuts: WorkspaceAction[] = [
     { label: 'Open recordings', scope: 'Project', keywords: 'WAV history takes previews downloads exports recordings', run: () => setRecordingsOpen(true) },
     {
@@ -1197,7 +1209,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       emit={i.live}
       release={i.release}
       active={tele.notes}
-      enabled={ready}
+      enabled={ready || preparingAudio}
       canType={!panel && !learnOpen && !audioModal}
       notify={notify}
       resetKey={resetKey}
@@ -1432,11 +1444,11 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </button>
             <button
               className={'audio-button ' + (ready ? 'on' : '')}
-              disabled={starting}
+              disabled={preparingAudio}
               onClick={() => (ready ? setPanel('diagnostics') : void start().catch(() => {}))}
             >
               <Power size={15} />
-              {starting
+              {preparingAudio
                 ? 'Starting…'
                 : ready
                   ? 'Audio on'
