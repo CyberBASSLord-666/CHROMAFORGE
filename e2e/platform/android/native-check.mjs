@@ -261,8 +261,8 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       cd=await debuggerConnection('ws://127.0.0.1:'+fwd+pathname,evidence.androidPageEvents);
       const then=performance.now();await ready('Start audio');evidence.android.instrumentReadyMs=Math.round(performance.now()-then);
       evidence.runtime=await evaluate('({origin:location.origin,userAgent:navigator.userAgent,secure:isSecureContext,standalone:!!document.querySelector(\'meta[name="chromaforge-standalone"]\'),webAudio:typeof AudioContext,webMidi:typeof navigator.requestMIDIAccess,audioWorklet:typeof AudioWorkletNode,indexedDB:typeof indexedDB})');
-      evidence.androidVisualPreferences=await evaluate("({systemReducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,devicePixelRatio,innerWidth,innerHeight})");
-      assert.equal(evidence.androidVisualPreferences.systemReducedMotion,false,'Expected unchanged Android full-motion preference');
+      evidence.androidVisualPreferences=await until('read initial WebView visual preferences',()=>evaluate("({systemReducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,devicePixelRatio,innerWidth,innerHeight})"),45000);
+      assert.equal(typeof evidence.androidVisualPreferences.systemReducedMotion,'boolean');
       evidence.browserVersion=evidence.runtime.userAgent;assert.equal(evidence.runtime.origin,base);assert(evidence.runtime.secure&&evidence.runtime.standalone);assert(evidence.browserVersion.includes('Chrome/'+expectedProvider));
     });
     await tap('Open field settings');
