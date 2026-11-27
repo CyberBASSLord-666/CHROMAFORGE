@@ -10,6 +10,7 @@ export ANDROID_AVD_HOME="$scratch/avd" ANDROID_SERIAL=emulator-5554
 export PATH="$sdk/platform-tools:$sdk/emulator:$PATH"
 mkdir -p "$ANDROID_AVD_HOME" "$EVIDENCE_DIR" "$scratch/classes" "$scratch/dex"
 emulator_pid=''
+logcat_pid=''
 stage='host initialization'
 cleanup() {
   local status=$?
@@ -23,12 +24,14 @@ cleanup() {
       if [[ "$(timeout 5 adb get-state 2>/dev/null)" == device ]]; then
         timeout 12 adb logcat -d -t 2500 > "$EVIDENCE_DIR/logcat.txt" 2>&1
         timeout 5 adb shell dumpsys webviewupdate > "$EVIDENCE_DIR/webview-provider.txt" 2>&1
-        timeout 5 adb exec-out screencap -p > "$EVIDENCE_DIR/android-screen.png"
+        timeout 15 adb exec-out screencap -p > "$EVIDENCE_DIR/android-screen.png"
+        [[ -s "$EVIDENCE_DIR/android-screen.png" ]] || rm -f "$EVIDENCE_DIR/android-screen.png"
       fi
     fi
     timeout 5 adb emu kill >/dev/null 2>&1
     kill "$emulator_pid" 2>/dev/null
   fi
+  if [[ -n "$logcat_pid" ]]; then kill "$logcat_pid" 2>/dev/null; fi
   rm -rf "$scratch"
   exit "$status"
 }
@@ -71,7 +74,7 @@ android_jar="$sdk/platforms/android-35/android.jar"
 fixture='e2e/platform/android'
 "$build/aapt2" link -I "$android_jar" --manifest "$fixture/AndroidManifest.xml" -o "$scratch/base.apk"
 javac --release 8 -classpath "$android_jar" -d "$scratch/classes" "$fixture/Player.java"
-"$build/d8" --min-api 26 --lib "$android_jar" --output "$scratch/dex" "$scratch/classes/org/chromaforge/smoke/Player.class"
+"$build/d8" --min-api 26 --lib "$android_jar" --output "$scratch/dex" "$scratch/classes/org/chromaforge/smoke/"*.class
 zip -q -j "$scratch/base.apk" "$scratch/dex/classes.dex"
 "$build/zipalign" -f 4 "$scratch/base.apk" "$scratch/ready.apk"
 keytool -genkeypair -keystore "$scratch/ci.p12" -storetype PKCS12 -storepass android -keypass android \
@@ -93,6 +96,9 @@ while (( SECONDS < deadline )); do
 done
 [[ "$booted" == yes ]] || { echo 'Android boot exceeded the time budget.' >&2; exit 1; }
 stage='device configuration'
+# A phone-sized 360 x 640 CSS-pixel surface keeps software-GPU overhead bounded.
+adb shell wm size 720x1280
+adb shell wm density 320
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell svc power stayon true
@@ -101,6 +107,8 @@ adb shell getprop ro.build.fingerprint | tee "$EVIDENCE_DIR/android-build.txt"
 adb shell dumpsys webviewupdate > "$EVIDENCE_DIR/webview-provider.txt"
 adb shell input keyevent KEYCODE_HOME
 adb devices -l > "$EVIDENCE_DIR/adb-devices.txt"
+adb logcat -v time ChromaforgeWV:V chromium:W AndroidRuntime:E '*:S' > "$EVIDENCE_DIR/webview-console.txt" 2>&1 &
+logcat_pid=$!
 stage='released package in system WebView'
 node e2e/platform/release-smoke.mjs
 stage='complete'

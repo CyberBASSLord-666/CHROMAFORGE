@@ -161,7 +161,19 @@ async function setupAndroid(base, port) {
   adb('shell', 'am', 'start', '-W', '-n', 'org.chromaforge.smoke/.Player', '--es', 'origin', base);
   const view = await device.webView({ pkg: 'org.chromaforge.smoke' }, { timeout: 40000 });
   const p = await view.page();
+  page = p;
+  // Attach before reloading the fresh page so early module/boot exceptions are captured.
+  const messages = [];
+  evidence.androidPageEvents = messages;
+  const keep = (text) => { if (messages.length < 64) messages.push(text.slice(0, 1200)); };
+  p.on('pageerror', (err) => keep('JavaScript: ' + err.message));
+  p.on('console', (msg) => {
+    if (['warning', 'error'].includes(msg.type())) keep(msg.type() + ': ' + msg.text());
+  });
+  p.on('requestfailed', req => keep('Request: ' + req.url() + ' — ' + req.failure()?.errorText));
+  p.on('response', res => { if (res.status() >= 400) keep('HTTP ' + res.status() + ' ' + res.url()); });
   await p.waitForURL(base + '/', { timeout: 30000 });
+  await p.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   evidence.android = {
     device: device.model(),
     os: adb('shell', 'getprop', 'ro.build.version.release'),
@@ -175,6 +187,11 @@ async function setupAndroid(base, port) {
   };
   assert.equal(evidence.android.emulator, '1', 'Expected a virtual device');
   assert(evidence.android.provider, 'Missing WebView package version');
+  const startup = performance.now();
+  await p.waitForFunction(() => !!document.querySelector('#root .audio-button'), null, {
+    polling: 250, timeout: 90000,
+  });
+  evidence.android.instrumentReadyMs = Math.round(performance.now() - startup);
   return p;
 }
 async function receiptBytes(p, filename) {
@@ -379,6 +396,21 @@ try {
 } catch (e) {
   evidence.status = 'failed';
   evidence.error = e instanceof Error ? e.message : String(e);
+  if (page && browserName === 'android-webview') {
+    try {
+      evidence.androidPageAtFailure = await Promise.race([
+        page.evaluate(() => ({
+          url: location.href, title: document.title, ready: document.readyState,
+          visibility: document.visibilityState, width: innerWidth, height: innerHeight,
+          rootChildren: document.getElementById('root')?.childElementCount,
+          buttons: [...document.querySelectorAll('button')].slice(0,25).map(b => b.getAttribute('aria-label') || b.textContent?.trim()),
+          text: document.body.innerText.slice(0,1400),
+          resources: performance.getEntriesByType('resource').slice(0,45).map(r => ({name:r.name,ms:Math.round(r.duration)})),
+        })),
+        delay(5000).then(() => ({ unavailable: 'WebView did not answer within 5 seconds' })),
+      ]);
+    } catch (err) { evidence.androidPageAtFailure = { unavailable: String(err) }; }
+  }
   if (page)
     await page
       .screenshot({ path: path.join(evidenceDir, 'failure.png'), timeout: 4000 })
