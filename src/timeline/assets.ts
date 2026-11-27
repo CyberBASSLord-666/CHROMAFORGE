@@ -40,8 +40,7 @@ function database() {
       let blocked = false;
       req.onupgradeneeded = () => {
         for (const name of [AUDIO, DRAFTS, PARTS])
-          if (!req.result.objectStoreNames.contains(name))
-            req.result.createObjectStore(name);
+          if (!req.result.objectStoreNames.contains(name)) req.result.createObjectStore(name);
       };
       req.onblocked = () => {
         blocked = true;
@@ -72,11 +71,7 @@ function database() {
 async function transact<T>(
   stores: string[],
   mode: IDBTransactionMode,
-  run: (
-    tx: IDBTransaction,
-    done: (value: T) => void,
-    fail: (e: unknown) => void,
-  ) => void,
+  run: (tx: IDBTransaction, done: (value: T) => void, fail: (e: unknown) => void) => void,
 ): Promise<T> {
   const db = await database();
   return new Promise((resolve, reject) => {
@@ -93,10 +88,7 @@ async function transact<T>(
       }
     }
     tx.oncomplete = () => resolve(result);
-    tx.onabort = () =>
-      reject(
-        reason || tx.error || Error('Audio storage write was interrupted.'),
-      );
+    tx.onabort = () => reject(reason || tx.error || Error('Audio storage write was interrupted.'));
     try {
       run(
         tx,
@@ -120,18 +112,12 @@ const view = async (blob: Blob, start: number, n: number) =>
   new DataView(await blob.slice(start, start + n).arrayBuffer());
 function rateChannels(rate: number, ch: number) {
   assert(
-    Number.isInteger(rate) &&
-      rate >= 8000 &&
-      rate <= 192000 &&
-      (ch === 1 || ch === 2),
+    Number.isInteger(rate) && rate >= 8000 && rate <= 192000 && (ch === 1 || ch === 2),
     'Choose mono or stereo audio between 8 and 192 kHz.',
   );
 }
 async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
-  assert(
-    blob.size >= 44 && blob.size <= MAX_AUDIO_BYTES,
-    'Each WAV must fit within 512 MiB.',
-  );
+  assert(blob.size >= 44 && blob.size <= MAX_AUDIO_BYTES, 'Each WAV must fit within 512 MiB.');
   const head = await view(blob, 0, 12);
   assert(
     head.getUint32(0) === 0x52494646 && head.getUint32(8) === 0x57415645,
@@ -166,22 +152,16 @@ async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
       bits = f.getUint16(14, true);
       if (format === 65534) {
         assert(
-          f.byteLength >= 40 &&
-            f.getUint16(16, true) >= 22 &&
-            f.getUint16(18, true) === bits,
+          f.byteLength >= 40 && f.getUint16(16, true) >= 22 && f.getUint16(18, true) === bits,
           'Unsupported extended WAV layout.',
         );
         const guid = Array.from(new Uint8Array(f.buffer, 26, 14)).join(',');
-        assert(
-          guid === '0,0,0,0,16,0,128,0,0,170,0,56,155,113',
-          'Unknown extended WAV codec.',
-        );
+        assert(guid === '0,0,0,0,16,0,128,0,0,170,0,56,155,113', 'Unknown extended WAV codec.');
         format = f.getUint16(24, true);
       }
       rateChannels(sampleRate, channels);
       assert(
-        ((format === 1 && [16, 24, 32].includes(bits)) ||
-          (format === 3 && bits === 32)) &&
+        ((format === 1 && [16, 24, 32].includes(bits)) || (format === 3 && bits === 32)) &&
           frameBytes === (channels * bits) / 8 &&
           f.getUint32(8, true) === sampleRate * frameBytes,
         'Unsupported WAV encoding. Use 16/24/32-bit PCM or 32-bit float.',
@@ -199,10 +179,7 @@ async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
     'Invalid WAV sample data.',
   );
   const frames = length / frameBytes;
-  assert(
-    frames / sampleRate <= MAX_AUDIO_SECONDS,
-    'The maximum length per take is two hours.',
-  );
+  assert(frames / sampleRate <= MAX_AUDIO_SECONDS, 'The maximum length per take is two hours.');
   return {
     offset,
     format,
@@ -257,10 +234,7 @@ export async function inspectTimelineAudio(
         const bin = Math.floor((frame * PEAK_BINS) / layout.frames);
         let level = Math.abs(sample(dv, i, layout));
         if (layout.channels === 2)
-          level = Math.max(
-            level,
-            Math.abs(sample(dv, i + layout.bits / 8, layout)),
-          );
+          level = Math.max(level, Math.abs(sample(dv, i + layout.bits / 8, layout)));
         if (level > peaks[bin]) peaks[bin] = Math.min(1, level);
       }
     }
@@ -294,32 +268,139 @@ export function sameAudio(a: TimelineAsset, b: TimelineAsset) {
     Math.abs(a.duration - b.duration) < 1e-7
   );
 }
+type ChunkedAudio = Omit<PreparedAudio, 'blob'> & { chunks: string };
+type StoredAudio = PreparedAudio | ChunkedAudio;
+const CHUNK_KEY = 'audio-bytes-v1',
+  STAGING_KEY = 'audio-staging-v1';
+const chunkRange = (id: string, first = 0, last = Number.MAX_SAFE_INTEGER) =>
+  IDBKeyRange.bound([CHUNK_KEY, id, first], [CHUNK_KEY, id, last]);
+const blobSupport = new WeakMap<IDBDatabase, Promise<boolean>>();
+async function storesBlobs() {
+  const db = await database();
+  let known = blobSupport.get(db);
+  if (!known) {
+    known = transact<void>([AUDIO], 'readwrite', (tx) => {
+      const store = tx.objectStore(AUDIO),
+        key = ['blob-test'];
+      store.put({ blob: new Blob([new Uint8Array(1)]) }, key);
+      store.delete(key);
+    }).then(
+      () => true,
+      (error: unknown) => {
+        if (
+          error instanceof DOMException &&
+          ['DataCloneError', 'UnknownError', 'DataError', 'NotSupportedError'].includes(error.name)
+        )
+          return false;
+        blobSupport.delete(db);
+        throw error;
+      },
+    );
+    blobSupport.set(db, known);
+  }
+  return known;
+}
+
+function removeStaging(store: IDBObjectStore, id: string) {
+  store.delete(chunkRange(id));
+  store.delete([STAGING_KEY, id]);
+}
+async function stageAudio(
+  value: PreparedAudio,
+  id: string,
+  signal?: AbortSignal,
+): Promise<ChunkedAudio> {
+  const { blob, ...fields } = value;
+  await transact<void>([AUDIO], 'readwrite', (tx) => {
+    const store = tx.objectStore(AUDIO);
+    const old = store.openCursor(IDBKeyRange.bound([STAGING_KEY], [STAGING_KEY, []]));
+    const cutoff = Date.now() - 86400000;
+    old.onsuccess = () => {
+      const cursor = old.result;
+      if (!cursor) return;
+      if (typeof cursor.value === 'number' && cursor.value < cutoff)
+        removeStaging(store, (cursor.key as [string, string])[1]);
+      cursor.continue();
+    };
+    store.put(Date.now(), [STAGING_KEY, id]);
+  });
+  for (let offset = 0; offset < blob.size; offset += READ_BLOCK) {
+    signal?.throwIfAborted();
+    const bytes = await blob.slice(offset, offset + READ_BLOCK).arrayBuffer();
+    await transact<void>([AUDIO], 'readwrite', (tx, _, fail) => {
+      signal?.throwIfAborted();
+      const store = tx.objectStore(AUDIO),
+        owner = store.get([STAGING_KEY, id]);
+      owner.onsuccess = () => {
+        if (owner.result === undefined)
+          return fail(Error('Audio staging expired. Retry the import.'));
+        store.put(bytes, [CHUNK_KEY, id, offset / READ_BLOCK]);
+        store.put(Date.now(), [STAGING_KEY, id]);
+      };
+    });
+  }
+  return { ...fields, chunks: id };
+}
+// Publish all manifests and any recorder acknowledgement in one transaction.
+// A failed or cancelled multi-file import leaves the previous references intact.
+async function withStoredAudio(
+  items: PreparedAudio[],
+  publish: (records: StoredAudio[]) => Promise<void>,
+  signal?: AbortSignal,
+) {
+  signal?.throwIfAborted();
+  if (await storesBlobs()) return publish(items);
+  const staged: string[] = [],
+    records: StoredAudio[] = [];
+  try {
+    for (const item of new Map(items.map((item) => [item.ref.id, item])).values()) {
+      const id = newId();
+      staged.push(id);
+      records.push(await stageAudio(item, id, signal));
+    }
+    signal?.throwIfAborted();
+    await publish(records);
+  } catch (e) {
+    await transact<void>([AUDIO], 'readwrite', (tx) => {
+      for (const id of staged) removeStaging(tx.objectStore(AUDIO), id);
+    }).catch(() => {});
+    throw e;
+  }
+}
 function putBatch(
   tx: IDBTransaction,
-  items: PreparedAudio[],
+  items: StoredAudio[],
   fail: (e: unknown) => void,
   repair = false,
 ) {
   const store = tx.objectStore(AUDIO);
   for (const value of items) {
     const q = store.get(value.ref.id);
-    q.onsuccess = () => {
-      const existing = q.result as PreparedAudio | undefined;
-      if (
-        existing &&
-        (!existing.ref ||
-          !sameAudio(existing.ref, value.ref) ||
-          existing.crc !== value.crc)
-      ) {
-        fail(
-          Error(
+    const owner = 'chunks' in value ? store.get([STAGING_KEY, value.chunks]) : null;
+    (owner ?? q).onsuccess = () => {
+      try {
+        if (owner && owner.result === undefined)
+          throw Error('Audio staging expired. Retry the import.');
+        const existing = q.result as StoredAudio | undefined;
+        if (
+          existing &&
+          (!existing.ref || !sameAudio(existing.ref, value.ref) || existing.crc !== value.crc)
+        )
+          throw Error(
             'A local audio asset conflicts with the package. Existing audio was preserved.',
-          ),
-        );
-        return;
+          );
+        if (
+          repair ||
+          !existing ||
+          (!('chunks' in existing) && existing.blob?.size !== value.ref.bytes)
+        ) {
+          if (existing && 'chunks' in existing) store.delete(chunkRange(existing.chunks));
+          store.put(value, value.ref.id);
+          if ('chunks' in value) store.delete([STAGING_KEY, value.chunks]);
+        } else if ('chunks' in value) removeStaging(store, value.chunks);
+      } catch (error) {
+        fail(error);
       }
-      if (repair || !existing || existing.blob?.size !== value.ref.bytes)
-        store.put(value, value.ref.id);
     };
   }
 }
@@ -330,29 +411,29 @@ export async function persistAudioBatch(
 ) {
   signal?.throwIfAborted();
   if (!items.length) return;
-  await transact<void>([AUDIO], 'readwrite', (tx, _, fail) => {
-    // Opening IndexedDB may have awaited a blocked connection. Check again
-    // before queueing writes and abort the entire batch on mid-commit cancel.
-    signal?.throwIfAborted();
-    const cancel = () =>
-      fail(
-        signal?.reason ?? new DOMException('Transfer cancelled.', 'AbortError'),
-      );
-    signal?.addEventListener('abort', cancel, { once: true });
-    const detach = () => signal?.removeEventListener('abort', cancel);
-    tx.addEventListener('complete', detach, { once: true });
-    tx.addEventListener('abort', detach, { once: true });
-    putBatch(tx, items, fail, repair);
-  });
+  await withStoredAudio(
+    items,
+    (records) =>
+      transact<void>([AUDIO], 'readwrite', (tx, _, fail) => {
+        signal?.throwIfAborted();
+        const cancel = () =>
+          fail(signal?.reason ?? new DOMException('Transfer cancelled.', 'AbortError'));
+        signal?.addEventListener('abort', cancel, { once: true });
+        const detach = () => signal?.removeEventListener('abort', cancel);
+        tx.addEventListener('complete', detach, { once: true });
+        tx.addEventListener('abort', detach, { once: true });
+        putBatch(tx, records, fail, repair);
+      }),
+    signal,
+  );
 }
 export async function storeTimelineAudio(blob: Blob, name: string) {
   const value = await inspectTimelineAudio(blob, name);
   await persistAudioBatch([value]);
   return value.ref;
 }
-export async function storedAudio(id: string) {
-  const v = await get<PreparedAudio>(AUDIO, id);
-  if (!v || v.blob?.size !== v.ref.bytes)
+function requireAudio(v: StoredAudio | undefined, id: string): StoredAudio {
+  if (!v || !v.ref || (!('chunks' in v) && v.blob?.size !== v.ref.bytes))
     throw Error(
       'Missing audio asset ' +
         id.slice(0, 12) +
@@ -360,32 +441,111 @@ export async function storedAudio(id: string) {
     );
   return v;
 }
+// Read manifest and slices in one snapshot, including during a concurrent repair.
+// The normal decoder asks only for its source window. Whole-file export retains
+// immutable Blob pieces instead of allocating one contiguous 512 MiB buffer.
+async function storedSlice(id: string, offset = 0, length?: number) {
+  return transact<Blob>([AUDIO], 'readonly', (tx, done, fail) => {
+    const store = tx.objectStore(AUDIO),
+      request = store.get(id);
+    request.onsuccess = () => {
+      try {
+        const v = requireAudio(request.result, id);
+        const end = Math.min(v.ref.bytes, offset + (length ?? v.ref.bytes));
+        if ('blob' in v) return done(v.blob.slice(offset, end, 'audio/wav'));
+        if (offset >= end) return done(new Blob([]));
+        let index = Math.floor(offset / READ_BLOCK);
+        const last = Math.floor((end - 1) / READ_BLOCK),
+          parts: Blob[] = [];
+        const cursor = store.openCursor(chunkRange(v.chunks, index, last));
+        cursor.onsuccess = () => {
+          const entry = cursor.result;
+          if (!entry) {
+            if (index <= last)
+              return fail(Error('Stored WAV is incomplete. Restore its project package.'));
+            return done(new Blob(parts, { type: 'audio/wav' }));
+          }
+          const at = index * READ_BLOCK,
+            bytes = entry.value;
+          if (
+            (entry.key as IDBValidKey[])[2] !== index ||
+            !(bytes instanceof ArrayBuffer) ||
+            bytes.byteLength !== Math.min(READ_BLOCK, v.ref.bytes - at)
+          )
+            return fail(Error('Stored WAV contains a damaged audio chunk.'));
+          parts.push(
+            new Blob([
+              new Uint8Array(
+                bytes,
+                Math.max(0, offset - at),
+                Math.min(end, at + bytes.byteLength) - Math.max(offset, at),
+              ),
+            ]),
+          );
+          index++;
+          entry.continue();
+        };
+      } catch (error) {
+        fail(error);
+      }
+    };
+  });
+}
+export async function storedAudio(id: string): Promise<PreparedAudio> {
+  const v = requireAudio(await get<StoredAudio>(AUDIO, id), id);
+  if ('blob' in v) return v;
+  const { chunks: _, ...fields } = v;
+  return { ...fields, blob: await storedSlice(id) };
+}
 export async function readTimelineAudio(id: string) {
-  return (await storedAudio(id)).blob;
+  return storedSlice(id);
 }
 export async function getAssetPeaks(id: string) {
-  return (await get<PreparedAudio>(AUDIO, id))?.peaks ?? null;
+  return (await get<StoredAudio>(AUDIO, id))?.peaks ?? null;
 }
 export async function checkProjectAssets(assets: TimelineAsset[]) {
-  for (const a of assets) {
-    const local = await storedAudio(a.id);
-    assert(
-      sameAudio(a, local.ref),
-      'Stored audio does not match ' + a.name + '.',
-    );
+  for (const asset of assets) {
+    await transact<void>([AUDIO], 'readonly', (tx, _, fail) => {
+      const store = tx.objectStore(AUDIO),
+        request = store.get(asset.id);
+      request.onsuccess = () => {
+        try {
+          const local = requireAudio(request.result, asset.id);
+          assert(sameAudio(asset, local.ref), 'Stored audio does not match ' + asset.name + '.');
+          if ('chunks' in local) {
+            const count = store.count(chunkRange(local.chunks));
+            count.onsuccess = () => {
+              if (count.result !== Math.ceil(asset.bytes / READ_BLOCK))
+                fail(Error('Stored WAV is incomplete. Restore its project package.'));
+            };
+          }
+        } catch (error) {
+          fail(error);
+        }
+      };
+    });
   }
+}
+export async function openTimelinePCM(asset: TimelineAsset) {
+  const v = requireAudio(await get<StoredAudio>(AUDIO, asset.id), asset.id);
+  assert(sameAudio(v.ref, asset), 'Audio reference does not match the stored WAV.');
+  return 'blob' in v
+    ? wavReader((start, n) => view(v.blob, start, n), v.layout)
+    : wavReader(
+        async (start, n) =>
+          new DataView(await (await storedSlice(asset.id, start, n)).arrayBuffer()),
+        v.layout,
+      );
 }
 export async function openTimelineAudio(asset: TimelineAsset) {
   const v = await storedAudio(asset.id);
-  assert(
-    sameAudio(v.ref, asset),
-    'Audio reference does not match the stored WAV.',
-  );
-  return wavReader(v.blob,v.layout);
+  assert(sameAudio(v.ref, asset), 'Audio reference does not match the stored WAV.');
+  return { blob: v.blob, ...wavReader((start, n) => view(v.blob, start, n), v.layout) };
 }
-/** Opens only the RIFF header; samples are decoded on explicit, bounded range reads. */
-export async function openWavBlob(blob:Blob) {return wavReader(blob,await wavLayout(blob));}
-function wavReader(blob:Blob,layout:Layout){
+export async function openWavBlob(blob: Blob) {
+  return { blob, ...wavReader((start, n) => view(blob, start, n), await wavLayout(blob)) };
+}
+function wavReader(read: (start: number, n: number) => Promise<DataView>, layout: Layout) {
   async function readFrames(startFrame: number, frameCount: number) {
     assert(
       Number.isSafeInteger(startFrame) &&
@@ -396,34 +556,27 @@ function wavReader(blob:Blob,layout:Layout){
       'Invalid audio read window.',
     );
     const count = Math.min(frameCount, Math.max(0, layout.frames - startFrame));
-    const out = Array.from(
-      { length: layout.channels },
-      () => new Float32Array(count),
-    );
+    const out = Array.from({ length: layout.channels }, () => new Float32Array(count));
     if (!count) return out;
-    const data = await view(
-      blob,
+    const data = await read(
       layout.offset + startFrame * layout.frameBytes,
       count * layout.frameBytes,
     );
     for (let i = 0; i < count; i++)
       for (let ch = 0; ch < out.length; ch++)
-        out[ch][i] = sample(
-          data,
-          i * layout.frameBytes + (ch * layout.bits) / 8,
-          layout,
-        );
+        out[ch][i] = sample(data, i * layout.frameBytes + (ch * layout.bits) / 8, layout);
     return out;
   }
-  return { blob, readFrames, sampleRate:layout.sampleRate, channels:layout.channels, frames:layout.frames };
+  return {
+    readFrames,
+    sampleRate: layout.sampleRate,
+    channels: layout.channels,
+    frames: layout.frames,
+  };
 }
 export type TimelineAudioReader = Awaited<ReturnType<typeof openTimelineAudio>>;
-export async function readTimelineFrames(
-  asset: TimelineAsset,
-  start: number,
-  count: number,
-) {
-  return (await openTimelineAudio(asset)).readFrames(start, count);
+export async function readTimelineFrames(asset: TimelineAsset, start: number, count: number) {
+  return (await openTimelinePCM(asset)).readFrames(start, count);
 }
 
 export interface AudioDraftInfo {
@@ -436,8 +589,7 @@ export interface AudioDraftInfo {
 interface Draft extends AudioDraftInfo {
   parts: number;
 }
-const partRange = (id: string) =>
-  IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
+const partRange = (id: string) => IDBKeyRange.bound([id, 0], [id, Number.MAX_SAFE_INTEGER]);
 const activeHere = new Set<string>();
 async function lease(id: string): Promise<() => Promise<void>> {
   if (activeHere.has(id)) throw Error('This take is currently recording.');
@@ -450,17 +602,13 @@ async function lease(id: string): Promise<() => Promise<void>> {
     let completed: Promise<void> | undefined;
     const release = await new Promise<() => void>((resolve, reject) => {
       completed = navigator.locks
-        .request(
-          'chromaforge.audio-draft.' + id,
-          { ifAvailable: true },
-          async (lock) => {
-            if (!lock) {
-              reject(Error('This take is open in another tab.'));
-              return;
-            }
-            await new Promise<void>((done) => resolve(done));
-          },
-        )
+        .request('chromaforge.audio-draft.' + id, { ifAvailable: true }, async (lock) => {
+          if (!lock) {
+            reject(Error('This take is open in another tab.'));
+            return;
+          }
+          await new Promise<void>((done) => resolve(done));
+        })
         .then(() => {}, reject);
     });
     return async () => {
@@ -496,39 +644,51 @@ function deleteDraft(tx: IDBTransaction, id: string) {
   tx.objectStore(PARTS).delete(partRange(id));
   tx.objectStore(DRAFTS).delete(id);
 }
+// Older drafts and Blob-capable contexts keep file-backed Blob pieces. Private
+// WebKit can persist the same PCM as ArrayBuffer. Decode one record per cursor
+// step so finalization does not retain a full take in raw JS buffers.
+function draftParts(range: IDBKeyRange) {
+  return transact<Blob[]>([PARTS], 'readonly', (tx, done, fail) => {
+    const parts: Blob[] = [],
+      request = tx.objectStore(PARTS).openCursor(range);
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return done(parts);
+      if (cursor.value instanceof Blob) parts.push(cursor.value);
+      else if (cursor.value instanceof ArrayBuffer) parts.push(new Blob([cursor.value]));
+      else return fail(Error('A recorded part is damaged. The draft was preserved.'));
+      cursor.continue();
+    };
+  });
+}
 async function finish(id: string) {
   const draft = await get<Draft | GroupDraft>(DRAFTS, id);
   if (draft && 'kind' in draft) throw Error('Recover this multichannel recording as a group.');
   if (!draft?.frames) throw Error('There are no saved frames in this take.');
-  const parts = await transact<Blob[]>([PARTS], 'readonly', (tx, done) => {
-    const q = tx.objectStore(PARTS).getAll(partRange(id));
-    q.onsuccess = () => done(q.result);
-  });
+  const parts = await draftParts(partRange(id));
   assert(
     parts.length === draft.parts &&
       parts.every((p) => p instanceof Blob) &&
-      parts.reduce((n, p) => n + p.size, 0) ===
-        draft.frames * draft.channels * 2,
+      parts.reduce((n, p) => n + p.size, 0) === draft.frames * draft.channels * 2,
     'A recorded part is missing. The draft was preserved.',
   );
   const prepared = await inspectTimelineAudio(
     new Blob([header(draft), ...parts], { type: 'audio/wav' }),
     draft.name,
   );
-  await transact<void>([AUDIO, DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
-    const q = tx.objectStore(DRAFTS).get(id);
-    q.onsuccess = () => {
-      if (
-        q.result?.parts !== draft.parts ||
-        q.result?.frames !== draft.frames
-      ) {
-        fail(Error('The draft changed. Retry recovery.'));
-        return;
-      }
-      putBatch(tx, [prepared], fail);
-      deleteDraft(tx, id);
-    };
-  });
+  await withStoredAudio([prepared], (records) =>
+    transact<void>([AUDIO, DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+      const q = tx.objectStore(DRAFTS).get(id);
+      q.onsuccess = () => {
+        if (q.result?.parts !== draft.parts || q.result?.frames !== draft.frames) {
+          fail(Error('The draft changed. Retry recovery.'));
+          return;
+        }
+        putBatch(tx, records, fail);
+        deleteDraft(tx, id);
+      };
+    }),
+  );
   return prepared.ref;
 }
 async function inactiveDrafts() {
@@ -575,7 +735,7 @@ export async function discardAudioDraft(id: string) {
     await unlock();
   }
 }
-function encodePcmBlock(planar: Float32Array[]): Blob {
+function encodePcmBlock(planar: Float32Array[], useBlobs: boolean): Blob | ArrayBuffer {
   const channels = planar.length;
   const frames = planar[0].length;
   const bytes = new Uint8Array(frames * channels * 2);
@@ -585,7 +745,7 @@ function encodePcmBlock(planar: Float32Array[]): Blob {
       view.setInt16((frame * channels + ch) * 2, pcm16Code(planar[ch][frame]), true);
     }
   }
-  return new Blob([bytes]);
+  return useBlobs ? new Blob([bytes]) : bytes.buffer;
 }
 export interface AudioAssetWriter {
   id: string;
@@ -609,6 +769,7 @@ export async function beginAudioAsset(input: {
     frames: 0,
     parts: 0,
   };
+  const useBlobs = await storesBlobs();
   const unlock = await lease(draft.id);
   try {
     await transact<void>([DRAFTS], 'readwrite', (tx) => {
@@ -642,10 +803,8 @@ export async function beginAudioAsset(input: {
         Error('Take reached the audio asset limit. Finish the saved recording.'),
       );
     if (pendingBytes + size > 16 * 1024 * 1024)
-      return Promise.reject(
-        Error('Disk cannot keep up with capture. Finish the partial take.'),
-      );
-    const part = encodePcmBlock(planar);
+      return Promise.reject(Error('Disk cannot keep up with capture. Finish the partial take.'));
+    const part = encodePcmBlock(planar, useBlobs);
     acceptedFrames += count;
     pendingBytes += size;
     const admittedEpoch = failureEpoch;
@@ -653,18 +812,13 @@ export async function beginAudioAsset(input: {
       .catch(() => {})
       .then(async () => {
         if (admittedEpoch !== failureEpoch)
-          throw Error(
-            'An earlier audio block failed. Retry the queued blocks in order.',
-          );
+          throw Error('An earlier audio block failed. Retry the queued blocks in order.');
         const next = {
           ...draft,
           frames: draft.frames + count,
           parts: draft.parts + 1,
         };
-        assert(
-          next.parts <= 200000,
-          'Too many recording blocks. Finalize the current take.',
-        );
+        assert(next.parts <= 200000, 'Too many recording blocks. Finalize the current take.');
         await transact<void>([DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
           const meta = tx.objectStore(DRAFTS),
             q = meta.get(draft.id);
@@ -716,9 +870,7 @@ export async function beginAudioAsset(input: {
       closed = true;
       try {
         await tail.catch(() => {});
-        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) =>
-          deleteDraft(tx, draft.id),
-        );
+        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) => deleteDraft(tx, draft.id));
       } finally {
         await unlock();
       }
@@ -789,12 +941,7 @@ async function finishGroup(id: string): Promise<GroupedTake[]> {
   if (!draft.frames) throw Error('There are no saved frames in this group.');
   const prepared: PreparedAudio[] = [];
   for (const [i, lane] of draft.lanes.entries()) {
-    const parts = await transact<Blob[]>([PARTS], 'readonly', (tx, done) => {
-      const req = tx
-        .objectStore(PARTS)
-        .getAll(IDBKeyRange.bound([id, i, 0], [id, i, Number.MAX_SAFE_INTEGER]));
-      req.onsuccess = () => done(req.result);
-    });
+    const parts = await draftParts(IDBKeyRange.bound([id, i, 0], [id, i, Number.MAX_SAFE_INTEGER]));
     assert(
       parts.length === draft.parts &&
         parts.every((p) => p instanceof Blob) &&
@@ -821,24 +968,26 @@ async function finishGroup(id: string): Promise<GroupedTake[]> {
     target: draft.lanes[i].target,
     label: draft.lanes[i].label,
   }));
-  await transact<void>([AUDIO, DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
-    const store = tx.objectStore(DRAFTS),
-      req = store.get(id);
-    req.onsuccess = () => {
-      if (
-        req.result?.kind !== 'group' ||
-        req.result.parts !== draft.parts ||
-        req.result.frames !== draft.frames ||
-        req.result.receipt
-      ) {
-        fail(Error('The recording group changed. Retry recovery.'));
-        return;
-      }
-      putBatch(tx, prepared, fail);
-      tx.objectStore(PARTS).delete(partRange(id));
-      store.put({ ...draft, receipt: takes }, id);
-    };
-  });
+  await withStoredAudio(prepared, (records) =>
+    transact<void>([AUDIO, DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+      const store = tx.objectStore(DRAFTS),
+        req = store.get(id);
+      req.onsuccess = () => {
+        if (
+          req.result?.kind !== 'group' ||
+          req.result.parts !== draft.parts ||
+          req.result.frames !== draft.frames ||
+          req.result.receipt
+        ) {
+          fail(Error('The recording group changed. Retry recovery.'));
+          return;
+        }
+        putBatch(tx, records, fail);
+        tx.objectStore(PARTS).delete(partRange(id));
+        store.put({ ...draft, receipt: takes }, id);
+      };
+    }),
+  );
   return takes;
 }
 export async function finishAudioTakeGroup(id: string): Promise<GroupedTake[]> {
@@ -909,6 +1058,7 @@ export async function beginAudioTakeGroup({
       .join(' + ')
       .slice(0, 128),
   };
+  const useBlobs = await storesBlobs();
   const release = await lease(draft.id);
   try {
     await transact<void>([DRAFTS], 'readwrite', (tx) => {
@@ -940,18 +1090,14 @@ export async function beginAudioTakeGroup({
       total * channels * 2 + 44 * routes.length > maxGroupBytes ||
       routes.some((l) => total * l.channels * 2 + 44 > MAX_AUDIO_BYTES)
     )
-      return Promise.reject(
-        Error('Group reached its audio limit. Finish the saved take.'),
-      );
+      return Promise.reject(Error('Group reached its audio limit. Finish the saved take.'));
     if (buffered + bytes > 16 * 1024 * 1024)
-      return Promise.reject(
-        Error('Disk cannot keep up with capture. Finish the partial take.'),
-      );
+      return Promise.reject(Error('Disk cannot keep up with capture. Finish the partial take.'));
     let index = 0;
     const blobs = routes.map((r) => {
       const start = index;
       index += r.channels;
-      return encodePcmBlock(planar.slice(start, index));
+      return encodePcmBlock(planar.slice(start, index), useBlobs);
     });
     const admitted = epoch;
     buffered += bytes;
@@ -961,10 +1107,7 @@ export async function beginAudioTakeGroup({
       .then(async () => {
         if (epoch !== admitted)
           throw Error('An earlier block failed. Retry the group blocks in order.');
-        assert(
-          draft.parts < 200000,
-          'Too many recording blocks. Finish the current group.',
-        );
+        assert(draft.parts < 200000, 'Too many recording blocks. Finish the current group.');
         const next = { ...draft, frames: draft.frames + count, parts: draft.parts + 1 };
         await transact<void>([DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
           const meta = tx.objectStore(DRAFTS),
@@ -1032,9 +1175,7 @@ export async function beginAudioTakeGroup({
       closed = true;
       try {
         await tail.catch(() => {});
-        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) =>
-          deleteDraft(tx, draft.id),
-        );
+        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) => deleteDraft(tx, draft.id));
       } finally {
         await release();
       }
