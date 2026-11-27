@@ -135,8 +135,23 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
     const x=Math.round(left+xy.cssX*scale), y=Math.round(top+xy.cssY*scale);
     assert(x>=left && x<left+width && y>=top && y<top+height,'Measured hit outside native WebView');
     Object.assign(stamp,{screen:[x,y],nativeRect:[left,top,width,height],css:xy,holdMs:hold});
-    if(hold)await adb('shell','input','touchscreen','swipe',String(x),String(y),String(x),String(y),String(hold));
-    else await adb('shell','input','touchscreen','tap',String(x),String(y));
+    if(!hold) { await adb('shell','input','touchscreen','tap',String(x),String(y)); return; }
+    const down = () => evaluate(`(() => {
+      const event=window.__nativeQaPad.find(e=>e.kind==='pointerdown'&&e.trusted&&e.pointerType==='touch');
+      const voices=parseInt(document.querySelector('[data-testid="synth-voice-count"]')?.textContent,10);
+      const peakPct=Number(document.querySelector('[role="meter"][aria-label="Output peak"]')?.getAttribute('aria-valuenow'));
+      return event && voices>0 && peakPct>0 ? {event,voices,peakPct,now:performance.now()}:null;
+    })()`);
+    const motion=state=>adb('shell','input','touchscreen','motionevent',state,String(x),String(y));
+    try {
+      await motion('DOWN');
+      stamp.sounding=await until('trusted down, sounding worklet voices and positive peak',down,30000);
+      // The two OS events must straddle real audio processing, even when the
+      // emulator batches touch events while its renderer is starved of CPU.
+      await delay(hold);
+    } finally {
+      await motion('UP');
+    }
   });
   async function reload() {
     await action('Reload same WebView document',async()=>{
@@ -148,7 +163,12 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
   async function capture(filename) {
     const r=await until('rendered WAV export link',()=>evaluate('('+receiptData+')()',16000));
     assert.match(r.name,/\.wav$/i);const b=Buffer.from(r.base64,'base64');
-    const decoded=pcm(b);await writeFile(filename,b);return {name:r.name,bytes:b,decoded};
+    await writeFile(filename,b);
+    // Keep the actual recording even if its numerical signal qualification fails.
+    let peak=0,energy=0;
+    for(let i=44;i+1<b.length;i+=2) { const v=b.readInt16LE(i)/32768;peak=Math.max(peak,Math.abs(v));energy+=v*v; }
+    evidence.capturedWaveProbe={bytes:b.length,peak,rms:Math.sqrt(energy/Math.max(1,(b.length-44)/2))};
+    const decoded=pcm(b);return {name:r.name,bytes:b,decoded};
   }
   try {
     const get=prop=>adb('shell','getprop',prop);
@@ -175,7 +195,7 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
     await tap('Start audio');await action('Audio activation',()=>ready('Audio on'));
     await tap('Record WAV');await action('Recorder active',()=>ready('Finish WAV'));await tap('Pads');
     await evaluate(`window.__nativeQaPad=[];for(const kind of ['pointerdown','pointerup','pointercancel'])addEventListener(kind,e=>{if(e.target.closest?.('button[aria-label="Pad 1, Cmaj7"]'))window.__nativeQaPad.push({kind,ms:performance.now(),eventMs:e.timeStamp,trusted:e.isTrusted,pointerType:e.pointerType})},true);true`);
-    await tap('Pad 1, Cmaj7',480);
+    await tap('Pad 1, Cmaj7',800);
     await action('Verify native pad contact',async()=>{
       const events=await until('native pad press and release',async()=>{const e=await evaluate('window.__nativeQaPad');return e.some(x=>x.kind==='pointerup'||x.kind==='pointercancel')&&e;});
       evidence.androidPadEvents=events;
@@ -183,7 +203,9 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       assert(events.some(x=>x.kind==='pointerup'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad up');
       const down=events.find(x=>x.kind==='pointerdown'),up=events.find(x=>x.kind==='pointerup');
       evidence.androidPadDurationMs=up.eventMs-down.eventMs;
-      assert(evidence.androidPadDurationMs>0,'Native pad release preceded its press');
+      evidence.androidPadDeliveryMs=up.ms-down.ms;
+      assert(evidence.androidPadDeliveryMs>=600,'Renderer did not observe the sustained pad');
+      await until('all worklet voices released after pad lift',()=>evaluate(`parseInt(document.querySelector('[data-testid="synth-voice-count"]').textContent,10)===0`),20000);
     });
     await delay(180);await tap('Finish WAV');
     const first=await action('Decode first WAV export bytes',()=>capture(path.join(evidenceDir,'performance.wav')));evidence.wave=first.decoded;
