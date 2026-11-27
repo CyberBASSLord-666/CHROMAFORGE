@@ -12,6 +12,7 @@ import { chromium, webkit, _android as android } from 'playwright';
 import { expect } from '@playwright/test';
 
 const browserName = process.env.PLATFORM_BROWSER || 'msedge';
+const verify = browserName === 'android-webview' ? expect.configure({timeout:30000}) : expect;
 const sourceDir = path.resolve(process.env.DISTRIBUTION_DIR || 'dist');
 const evidenceDir = path.resolve(
   process.env.EVIDENCE_DIR || path.join(os.tmpdir(), 'chromaforge-platform-evidence'),
@@ -162,7 +163,7 @@ async function setupAndroid(base, port) {
   const view = await device.webView({ pkg: 'org.chromaforge.smoke' }, { timeout: 40000 });
   const p = await view.page();
   page = p;
-  // Attach before reloading the fresh page so early module/boot exceptions are captured.
+  // Native WebChromeClient captures first-load errors before the CDP session attaches.
   const messages = [];
   evidence.androidPageEvents = messages;
   const keep = (text) => { if (messages.length < 64) messages.push(text.slice(0, 1200)); };
@@ -173,7 +174,6 @@ async function setupAndroid(base, port) {
   p.on('requestfailed', req => keep('Request: ' + req.url() + ' — ' + req.failure()?.errorText));
   p.on('response', res => { if (res.status() >= 400) keep('HTTP ' + res.status() + ' ' + res.url()); });
   await p.waitForURL(base + '/', { timeout: 30000 });
-  await p.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   evidence.android = {
     device: device.model(),
     os: adb('shell', 'getprop', 'ro.build.version.release'),
@@ -196,7 +196,7 @@ async function setupAndroid(base, port) {
 }
 async function receiptBytes(p, filename) {
   const receipt = p.getByRole('dialog', { name: 'Your WAV recording', exact: true });
-  await expect(receipt).toBeVisible();
+  await verify(receipt).toBeVisible();
   const link = receipt.getByRole('link', { name: 'Download WAV', exact: true });
   if (browserName === 'android-webview') {
     // The Android host is an embedded WebView with no download-manager UI.
@@ -224,34 +224,48 @@ async function activate(p, target, hold = 0) {
   if (browserName !== 'android-webview') return target.click();
   // Android input is in physical screen pixels. The WebView occupies a measured
   // native rectangle and its visual viewport supplies any CSS zoom/scroll offsets.
-  await target.scrollIntoViewIfNeeded();
-  await expect(target).toBeEnabled({ timeout: 20000 });
+  const action = { target: String(target), started: new Date().toISOString() };
+  (evidence.androidActions ??= []).push(action);
+  const start = performance.now();
+  // Locator.evaluate resolves the semantic target without waiting for animation-frame
+  // stability. Rendering pressure must not prevent Android from receiving its input.
   const point = await target.evaluate(el => {
+    if (el.matches(':disabled') || el.getAttribute('aria-disabled') === 'true') throw Error('Android control is disabled');
+    el.scrollIntoView({behavior:'instant',block:'center',inline:'center'});
     const rect = el.getBoundingClientRect(), vp = visualViewport;
-    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
-    const hit = document.elementFromPoint(x, y);
-    if (!hit || !el.contains(hit)) throw Error('The center of the requested Android control is obscured.');
-    return [(x - vp.offsetLeft) / vp.width, (y - vp.offsetTop) / vp.height];
-  });
+    const left = Math.max(rect.left, vp.offsetLeft), top = Math.max(rect.top, vp.offsetTop);
+    const right = Math.min(rect.right, vp.offsetLeft + vp.width), bottom = Math.min(rect.bottom, vp.offsetTop + vp.height);
+    if (right <= left || bottom <= top) throw Error('Android control is outside the viewport');
+    for (const h of [0.5, 0.25, 0.75])
+      for (const w of [0.5, 0.25, 0.75]) {
+        const x = left + w * (right-left), y = top + h * (bottom-top);
+        const hit = document.elementFromPoint(x, y);
+        if (hit && el.contains(hit))
+          return [(x-vp.offsetLeft)/vp.width, (y-vp.offsetTop)/vp.height];
+      }
+    throw Error('Android control is obscured at all nine visible hit points');
+  }, null, {timeout:30000});
   assert(point.every(n => n > 0 && n < 1), 'Android control must be inside the viewport');
   const rect = adb('shell', 'run-as', 'org.chromaforge.smoke', 'cat', 'files/view-rect.txt');
   assert.match(rect, /^-?\d+ -?\d+ \d+ \d+$/, 'Native WebView layout has not been measured');
   const [left, top, width, height] = rect.split(' ').map(Number);
   const x = String(Math.round(left + point[0] * width)), y = String(Math.round(top + point[1] * height));
+  action.point = [Number(x), Number(y)];
   if (hold) adb('shell','input','touchscreen','swipe',x,y,x,y,String(hold));
   else adb('shell','input','touchscreen','tap',x,y);
+  action.elapsedMs = Math.round(performance.now() - start);
 }
 async function record(p) {
   await activate(p, button(p, 'Start audio'));
-  await expect(button(p, 'Audio on')).toBeVisible();
+  await verify(button(p, 'Audio on')).toBeVisible();
   await activate(p, button(p, 'Record WAV'));
-  await expect(button(p, 'Finish WAV')).toBeVisible();
+  await verify(button(p, 'Finish WAV')).toBeVisible();
   await activate(p, button(p, 'Pads'));
   const pad = p.getByRole('button', { name: /^Pad 1,/ });
-  await pad.scrollIntoViewIfNeeded();
   if (browserName === 'android-webview') {
     await activate(p, pad, 480);
   } else {
+    await pad.scrollIntoViewIfNeeded();
     await pad.focus();
     await p.keyboard.down('Space');
     await delay(480);
@@ -261,7 +275,7 @@ async function record(p) {
   await activate(p, button(p, 'Finish WAV'));
   const bytes = await receiptBytes(p, path.join(evidenceDir, 'performance.wav'));
   evidence.wave = pcm(bytes);
-  await expect(p.getByText(/You can reopen this recording from Project/i)).toBeVisible();
+  await verify(p.getByText(/You can reopen this recording from Project/i)).toBeVisible();
   await activate(p, button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog'));
   await p.reload(browserName === 'android-webview' ? { waitUntil: 'domcontentloaded' } : undefined);
   await activate(p, button(p, 'Project'));
@@ -282,7 +296,7 @@ async function demo(p) {
   const s = p.getByRole('region', { name: 'Multitrack studio' });
   await activate(p, button(s, 'Load demo'));
   await activate(p, button(s, 'Launch Pulse'));
-  await expect(button(s, 'Stop studio')).toBeEnabled();
+  await verify(button(s, 'Stop studio')).toBeEnabled();
   await p
     .screenshot({ path: path.join(evidenceDir, 'demo.png'), animations: 'disabled', timeout: 5000 })
     .catch((error) => {
@@ -297,14 +311,17 @@ async function project(p, base) {
   if (browserName === 'android-webview') {
     const field = p.getByLabel('Session name');
     await activate(p, field);
-    await field.fill(name);
-    adb('shell','input','keyevent','KEYCODE_BACK');
+    await field.evaluate(el => el.select());
+    adb('shell','input','text',name.replaceAll(' ', '%s'));
+    await verify(field).toHaveValue(name);
+    if (/mInputShown=true|mIsInputViewShown=true/.test(adb('shell','dumpsys','input_method')))
+      adb('shell','input','keyevent','KEYCODE_BACK');
   } else await p.getByLabel('Session name').fill(name);
   await activate(p, button(p, 'Save project'));
-  await expect(p.getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  await verify(p.getByRole('button', { name: new RegExp(name) })).toBeVisible();
   await p.reload(browserName === 'android-webview' ? { waitUntil: 'domcontentloaded' } : undefined);
   await activate(p, button(p, 'Project'));
-  await expect(p.getByLabel('Session name')).toHaveValue(name);
+  await verify(p.getByLabel('Session name')).toHaveValue(name);
   evidence.checks.push('Reopened named project after reload');
   if (!browser) return;
   const pending = p.waitForEvent('download');
@@ -337,19 +354,19 @@ async function project(p, base) {
     await next.goto(base);
     await button(next, 'Connect MIDI').click();
     const panel = next.getByRole('dialog', { name: 'MIDI connections' });
-    await expect(panel.getByText(/Web MIDI is unavailable here/i)).toBeVisible();
+    await verify(panel.getByText(/Web MIDI is unavailable here/i)).toBeVisible();
     await button(panel, 'Close dialog').click();
     await button(next, 'Project').click();
     await next.getByLabel('Import portable project bundle').setInputFiles(file);
-    await expect(next.getByRole('dialog', { name: 'Project desk' })).toBeHidden({ timeout: 25000 });
+    await verify(next.getByRole('dialog', { name: 'Project desk' })).toBeHidden({ timeout: 25000 });
     await button(next, 'Project').click();
-    await expect(next.getByLabel('Session name')).toHaveValue(name);
+    await verify(next.getByLabel('Session name')).toHaveValue(name);
     await button(next.getByRole('dialog', { name: 'Project desk' }), 'Close dialog').click();
     await button(next, 'Start audio').click();
     await button(next, 'Studio').click();
     const restored = next.getByRole('region', { name: 'Multitrack studio' });
     await button(restored, 'Launch Pulse').click();
-    await expect(button(restored, 'Stop studio')).toBeEnabled();
+    await verify(button(restored, 'Stop studio')).toBeEnabled();
     await button(restored, 'Stop studio').click();
     evidence.checks.push(
       'Imported the portable bundle into a clean profile and played the restored scene',

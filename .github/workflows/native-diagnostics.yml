@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   distribution:
+    if: ${{ !startsWith(github.event.head_commit.message, 'QA Android frozen 1.7.2 ') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     outputs:

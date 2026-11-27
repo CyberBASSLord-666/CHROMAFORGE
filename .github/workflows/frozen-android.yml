@@ -1,0 +1,66 @@
+name: Frozen 1.7.2 Android validation
+on:
+  push:
+    branches: [qa/native-recovery-171]
+permissions:
+  contents: read
+jobs:
+  android:
+    if: startsWith(github.event.head_commit.message, 'QA Android frozen 1.7.2 ')
+    name: Play the exact frozen ZIP on Android 15
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    env:
+      FROZEN_SOURCE: 1df84e1a0747ddda22633098a7a017441b0a11f5
+      EXPECTED_ARCHIVE_SHA256: 7f84fbc81923ac4a34693143d0e50a97c6403fd8d20fda192a90d974c9ca9d5f
+      PLATFORM_BROWSER: android-webview
+      EXPECT_NATIVE_WORKFLOW: '1'
+      DISTRIBUTION_DIR: dist
+      EVIDENCE_DIR: ${{ github.workspace }}/platform-evidence
+    defaults:
+      run:
+        working-directory: candidate
+    steps:
+      - name: Check out the frozen instrument
+        uses: actions/checkout@v4
+        with:
+          ref: 1df84e1a0747ddda22633098a7a017441b0a11f5
+          path: candidate
+          persist-credentials: false
+      - name: Check out the independent device test
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: validator
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: candidate/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build and verify the canonical frozen bytes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FROZEN_SOURCE"
+          npm ci
+          npm run build
+          echo "$EXPECTED_ARCHIVE_SHA256  dist/CHROMAFORGE-1.7.2.zip" | sha256sum --check
+          test "$(stat -c %s dist/CHROMAFORGE-1.7.2.zip)" = 1794733
+          mkdir -p "$EVIDENCE_DIR"
+          jq -n --arg app "$FROZEN_SOURCE" --arg validator "$GITHUB_SHA" --arg archive "$EXPECTED_ARCHIVE_SHA256" --arg run "$GITHUB_RUN_ID" '{appCommit:$app,validatorCommit:$validator,archiveSHA256:$archive,run:$run}' > "$EVIDENCE_DIR/validation-provenance.json"
+      - name: Exercise the frozen release using the device checker
+        run: |
+          set -euo pipefail
+          cp ../validator/e2e/platform/release-smoke.mjs e2e/platform/release-smoke.mjs
+          bash e2e/platform/android/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-evidence-frozen-android-webview
+          path: platform-evidence
+          if-no-files-found: error
+          retention-days: 30
