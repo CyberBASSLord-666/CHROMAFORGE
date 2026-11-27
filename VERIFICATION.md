@@ -1,5 +1,16 @@
 # CHROMAFORGE verification
 
+## Version 1.8.0
+
+| Workflow | Evidence |
+| --- | --- |
+| Session Steel | All 48 source recordings matched the publisher’s WAV checksums. Rebuilding the bank reproduced every distributed WAV byte for byte. The DSP tests measure pitch at 44.1 and 48 kHz, the three velocity boundaries, alternate takes, pitch bend, release, sustain, glide and voice stealing. The project tests preserve the prior 3,088 factory programs. [Recorded bank provenance](docs/SESSION-STEEL.md) |
+| Real performance and file recovery | A Chrome browser produced audible PCM from live Session Steel input and a separately rendered Studio stem. In Chrome 158 at 320 × 568, 390 × 844, 768 × 1024 and 1440 × 900, four held voices produced a WAV. Each file downloaded byte-for-byte after reload and a long-name rename. The three smaller viewports used simulated touch. Storage tests cover upgrade from the earlier single-take database, overlapping writes, capacity and recovery. [Library test](e2e/recordings-library.spec.ts) |
+| Meter accuracy | An independent FFmpeg scan matched integrated loudness and estimated true peak to one decimal place on two musical masters. A high-frequency test distinguishes inter-sample peaks from the stored sample peak. In Chrome, the receipt measured the finished downloaded bytes through a worker. [Measurements and method](docs/MASTERING.md) |
+| Borrowed Daylight | A full Studio UI export decoded as 24-bit stereo PCM at 44.1 kHz, 3,112,200 frames (70.57 s) including a two-second tail. FFmpeg measured −16.8 LUFS, −0.9 dBTP and 11.5 LU of loudness range. The seven-section test also exports and inspects an isolated recorded-guitar stem. [Arrangement and WAV test](e2e/borrowed-daylight.spec.ts) |
+
+The release workflow records results from the packaged ZIP, the operating systems used, private WebKit storage, the Android emulator, the virtual CoreMIDI source and a byte comparison of the published ZIP. See the run associated with the tag for its result. Hardware measurements from a physical Korg, analog audio interface or phone remain outside these checks. [Tagged release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v1.8.0) · [Release workflow](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml)
+
 ## Native release testing
 
 The v1.7.0 CI build passed 240 Node tests and all 160 production-browser scenarios on Linux in both Chrome 158 and Edge 158. Windows Edge launched the exact release ZIP and passed its recording, WAV recovery, demo and portable project checks. On macOS, WebKit produced audible 48 kHz audio, but its nonpersistent browser profile rejected the WAV’s Blob in IndexedDB. The Android job stopped before boot because the emulator’s host was missing its PulseAudio library. The release gate withheld the GitHub tag. The 1.7.2 work adds byte-backed recovery and provisions the Android audio libraries before starting the emulator. [Original run and native artifacts](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46007809970)

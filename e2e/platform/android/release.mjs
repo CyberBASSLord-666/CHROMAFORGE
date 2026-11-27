@@ -9,6 +9,7 @@ import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync } from 'fflate';
 import { verifyNative } from './native-check.mjs';
+import { verifyPackagedGuitar } from '../recorded-bank.mjs';
 
 const browserName = 'android-webview';
 const sourceDir = path.resolve(process.env.DISTRIBUTION_DIR || 'dist');
@@ -63,6 +64,7 @@ async function extract() {
     await writeFile(file, data);
   }
   evidence.archive.entries = Object.keys(entries).length;
+  evidence.recordedInstrument = verifyPackagedGuitar(entries, prefix);
   assert(
     entries[prefix + '/.github/workflows/check.yml'],
     'Release workflow is missing from the ZIP',

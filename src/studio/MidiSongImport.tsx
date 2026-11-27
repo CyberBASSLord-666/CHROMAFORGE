@@ -13,6 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { TRACK_LIMIT, type StudioState } from './model';
 import { studioBarCount, studioBeatToSeconds } from './conductor';
 import { demoSongs as examples, demoSongUrl, type DemoSong } from './demoCatalog';
+import { nativeDemos, type NativeStudioDemo } from './nativeDemos';
 import { MAX_MIDI_FILE } from '../composer/midiImport';
 import './midi-song-import.css';
 
@@ -37,6 +38,7 @@ export interface MidiSongImportProps {
 }
 type Row = SongPartChoice & { included: boolean };
 type Song = { name: string; preview: SongPreviewDetails };
+const gallery = [...nativeDemos.slice().reverse(), ...examples];
 const pageSize = 8;
 const sounds = new Map(FACTORY_PRESETS.map((p) => [p.id, p]));
 const secondsText = (s: number) =>
@@ -53,7 +55,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const [directLibrary, setDirectLibrary] = useState(false);
   const [listening, setListening] = useState<DemoListening | null>(null);
   const [search, setSearch] = useState('');
-  const matches = examples.filter((demo) =>
+  const matches = gallery.filter((demo) =>
     [demo.title, demo.style, demo.focus, demo.description]
       .join(' ')
       .toLowerCase()
@@ -239,14 +241,14 @@ export function MidiSongImport(props: MidiSongImportProps) {
       if (token === audition.current) setError('Sound preview unavailable. ' + errorText(e));
     }
   }
-  async function apply(result: MidiSongImportResult) {
+  async function apply(result: MidiSongImportResult, native = !song) {
     if (busy.current) return;
     busy.current = true;
     setApplying(true);
     const token = generation.current;
     try {
       await latest.current.onImport(result);
-      reportLearnAction('studio-midi-imported');
+      reportLearnAction(native ? 'studio-demo' : 'studio-midi-imported');
       if (token === generation.current) {
         busy.current = false;
         setApplying(false);
@@ -257,6 +259,18 @@ export function MidiSongImport(props: MidiSongImportProps) {
     } finally {
       busy.current = false;
       if (token === generation.current) setApplying(false);
+    }
+  }
+  async function openSession(demo: NativeStudioDemo) {
+    if (busy.current || buildInFlight.current) return;
+    cleanup();
+    reset();
+    try {
+      const result = { studio: demo.build(), bpm: demo.bpm, name: demo.title, warnings: [] };
+      if (latest.current.replacingSong) setProposal(result);
+      else await apply(result, true);
+    } catch (e) {
+      setError(errorText(e));
     }
   }
   const selected = rows.filter((r) => r.included),
@@ -305,7 +319,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const first = page * pageSize,
     pages = Math.ceil(rows.length / pageSize);
   const direct = directLibrary && browse;
-  const activeSong = examples.find((s) => s.id === listening?.songId);
+  const activeSong = gallery.find((s) => s.id === listening?.songId);
   const warningList = proposal
     ? [...new Set([...(preview?.warnings ?? []), ...proposal.warnings])]
     : (preview?.warnings ?? []);
@@ -323,9 +337,11 @@ export function MidiSongImport(props: MidiSongImportProps) {
               <>
                 <h3>Replace the current Studio song?</h3>
                 <p>
-                  <strong>{song?.name}</strong> will replace the Studio tracks, clips and
-                  arrangement with {count} {count === 1 ? 'track' : 'tracks'}.
-                  {tempo === 'source'
+                  <strong>{song?.name ?? proposal.name}</strong> will replace the Studio tracks, clips and
+                  arrangement with {proposal.studio.tracks.length} {proposal.studio.tracks.length === 1 ? 'track' : 'tracks'}.
+                  {!song
+                    ? ' Its patches, mix and arrangement will open together.'
+                    : tempo === 'source'
                     ? ' Arrange will follow the file’s tempo and meter changes.'
                     : ' Arrange will use the fixed project tempo and the file’s meter changes.'}{' '}
                   Session clips and the phrase looper use {proposal.bpm} BPM. You can undo the
@@ -451,8 +467,8 @@ export function MidiSongImport(props: MidiSongImportProps) {
                     <section className="demo-song-browser" aria-label="Demo song library">
                       {!direct && <h4>Demo song library</h4>}
                       <p>
-                        Listen to the first {DEMO_LISTEN_SECONDS} seconds, or open a song’s tracks
-                        to choose what to import.
+                        Listen to an excerpt of up to {DEMO_LISTEN_SECONDS} seconds. Open a Studio session
+                        with its complete mix, or choose individual tracks from a MIDI song.
                       </p>
                       {activeSong && listening && (
                         <div className="demo-listen-status" role="status">
@@ -479,7 +495,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                         />
                       </label>
                       <small role="status">
-                        {matches.length} of {examples.length} songs
+                        {matches.length} of {gallery.length} songs
                       </small>
                       <div className="demo-song-list">
                         {matches.map((demo) => (
@@ -517,23 +533,32 @@ export function MidiSongImport(props: MidiSongImportProps) {
                                 <Headphones size={14} aria-hidden="true" />
                                 {listening?.songId === demo.id ? 'Stop preview' : 'Listen'}
                               </button>
-                              <button
-                                type="button"
-                                aria-label={(direct ? 'Open tracks for ' : 'Preview ') + demo.title}
-                                onClick={() => {
-                                  setExampleId(demo.id);
-                                  void load(undefined, demo);
-                                }}
-                              >
-                                {direct ? 'Open tracks' : 'Preview tracks'}
-                              </button>
-                              <a
-                                href={demoSongUrl(demo)}
-                                download={demo.title + '.mid'}
-                                aria-label={'Download ' + demo.title + ' MIDI'}
-                              >
-                                Download MIDI
-                              </a>
+                              {'build' in demo ? (
+                                <button type="button" aria-label={'Open ' + demo.title + ' in Studio'}
+                                  onClick={() => void openSession(demo)}>
+                                  Open in Studio
+                                </button>
+                              ) : (
+                                <>
+                                  <button
+                                    type="button"
+                                    aria-label={(direct ? 'Open tracks for ' : 'Preview ') + demo.title}
+                                    onClick={() => {
+                                      setExampleId(demo.id);
+                                      void load(undefined, demo);
+                                    }}
+                                  >
+                                    {direct ? 'Open tracks' : 'Preview tracks'}
+                                  </button>
+                                  <a
+                                    href={demoSongUrl(demo)}
+                                    download={demo.title + '.mid'}
+                                    aria-label={'Download ' + demo.title + ' MIDI'}
+                                  >
+                                    Download MIDI
+                                  </a>
+                                </>
+                              )}
                             </div>
                           </article>
                         ))}

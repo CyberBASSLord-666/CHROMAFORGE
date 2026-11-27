@@ -20,6 +20,7 @@ export interface ProjectDeskProps {
   onExport: () => void | Promise<void>;
   onBundle: (options: PackageTransferOptions) => Promise<void>;
   onWav?: () => void;
+  onRecordings: () => void;
   recordingFormat: WavPrecision;
   onRecordingFormat: (value: WavPrecision) => void;
   recordingBusy: boolean;
@@ -305,10 +306,16 @@ export function ProjectDesk(props: ProjectDeskProps) {
         ) : (
           <p>Your saved sessions will appear here.</p>
         )}
+        <h3>Recordings</h3>
+        <p>Find, play and download the WAV files saved in this browser.</p>
+        <div className="action-row">
+          <button onClick={props.onRecordings}><FolderOpen />Recordings</button>
+          {onWav && <button onClick={onWav}><Download />Last WAV</button>}
+        </div>
         <h3>Transfer</h3>
         <p>
-          A project bundle includes every take and edit for transfer to another device. JSON backups
-          support projects up to 16 MiB.
+          A project bundle includes your project edits and Timeline audio. Download finished WAVs
+          separately from Recordings. JSON backups support projects up to 16 MiB.
         </p>
         <div className="action-row">
           <button
@@ -348,12 +355,6 @@ export function ProjectDesk(props: ProjectDeskProps) {
             <Upload />
             {reading ? 'Reading project…' : 'Import JSON'}
           </button>
-          {onWav && (
-            <button onClick={onWav}>
-              <Download />
-              Last WAV
-            </button>
-          )}
         </div>
         <input
           ref={file}

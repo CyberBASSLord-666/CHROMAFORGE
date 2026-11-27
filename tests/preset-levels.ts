@@ -1,8 +1,30 @@
-import { InstrumentDSP } from '../src/audio/instrument.js';
+import { readFileSync } from 'node:fs';
+import { recordedBankInfo } from '../src/model/recorded';
+import { decodeRecordedPCM } from '../src/audio/recorded';
+import { registerRecordedBank, InstrumentDSP } from '../src/audio/instrument.js';
 import { getPresetInfo, type Patch } from '../src/model';
+const installed = new Set<string>();
+export function installRecordedProgram(p: Patch) {
+  if (!p.recordedBank || installed.has(p.recordedBank)) return;
+  const bank = recordedBankInfo(p.recordedBank)!;
+  registerRecordedBank({
+    id: bank.id,
+    zones: bank.zones.map(({ root, lowVelocity, highVelocity, files }) => ({
+      root,
+      lowVelocity,
+      highVelocity,
+      takes: files.map((path) =>
+        decodeRecordedPCM(readFileSync(new URL('../public/' + path, import.meta.url))),
+      ),
+    })),
+  });
+  installed.add(bank.id);
+}
+
 /** A short two-note phrase plus a third/fifth for keyboard instruments.
  * 24 kHz keeps full-bank regression runs inexpensive. Levels are measured before the limiter. */
 export function referenceLevel(p: Patch) {
+  installRecordedProgram(p);
   const rate = 24000,
     dsp = new InstrumentDSP(rate),
     role = getPresetInfo(p.id)!.role;
@@ -49,6 +71,7 @@ export function referenceLevel(p: Patch) {
 /** Full-velocity accents step through bass, middle and upper octaves. Sustain
  * several notes together to catch resonances absent from the calibration line. */
 export function registerPeak(p: Patch) {
+  installRecordedProgram(p);
   const rate = 16000,
     dsp = new InstrumentDSP(rate);
   dsp.enqueue({ type: 'patch', values: p, instant: true }, 0);

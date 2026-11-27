@@ -265,6 +265,7 @@ export class MixStem {
         type: 'patch',
         values: {
           ...patch,
+          recordedBank: patch.recordedBank ?? null,
           tuning: patch.tuning ?? null,
           trimDb: patch.trimDb ?? 0,
           waveTable: patch.waveTable ?? 'prism',

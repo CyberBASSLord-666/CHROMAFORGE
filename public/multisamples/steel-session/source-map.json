@@ -1,0 +1,302 @@
+{
+  "collection": "Meta Steel Guitar",
+  "publisher": "Meta Creative Audio",
+  "license": "CC0-1.0",
+  "licenseURL": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "release": "https://github.com/facebookincubator/Meta-open-sound/releases/tag/meta-steel-guitar-v1.0.0",
+  "asset": "meta-open-sound-meta-steel-guitar-wav.zip",
+  "upstreamArchiveSha256": "caaa8a9c07217f4a82d1dfd9f5657c286155464b66bf4dd27797811c2558a909",
+  "reference": "https://github.com/facebookincubator/Meta-open-sound/tree/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-steel-guitar",
+  "outputFormat": "PCM16, mono, 24000 Hz",
+  "processing": "Downmixed 48 kHz stereo lossless masters with equal channel weights, resampled, trimmed leading silence, shortened long tails with a 350 ms fade and quantized to 16-bit. All source takes retain their relative levels. No pitch correction, per-take normalization or generated attack.",
+  "takes": [
+    {
+      "file": "40-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringLowE_Vel01_E2_01.wav",
+      "upstreamSha256": "2aec683465b451489a8c6970332552303d45f16a1a89f1887ac3dd2cea02e218",
+      "shippedSha256": "9e3e65ed7b9ecfdb05e998f702c8dfd27dcd15719026ad0282c73f42f9c55713"
+    },
+    {
+      "file": "40-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringLowE_Vel02_E2_01.wav",
+      "upstreamSha256": "31be9f8e68f541dca017ad0ef3ed3476112b9266f9db4e356c02d9d96a2f312d",
+      "shippedSha256": "e39aab91532c56de27669fe8749cf5e4a2e4dc52d5fb7a78d2a5f24483825619"
+    },
+    {
+      "file": "40-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringLowE_Vel03_E2_01.wav",
+      "upstreamSha256": "f9f16cc9ab353fa2b19988ee3ddff9e2c2fca75e02264ab047ec4b3ec767436b",
+      "shippedSha256": "d3cde41085e6cfe2b547e1e9d4c1bff2f8ec6557005d1012f41e1b00d458f8f1"
+    },
+    {
+      "file": "45-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringA_Vel01_A2_01.wav",
+      "upstreamSha256": "a455c0f9bcff6afd45e0cdbf3d77e49765cca938e4fee3b9921b385155c69abe",
+      "shippedSha256": "dcfc1fce7e3a34b4caa49de24c3ec33a2cdba38d6953f4365528a79091fb4ba6"
+    },
+    {
+      "file": "45-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringA_Vel02_A2_01.wav",
+      "upstreamSha256": "275e3f7738d5cfe28b44d4e648d2cd50514a2aa8ea8a45284ffaea3e2d0535fc",
+      "shippedSha256": "f9f7d0cddb594c09473f458712d2f15581fdb911d97035a8dfc0077db678b992"
+    },
+    {
+      "file": "45-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringA_Vel03_A2_01.wav",
+      "upstreamSha256": "7976e0ff2832e6184ff2d579de3f389eb0e254ec15077ce90a9b24bf97816510",
+      "shippedSha256": "874a08db71e313b800f5fe3299fcaa4f824c3857366b4486bfe682243af618f6"
+    },
+    {
+      "file": "50-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringD_Vel01_D3_01.wav",
+      "upstreamSha256": "c6f3c1d9167bb57c34bfd9d4342979a180103bd4f0c6caf9149e46404f476c0d",
+      "shippedSha256": "10e3595594b47e8346bb58ba5b6b427493538d1504f206e7b68ad7cc408e6140"
+    },
+    {
+      "file": "50-v1-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringA_Vel01_D3_01.wav",
+      "upstreamSha256": "8f0d7d61b58ff78abe4f1b3227278925ca8979bccbcd29936a01b0f7ca2a7f91",
+      "shippedSha256": "b2ba12d43edcf14ffa97b3f1eaf087ea420f9020f876500d528644e8e1fbf8ff"
+    },
+    {
+      "file": "50-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringD_Vel02_D3_01.wav",
+      "upstreamSha256": "a45b53560d1c8d479df82ebc2f20b9c1e1f69103f14fb03c409a044d7855e925",
+      "shippedSha256": "1dce2b93c884bfa1f93126b6b304cae581278de95c68b8f70eb95a7bdbdbf902"
+    },
+    {
+      "file": "50-v2-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringA_Vel02_D3_01.wav",
+      "upstreamSha256": "ca5d6427ce50d792d65f66fd49e16a654615f211df1627c765edbe97bf367530",
+      "shippedSha256": "ae0e11a431954bde1cdab1f18fc89a717efdf0b126840604bef14e551e21433c"
+    },
+    {
+      "file": "50-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringD_Vel03_D3_01.wav",
+      "upstreamSha256": "e7672d44f05443fb788752e537b5c59b718436040d6cbd9a6117a67182c2c19a",
+      "shippedSha256": "029e940176608c428f592f775f696c2d2937f1ed439ab4d3cb275e6b21fb0274"
+    },
+    {
+      "file": "50-v3-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringA_Vel03_D3_01.wav",
+      "upstreamSha256": "087aa4430aef7d0d121623f63ac367f2363322cee17ad2d9ebf2f7c97cae47d8",
+      "shippedSha256": "73f0aca6b60b1568bd171ce28ac621fd6d152938bc8a5cfa219cdc320ffcf50e"
+    },
+    {
+      "file": "55-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringG_Vel01_G3_01.wav",
+      "upstreamSha256": "14b57df3e2ecd0c7c8e6eefd667984656baa73e8a057fafa0b77873a84fdd269",
+      "shippedSha256": "52a8c1f0ebb472a2e3a771a66c9507f3797f8255c9ba6e6bbdcbabc8f9157059"
+    },
+    {
+      "file": "55-v1-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringD_Vel01_G3_01.wav",
+      "upstreamSha256": "fdb0cc89be0fd26afb96d635bf8c2afbf2a30e559ed1984a18392dcad2959b86",
+      "shippedSha256": "a7e10c0ab13b38f2b60c8513724b4848e88b49dc05ef18186668332ade533d6d"
+    },
+    {
+      "file": "55-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringG_Vel02_G3_01.wav",
+      "upstreamSha256": "57542b61014c441cd5d19ae1c4b650a249d058d0eeb7464ecc30ac9b3e8888c7",
+      "shippedSha256": "5cc89d62234783f4340fa5ca04013aabbb0c3864bab8943dd0ffafee064086dd"
+    },
+    {
+      "file": "55-v2-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringD_Vel02_G3_01.wav",
+      "upstreamSha256": "aedede80f2c25e370921fac43811f5b86a82e27e388474aa8c7a59d35cbfdbbf",
+      "shippedSha256": "127bffd74b9560d85b01ec1a01d13dfd052f3e8e1c78de340b4dd5210de8efec"
+    },
+    {
+      "file": "55-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringG_Vel03_G3_01.wav",
+      "upstreamSha256": "e51d3ca5901955f7f34cdafcc47d40ac5dd7353b90c19e945a0ec5f285e6ee33",
+      "shippedSha256": "eceb70c5ca41818f63407658265336f75c60fb40b5140ffeb26361ad229b1f55"
+    },
+    {
+      "file": "55-v3-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringD_Vel03_G3_01.wav",
+      "upstreamSha256": "ab85e41e7910c77fe3844587dfae7b1e4f15f51c84930eb0b7684425b1c8329a",
+      "shippedSha256": "efa1cf2ca34cad3053d45052533471b4b8a2380c9dd3d890031d4787ab258568"
+    },
+    {
+      "file": "59-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel01_B3_01.wav",
+      "upstreamSha256": "52ec606c57637dee391264b90ebdd5a9ef4d290fe3f438e429690923e613db64",
+      "shippedSha256": "1bfa5acc4db87061a803c908b9e3cba7c7d22d5375167c33e9ab564144f7cdb7"
+    },
+    {
+      "file": "59-v1-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringG_Vel01_B3_01.wav",
+      "upstreamSha256": "e4395ec86586bfc987fd40965c7289c4203ba6e10ca7df7c86b5954fdaab9ace",
+      "shippedSha256": "3906c46473bec98d47115e2e38407cefd5c1ed4699252fc17ee105fe837dea30"
+    },
+    {
+      "file": "59-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel02_B3_01.wav",
+      "upstreamSha256": "30a02c88db3b6dad6dda228cda50c4492668baf7bb4710476ea9ec1542f44789",
+      "shippedSha256": "4aac2c8439a425aa8c018ff6e34f87b5306a28fa5a49adf3ab14546509a487c6"
+    },
+    {
+      "file": "59-v2-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringG_Vel02_B3_01.wav",
+      "upstreamSha256": "0f5e738df25ac4585ce07063f0203403592ce335cfdaf3ae15724632a1976800",
+      "shippedSha256": "fc6a3b9b7872b8505c89208977740be9df3db71ff17358e669613ca8c8198e30"
+    },
+    {
+      "file": "59-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel03_B3_01.wav",
+      "upstreamSha256": "4008f8697015bb9347ec09ad3972b7a44aaf0ff3eb50c6a7a8ca8f995f7c1f4f",
+      "shippedSha256": "4eed345266966335c2374cef33fa3cc88f96f77cbf1df2ba17ff109b5d85c15a"
+    },
+    {
+      "file": "59-v3-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringG_Vel03_B3_01.wav",
+      "upstreamSha256": "cf5508843cd74f472b578cea75c629765c103fef396a9bbfa10cd640af923ab2",
+      "shippedSha256": "b34440a49b5292815858c1bce5ff70d9ba22a70b7240b40175f0c3f998108039"
+    },
+    {
+      "file": "64-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel01_E4_01.wav",
+      "upstreamSha256": "bcf635962938ea2b2c2fa8d33efbe08e51eb53a1d7a84688d3375e2fe1ee9682",
+      "shippedSha256": "65896889cab50831175cd29955095a4cc31294f5d62c70d84a418b0185781956"
+    },
+    {
+      "file": "64-v1-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel01_E4_01.wav",
+      "upstreamSha256": "0f974a414cfbac33f0b63b5bcd7c35472760ef475788c061d976f0f31c0fe9ba",
+      "shippedSha256": "158369656dff9be75addeb3910b6195f75d2a2575fa6a29c38af82d9f95ffd8d"
+    },
+    {
+      "file": "64-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel02_E4_01.wav",
+      "upstreamSha256": "1a2411d8014c231be61d1b651e7e1416d069ec62426fa6398af29db824fbd143",
+      "shippedSha256": "7c608fa5d8bc2941ede5e95320ee2e9b350ff32fd0850fb2030c7050608cf8d1"
+    },
+    {
+      "file": "64-v2-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel02_E4_01.wav",
+      "upstreamSha256": "305c2ccfc8130ee96d0bad6bb87e72985c5506c0a59d1ebcefbd6138110c5c17",
+      "shippedSha256": "6cf7ac73ac9300b72327c7e5025af6b1a2fa85bc9454afd0eb5412614bd5354f"
+    },
+    {
+      "file": "64-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel03_E4_01.wav",
+      "upstreamSha256": "8854083c8b908b294284152bc062d51897a1245b84e166d300c63e22a0085f36",
+      "shippedSha256": "c1f5e2ff3e4c1a70f292cfea7468346ab32c841c993ea04bf3d51f59b370ac49"
+    },
+    {
+      "file": "64-v3-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel03_E4_01.wav",
+      "upstreamSha256": "06936070f1453c214e2eed2bbcdb4bb7f9dbda0ad1f0acc3b5be1f0559c3f3df",
+      "shippedSha256": "5a50dde22a13b799a466743bc07b3dfdd0c549393a9090ba0cba966d7a91ca56"
+    },
+    {
+      "file": "69-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel01_A4_01.wav",
+      "upstreamSha256": "67a31667539d30707be2ffb71e6582265128c04d53ea1879cd28b23cd259f9e9",
+      "shippedSha256": "8ceac90c23c66a096244d29dc6b040d8425c2dfbc5f0b2666e1f8dc656a5375e"
+    },
+    {
+      "file": "69-v1-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel01_A4_01.wav",
+      "upstreamSha256": "19e2f941088e77919bc747d7e2abaacd54f2bc3cc9931528a8818054f9481550",
+      "shippedSha256": "bf6fe910d41896f4737ee5a113c4b853e5b06f666894f15f06838cc2d59e7025"
+    },
+    {
+      "file": "69-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel02_A4_01.wav",
+      "upstreamSha256": "f545e8b6838be366494f37fb8e83dccc7994ac63fcc4cd455e36e2d67256229e",
+      "shippedSha256": "c0342131040da2a48304c3158067fef6059f7f110bafa72698114ef4340a809a"
+    },
+    {
+      "file": "69-v2-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel02_A4_01.wav",
+      "upstreamSha256": "48c3f1268da76ae9583721b0190a6ebc3fc9f3644124cfba2a09df484055e162",
+      "shippedSha256": "acadb73d3bc5ef2cd6a2a368f3dcd8f3956c66960401437460581dba65b6388b"
+    },
+    {
+      "file": "69-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel03_A4_01.wav",
+      "upstreamSha256": "6d01c7e36d4fa190507f7d8efd833569a46a6a70731051096554946e3dedce41",
+      "shippedSha256": "eb4498f9d30266b4490fbea29dfd65705ff69f69b2fe4c3eed1adcdfc5b61c18"
+    },
+    {
+      "file": "69-v3-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel03_A4_01.wav",
+      "upstreamSha256": "ed135e682d542266ad5fc48f66bfaba6271119867bd2bc430f61864aadb72a1a",
+      "shippedSha256": "cea3be7060efac0e95d6f0761df722f2b9ca865653da26b0bd5232004c0facdb"
+    },
+    {
+      "file": "74-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel01_D5_01.wav",
+      "upstreamSha256": "51f8b43c0a02f7cb2cd352a2b8706a1e2321a1ce8c1808778bf30875d41b9f10",
+      "shippedSha256": "09c1fa4729963f3ed83fb38095e13aa5b382e15411c43567e0c19f90a9abeee8"
+    },
+    {
+      "file": "74-v1-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel01_D5_01.wav",
+      "upstreamSha256": "94148e346634ee7553ca5648f80cad69e00bee8b916347f7e4f28882a7a162cd",
+      "shippedSha256": "9d017e7bd1253fe2313214ccb803175e19f76a1e146c0f5a43f82dd303bc4108"
+    },
+    {
+      "file": "74-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel02_D5_01.wav",
+      "upstreamSha256": "c209c24c75857370fb74e879d2ab9f4df3a4ef35a06e438d26347b46ca648805",
+      "shippedSha256": "d757d3d84f06971b85e2740de5d394b4d544c600a6244f588cf5a292f7bedb0e"
+    },
+    {
+      "file": "74-v2-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel02_D5_01.wav",
+      "upstreamSha256": "dfbfd70d9e083fe8cbc1d086ff32d40110e678d0a245878b6d46e1dbc712008e",
+      "shippedSha256": "48b3940d8ed736cbc2f5b2a44ce3224df924183bc39930fc9b0fb63553fc4249"
+    },
+    {
+      "file": "74-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel03_D5_01.wav",
+      "upstreamSha256": "78262443669c749f21906dcf03b4222ec8bbbb13ef0b41b1808c79694dba0ea0",
+      "shippedSha256": "3aa59b6fa991bcf2adfd97ae6f77e308d1730f5c524b1099e747d28114304bfa"
+    },
+    {
+      "file": "74-v3-b.wav",
+      "upstreamWav": "INSGuitarSteel_StringB_Vel03_D5_01.wav",
+      "upstreamSha256": "181a09a6a21103cf1fcdcc57f785c0fb4579184e437395c9f6eaf7e2d4a88715",
+      "shippedSha256": "c85ba6b62de880b557e0dde37f946f37248da8604d2f8c03ce1d791aec1ef4f0"
+    },
+    {
+      "file": "79-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel01_G5_01.wav",
+      "upstreamSha256": "646e757b7aada3d664634ab35e1044710c76d0c227fdae350b3f568271c4122d",
+      "shippedSha256": "e3fa400a9f45afe699962f7ac1326803e1c448d0dd1ea970ae85cf686fcd7555"
+    },
+    {
+      "file": "79-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel02_G5_01.wav",
+      "upstreamSha256": "4e04e091f37504988246864a912bc9dcdcaa22ee8c62cbed2da28a20884b0391",
+      "shippedSha256": "97a6fca562ceaaec0ed791e074bf4afb8584e13d9968ffb255e46e36f7d07fd5"
+    },
+    {
+      "file": "79-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel03_G5_01.wav",
+      "upstreamSha256": "985dc84727e520ee9e02faa36fd7b8c5b2d7f1abdd397872c92a4a3ec2490688",
+      "shippedSha256": "cfa0018b97ce3883d085363d75a027aa34a7bc5f3878434d9daebe4f3cd9e075"
+    },
+    {
+      "file": "84-v1-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel01_C6_01.wav",
+      "upstreamSha256": "bb523a0fb0149fb5adfe2590cc6aa8c90a7fdaff666be3fa9e511173cd7e15fc",
+      "shippedSha256": "845618e4c69a56eff96f1f4a87415267f1cf50d56653c4c1dfd76247b35991a8"
+    },
+    {
+      "file": "84-v2-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel02_C6_01.wav",
+      "upstreamSha256": "761b66943373f523aeef62485b1f1a91844b47867812993e8438e8b42a2087ab",
+      "shippedSha256": "74c31c8835347d001df8fe52b1f6baecb81c6ff287756b570aacf37e822a9671"
+    },
+    {
+      "file": "84-v3-a.wav",
+      "upstreamWav": "INSGuitarSteel_StringHighE_Vel03_C6_01.wav",
+      "upstreamSha256": "aaf6d88e13db07f3fd930cd382e4f3773ff3e8aa254e04cb0ee99c75278b70b2",
+      "shippedSha256": "ffd6fb4ca6c7347e01a3407368c3099c83df90076989d4a147ab7b7f9a878a12"
+    }
+  ]
+}

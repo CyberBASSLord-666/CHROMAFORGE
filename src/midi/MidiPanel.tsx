@@ -1,3 +1,4 @@
+import { recordedControl } from '../model/recordedPatch';
 import { useState, useSyncExternalStore } from 'react';
 import { Cable, Radio, Trash2 } from 'lucide-react';
 import { CONTROL_LABELS, CONTROL_TARGETS, type ControlTarget } from '../model/types';
@@ -18,7 +19,7 @@ const STATUS: Record<MidiStatus, string> = {
   error: 'Connection failed',
 };
 
-export function MidiPanel({ manager }: { manager: MidiManager }) {
+export function MidiPanel({ manager, recorded = false }: { manager: MidiManager; recorded?: boolean }) {
   const s = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
   const out = useSyncExternalStore(manager.output.subscribe, manager.output.snapshot);
   const timing = useSyncExternalStore(manager.inputClock.subscribe, manager.inputClock.snapshot);
@@ -211,7 +212,7 @@ export function MidiPanel({ manager }: { manager: MidiManager }) {
                 manager.learn(null);
               }}
             >
-              {CONTROL_TARGETS.map((k) => (
+              {CONTROL_TARGETS.filter((k) => !recorded || recordedControl(k)).map((k) => (
                 <option key={k} value={k}>
                   {CONTROL_LABELS[k]}
                 </option>
@@ -244,7 +245,7 @@ export function MidiPanel({ manager }: { manager: MidiManager }) {
           {s.bindings.map((b) => (
             <div key={b.target} className="midi-binding">
               <div className="midi-binding-head">
-                <strong>{CONTROL_LABELS[b.target]}</strong>
+                <strong>{CONTROL_LABELS[b.target]}{recorded && !recordedControl(b.target) ? ' · synth only' : ''}</strong>
                 <span>
                   CC {b.cc} · Ch {b.channel}
                 </span>

@@ -7,7 +7,7 @@ import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyPhrase } from '../src/loop/phrase';
 import { emptyStudio, newTrack } from '../src/studio/model';
 import { defaultRouting } from '../src/studio/routing';
-import { dismissWavReceipt } from './wav-receipt';
+import { dismissWavReceipt, expectSavedExports } from './wav-receipt';
 
 const rate = 44100;
 async function sourceProject() {
@@ -179,4 +179,5 @@ test('master precision preserves the limited stereo transients and tail for all 
   expect(stem.type).toBe(3);
   expect(stem.n).toBe(fp.n);
   expect(stem.data[0].reduce((m, v) => Math.max(m, Math.abs(v)), 0)).toBeGreaterThan(1.05);
+  await expectSavedExports(page, 'Studio export', 4);
 });

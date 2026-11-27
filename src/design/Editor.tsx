@@ -20,6 +20,9 @@ import { applyFmVoicing, FM_VOICINGS } from './fm';
 import { WavetablePanel } from './WavetablePanel';
 import { TuningEditor } from './TuningEditor';
 import { ParameterValue } from './ParameterValue';
+import { recordedBankInfo, RECORDED_BANKS } from '../model/recorded';
+import { RecordedSourceInfo } from './RecordedSource';
+import { changeInstrumentSource, recordedControl } from '../model/recordedPatch';
 import './design.css';
 
 const DESIGN_SECTIONS = [
@@ -128,6 +131,7 @@ export function SoundDesigner({
 }: SoundDesignerProps) {
   const [tab, setTab] = useState<Section>(section ?? 'Oscillators');
   const uid = useId();
+  const bank = recordedBankInfo(p.recordedBank);
   useEffect(() => {
     if (section) setTab(section);
   }, [section]);
@@ -221,95 +225,128 @@ export function SoundDesigner({
       <div className="cd-tabs" aria-label="Sound design sections">
         {DESIGN_SECTIONS.map((t) => (
           <button key={t} type="button" aria-pressed={t === tab} onClick={() => setTab(t)}>
-            {t}
+            {t === 'Oscillators' && bank ? 'Sound source' : t}
           </button>
         ))}
       </div>
       <div className="cd-grid">
         {tab === 'Oscillators' && (
           <>
-            <Group title="Oscillator A">
-              <Pick
-                label="Wave shape"
-                options={OSCILLATOR_WAVES}
-                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable', string: 'Modeled string' }}
-                value={p.osc1}
-                onChange={(v) => change('osc1', v)}
-              />
-              {field('tune1', 'Tuning', 'st')}
-            </Group>
-            <Group title="Oscillator B">
-              <Pick
-                label="Wave shape"
-                options={OSCILLATOR_WAVES}
-                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable', string: 'Modeled string' }}
-                value={p.osc2}
-                onChange={(v) => change('osc2', v)}
-              />
-              {field('tune2', 'Tuning', 'st')}
-              {field('detune', 'Fine detune', 'ct')}
-            </Group>
-            {(p.osc1 === 'wavetable' || p.osc2 === 'wavetable') && (
-              <WavetablePanel
-                key={p.id}
-                patch={p}
-                onChange={onChange}
-                position={field('wavePosition', 'Position')}
-              />
-            )}
-            {(p.osc1 === 'string' || p.osc2 === 'string') && (
-              <Group title="Modeled string">
-                <Pick
-                  label="Excitation"
-                  options={STRING_EXCITERS}
-                  value={p.stringExciter ?? 'finger'}
-                  names={{ finger: 'Finger pluck', pick: 'Plectrum', hammer: 'Felt hammer' }}
-                  onChange={(v) => change('stringExciter', v)}
-                />
-                {field('stringPosition', 'Strike position')}
-                {field('stringDamping', 'String damping')}
-                {field('stringDecay', 'Natural decay', 's', true)}
-                {field('stringSympathy', 'Sympathetic resonance')}
-                <p>
-                  Strike position sets the next attack. Natural decay is the time a held string
-                  takes to fall 60 dB. The amp envelope shapes its key release.
-                </p>
-              </Group>
-            )}
-            {(p.osc1 === 'fm' || p.osc2 === 'fm') && (
-              <Group title="Two-operator FM">
-                {field('fmRatio', 'Modulator / carrier', '×')}
-                {field('fmIndex', 'FM index', 'rad')}
-                {field('fmDecay', 'Index decay · 0 = steady', 's')}
-                <p>
-                  Ratio sets the modulator frequency relative to the played note. Index sets the
-                  strength of the sidebands.
-                </p>
-                <div className="cd-fm-voicings" aria-label="FM starting sounds">
-                  {FM_VOICINGS.map(({ name, values }) => (
-                    <button
-                      type="button"
-                      key={name}
-                      aria-pressed={Object.entries(values).every(
-                        ([k, v]) => p[k as keyof Patch] === v,
-                      )}
-                      title={'Apply the ' + name + ' oscillators, envelope, filter and effects'}
-                      onClick={() => {
-                        onChange(applyFmVoicing(p, values));
-                        reportLearnAction('fm-voiced');
-                      }}
-                    >
-                      {name}
-                    </button>
+            <Group title="Instrument source">
+              <label className="cd-pick">
+                <span>Sound source</span>
+                <select
+                  value={p.recordedBank ?? ''}
+                  onChange={(e) => {
+                    onChange(changeInstrumentSource(p, e.target.value));
+                    if (e.target.value === 'steel-session')
+                      reportLearnAction('recorded-bank-selected');
+                  }}
+                >
+                  <option value="">Synth oscillators</option>
+                  {RECORDED_BANKS.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
                   ))}
-                </div>
-              </Group>
-            )}
-            <Group title="Source mix">
-              {field('mix', 'Blend A → B')}
-              {field('sub', 'Sub oscillator')}
-              {field('noise', 'Noise')}
+                </select>
+              </label>
+              {bank && <RecordedSourceInfo bank={bank} />}
             </Group>
+            {!bank && (
+              <>
+                <Group title="Oscillator A">
+                  <Pick
+                    label="Wave shape"
+                    options={OSCILLATOR_WAVES}
+                    names={{
+                      fm: 'Two-operator FM',
+                      wavetable: 'Wavetable',
+                      string: 'Modeled string',
+                    }}
+                    value={p.osc1}
+                    onChange={(v) => change('osc1', v)}
+                  />
+                  {field('tune1', 'Tuning', 'st')}
+                </Group>
+                <Group title="Oscillator B">
+                  <Pick
+                    label="Wave shape"
+                    options={OSCILLATOR_WAVES}
+                    names={{
+                      fm: 'Two-operator FM',
+                      wavetable: 'Wavetable',
+                      string: 'Modeled string',
+                    }}
+                    value={p.osc2}
+                    onChange={(v) => change('osc2', v)}
+                  />
+                  {field('tune2', 'Tuning', 'st')}
+                  {field('detune', 'Fine detune', 'ct')}
+                </Group>
+                {(p.osc1 === 'wavetable' || p.osc2 === 'wavetable') && (
+                  <WavetablePanel
+                    key={p.id}
+                    patch={p}
+                    onChange={onChange}
+                    position={field('wavePosition', 'Position')}
+                  />
+                )}
+                {(p.osc1 === 'string' || p.osc2 === 'string') && (
+                  <Group title="Modeled string">
+                    <Pick
+                      label="Excitation"
+                      options={STRING_EXCITERS}
+                      value={p.stringExciter ?? 'finger'}
+                      names={{ finger: 'Finger pluck', pick: 'Plectrum', hammer: 'Felt hammer' }}
+                      onChange={(v) => change('stringExciter', v)}
+                    />
+                    {field('stringPosition', 'Strike position')}
+                    {field('stringDamping', 'String damping')}
+                    {field('stringDecay', 'Natural decay', 's', true)}
+                    {field('stringSympathy', 'Sympathetic resonance')}
+                    <p>
+                      Strike position sets the next attack. Natural decay is the time a held string
+                      takes to fall 60 dB. The amp envelope shapes its key release.
+                    </p>
+                  </Group>
+                )}
+                {(p.osc1 === 'fm' || p.osc2 === 'fm') && (
+                  <Group title="Two-operator FM">
+                    {field('fmRatio', 'Modulator / carrier', '×')}
+                    {field('fmIndex', 'FM index', 'rad')}
+                    {field('fmDecay', 'Index decay · 0 = steady', 's')}
+                    <p>
+                      Ratio sets the modulator frequency relative to the played note. Index sets the
+                      strength of the sidebands.
+                    </p>
+                    <div className="cd-fm-voicings" aria-label="FM starting sounds">
+                      {FM_VOICINGS.map(({ name, values }) => (
+                        <button
+                          type="button"
+                          key={name}
+                          aria-pressed={Object.entries(values).every(
+                            ([k, v]) => p[k as keyof Patch] === v,
+                          )}
+                          title={'Apply the ' + name + ' oscillators, envelope, filter and effects'}
+                          onClick={() => {
+                            onChange(applyFmVoicing(p, values));
+                            reportLearnAction('fm-voiced');
+                          }}
+                        >
+                          {name}
+                        </button>
+                      ))}
+                    </div>
+                  </Group>
+                )}
+                <Group title="Source mix">
+                  {field('mix', 'Blend A → B')}
+                  {field('sub', 'Sub oscillator')}
+                  {field('noise', 'Noise')}
+                </Group>
+              </>
+            )}
             <Group title="Voice behavior">
               <Pick
                 label="Voice mode"
@@ -370,10 +407,12 @@ export function SoundDesigner({
               />
               <Pick
                 label="Destination"
-                options={['pitch', 'cutoff', 'amp', 'wavePosition']}
+                options={
+                  bank ? ['pitch', 'cutoff', 'amp'] : ['pitch', 'cutoff', 'amp', 'wavePosition']
+                }
                 value={p.lfoTarget}
                 names={{
-                  pitch: 'Oscillator pitch',
+                  pitch: bank ? 'Playback pitch' : 'Oscillator pitch',
                   cutoff: 'Filter cutoff',
                   amp: 'Amplitude',
                   wavePosition: 'Wavetable position',
@@ -421,7 +460,7 @@ export function SoundDesigner({
               <Group key={m} title={CONTROL_LABELS[m]}>
                 <Pick
                   label="Destination"
-                  options={SOUND_TARGETS}
+                  options={bank ? SOUND_TARGETS.filter(recordedControl) : SOUND_TARGETS}
                   names={CONTROL_LABELS}
                   value={p.mappings[m].target}
                   onChange={(v) => remap(m, { target: v })}
@@ -452,14 +491,18 @@ export function SoundDesigner({
             <Group title="Touch surface">
               <Pick
                 label="Horizontal axis"
-                options={CONTROL_TARGETS.filter((target) => target !== p.visual.yTarget)}
+                options={CONTROL_TARGETS.filter(
+                  (target) => target !== p.visual.yTarget && (!bank || recordedControl(target)),
+                )}
                 names={CONTROL_LABELS}
                 value={p.visual.xTarget}
                 onChange={(v) => visual('xTarget', v)}
               />
               <Pick
                 label="Vertical axis"
-                options={CONTROL_TARGETS.filter((target) => target !== p.visual.xTarget)}
+                options={CONTROL_TARGETS.filter(
+                  (target) => target !== p.visual.xTarget && (!bank || recordedControl(target)),
+                )}
                 names={CONTROL_LABELS}
                 value={p.visual.yTarget}
                 onChange={(v) => visual('yTarget', v)}

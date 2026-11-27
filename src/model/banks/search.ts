@@ -1,4 +1,5 @@
 import { FACTORY_PRESETS, getPresetInfo, type PresetInfo } from '../presets';
+import { recordedBankInfo } from '../recorded';
 import type { Patch } from '../types';
 
 export interface LibraryEntry {
@@ -20,6 +21,7 @@ export function libraryEntry(patch: Patch): LibraryEntry {
   const info = getPresetInfo(patch.id);
   const role = info?.role ?? patch.category,
     pack = info?.pack ?? 'User';
+  const bank = recordedBankInfo(patch.recordedBank);
   return {
     patch,
     name: folded(patch.name),
@@ -36,6 +38,12 @@ export function libraryEntry(patch: Patch): LibraryEntry {
         info?.family,
         info?.description,
         info?.articulation,
+        bank &&
+          [
+            bank.name,
+            bank.description,
+            'recorded sampled acoustic multisample velocity layers',
+          ].join(' '),
       ].join(' '),
     ),
   };

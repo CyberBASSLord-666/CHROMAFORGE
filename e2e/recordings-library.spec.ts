@@ -1,0 +1,184 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+
+const receipt = (page: Page) =>
+  page.getByRole('dialog', { name: 'Your WAV recording', exact: true });
+const library = (page: Page) => page.getByRole('dialog', { name: 'Recordings', exact: true });
+const close = (dialog: Locator) =>
+  dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
+
+async function downloaded(page: Page, action: Locator) {
+  const [file] = await Promise.all([page.waitForEvent('download'), action.click()]);
+  expect(await file.failure()).toBeNull();
+  const bytes = await readFile((await file.path())!);
+  expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(bytes.readUInt32LE(40)).toBe(bytes.length - 44);
+  let peak = 0;
+  for (let i = 44; i + 1 < bytes.length; i += 2)
+    peak = Math.max(peak, Math.abs(bytes.readInt16LE(i)));
+  expect(peak).toBeGreaterThan(100);
+  return { name: file.suggestedFilename(), hash: createHash('sha256').update(bytes).digest('hex') };
+}
+
+async function capture(page: Page, key: string) {
+  await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Finish WAV', exact: true })).toBeVisible();
+  await page.keyboard.down(key);
+  try {
+    await expect(page.locator('footer').getByText(/^1 voice(s)?$/)).toBeVisible();
+    await page.waitForTimeout(350);
+  } finally {
+    await page.keyboard.up(key);
+  }
+  await page.getByRole('button', { name: 'Finish WAV', exact: true }).click();
+  await expect(
+    receipt(page).getByText(/You can reopen this recording from Project/i),
+  ).toBeVisible();
+  const file = await downloaded(
+    page,
+    receipt(page).getByRole('link', { name: 'Download WAV', exact: true }),
+  );
+  await close(receipt(page));
+  return file;
+}
+
+async function openLibrary(page: Page) {
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Project desk' })
+    .getByRole('button', { name: 'Recordings', exact: true })
+    .click();
+  await expect(library(page)).toBeVisible();
+}
+
+test('two different live takes keep their exact WAVs after reload, search, rename and confirmed deletion', async ({
+  page,
+}) => {
+  test.setTimeout(75000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  const first = await capture(page, 'a');
+  const second = await capture(page, 'g');
+  expect(first.hash).not.toBe(second.hash);
+  expect(first.name).not.toBe(second.name);
+
+  await page.reload();
+  await openLibrary(page);
+  const shelf = library(page);
+  const rows = shelf.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText(second.name);
+  const search = shelf.getByRole('searchbox', { name: 'Search recordings' });
+  await search.fill('Live performance');
+  await expect(rows).toHaveCount(2);
+  await search.fill('Untitled session');
+  await expect(rows).toHaveCount(2);
+  await search.fill(first.name);
+  await expect(rows).toHaveCount(1);
+  await search.fill('');
+
+  for (const take of [first, second]) {
+    await shelf.getByRole('button', { name: 'Open ' + take.name, exact: true }).click();
+    const player = receipt(page).getByLabel('WAV recording preview');
+    await player.evaluate((audio: HTMLAudioElement) => audio.play());
+    await expect
+      .poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime))
+      .toBeGreaterThan(0.025);
+    const restored = await downloaded(
+      page,
+      receipt(page).getByRole('link', { name: 'Download WAV', exact: true }),
+    );
+    expect(restored).toEqual(take);
+    await close(receipt(page));
+  }
+  await shelf.getByRole('button', { name: 'Rename ' + first.name, exact: true }).click();
+  await shelf.getByRole('textbox', { name: 'Recording name' }).fill('First rehearsal');
+  await shelf.getByRole('button', { name: 'Save name', exact: true }).click();
+  await expect(
+    shelf.getByRole('button', { name: 'Open First rehearsal.wav', exact: true }),
+  ).toBeVisible();
+
+  await page.reload();
+  await openLibrary(page);
+  await shelf.getByRole('button', { name: 'Delete ' + second.name, exact: true }).click();
+  await shelf.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(rows).toHaveCount(2);
+  await shelf.getByRole('button', { name: 'Delete ' + second.name, exact: true }).click();
+  await shelf.getByRole('button', { name: 'Delete recording', exact: true }).click();
+  await expect(rows).toHaveCount(1);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Project desk' })
+    .getByRole('button', { name: 'Last WAV', exact: true })
+    .click();
+  const renamedLink = receipt(page).getByRole('link', { name: 'Download WAV', exact: true });
+  await expect(renamedLink).toHaveAttribute('download', 'First rehearsal.wav');
+  const renamed = await downloaded(page, renamedLink);
+  // WebKit's Linux download manager replaces spaces with underscores in suggested filenames.
+  expect(renamed.name).toMatch(/^First[ _]rehearsal\.wav$/);
+  expect(renamed.hash).toBe(first.hash);
+});
+
+test('a full browser store leaves the WAV downloadable and retries the same take on a small screen', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, key) {
+      if (
+        this.name === 'exports' &&
+        Array.isArray(key) &&
+        key[0] === 'wav-file' &&
+        sessionStorage.getItem('test-wav-quota') !== 'available'
+      ) {
+        throw new DOMException('Test quota exhausted', 'QuotaExceededError');
+      }
+      return put.call(this, value, key);
+    };
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Finish WAV', exact: true })).toBeVisible();
+  await page.keyboard.down('d');
+  try {
+    await expect(page.locator('footer').getByText('1 voice', { exact: true })).toBeVisible();
+    await page.waitForTimeout(350);
+  } finally {
+    await page.keyboard.up('d');
+  }
+  await page.getByRole('button', { name: 'Finish WAV', exact: true }).click();
+  const dialog = receipt(page);
+  await expect(dialog.getByText(/Browser storage is full/)).toBeVisible();
+  const bounds = await dialog.boundingBox();
+  expect(bounds!.width).toBeLessThanOrEqual(320);
+  await close(dialog);
+  await expect(dialog.getByRole('button', { name: 'Close anyway' })).toBeVisible();
+  const original = await downloaded(
+    page,
+    dialog.getByRole('link', { name: 'Download WAV', exact: true }),
+  );
+  await page.evaluate(() => sessionStorage.setItem('test-wav-quota', 'available'));
+  await dialog.getByRole('button', { name: 'Retry saving WAV', exact: true }).click();
+  await expect(dialog.getByText(/You can reopen this recording from Project/)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Browse recordings', exact: true }).click();
+  await expect(library(page).getByRole('listitem')).toHaveCount(1);
+  await library(page)
+    .getByRole('button', { name: 'Open ' + original.name, exact: true })
+    .click();
+  expect(
+    await downloaded(page, receipt(page).getByRole('link', { name: 'Download WAV', exact: true })),
+  ).toEqual(original);
+  await close(receipt(page));
+  const shelf = library(page);
+  const longName = 'StudioRehearsal'.repeat(7);
+  await shelf.getByRole('button', { name: 'Rename ' + original.name, exact: true }).click();
+  await shelf.getByRole('textbox', { name: 'Recording name' }).fill(longName);
+  await shelf.getByRole('button', { name: 'Save name', exact: true }).click();
+  await expect(shelf.getByRole('button', { name: 'Open ' + longName + '.wav' })).toBeVisible();
+  expect(await shelf.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+});

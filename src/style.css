@@ -1549,3 +1549,6 @@ dialog::backdrop {
   max-width: 100%;
   accent-color: var(--lime);
 }
+.recorded-status { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; padding: .38rem .7rem; font-size: .8rem; color: var(--muted, #b1c0c6); }
+.recorded-status[data-state='error'] { color: #ffd0ac; }
+.recorded-status button { border: 1px solid currentColor; background: transparent; color: inherit; padding: .45em .8em; border-radius: .4em; font: inherit; }

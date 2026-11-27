@@ -1,4 +1,5 @@
 import { OSCILLATOR_WAVES, type Patch } from '../types';
+import { RECORDED_BANKS } from '../recorded';
 import type { LibraryEntry } from './search';
 
 const toneCache = new WeakMap<Patch, number[]>();
@@ -8,8 +9,9 @@ const logPosition = (v: number, min: number, max: number) =>
 function tone(p: Patch): number[] {
   const existing = toneCache.get(p);
   if (existing) return existing;
-  const one = 1 - p.mix,
-    two = p.mix;
+  const synth = p.recordedBank ? 0 : 1;
+  const one = synth * (1 - p.mix),
+    two = synth * p.mix;
   const fmLevel = (p.osc1 === 'fm' ? one : 0) + (p.osc2 === 'fm' ? two : 0);
   const tableLevel = (p.osc1 === 'wavetable' ? one : 0) + (p.osc2 === 'wavetable' ? two : 0);
   const stringLevel = (p.osc1 === 'string' ? one : 0) + (p.osc2 === 'string' ? two : 0);
@@ -32,9 +34,10 @@ function tone(p: Patch): number[] {
     (modulation * Math.log1p(p.fmDecay)) / Math.log(9),
     (one * p.tune1) / 24,
     (two * p.tune2) / 24,
-    (0.4 * p.detune) / 50,
-    0.8 * p.sub,
-    p.noise,
+    (synth * 0.4 * p.detune) / 50,
+    synth * 0.8 * p.sub,
+    synth * p.noise,
+    ...RECORDED_BANKS.map((b) => (b.id === p.recordedBank ? 1.5 : 0)),
     ...(['lowpass', 'bandpass', 'highpass'] as const).map((f) => (p.filterType === f ? 0.85 : 0)),
     1.7 * logPosition(p.cutoff, 45, 18000),
     (0.7 * p.resonance) / 16,

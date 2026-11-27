@@ -10,9 +10,27 @@
 6. Choose **Add to arrangement**. In **Arrange**, set the repeat count to two. Use **Mixer** to lower the drum level until the pluck remains clear. Return to **Arrange**, select **Record WAV** in the top bar, then choose **Play arrangement**. After the last reverb tail, select **Finish WAV**. In **Your WAV recording**, press Play to hear the take or **Download WAV** to save another copy. Choose **Close dialog** to return to the instrument.
 7. Open **Project**, name your session, then choose **Save project** and **Export JSON**. The JSON is your editable backup. The WAV plays in a media player.
 
-The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 27 lessons contain 74 activity-checked steps. Use **Learning path** to follow a sequence for a first recording, controller performance, songwriting, sound design or audio comping. Search Learn by an instrument term or a musical task such as “mixdown”. Each completed lesson in a path offers the next one. Learning progress belongs to this browser profile.
+The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 28 lessons contain 77 activity-checked steps. Use **Learning path** to follow a sequence for a first recording, controller performance, songwriting, sound design or audio comping. Search Learn by an instrument term or a musical task such as “mixdown”. Each completed lesson in a path offers the next one. Learning progress belongs to this browser profile.
 
 **Commands** opens a searchable list of workspaces and actions. Press **Ctrl+K** or **⌘K**, enter words such as “record” or “comping”, then use Up, Down and Enter. Choose **Record and edit long takes** for Timeline. **Ctrl+S** or **⌘S** saves the current project.
+
+## Play recorded instruments
+
+1. Select **Start audio**, open the preset browser and search for **Session Steel**. In **Sound details**, choose **Compare velocity layers** to hear the same pitch played three ways. Select the preset name and choose **Done**. Wait for the instrument status to show the recordings are ready.
+2. Play the same key gently and firmly on a MIDI keyboard. On a computer or touchscreen, choose **Fixed** under the virtual keyboard’s **Velocity mode**. Move **Attack velocity** to 32 and press **A** or tap a piano key. Repeat at 75 and 112. Listen first for the change at the beginning of the note.
+3. Open **Sound design → Sound source → Notes and velocity layers** to inspect the recorded pitch range and velocity bands. **Envelopes**, **Effects** and **Mappings** also shape the guitar. A short release damps a pluck when you lift a key. Holding a key lets its recorded string decay.
+4. To use the sound in a song, choose it in a Studio synth track’s **Track sound** picker or use **Copy instrument phrase + sound**. **Save project** keeps the selected source and your edits. Use **Record WAV** and **Finish WAV** for a live take, or **Export song → Render WAV** for a Studio arrangement or stem.
+
+Session Steel uses 48 recordings of ten pitches from E2 to C6. In between recordings and outside that range, playback shifts the nearest recorded pitch. D3, G3, B3, E4, A4 and D5 each have two alternate takes at each dynamic. Retrigger one of those notes at a fixed velocity to hear the string-position variation.
+
+| Attack | MIDI velocity | Listen for |
+| --- | --- | --- |
+| Soft | 1–48 | A gentle onset |
+| Medium | 49–96 | A more pronounced string attack |
+| Hard | 97–127 | A bright initial strike |
+
+If loading fails, keep the instrument selected and choose **Retry instrument** when the app files are accessible again. For a guided version, open **Learn** and search for **Play a recorded steel-string guitar**.
+
 
 ## Play and save a take on a phone
 
@@ -23,6 +41,15 @@ The first-run invitation offers **Start first lesson** and **Skip all tutorials*
 
 In **Learn**, choose the **First recording** learning path for a guided version. It checks a played chord, playback of the finished file and your request for a copy.
 
+## Find, rename and download recordings
+
+1. Open **Project → Recordings** in the browser where you made the take. Live recordings, rendered mixes and individual WAV exports are listed together. Type part of the filename or project name in **Search recordings** to narrow the list.
+2. Select the recording’s name. In **Your WAV recording**, press Play to hear the finished file. Choose **Download WAV** to save a copy. Open your browser’s downloads list to find the file on your device.
+3. To label a take, return to **Recordings**, choose its **Rename recording** pencil button, enter a **Recording name** and choose **Save name**. Search for the new name the next time you open the list.
+4. To compare two mixes, open each recording and choose **Analyze recording levels**. **Integrated loudness** summarizes the recording in LUFS. **Sample peak** measures its highest sample, and **True peak** estimates the highest level between samples. Compare that information while listening to each file.
+
+Keep a downloaded copy of takes you want to keep. Browser storage is limited, and clearing site data removes locally stored recordings.
+
 ## Find a missing recording or silent output
 
 | What happened | How to check | Next action |
@@ -30,7 +57,7 @@ In **Learn**, choose the **First recording** learning path for a guided version.
 | A key or pad is silent | Open **Performance**, choose **Start audio** or **Resume audio**, hold a white key and look for a voice count in the spectral field. | If voices appear, check the instrument’s master volume, browser tab mute and selected system output. Try the built-in **Prism Current** patch. If a virtual key works but the controller is silent, check **MIDI connections**. |
 | The controller shows activity but plays no notes | Check **Input device** and set **Listen on** to **All channels**. Play a key. A knob sends control changes and can light the indicator without sounding a note. | Match the transmitting channel. Choose **Panic** to release a held note or latched pedal. |
 | A learned fader seems stuck | Look for a pickup message under **MIDI Learn**. The physical fader and the software may be at different positions after a preset change. | Move slowly across the current software value. Check **Min %**, **Max %** and **Invert** if the control moves in an unexpected range or direction. |
-| The WAV window opened but the file is missing | Press Play in **Your WAV recording**. Check that the take contains your performance and note its filename. | Choose **Download WAV** and check the browser’s downloads list. In a restricted embed use the offered standalone link. Open **Project → Last WAV** in the original browser profile if its stored copy is available. |
+| The WAV window opened but the file is missing | Press Play in **Your WAV recording**. Check that the take contains your performance and note its filename. | Choose **Download WAV** and check the browser’s downloads list. In a restricted embed use the offered standalone link. Open **Project → Last WAV** for the latest take, or **Project → Recordings** to search older takes in the same browser. |
 | The recording contains silence or only part of the song | Listen to its preview. Confirm **Record WAV** had changed to **Finish WAV** before performing or starting playback. Preset auditions and the metronome are monitor-only. | Start the appropriate phrase or arrangement transport after recording begins, or use **Studio → Export song → Stereo mix · WAV → Render WAV** for a complete arranged mix. |
 | Studio is silent after importing | In **Arrange** choose **Play arrangement**. Check each track’s level, mute and solo in **Mixer**. An empty scene or a timeline-only take has no Studio notes to play. | Try launching an occupied clip in **Session**. For a timeline-only project use **Timeline** playback and export. |
 
@@ -106,7 +133,7 @@ With the preset results focused, use Up and Down to browse, Space to audition, E
 
 In the preset browser, **Similar sounds** ranks the current shelf and filters against the loaded patch’s oscillator mix, filter, envelopes, modulation and effects. Audition neighboring sounds without changing the instrument. Toggle **Similar sounds** again to restore library order. After loading another patch, **Compare with** uses it as the new reference.
 
-The factory library has 3,088 programs. The first 3,080 include the original 520 programs and 160 sound families with 16 playing articulations each. The eight String Workshop programs use a modeled string. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
+The factory library has 3,089 programs. The first 3,080 include the original 520 programs and 160 sound families with 16 playing articulations each. The eight String Workshop programs use a modeled string. Recording Room includes the recorded Session Steel guitar. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
 
 | Browse filter | Choices |
 | --- | --- |
@@ -116,6 +143,7 @@ The factory library has 3,088 programs. The first 3,080 include the original 520
 | Bass and lead packs | Lower Register, Pressure Circuit, Front of House, Raster Arcade |
 | Motion and scoring packs | Slow Horizons, Relay Clocks, Spectral Cabinet, Signal Cinema |
 | Modeled instruments | String Workshop |
+| Recorded instruments | Recording Room |
 | Sound role | Bass, Lead, Keys, Pluck, Pad, Sequence, Percussion, Texture |
 
 Packs group sounds by musical character. Roles describe what a sound plays. For a warm chord bed, filter by Pad or Keys. To cut through a dense beat, try a Lead or Pluck and shorten its release.

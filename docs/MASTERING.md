@@ -7,7 +7,15 @@ For a recording you can play or share immediately, keep the 16-bit default. Choo
 | Record the music you play | Under **Project → Live WAV recording settings**, choose **Recording precision**. Close Project, press **Record WAV**, play and press **Finish WAV**. | Stereo at the audio device’s active rate, including effects and master protection. The settings give the maximum take length for the selected precision. |
 | Render an arranged song | Open **Studio → Export song**, choose **Stereo mix · WAV**, set **WAV precision**, range and effects tail, then **Render WAV**. | Stereo at 44.1 kHz. Mixer decisions, automation, sidechains, effects and master protection are printed in every precision. |
 | Render a Timeline mix for mastering | Open **Timeline → Export timeline audio**, select the mix and its precision, then render. | 16- and 24-bit mixes use a protective knee near full scale. The 32-bit float master retains the raw sum above full scale. Turn the file down in your mastering application before converting to an integer format. |
-| Retrieve the file later | Use **Download WAV** in the receipt or **Project → Last WAV** in the same browser profile. | The file receipt reports the channel count, sample rate, precision and duration read from the WAV header. |
+| Retrieve the file later | Use **Download WAV** in the receipt. For an earlier take, open **Project → Recordings**, search by name, project or source, and open its row. **Project → Last WAV** opens the newest take. | The file receipt reports the channel count, sample rate, precision and duration read from the WAV header. |
+
+## Listen and measure before sharing
+
+Open the WAV receipt and press Play. Choose **Analyze recording levels** to scan the actual file on your device. Integrated loudness (LUFS) describes how loud the whole piece sounds over time. Sample peak (dBFS) shows its largest stored sample. Estimated true peak (dBTP) also checks between samples, where reconstructed audio can peak higher. A true peak near 0 dBTP leaves little headroom. For more room, lower the master output and render again. Analysis leaves the audio file untouched. Short takes below 400 ms or audio below the loudness gate can still have a measurable peak.
+
+The meter uses K-weighting and gated overlapping blocks for integrated loudness, with four-times interpolation for true peak. Two full musical exports, *Wire & Weather* and *Cathedral Relay*, measured −19.5 LUFS / −3.5 dBTP and −21.2 LUFS / −6.4 dBTP respectively, matching an independent FFmpeg scan to one decimal place. These are measurements of those performances. [ITU-R BS.1770](https://www.itu.int/rec/R-REC-BS.1770/en)
+
+If the browser reports that local storage is full, download your open take immediately. Keep an external copy of important WAVs. Entries belong to the browser profile and website that saved them. Renaming a saved recording changes its next download name.
 
 ## What the measurements show
 

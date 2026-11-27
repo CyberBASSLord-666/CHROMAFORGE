@@ -2,7 +2,8 @@ import type { SynthEngine } from '../audio';
 import { masterDynamics } from '../audio/stem';
 import { MidiSongReader } from '../composer/MidiSongReader';
 import { MAX_MIDI_FILE } from '../composer/midiImport';
-import { TRACK_LIMIT } from './model';
+import { TRACK_LIMIT, type StudioState } from './model';
+import type { NativeStudioDemo } from './nativeDemos';
 import { StudioPlayback } from './playback';
 import { demoSongUrl, type DemoSong } from './demoCatalog';
 
@@ -23,7 +24,7 @@ export class DemoAudition {
     this.job = undefined;
     this.update(null);
   }
-  async listen(song: DemoSong) {
+  async listen(song: DemoSong | NativeStudioDemo) {
     this.stop();
     const job = new AbortController();
     this.job = job;
@@ -80,22 +81,30 @@ export class DemoAudition {
       signal.throwIfAborted();
       ctx = engine.mixContext;
       ctx.addEventListener('statechange', audioState);
-      const response = await fetch(demoSongUrl(song), { signal });
-      if (!response.ok) throw Error('The song file could not be opened.');
-      const bytes = await response.arrayBuffer();
-      signal.throwIfAborted();
-      if (bytes.byteLength > MAX_MIDI_FILE)
-        throw Error('Demo score exceeds the supported file size.');
-      reader = new MidiSongReader();
-      const score = await reader.read(bytes);
-      signal.throwIfAborted();
-      const selections = score.parts
-        .slice(0, TRACK_LIMIT)
-        .map(({ id, kind, patchId }) => ({ id, kind, patchId }));
-      const { studio } = await reader.build(selections, score.tempo, 'source');
-      signal.throwIfAborted();
-      reader.close();
-      reader = undefined;
+      let studio: StudioState, bpm: number, startStep = 0;
+      if ('build' in song) {
+        studio = song.build();
+        bpm = song.bpm;
+        startStep = song.previewStep ?? 0;
+      } else {
+        const response = await fetch(demoSongUrl(song), { signal });
+        if (!response.ok) throw Error('The song file could not be opened.');
+        const bytes = await response.arrayBuffer();
+        signal.throwIfAborted();
+        if (bytes.byteLength > MAX_MIDI_FILE)
+          throw Error('Demo score exceeds the supported file size.');
+        reader = new MidiSongReader();
+        const score = await reader.read(bytes);
+        signal.throwIfAborted();
+        const selections = score.parts
+          .slice(0, TRACK_LIMIT)
+          .map(({ id, kind, patchId }) => ({ id, kind, patchId }));
+        ({ studio } = await reader.build(selections, score.tempo, 'source'));
+        signal.throwIfAborted();
+        bpm = score.tempo;
+        reader.close();
+        reader = undefined;
+      }
       const { limiter, ceiling } = masterDynamics(ctx),
         level = ctx.createGain();
       level.gain.value = 0.82;
@@ -116,8 +125,8 @@ export class DemoAudition {
         createMixStem: (fault, destination) => engine.createMixStem(fault, destination ?? limiter),
       });
       player.setSession(studio);
-      player.setTempo(score.tempo);
-      await player.playArrangement();
+      player.setTempo(bpm);
+      await player.playArrangement(startStep);
       signal.throwIfAborted();
       const until = ctx.currentTime + seconds + 0.04;
       level.gain.setValueAtTime(0.82, until - 0.035);

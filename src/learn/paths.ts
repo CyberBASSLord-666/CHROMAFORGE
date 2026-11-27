@@ -22,6 +22,7 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     lessons: [
       'hardware-midi',
       'controller-expression',
+      'multisample-dynamics',
       'color-surface',
       'record-loop',
       'record-wav',

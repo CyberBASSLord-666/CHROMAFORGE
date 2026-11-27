@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { previewTableSample, stringExcitation } from '../audio/instrument.js';
+import { recordedBankInfo } from '../model/recorded';
+import { RecordedSourceInfo } from './RecordedSource';
 import { Headphones } from 'lucide-react';
 import type { OscillatorWave, Patch } from '../model/types';
 import type { LibraryEntry } from '../model/banks/search';
@@ -106,6 +108,8 @@ export function SoundProfile({
   load: (p: Patch) => void;
 }) {
   const { patch, info, role, pack } = entry;
+  const bank = recordedBankInfo(patch.recordedBank);
+  const description = bank?.description ?? info?.description;
   return (
     <aside className="cf-sound-profile" aria-label="Sound details">
       <div className="cf-profile-type">
@@ -113,28 +117,28 @@ export function SoundProfile({
         <span>{loaded ? 'Loaded sound' : 'Browsing'}</span>
       </div>
       <h3>{patch.name}</h3>
-      <OscillatorPreview patch={patch} />
+      {bank ? <RecordedSourceInfo bank={bank} /> : <OscillatorPreview patch={patch} />}
       <div className="cf-profile-waves">
         <span>
-          {waveNames[patch.osc1]} / {waveNames[patch.osc2]}
+          {bank ? 'Recorded instrument' : waveNames[patch.osc1] + ' / ' + waveNames[patch.osc2]}
         </span>
         <span>{patch.mode === 'poly' ? 'Polyphonic' : 'Monophonic'}</span>
       </div>
-      {info?.description && <p>{info.description}</p>}
+      {description && <p>{description}</p>}
       <dl>
         <div>
           <dt>Pack</dt>
           <dd>{pack}</dd>
         </div>
-        {info && (
+        {(bank || info) && (
           <>
             <div>
               <dt>Family</dt>
-              <dd>{info.family}</dd>
+              <dd>{bank?.name ?? info?.family}</dd>
             </div>
             <div>
               <dt>Articulation</dt>
-              <dd>{info.articulation}</dd>
+              <dd>{bank ? 'Velocity-layered' : info?.articulation}</dd>
             </div>
           </>
         )}
@@ -143,7 +147,7 @@ export function SoundProfile({
         {audition && (
           <button type="button" onClick={() => audition(patch)}>
             <Headphones size={14} />
-            Audition sound
+            {bank ? 'Compare velocity layers' : 'Audition sound'}
           </button>
         )}
         <button type="button" disabled={loaded} onClick={() => load(patch)}>

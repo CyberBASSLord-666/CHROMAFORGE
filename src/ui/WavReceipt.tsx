@@ -4,11 +4,16 @@ import { LessonPanelHost } from '../learn/panelHost';
 import { reportLearnAction } from '../learn/model';
 import { Dialog } from './Dialog';
 import { readWavMetadata } from './wavRecovery';
+import { WavLevels } from './WavLevels';
 import './wav-receipt.css';
 
 export interface WavReceiptProps {
   take: { blob: Blob; name: string };
   onClose: () => void;
+  onRecordings?: () => void;
+  onRetry?: () => void;
+  storageError?: string;
+  fromHistory?: boolean;
   storage: 'saving' | 'saved' | 'unavailable';
 }
 
@@ -22,11 +27,21 @@ function embeddedSite() {
 
 const storageText: Record<WavReceiptProps['storage'], string> = {
   saving: 'Saving a copy in this browser…',
-  saved: 'You can reopen this recording from Project → Last WAV in this browser.',
-  unavailable: 'This browser could not keep a copy. Save your WAV before closing this window.',
+  saved:
+    'You can reopen this recording from Project → Recordings in this browser. Last WAV opens the newest take.',
+  unavailable:
+    'This WAV is held in this tab. Download it before recording again or leaving the page.',
 };
 
-export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
+export function WavReceipt({
+  take,
+  onClose,
+  storage,
+  onRecordings,
+  onRetry,
+  storageError,
+  fromHistory,
+}: WavReceiptProps) {
   const { blob, name } = take;
   const preview = useRef<HTMLAudioElement>(null);
   const lastDownload = useRef('');
@@ -36,6 +51,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
   const [feedback, setFeedback] = useState('');
   const [sharing, setSharing] = useState(false);
   const [audioError, setAudioError] = useState(false);
+  const [confirmClose, setConfirmClose] = useState(false);
   const standalone = embeddedSite();
   const shareFile = useMemo(() => {
     if (!navigator.share || !navigator.canShare || typeof File === 'undefined') return null;
@@ -51,15 +67,34 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
   useLayoutEffect(() => {
     let current = true;
     setDescription('');
-    void readWavMetadata(blob).then((info) => {
-      if (!current || !info) return;
-      const channels = info.channels === 2 ? 'Stereo' : info.channels === 1 ? 'Mono' : info.channels + ' channels';
-      const encoding = info.format === 3 ? ' float' : info.format === 1 ? ' PCM' : '';
-      const rounded = Math.round(info.seconds * 10);
-      const seconds = (rounded % 600 / 10).toFixed(1).padStart(4, '0');
-      setDescription(channels + ' · ' + (info.rate / 1000) + ' kHz · ' + info.bits + '-bit' + encoding
-        + ' · ' + Math.floor(rounded / 600) + ':' + seconds);
-    }).catch(() => {});
+    setConfirmClose(false);
+    void readWavMetadata(blob)
+      .then((info) => {
+        if (!current || !info) return;
+        const channels =
+          info.channels === 2
+            ? 'Stereo'
+            : info.channels === 1
+              ? 'Mono'
+              : info.channels + ' channels';
+        const encoding = info.format === 3 ? ' float' : info.format === 1 ? ' PCM' : '';
+        const rounded = Math.round(info.seconds * 10);
+        const seconds = ((rounded % 600) / 10).toFixed(1).padStart(4, '0');
+        setDescription(
+          channels +
+            ' · ' +
+            info.rate / 1000 +
+            ' kHz · ' +
+            info.bits +
+            '-bit' +
+            encoding +
+            ' · ' +
+            Math.floor(rounded / 600) +
+            ':' +
+            seconds,
+        );
+      })
+      .catch(() => {});
     const audio = preview.current!;
     const objectURL = URL.createObjectURL(blob);
     audio.src = objectURL;
@@ -98,6 +133,10 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
 
   function close() {
     preview.current?.pause();
+    if (storage === 'unavailable' && !confirmClose && lastDownload.current !== url) {
+      setConfirmClose(true);
+      return;
+    }
     onClose();
   }
 
@@ -152,6 +191,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
             if (preview.current?.getAttribute('src')) setAudioError(true);
           }}
         />
+        <WavLevels blob={blob} />
         {audioError && (
           <p>This browser could not preview the recording. You can still download the WAV.</p>
         )}
@@ -177,9 +217,38 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
           )}
         </div>
         <div className="wav-receipt-status" role="status">
-          <p>{storageText[storage]}</p>
+          <p>{fromHistory ? 'Saved in this browser’s Recordings.' : storageText[storage]}</p>
+          {storage === 'unavailable' && storageError && <p>{storageError}</p>}
           {feedback && <p>{feedback}</p>}
         </div>
+        {(onRecordings || (onRetry && storage === 'unavailable')) && (
+          <div className="action-row">
+            {onRecordings && (
+              <button
+                type="button"
+                onClick={() => {
+                  preview.current?.pause();
+                  onRecordings();
+                }}
+              >
+                Browse recordings
+              </button>
+            )}
+            {onRetry && storage === 'unavailable' && (
+              <button type="button" onClick={onRetry}>
+                Retry saving WAV
+              </button>
+            )}
+          </div>
+        )}
+        {confirmClose && storage === 'unavailable' && (
+          <div role="alert">
+            <p>Keeping a copy locally failed. Keep this page open while you download or retry.</p>
+            <button type="button" onClick={onClose}>
+              Close anyway
+            </button>
+          </div>
+        )}
         {standalone && (
           <div className="wav-receipt-standalone">
             <p>

@@ -1,3 +1,4 @@
+import { prepareRecordedBank, recordedBankReady } from '../audio/recorded';
 import type { WavPrecision } from '../audio/wav';
 import { HardwareTimebase } from '../midi/outputTime';
 import type { StudioMidiOutput } from '../midi/studioOutput';
@@ -519,8 +520,24 @@ export class StudioPlayback {
       if (!automated || sharedMixChanged || previous.tracks.find((t) => t.id === id) !== track)
         this.mixStrip(stem, track, mixBeat);
       if (track.kind === 'synth' && this.patches.get(id) !== track.patch) {
-        stem.setPatch(track.patch);
+        const bank = track.patch.recordedBank;
         this.patches.set(id, track.patch);
+        if (!bank || recordedBankReady(this.engine.mixContext, bank)) stem.setPatch(track.patch);
+        else {
+          // Install once per context. An older download cannot replace a newer
+          // selection, resurrect a stopped strip, or stop an unrelated song.
+          const current = () => this.stems.get(id) === stem && this.patches.get(id) === track.patch;
+          void prepareRecordedBank(this.engine.mixContext, bank)
+            .then(() => {
+              if (current()) stem.setPatch(track.patch);
+            })
+            .catch((error) => {
+              if (current())
+                this.fail(
+                  error instanceof Error ? error.message : 'The recordings could not be loaded.',
+                );
+            });
+        }
       }
     }
     if (
@@ -687,14 +704,18 @@ export class StudioPlayback {
   private async ready(scenes: string[], onlyTrack?: string) {
     await this.engine.start();
     const needed = new Set<string>();
+    const recorded = new Set<string>();
     const drumNotes = new Set<number>();
     for (const t of this.session.tracks)
       if (!onlyTrack || t.id === onlyTrack)
         for (const id of scenes) {
           const c = t.clips[id];
+          if (c?.kind === 'synth' && t.patch.recordedBank) recorded.add(t.patch.recordedBank);
           if (c?.kind === 'sample') needed.add(c.assetId);
           if (c?.kind === 'drums' && c.hits) for (const hit of c.hits) drumNotes.add(hit.note);
         }
+    if (recorded.size)
+      await Promise.all([...recorded].map((id) => prepareRecordedBank(this.engine.mixContext, id)));
     if (drumNotes.size) {
       const bank = this.drumBank();
       for (const note of drumNotes) bank.sample(note);

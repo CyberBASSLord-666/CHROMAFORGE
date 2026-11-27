@@ -1,3 +1,4 @@
+import { RECORDED_BANKS, recordedBankInfo } from './recorded';
 import { parseTuning } from './tuning';
 import {
   bool,
@@ -17,7 +18,7 @@ import {
   FM_DEFAULTS,
 } from './types';
 import type { Macro, MacroMapping, Patch, VisualConfig } from './types';
-import { BANKS, type Role } from './banks/families';
+import { BANKS, ROLES, type Role } from './banks/families';
 import { ARTICULATIONS, ROLE_SETTINGS } from './banks/articulations';
 import { ELECTRIC_BANKS } from './banks/electric';
 import { ENSEMBLE_BANKS } from './banks/ensemble';
@@ -578,11 +579,53 @@ const stringPrograms = STRING_WORKSHOP.map(([name, role, sound, description]) =>
   });
   return p;
 });
+const recordedPrograms = RECORDED_BANKS.map((bank) => {
+  const p = voice(
+    bank.name,
+    bank.category,
+    {
+      recordedBank: bank.id,
+      attack: 0.001,
+      decay: 0.08,
+      sustain: 1,
+      release: 0.22,
+      cutoff: 11000,
+      resonance: 0.72,
+      filterAmount: 0,
+      filterAttack: 0.002,
+      filterDecay: 0.1,
+      filterSustain: 0,
+      filterRelease: 0.15,
+      glide: 0,
+      lfoDepth: 0,
+      drive: 0,
+      chorus: 0,
+      delay: 0,
+      reverb: 0.08,
+      volume: 0.88,
+      trimDb: 13,
+      velocitySensitivity: 0.44,
+    },
+    { palette: 'ember', xTarget: 'cutoff', yTarget: 'reverb' },
+  );
+  p.id = 'factory-recorded-' + bank.id;
+  metadata.set(p.id, {
+    pack: 'Recording Room',
+    role: ROLES.find((role) => role === bank.category) ?? 'Texture',
+    family: bank.name,
+    articulation: 'Original',
+    description: bank.description,
+    tags: 'recorded multisample sampled instrument velocity layers round robin',
+  });
+  return p;
+});
+
 export const FACTORY_PRESETS: Patch[] = [
   ...ORIGINAL_PRESETS,
   ...expanded,
   ...newPrograms,
   ...stringPrograms,
+  ...recordedPrograms,
 ];
 export function getPresetInfo(id: string): PresetInfo | undefined {
   return metadata.get(id);
@@ -595,12 +638,14 @@ export const PRESET_LIBRARY_INFO = {
   expansionPrograms: newPrograms.length,
   expansionFamilies: expansionBanks.reduce((sum, bank) => sum + bank.families.length, 0),
   expansionArticulations: 16,
+  recordedPrograms: recordedPrograms.length,
   modeledStrings: stringPrograms.length,
   articulations: 8,
   packs: [
     'Originals',
     ...[...BANKS, ...expansionBanks].map((bank) => bank.name),
     'String Workshop',
+    'Recording Room',
   ],
 };
 
@@ -633,8 +678,12 @@ export function parsePatch(input: unknown): Patch {
   const p = record(input),
     v = record(p.visual),
     rawMappings = record(p.mappings);
+  if (p.recordedBank !== undefined &&
+      (typeof p.recordedBank !== 'string' || !recordedBankInfo(p.recordedBank)))
+    throw new Error('Unknown recorded instrument bank');
   const result: Patch = {
     ...BASE,
+    ...(typeof p.recordedBank === 'string' ? { recordedBank: p.recordedBank } : {}),
     ...(p.tuning === undefined ? {} : { tuning: parseTuning(p.tuning) }),
     ...(p.stringExciter === undefined
       ? {}

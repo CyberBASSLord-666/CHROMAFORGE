@@ -1,3 +1,4 @@
+import { installRecordedProgram } from './preset-levels';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { InstrumentDSP } from '../src/audio/instrument.js';
@@ -113,6 +114,7 @@ test('original programs and a representative from each additional sound pack rel
     return true;
   });
   for (const patch of [...ORIGINAL_PRESETS,...representatives]) {
+    installRecordedProgram(patch);
     const s = rig({ ...patch });
     s.on('key', 64);
     const level = peak(s.render(sr / 2));

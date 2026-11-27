@@ -1,7 +1,7 @@
 import {MixAutomationEditor} from './MixAutomationEditor';
 import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
-import { wireWeather } from './wireWeather';
+import { nativeDemos } from './nativeDemos';
 import { RoutingPanel, TrackRouting } from './RoutingPanel';
 import type { MidiManager } from '../midi/manager';
 import { FactorySoundSelect } from '../design/FactorySoundSelect';
@@ -40,7 +40,6 @@ import {
   DRUM_ROWS,
   SCENE_LIMIT,
   TRACK_LIMIT,
-  demoStudio,
   emptySteps,
   emptyStudio,
   moveStep,
@@ -68,6 +67,7 @@ interface Props {
   importNotes?: string[];
   studio: StudioState;
   onChange: (state: StudioState) => void;
+  onLoadDemo?: (state: StudioState, bpm: number) => void;
   playback: StudioPlayback;
   patch: Patch;
   phrase: Phrase;
@@ -148,6 +148,7 @@ export function Studio({
   importNotes,
   studio,
   onChange,
+  onLoadDemo,
   playback,
   patch,
   phrase,
@@ -240,8 +241,10 @@ export function Studio({
     )
       return;
     playback.stop();
-    const next = demo ? (demoName === 'Wire & Weather' ? wireWeather() : demoStudio()) : emptyStudio();
-    onChange(next);
+    const selectedDemo = nativeDemos.find((item) => item.title === demoName) ?? nativeDemos[0];
+    const next = demo ? selectedDemo.build() : emptyStudio();
+    if (demo && onLoadDemo) onLoadDemo(next, selectedDemo.bpm);
+    else onChange(next);
     setSceneId(next.scenes[0].id);
     setTrackId(next.tracks[0]?.id ?? '');
     swapView('session');
@@ -250,11 +253,7 @@ export function Studio({
       onAction?.('studio-demo');
     }
     notify(
-      demo
-        ? demoName === 'Wire & Weather'
-          ? 'Loaded Wire & Weather. Choose Arrange and Play arrangement for the 143 BPM score.'
-          : 'Loaded Circuit Bloom. Launch Pulse to hear the opening scene.'
-        : 'Blank Studio ready.',
+      demo ? 'Loaded ' + selectedDemo.title + '. ' + selectedDemo.loadHint : 'Blank Studio ready.',
     );
   }
   function addTrack() {
@@ -450,8 +449,7 @@ export function Studio({
           <label className="studio-demo-picker">
             Demo
             <select aria-label="Demo session" value={demoName} onChange={(e) => setDemoName(e.target.value)}>
-              <option>Circuit Bloom</option>
-              <option>Wire &amp; Weather</option>
+              {nativeDemos.map((item) => <option key={item.id}>{item.title}</option>)}
             </select>
           </label>
           <button onClick={() => reset(true)}>Load demo</button>

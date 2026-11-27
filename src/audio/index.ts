@@ -1,3 +1,4 @@
+import { loadRecordedBank, prepareRecordedBank, recordedBankReady } from './recorded';
 import { STRING_DEFAULTS } from '../model/types';
 import { MasterAnalysis, type AnalysisView } from './masterAnalysis';
 import { FACTORY_PRESETS, MACROS, setControl } from '../model';
@@ -84,6 +85,42 @@ export class SynthEngine {
   onRecordingLimit?: (blob: Blob) => void;
   onError?: (message: string) => void;
   lastError = '';
+  recordedSoundState: 'loading' | 'ready' | 'error' = 'ready';
+  recordedSoundMessage = '';
+  private soundRequest = 0;
+
+  private setRecordedStatus(state: 'loading' | 'ready' | 'error', message = '') {
+    if (this.recordedSoundState === state && this.recordedSoundMessage === message) return;
+    this.recordedSoundState = state;
+    this.recordedSoundMessage = message;
+    this.onStateChange?.();
+  }
+
+  private async prepareLiveSound() {
+    const request = ++this.soundRequest,
+      id = this.patch.recordedBank;
+    const ctx = this.instrument ? this.ctx : undefined;
+    if (!id || (ctx && recordedBankReady(ctx, id))) {
+      this.setRecordedStatus('ready');
+      return;
+    }
+    this.setRecordedStatus('loading', 'Preparing recordings…');
+    try {
+      if (ctx) await prepareRecordedBank(ctx, id);
+      else await loadRecordedBank(id);
+      if (request === this.soundRequest) this.setRecordedStatus('ready');
+    } catch (error) {
+      if (request === this.soundRequest)
+        this.setRecordedStatus(
+          'error',
+          error instanceof Error ? error.message : 'The recordings could not be loaded.',
+        );
+    }
+  }
+
+  retryRecordedSound() {
+    void this.prepareLiveSound();
+  }
 
   get now() {
     return this.ctx?.currentTime || 0;
@@ -264,6 +301,7 @@ export class SynthEngine {
     };
     this.send({ type: 'patch', values: this.patch, instant: true });
     this.send({ type: 'tempo', value: this.bpm });
+    if (this.patch.recordedBank) await this.prepareLiveSound();
     this.onStateChange?.();
   }
 
@@ -275,7 +313,9 @@ export class SynthEngine {
   }
 
   setPatch(patch: Patch, at = this.now) {
+    const changedSource = this.patch.recordedBank !== patch.recordedBank;
     const changes: Record<string, unknown> = {
+      recordedBank: patch.recordedBank ?? null,
       tuning: patch.tuning ?? null,
       trimDb: patch.trimDb ?? 0,
       waveTable: patch.waveTable ?? 'prism',
@@ -292,6 +332,7 @@ export class SynthEngine {
     }
     this.patch = patch;
     this.send({ type: 'patch', values: changes }, at);
+    if (changedSource) void this.prepareLiveSound();
   }
 
   // This automation has already sounded on the audio thread. Keep the state
@@ -402,8 +443,12 @@ export class SynthEngine {
     const epoch = this.auditionEpoch;
     await this.start();
     if (epoch !== this.auditionEpoch) return;
-    const ctx = this.mixContext,
-      ceiling = ctx.createWaveShaper();
+    const ctx = this.mixContext;
+    if (patch.recordedBank) {
+      await prepareRecordedBank(ctx, patch.recordedBank);
+      if (epoch !== this.auditionEpoch) return;
+    }
+    const ceiling = ctx.createWaveShaper();
     ceiling.curve = Float32Array.from(
       { length: 1025 },
       (_, i) => 0.68 * Math.tanh((i / 512 - 1) / 0.68),
@@ -573,6 +618,7 @@ export class SynthEngine {
 
   async dispose(): Promise<void> {
     this.releaseMasterAnalysis();
+    ++this.soundRequest;
     const epoch = ++this.epoch;
     const ctx = this.ctx,
       instrument = this.instrument,

@@ -494,3 +494,11 @@
  .cd-designer :is(.cd-exact input,select,input[type='number']){font-size:1rem}
  .cd-designer .cd-field input[type='range']{touch-action:pan-y}
 }
+.cf-recorded-info { font-size: .85rem; overflow-wrap: anywhere; }
+.cf-recorded-info p { line-height: 1.45; }
+.cf-recorded-info summary { cursor: pointer; padding: 5px 0; }
+.cf-recorded-info ul { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0; list-style: none; }
+.cf-recorded-info li { font-variant-numeric: tabular-nums; }
+@media (pointer: coarse) {
+  .cf-recorded-info summary { min-height: 44px; align-content: center; }
+}

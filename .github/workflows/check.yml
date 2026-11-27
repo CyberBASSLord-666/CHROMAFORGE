@@ -78,6 +78,11 @@ jobs:
           unzip -tq "$file"
           unzip -p "$file" "CHROMAFORGE-$version/package.json" | cmp - package.json
           digest=$(sha256sum "$file" | cut -d' ' -f1)
+          submitted=$(git log -1 --format='%(trailers:key=Distribution-SHA256,valueonly)')
+          if [[ -n "$submitted" && "$digest" != "$submitted" ]]; then
+            echo "::error::The CI package differs from the submitted release checksum."
+            exit 1
+          fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
   platform-smoke:
@@ -123,13 +128,27 @@ jobs:
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
           fi
           if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            if gh release view "$tag" --json assets | jq -e --arg name "$asset" '.assets[] | select(.name == $name)' >/dev/null; then
-              mkdir -p "$RUNNER_TEMP/release-check"
-              gh release download "$tag" -p "$asset" -D "$RUNNER_TEMP/release-check"
-              cmp "dist/$asset" "$RUNNER_TEMP/release-check/$asset"
-            else
+            if ! gh release view "$tag" --json assets | jq -e --arg name "$asset" '.assets[] | select(.name == $name)' >/dev/null; then
               gh release upload "$tag" "dist/$asset"
             fi
           else
             gh release create "$tag" "dist/$asset" --verify-tag --title "CHROMAFORGE $version" --notes "Includes the runnable instrument, source, connection guide and verification notes. Extract the archive and run \`node scripts/play.mjs\` to play locally."
           fi
+          mkdir -p "$RUNNER_TEMP/release-check"
+          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/release-check" --clobber
+          cmp "dist/$asset" "$RUNNER_TEMP/release-check/$asset"
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
+          bytes=$(wc -c < "dist/$asset")
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
+            jq -e --arg asset "$asset" --arg digest "$VERIFIED_DIGEST" --arg commit "$GITHUB_SHA" --argjson bytes "$bytes" '
+              .tag_name as $tag | .html_url as $url | .assets[] |
+              select(.name == $asset and .size == $bytes and .digest == ("sha256:" + $digest)) |
+              {tag: $tag, url: $url, sourceCommit: $commit, asset: .name, assetId: .id, bytes: .size, sha256: $digest}
+            ' > release-readback.json
+      - name: Retain published download verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-asset-readback
+          path: release-readback.json
+          if-no-files-found: error
+          retention-days: 30

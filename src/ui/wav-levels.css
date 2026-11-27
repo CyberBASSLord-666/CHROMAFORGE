@@ -1,0 +1,43 @@
+.wav-levels {
+  min-width: 0;
+}
+.wav-levels > button {
+  min-height: 40px;
+}
+.wav-levels dl {
+  display: grid;
+  gap: 0.4rem;
+  grid-template-columns: repeat(auto-fit, minmax(7.6rem, 1fr));
+  margin: 0.35rem 0;
+}
+.wav-levels dl div {
+  border: 1px solid #394451;
+  border-radius: 0.45rem;
+  padding: 0.5rem;
+}
+.wav-levels dt,
+.wav-levels p {
+  font-size: 0.79rem;
+  color: #b8c4d2;
+}
+.wav-levels dd {
+  margin: 0.24rem 0 0;
+  font-family: 'IBM Plex Mono', monospace;
+}
+.wav-levels-actions {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.wav-levels progress {
+  max-width: 100%;
+  accent-color: #72ddd1;
+}
+.wav-levels-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}

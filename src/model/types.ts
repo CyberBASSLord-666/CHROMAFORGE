@@ -94,6 +94,7 @@ export interface VisualConfig {
   yTarget: ControlTarget;
 }
 export interface Patch {
+  recordedBank?: string;
   tuning?: ScaleTuning;
   trimDb?: number;
   stringExciter?: (typeof STRING_EXCITERS)[number];

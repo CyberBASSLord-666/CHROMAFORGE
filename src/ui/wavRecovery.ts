@@ -1,18 +1,87 @@
+import { newId } from '../model/types';
+import { readWavMetadata } from '../audio/wavInfo';
+export { readWavMetadata };
 export interface SavedWav {
   blob: Blob;
   name: string;
+  id?: string;
+}
+export type RecordingSource =
+  | 'Live performance'
+  | 'Studio export'
+  | 'Timeline export'
+  | 'Recovered WAV';
+export interface RecordingEntry {
+  id: string;
+  name: string;
+  finishedAt: number;
+  size: number;
+  source: RecordingSource;
+  project: string;
+  audio: Awaited<ReturnType<typeof readWavMetadata>>;
 }
 
 const DATABASE = 'chromaforge-wav-recovery';
 const STORE = 'exports';
-const KEY = 'latest';
+const CATALOG = 'recordings';
+const LEGACY_ID = 'legacy-latest';
+export const RECORDING_LIMIT = 256;
+
+// IndexedDB errors may come from a different browser realm or an embedding host.
+function failureName(value: unknown) {
+  return value && typeof value === 'object' && 'name' in value && typeof value.name === 'string'
+    ? value.name
+    : '';
+}
+export function wavStorageError(value: unknown) {
+  if (failureName(value) === 'QuotaExceededError')
+    return 'Browser storage is full. Download this take, or delete an older recording and retry saving.';
+  return value &&
+    typeof value === 'object' &&
+    'message' in value &&
+    typeof value.message === 'string'
+    ? value.message
+    : String(value);
+}
+
+function validName(name: unknown): name is string {
+  return (
+    typeof name === 'string' &&
+    name.length <= 255 &&
+    /^.+\.wav$/iu.test(name) &&
+    !/[\\/\u0000-\u001f]/u.test(name)
+  );
+}
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) throw Error('WAV recovery storage is unavailable in this browser.');
-    const request = indexedDB.open(DATABASE, 1);
+    const request = indexedDB.open(DATABASE, 2);
     let blocked = false;
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE);
+    request.onupgradeneeded = (event) => {
+      const db = request.result;
+      if (event.oldVersion < 1) db.createObjectStore(STORE);
+      const catalog = db.createObjectStore(CATALOG, { keyPath: 'id' });
+      catalog.createIndex('finished', ['finishedAt', 'id']);
+      if (event.oldVersion === 1) {
+        const legacy = request.transaction!.objectStore(STORE).get('latest');
+        legacy.onsuccess = () => {
+          const value = legacy.result;
+          const size = isManifest(value) ? value.size : value?.blob?.size;
+          if (!validName(value?.name) || !Number.isSafeInteger(size) || size < 44) return;
+          // Keep the old payload and its chunk generation in place, even on a full disk.
+          catalog.put({
+            id: LEGACY_ID,
+            name: value.name,
+            size,
+            project: '',
+            source: 'Recovered WAV',
+            finishedAt: Number.isFinite(value.finishedAt) ? value.finishedAt : 0,
+            audio: null,
+          } satisfies RecordingEntry);
+        };
+      }
+    };
     request.onerror = () => reject(request.error || Error('Could not open WAV recovery storage.'));
     request.onblocked = () => {
       blocked = true;
@@ -29,65 +98,8 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-function validName(name: unknown): name is string {
-  return (
-    typeof name === 'string' &&
-    name.length <= 255 &&
-    /^.+\.wav$/iu.test(name) &&
-    !/[\\/\u0000-\u001f]/u.test(name)
-  );
-}
-
-async function validWav({ blob, name }: SavedWav) {
-  return validName(name) && blob instanceof Blob && (await readWavMetadata(blob)) !== null;
-}
-
-// Read only container headers. Live masters can exceed 100 MiB.
-export async function readWavMetadata(blob: Blob) {
-  if (blob.size < 44 || blob.size > 0xffffffff + 8) return null;
-  const header = new DataView(await blob.slice(0, 12).arrayBuffer());
-  if (
-    header.getUint32(0) !== 0x52494646 ||
-    header.getUint32(8) !== 0x57415645 ||
-    header.getUint32(4, true) !== blob.size - 8
-  )
-    return null;
-
-  let offset = 12,
-    blockAlign = 0,
-    dataSize = 0;
-  let details: { rate: number; bits: number; channels: number; format: number } | undefined;
-  for (let chunks = 0; chunks < 128 && offset + 8 <= blob.size; chunks++) {
-    const view = new DataView(await blob.slice(offset, offset + 24).arrayBuffer());
-    const kind = view.getUint32(0),
-      size = view.getUint32(4, true);
-    offset += 8 + size + (size & 1);
-    if (offset > blob.size) return null;
-    if (kind === 0x666d7420) {
-      // fmt
-      if (size < 16) return null;
-      const format = view.getUint16(8, true),
-        channels = view.getUint16(10, true);
-      const rate = view.getUint32(12, true),
-        bits = view.getUint16(22, true);
-      blockAlign = view.getUint16(20, true);
-      if (
-        ![1, 3, 0xfffe].includes(format) ||
-        !channels ||
-        !rate ||
-        !bits ||
-        blockAlign !== channels * Math.ceil(bits / 8) ||
-        view.getUint32(16, true) !== rate * blockAlign
-      )
-        return null;
-      details = { rate, bits, channels, format };
-    } else if (kind === 0x64617461) dataSize = size; // data
-    if (details && blockAlign && dataSize) {
-      if (dataSize % blockAlign) return null;
-      return { ...details, seconds: dataSize / blockAlign / details.rate };
-    }
-  }
-  return null;
+function payloadKey(id: string) {
+  return id === LEGACY_ID ? 'latest' : ['wav-file', id];
 }
 
 const CHUNK_SIZE = 1024 * 1024;
@@ -125,14 +137,17 @@ function chunkRange(id: string) {
 // Schedule IDB requests synchronously or in request callbacks. WebKit can close
 // the transaction if control returns to the event loop to read a Blob.
 type Guard = (callback: () => void) => () => void;
-function write(db: IDBDatabase, schedule: (store: IDBObjectStore, guard: Guard) => void) {
+function write(
+  db: IDBDatabase,
+  schedule: (store: IDBObjectStore, guard: Guard, catalog: IDBObjectStore) => void,
+) {
   return new Promise<void>((resolve, reject) => {
     let tx: IDBTransaction;
     try {
-      tx = db.transaction(STORE, 'readwrite', { durability: 'strict' });
+      tx = db.transaction([STORE, CATALOG], 'readwrite', { durability: 'strict' });
     } catch (error) {
       if (!(error instanceof TypeError)) throw error;
-      tx = db.transaction(STORE, 'readwrite');
+      tx = db.transaction([STORE, CATALOG], 'readwrite');
     }
     let requestError: DOMException | null = null;
     tx.oncomplete = () => resolve();
@@ -149,7 +164,7 @@ function write(db: IDBDatabase, schedule: (store: IDBObjectStore, guard: Guard) 
         reject(error);
       }
     };
-    guard(() => schedule(tx.objectStore(STORE), guard))();
+    guard(() => schedule(tx.objectStore(STORE), guard, tx.objectStore(CATALOG)))();
   });
 }
 
@@ -158,24 +173,21 @@ function removeStaged(store: IDBObjectStore, id: string) {
   store.delete([PENDING, id]);
 }
 
-function publish(db: IDBDatabase, value: Manifest | (SavedWav & { finishedAt: number })) {
-  return write(db, (store, guard) => {
-    const previous = store.get(KEY);
+class ShelfFull extends Error {
+  constructor() {
+    super('Recordings is full. Download and delete a saved take, then retry saving this WAV.');
+  }
+}
+function publish(db: IDBDatabase, entry: RecordingEntry, value: Manifest | { blob: Blob }) {
+  return write(db, (store, guard, catalog) => {
+    const count = catalog.count();
     const owner = isManifest(value) ? store.get([PENDING, value.id]) : null;
-    // Both reads are on the same transaction and run in request order.
-    const ready = owner || previous;
-    ready.onsuccess = guard(() => {
-      if (
-        Number.isFinite(previous.result?.finishedAt) &&
-        previous.result.finishedAt > value.finishedAt
-      ) {
-        if (isManifest(value)) removeStaged(store, value.id);
-        return;
-      }
+    (owner || count).onsuccess = guard(() => {
+      if (count.result >= RECORDING_LIMIT) throw new ShelfFull();
       if (owner && owner.result === undefined)
         throw Error('WAV recovery staging expired before saving.');
-      if (isManifest(previous.result)) store.delete(chunkRange(previous.result.id));
-      store.put(value, KEY);
+      store.put(value, payloadKey(entry.id));
+      catalog.add(entry);
       if (isManifest(value)) store.delete([PENDING, value.id]);
     });
   });
@@ -197,16 +209,22 @@ function removeAbandoned(store: IDBObjectStore) {
   };
 }
 
-async function stageBytes(db: IDBDatabase, take: SavedWav, finishedAt: number) {
-  const id = crypto.randomUUID();
+async function stageBytes(db: IDBDatabase, blob: Blob, entry: RecordingEntry) {
+  const id = entry.id;
   const marker = [PENDING, id];
-  try {
-    await write(db, (store) => {
+  // Reserve a unique staging generation before writing or cleaning up any bytes.
+  await write(db, (store, guard, catalog) => {
+    const existing = catalog.getKey(id);
+    existing.onsuccess = guard(() => {
+      if (existing.result !== undefined)
+        throw Error('Recording ID already exists. Retry saving the WAV.');
       removeAbandoned(store);
-      store.put(Date.now(), marker);
+      store.add(Date.now(), marker);
     });
-    for (let offset = 0; offset < take.blob.size; offset += CHUNK_SIZE) {
-      const bytes = await take.blob.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
+  });
+  try {
+    for (let offset = 0; offset < blob.size; offset += CHUNK_SIZE) {
+      const bytes = await blob.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
       await write(db, (store, guard) => {
         const owner = store.get(marker);
         owner.onsuccess = guard(() => {
@@ -217,7 +235,13 @@ async function stageBytes(db: IDBDatabase, take: SavedWav, finishedAt: number) {
         });
       });
     }
-    await publish(db, { format: CHUNKED, id, name: take.name, size: take.blob.size, finishedAt });
+    await publish(db, entry, {
+      format: CHUNKED,
+      id,
+      name: entry.name,
+      size: blob.size,
+      finishedAt: entry.finishedAt,
+    });
   } catch (error) {
     // Do not let a cleanup failure hide the real cause (e.g. exhausted quota).
     await write(db, (store) => removeStaged(store, id)).catch(() => {});
@@ -225,76 +249,217 @@ async function stageBytes(db: IDBDatabase, take: SavedWav, finishedAt: number) {
   }
 }
 
-export async function loadLastWav(): Promise<SavedWav | null> {
+export async function listRecordings(): Promise<RecordingEntry[]> {
   const db = await openDatabase();
   try {
-    const record = await new Promise<SavedWav | null>((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const store = tx.objectStore(STORE);
-      const request = store.get(KEY);
-      let take: SavedWav | null = null;
-      tx.oncomplete = () => resolve(take);
-      tx.onabort = () => reject(tx.error || Error('Could not read the recovered WAV.'));
-      request.onsuccess = () => {
-        const value = request.result;
-        if (!isManifest(value)) {
-          if (value?.blob instanceof Blob && validName(value.name))
-            take = { blob: value.blob, name: value.name };
-          return;
-        }
-        // The manifest and its chunks share a single read snapshot, even if
-        // another tab replaces the take during a long restore.
-        const list = store.openCursor(chunkRange(value.id));
-        const parts: Blob[] = [];
-        let offset = 0;
-        list.onsuccess = () => {
-          const entry = list.result;
-          if (!entry) {
-            if (offset === value.size)
-              take = { name: value.name, blob: new Blob(parts, { type: 'audio/wav' }) };
-            return;
-          }
-          const bytes = entry.value;
-          const index = (entry.key as IDBValidKey[])[2];
-          if (
-            !(bytes instanceof ArrayBuffer) ||
-            offset >= value.size ||
-            index !== parts.length ||
-            bytes.byteLength !== Math.min(CHUNK_SIZE, value.size - offset)
-          )
-            return;
-          parts.push(new Blob([bytes]));
-          offset += bytes.byteLength;
-          entry.continue();
-        };
-      };
+    return await new Promise<RecordingEntry[]>((resolve, reject) => {
+      const tx = db.transaction(CATALOG, 'readonly');
+      const rows = tx.objectStore(CATALOG).index('finished').getAll();
+      tx.oncomplete = () => resolve(rows.result.reverse());
+      tx.onabort = () => reject(tx.error || Error('Could not read the recordings list.'));
     });
-    return record && (await validWav(record)) ? record : null;
   } finally {
     db.close();
   }
 }
 
-// Finishes can arrive from different tabs. Compare the finish time in the
-// transaction that swaps the visible take, after any slower work has completed.
-let lastStarted = 0;
-export async function storeLastWav(take: SavedWav): Promise<void> {
-  const now = performance.timeOrigin + performance.now();
-  const finishedAt = Math.max(Number.isFinite(now) ? now : Date.now(), lastStarted + 0.001);
-  lastStarted = finishedAt;
-  if (!(await validWav(take))) throw Error('The recording is not a readable WAV file.');
+export async function loadRecording(id?: string): Promise<SavedWav | null> {
   const db = await openDatabase();
   try {
-    try {
-      await publish(db, { ...take, finishedAt });
-    } catch (error) {
-      const name = error instanceof Error ? error.name : '';
-      if (['QuotaExceededError', 'SecurityError', 'NotAllowedError'].includes(name)) throw error;
-      // Some WebKit profiles allow IndexedDB but reject any object containing
-      // a Blob. Read one bounded piece at a time outside an IDB transaction.
-      await stageBytes(db, take, finishedAt);
+    let pendingDetails = false;
+    const record = await new Promise<SavedWav | null>((resolve, reject) => {
+      const tx = db.transaction([STORE, CATALOG], 'readonly');
+      const catalog = tx.objectStore(CATALOG),
+        store = tx.objectStore(STORE);
+      let take: SavedWav | null = null;
+      tx.oncomplete = () => resolve(take);
+      tx.onabort = () => reject(tx.error || Error('Could not read the saved WAV.'));
+      const lookup =
+        id === undefined ? catalog.index('finished').openCursor(null, 'prev') : catalog.get(id);
+      lookup.onsuccess = () => {
+        const entry: RecordingEntry | undefined =
+          id === undefined ? lookup.result?.value : lookup.result;
+        if (!entry) return;
+        pendingDetails = entry.id === LEGACY_ID && !entry.audio;
+        const request = store.get(payloadKey(entry.id));
+        request.onsuccess = () => {
+          const value = request.result;
+          if (!isManifest(value)) {
+            if (value?.blob instanceof Blob && value.blob.size === entry.size)
+              take = { id: entry.id, blob: value.blob, name: entry.name };
+            return;
+          }
+          if (value.size !== entry.size || (entry.id !== LEGACY_ID && value.id !== entry.id))
+            return;
+          const list = store.openCursor(chunkRange(value.id));
+          const parts: Blob[] = [];
+          let offset = 0;
+          list.onsuccess = () => {
+            const item = list.result;
+            if (!item) {
+              if (offset === value.size && offset === entry.size)
+                take = {
+                  id: entry.id,
+                  name: entry.name,
+                  blob: new Blob(parts, { type: 'audio/wav' }),
+                };
+              return;
+            }
+            const bytes = item.value;
+            if (
+              !(bytes instanceof ArrayBuffer) ||
+              offset >= value.size ||
+              (item.key as IDBValidKey[])[2] !== parts.length ||
+              bytes.byteLength !== Math.min(CHUNK_SIZE, value.size - offset)
+            )
+              return;
+            parts.push(new Blob([bytes]));
+            offset += bytes.byteLength;
+            item.continue();
+          };
+        };
+      };
+    });
+    if (!record || !validName(record.name)) return null;
+    const audio = await readWavMetadata(record.blob);
+    if (!audio) return null;
+    if (pendingDetails) {
+      // Populate metadata for a migrated take only when its audio is first opened.
+      // Failure to write metadata must never prevent a musician downloading the file.
+      await write(db, (_store, guard, catalog) => {
+        const current = catalog.get(LEGACY_ID);
+        current.onsuccess = guard(() => {
+          if (current.result && !current.result.audio) catalog.put({ ...current.result, audio });
+        });
+      }).then(announceChange, () => {});
     }
+    return record;
   } finally {
     db.close();
   }
+}
+
+export const loadLastWav = () => loadRecording();
+
+export async function renameRecording(id: string, input: string) {
+  const stem = input
+    .trim()
+    .replace(/\.wav$/iu, '')
+    .trim();
+  const name = stem + '.wav';
+  if (!stem || !validName(name))
+    throw Error('Enter a filename of up to 251 characters without slashes or control characters.');
+  const db = await openDatabase();
+  try {
+    await write(db, (_store, guard, catalog) => {
+      const current = catalog.get(id);
+      current.onsuccess = guard(() => {
+        if (!current.result) throw Error('This recording was removed in another tab.');
+        catalog.put({ ...current.result, name });
+      });
+    });
+  } finally {
+    db.close();
+  }
+  announceChange();
+  return name;
+}
+
+export async function deleteRecording(id: string) {
+  const db = await openDatabase();
+  try {
+    await write(db, (store, guard, catalog) => {
+      const key = payloadKey(id);
+      if (id === LEGACY_ID) {
+        const legacy = store.get(key);
+        legacy.onsuccess = guard(() => {
+          if (isManifest(legacy.result)) store.delete(chunkRange(legacy.result.id));
+        });
+      } else {
+        store.delete(chunkRange(id));
+      }
+      store.delete(key);
+      catalog.delete(id);
+    });
+    announceChange();
+  } finally {
+    db.close();
+  }
+}
+
+// Order by the time the export finished, even if a larger, older take commits last.
+let lastStarted = 0;
+export async function storeLastWav(
+  take: SavedWav,
+  source: RecordingSource = 'Live performance',
+  project = '',
+  savedAt?: number,
+): Promise<RecordingEntry> {
+  const now = performance.timeOrigin + performance.now();
+  const finishedAt =
+    typeof savedAt === 'number' && Number.isFinite(savedAt)
+      ? savedAt
+      : Math.max(Number.isFinite(now) ? now : Date.now(), lastStarted + 0.001);
+  lastStarted = Math.max(finishedAt, lastStarted);
+  if (!validName(take.name) || !(take.blob instanceof Blob))
+    throw Error('The recording is not a readable WAV file.');
+  const audio = await readWavMetadata(take.blob);
+  if (!audio) throw Error('The recording is not a readable WAV file.');
+  const entry: RecordingEntry = {
+    id: newId(),
+    name: take.name,
+    size: take.blob.size,
+    audio,
+    finishedAt,
+    source,
+    project,
+  };
+  const db = await openDatabase();
+  try {
+    try {
+      await publish(db, entry, { blob: take.blob });
+    } catch (error) {
+      if (
+        error instanceof ShelfFull ||
+        !['DataCloneError', 'UnknownError', 'ConstraintError'].includes(failureName(error))
+      )
+        throw error;
+      // Nonpersistent WebKit profiles can require bounded byte storage.
+      await stageBytes(db, take.blob, entry);
+    }
+    announceChange();
+    return entry;
+  } finally {
+    db.close();
+  }
+}
+
+const changeEvent = 'chromaforge-recordings-changed';
+function announceChange() {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new Event(changeEvent));
+  try {
+    const channel = new BroadcastChannel(changeEvent);
+    channel.postMessage('changed');
+    channel.close();
+  } catch {
+    /* In restricted embeds, focus refreshes changes from other tabs. */
+  }
+}
+
+export function watchRecordings(refresh: () => void) {
+  window.addEventListener(changeEvent, refresh);
+  window.addEventListener('focus', refresh);
+  let channel: BroadcastChannel | undefined;
+  try {
+    channel = new BroadcastChannel(changeEvent);
+    channel.onmessage = refresh;
+  } catch {
+    /* Same-window updates still work. */
+  }
+  return () => {
+    window.removeEventListener(changeEvent, refresh);
+    window.removeEventListener('focus', refresh);
+    channel?.close();
+  };
 }

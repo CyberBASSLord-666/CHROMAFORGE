@@ -1,3 +1,4 @@
+import { recordedControl } from '../model/recordedPatch';
 import { optionalSoundDefault } from '../model/types';
 import { useId, useState } from 'react';
 import { ChevronDown, SlidersVertical } from 'lucide-react';
@@ -59,13 +60,15 @@ export function FaderBank({ patch, defaults, assignments, onAssign, onControl }:
         {assignments.map((target, index) => {
           const id = bankId + '-' + index;
           const label = 'Fader ' + (index + 1);
+          const available = !patch.recordedBank || recordedControl(target);
           const value = getControl(patch, target);
           const reset = () => onControl(target, getControl(defaults, target));
           return (
             <div className="fader-strip" key={id}>
-              <output htmlFor={id}>{readout(patch, target)}</output>
+              <output htmlFor={id}>{available ? readout(patch, target) : 'Synth only'}</output>
               <input
                 id={id}
+                disabled={!available}
                 aria-label={label + ': ' + CONTROL_LABELS[target]}
                 aria-valuetext={readout(patch, target)}
                 type="range"
@@ -91,7 +94,7 @@ export function FaderBank({ patch, defaults, assignments, onAssign, onControl }:
                   value={target}
                   onChange={(e) => onAssign(index, e.currentTarget.value as ControlTarget)}
                 >
-                  {CONTROL_TARGETS.map((t) => (
+                  {CONTROL_TARGETS.filter((t) => t === target || !patch.recordedBank || recordedControl(t)).map((t) => (
                     <option key={t} value={t}>
                       {CONTROL_LABELS[t]}
                     </option>

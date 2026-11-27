@@ -5,11 +5,13 @@ import { execFileSync, spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { unzipSync } from 'fflate';
 import { chromium, webkit, _android as android } from 'playwright';
 import { expect } from '@playwright/test';
+import { verifyPackagedGuitar } from './recorded-bank.mjs';
 
 const browserName = process.env.PLATFORM_BROWSER || 'msedge';
 const sourceDir = path.resolve(process.env.DISTRIBUTION_DIR || 'dist');
@@ -64,6 +66,7 @@ async function extract() {
     await writeFile(file, data);
   }
   evidence.archive.entries = Object.keys(entries).length;
+  evidence.recordedInstrument = verifyPackagedGuitar(entries, prefix);
   assert(
     entries[prefix + '/.github/workflows/check.yml'],
     'Release workflow is missing from the ZIP',
@@ -149,6 +152,47 @@ function pcm(bytes) {
   };
 }
 const button = (owner, name) => owner.getByRole('button', { name, exact: true });
+async function releaseFeatureChecks(base) {
+  const browserType = browserName === 'webkit' ? 'webkit' : 'chromium';
+  const env = { ...process.env, CHROMAFORGE_URL: base };
+  if (browserName === 'msedge' && !env.CHROMAFORGE_BROWSER) {
+    env.CHROMAFORGE_BROWSER = process.platform === 'win32'
+      ? path.join(env['ProgramFiles(x86)'], 'Microsoft', 'Edge', 'Application', 'msedge.exe')
+      : '/opt/microsoft/msedge/msedge';
+  }
+  const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
+  const specs = [
+    'e2e/multisample-performance.spec.ts',
+    'e2e/recordings-library.spec.ts',
+    'e2e/master-levels.spec.ts',
+    'e2e/borrowed-daylight.spec.ts',
+  ];
+  const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
+    '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];
+  const report = path.join(evidenceDir, 'release-features.json');
+  let output;
+  try {
+    output = execFileSync(process.execPath, args, {
+      encoding: 'utf8', env, timeout: 480000, maxBuffer: 16 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+  } catch (error) {
+    if (error.stdout) await writeFile(report, error.stdout);
+    throw error;
+  }
+  await writeFile(report, output);
+  const { stats, suites } = JSON.parse(output);
+  for (const file of specs) {
+    assert(suites.some(suite => suite.file?.replaceAll('\\', '/').endsWith(path.basename(file))),
+      'Missing release feature spec: ' + file);
+  }
+  assert(stats.expected >= specs.length && !stats.unexpected && !stats.skipped && !stats.flaky,
+    'All release feature scenarios must pass');
+  evidence.releaseFeatures = { specs, passed: stats.expected, durationMs: stats.duration };
+  evidence.checks.push(
+    'Played the recorded guitar, recovered multiple WAVs, measured exported levels and rendered the complete Borrowed Daylight arrangement from the released build',
+  );
+}
 const adb = (...args) =>
   execFileSync(process.env.ADB || 'adb', args, { encoding: 'utf8', timeout: 30000 }).trim();
 async function setupAndroid(base, port) {
@@ -402,6 +446,11 @@ try {
     await record(page);
     await demo(page);
     await project(page, base);
+    if (browserName === 'msedge' || browserName === 'webkit') {
+      await browser.close();
+      browser = undefined;
+      await releaseFeatureChecks(base);
+    }
   }
   evidence.status = 'passed';
 } catch (e) {

@@ -53,6 +53,32 @@ export const WORKSHOPS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'multisample-dynamics',
+    title: 'Play a recorded steel-string guitar',
+    group: 'Play',
+    intro: 'Hear how a gentle touch and a firm stroke draw different attacks from a real guitar.',
+    steps: [
+      task(
+        'Load the guitar',
+        'Choose Start audio, open the preset browser and search for Session Steel. Select the preset name, then Done. The instrument status tells you when the recordings are ready.',
+        'recorded-bank-selected',
+        'presets',
+      ),
+      task(
+        'Try a soft attack',
+        'On a MIDI keyboard, play a key gently (velocity 1–48). On a computer or touchscreen set Velocity mode to Fixed and Attack velocity to 32, then tap a piano key or press A. Listen to the round attack.',
+        'recorded-soft-played',
+        'performance',
+      ),
+      task(
+        'Compare a firm attack',
+        'Play the same pitch firmly (velocity 97–127), or set Attack velocity to 112 and strike the same virtual key. Listen for the brighter edge. These attacks come from separate recordings of the player.',
+        'recorded-hard-played',
+        'performance',
+      ),
+    ],
+  },
+  {
     id: 'controller-expression',
     title: 'Map a controller knob by ear',
     group: 'Connect & share',

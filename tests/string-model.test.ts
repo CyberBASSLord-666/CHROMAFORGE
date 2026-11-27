@@ -3,6 +3,7 @@ import test from 'node:test';
 import { InstrumentDSP } from '../src/audio/instrument.js';
 import {
   FACTORY_PRESETS,
+  getPresetInfo,
   parsePatch,
   getControl,
   setControl,
@@ -173,7 +174,9 @@ test('a double string follows bend, pedal and amp release; repeated-note bursts 
   assert.equal(dsp.stringPool.length, allocated);
 });
 test('eight new programs round-trip with measured headroom and all string mappings preserve normalized endpoints', () => {
-  for (const p of FACTORY_PRESETS.slice(3080)) {
+  const strings = FACTORY_PRESETS.filter((p) => getPresetInfo(p.id)?.pack === 'String Workshop');
+  assert.equal(strings.length, 8);
+  for (const p of strings) {
     assert.deepEqual(parsePatch(p), p);
     const project = makeProject(p.name, p, emptyPhrase(), defaultMidiSettings());
     assert.equal(project.version, 8);

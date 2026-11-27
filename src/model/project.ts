@@ -18,7 +18,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10;
   grooves?: Groove[];
   timeline: TimelineState;
   studio: StudioState;
@@ -58,7 +58,8 @@ export function parseProject(input: unknown): Project {
     p.version !== 6 &&
     p.version !== 7 &&
     p.version !== 8 &&
-    p.version !== 9
+    p.version !== 9 &&
+    p.version !== 10
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   const phrase = parsePhrase(p.phrase);
@@ -170,6 +171,8 @@ export function parseProject(input: unknown): Project {
     p.layers.some((layer) =>
       layer.events.some(({ event }) => event.type === 'automation' && stringTarget(event.target)),
     );
+  const needsV10 =
+    !!patch.recordedBank || studio.tracks.some((track) => !!track.patch.recordedBank);
   // Older apps must reject a balance law they would otherwise play differently.
   const needsV9 = timeline.tracks.some((track) => track.panLaw === 'constant-power-balance');
   const needsV8 =
@@ -189,7 +192,19 @@ export function parseProject(input: unknown): Project {
   return {
     format: 'chromaforge.project',
     ...(grooves.length ? { grooves } : {}),
-    version: needsV9 ? 9 : needsV8 ? 8 : needsV7 ? 7 : needsV6 ? 6 : extended ? 5 : 4,
+    version: needsV10
+      ? 10
+      : needsV9
+        ? 9
+        : needsV8
+          ? 8
+          : needsV7
+            ? 7
+            : needsV6
+              ? 6
+              : extended
+                ? 5
+                : 4,
     timeline,
     arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
     studio,

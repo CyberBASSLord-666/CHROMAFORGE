@@ -97,6 +97,7 @@ dialog .dialog-head {
   .octave button,
   .cf-field .cf-field-palette,
   .cf-field .cf-field-gear,
+  .session-panel .action-row button,
   dialog .dialog-head button {
     min-height: 44px;
   }

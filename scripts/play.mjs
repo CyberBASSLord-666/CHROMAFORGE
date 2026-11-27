@@ -19,6 +19,11 @@ const types = {
   '.woff': 'font/woff',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
+  '.wav': 'audio/wav',
+  '.flac': 'audio/flac',
+  '.json': 'application/json',
+  '.mid': 'audio/midi',
+  '.zip': 'application/zip',
 };
 const server = createServer(async (req, res) => {
   const fail = (status) => {

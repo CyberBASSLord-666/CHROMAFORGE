@@ -1,0 +1,268 @@
+[
+  {
+    "id": "steel-session",
+    "name": "Session Steel",
+    "category": "Pluck",
+    "description": "A recorded steel-string acoustic guitar. Play softly for a round attack or dig in for a bright pick. Repeated notes in the middle register alternate string positions.",
+    "zones": [
+      {
+        "root": 40,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/40-v1-a.wav"
+        ]
+      },
+      {
+        "root": 40,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/40-v2-a.wav"
+        ]
+      },
+      {
+        "root": 40,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/40-v3-a.wav"
+        ]
+      },
+      {
+        "root": 45,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/45-v1-a.wav"
+        ]
+      },
+      {
+        "root": 45,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/45-v2-a.wav"
+        ]
+      },
+      {
+        "root": 45,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/45-v3-a.wav"
+        ]
+      },
+      {
+        "root": 50,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/50-v1-a.wav",
+          "multisamples/steel-session/50-v1-b.wav"
+        ]
+      },
+      {
+        "root": 50,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/50-v2-a.wav",
+          "multisamples/steel-session/50-v2-b.wav"
+        ]
+      },
+      {
+        "root": 50,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/50-v3-a.wav",
+          "multisamples/steel-session/50-v3-b.wav"
+        ]
+      },
+      {
+        "root": 55,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/55-v1-a.wav",
+          "multisamples/steel-session/55-v1-b.wav"
+        ]
+      },
+      {
+        "root": 55,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/55-v2-a.wav",
+          "multisamples/steel-session/55-v2-b.wav"
+        ]
+      },
+      {
+        "root": 55,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/55-v3-a.wav",
+          "multisamples/steel-session/55-v3-b.wav"
+        ]
+      },
+      {
+        "root": 59,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/59-v1-a.wav",
+          "multisamples/steel-session/59-v1-b.wav"
+        ]
+      },
+      {
+        "root": 59,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/59-v2-a.wav",
+          "multisamples/steel-session/59-v2-b.wav"
+        ]
+      },
+      {
+        "root": 59,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/59-v3-a.wav",
+          "multisamples/steel-session/59-v3-b.wav"
+        ]
+      },
+      {
+        "root": 64,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/64-v1-a.wav",
+          "multisamples/steel-session/64-v1-b.wav"
+        ]
+      },
+      {
+        "root": 64,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/64-v2-a.wav",
+          "multisamples/steel-session/64-v2-b.wav"
+        ]
+      },
+      {
+        "root": 64,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/64-v3-a.wav",
+          "multisamples/steel-session/64-v3-b.wav"
+        ]
+      },
+      {
+        "root": 69,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/69-v1-a.wav",
+          "multisamples/steel-session/69-v1-b.wav"
+        ]
+      },
+      {
+        "root": 69,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/69-v2-a.wav",
+          "multisamples/steel-session/69-v2-b.wav"
+        ]
+      },
+      {
+        "root": 69,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/69-v3-a.wav",
+          "multisamples/steel-session/69-v3-b.wav"
+        ]
+      },
+      {
+        "root": 74,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/74-v1-a.wav",
+          "multisamples/steel-session/74-v1-b.wav"
+        ]
+      },
+      {
+        "root": 74,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/74-v2-a.wav",
+          "multisamples/steel-session/74-v2-b.wav"
+        ]
+      },
+      {
+        "root": 74,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/74-v3-a.wav",
+          "multisamples/steel-session/74-v3-b.wav"
+        ]
+      },
+      {
+        "root": 79,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/79-v1-a.wav"
+        ]
+      },
+      {
+        "root": 79,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/79-v2-a.wav"
+        ]
+      },
+      {
+        "root": 79,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/79-v3-a.wav"
+        ]
+      },
+      {
+        "root": 84,
+        "lowVelocity": 1,
+        "highVelocity": 48,
+        "files": [
+          "multisamples/steel-session/84-v1-a.wav"
+        ]
+      },
+      {
+        "root": 84,
+        "lowVelocity": 49,
+        "highVelocity": 96,
+        "files": [
+          "multisamples/steel-session/84-v2-a.wav"
+        ]
+      },
+      {
+        "root": 84,
+        "lowVelocity": 97,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/steel-session/84-v3-a.wav"
+        ]
+      }
+    ]
+  }
+]

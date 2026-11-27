@@ -1,3 +1,4 @@
+import { recordedControl } from '../model/recordedPatch';
 import { optionalSoundDefault } from '../model/types';
 import { drawSpectrum, drawTuner } from './analyzerViews';
 import { PitchDetector, spectrumPeak } from './analyzerMath';
@@ -156,7 +157,7 @@ function Settings({
                   value={cfg[axis]}
                   onChange={(e) => onVisualChange({ [axis]: e.target.value as ControlTarget })}
                 >
-                  {CONTROL_TARGETS.filter((t) => t !== cfg[i ? 'xTarget' : 'yTarget']).map((t) => (
+                  {CONTROL_TARGETS.filter((t) => t !== cfg[i ? 'xTarget' : 'yTarget'] && (!patch.recordedBank || recordedControl(t))).map((t) => (
                     <option key={t} value={t}>
                       {CONTROL_LABELS[t]}
                     </option>

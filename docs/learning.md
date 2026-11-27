@@ -1,13 +1,13 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 27 replayable lessons with 74 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 28 replayable lessons with 77 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 
 | Path | Who it suits | Sequence |
 | --- | --- | --- |
 | First recording | A beginner with a phone or computer | Play a pad chord, record a WAV, hear the finished file and request a copy. Find a sound, then save an editable project. |
-| Controller performance | Someone with a standard MIDI controller | Check input activity, bind a physical CC, cross the software pickup point, shape color and sound, then record notes and audio. |
+| Controller performance | Someone with a standard MIDI controller | Check input activity, bind a physical CC, cross the software pickup point, compare soft and hard attacks on a recorded guitar, shape color and sound, then record notes and audio. |
 | From pattern to song | A musician starting with an empty Studio | Prepare a two-bar pattern, edit a note, copy it to a synth track, program a drum, launch and arrange the scene. Draw phrase automation, balance tracks and deliver an aligned stem. |
 | Sound design and production | A player ready to edit timbre and arrangement | Apply an FM voicing, adjust its envelope, save the patch in a project, revise a MIDI score, edit tempo and meter, mix and render. |
 | Recording and comping | Someone editing longer performances | Record or import takes, audition them, choose sections for a comp, align attacks to beats and export the edited audio. |

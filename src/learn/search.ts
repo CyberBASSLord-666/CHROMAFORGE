@@ -89,6 +89,8 @@ export function helpResults<T>(
 }
 
 export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
+  'Find, rename and download recordings': 'recordings library older takes archive history locate missing wavs preview WAV download search rename level loudness mastering meter integrated LUFS true peak dBTP sample peak',
+  'Play recorded instruments': 'sampled multisample multilayer guitar steel string acoustic velocity dynamics round robin alternate take multisampling soft hard recordings Session Steel',
   'Make a first song': 'getting started beginner compose first song desktop',
   'Play and save a take on a phone':
     'phone mobile iphone ipad android touch one finger download audio share wav',
@@ -114,6 +116,7 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
   'phone-first-wav':
     'phone mobile touch iphone ipad android one finger share download audio clip save wav',
+  'multisample-dynamics': 'recorded acoustic guitar steel string velocity layers multisample dynamics attacks round robin Session Steel',
   'controller-expression': 'midi learn korg usb knob cc pickup physical binding assignment fader',
   'hardware-midi': 'Korg USB connect keyboard permission no device',
   'pattern-to-song': 'blank song songwriting make beats drums arpeggio arrangement from scratch',

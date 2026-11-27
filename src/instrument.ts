@@ -153,6 +153,11 @@ export class Instrument {
     this.loop.capture(e, at);
     if (e.type === 'noteOn') {
       reportLearnAction('note-played');
+      if (this.patch.recordedBank === 'steel-session' && this.audio.recordedSoundState === 'ready') {
+        const velocity = Math.round(127 * e.velocity);
+        if (velocity <= 48) reportLearnAction('recorded-soft-played');
+        else if (velocity >= 97) reportLearnAction('recorded-hard-played');
+      }
       if (this.patch.mode === 'poly' && this.history.hasChord()) reportLearnAction('chord-played');
     } else if (e.type === 'pressure' && e.note === undefined && e.value > 0)
       reportLearnAction('pressure-applied');

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
-import { dismissWavReceipt } from './wav-receipt';
+import { dismissWavReceipt, expectSavedExports } from './wav-receipt';
 
 const rate = 44100;
 const frames = 2 * rate;
@@ -111,6 +111,7 @@ test('Timeline downloads 24-bit low codes and floating master/stem headroom with
   ]);
   await dismissWavReceipt(page, stem.suggestedFilename());
   expect((await readFile((await stem.path())!)).equals(floating.bytes)).toBe(true);
+  await expectSavedExports(page, 'Timeline export', 4);
 });
 
 test('one-point floating Timeline mix cancels eight noise/sine 24-bit inverse pairs in blocked order', async ({

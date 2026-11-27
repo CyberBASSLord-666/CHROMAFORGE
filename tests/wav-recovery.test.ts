@@ -2,11 +2,49 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import 'fake-indexeddb/auto';
 import { encodeWav } from '../src/audio/wav';
-import { loadLastWav, storeLastWav } from '../src/ui/wavRecovery';
+import {
+  deleteRecording,
+  listRecordings,
+  loadLastWav,
+  loadRecording,
+  RECORDING_LIMIT,
+  renameRecording,
+  storeLastWav,
+  wavStorageError,
+} from '../src/ui/wavRecovery';
 
 const pcm = encodeWav([new Int16Array([0, 12000, -3200, 400]).buffer], 44100);
 const floating = encodeWav([new Float32Array([0.1, -1.2, 0.7, 0]).buffer], 48000, 'float32');
 
+async function resetDatabase() {
+  await new Promise<void>((resolve, reject) => {
+    const deletion = indexedDB.deleteDatabase('chromaforge-wav-recovery');
+    deletion.onsuccess = () => resolve();
+    deletion.onerror = () => reject(deletion.error);
+  });
+}
+
+test.beforeEach(async () => {
+  await resetDatabase();
+  await listRecordings();
+});
+
+async function seedLegacy(value: unknown, chunks: [IDBValidKey, ArrayBuffer][] = []) {
+  await resetDatabase();
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.open('chromaforge-wav-recovery', 1);
+    request.onupgradeneeded = () => {
+      const store = request.result.createObjectStore('exports');
+      store.put(value, 'latest');
+      for (const [key, chunk] of chunks) store.put(chunk, key);
+    };
+    request.onsuccess = () => {
+      request.result.close();
+      resolve();
+    };
+    request.onerror = () => reject(request.error);
+  });
+}
 test('a finished master and float stem retain their original filename and exact bytes; invalid and aborted writes preserve the last take', async () => {
   assert.equal(await loadLastWav(), null);
   for (const [name, blob] of [
@@ -61,6 +99,7 @@ test('a delayed older write cannot replace a newer take', async () => {
 });
 
 test('damaged records do not become downloads; denied storage rejects cleanly and can be retried', async () => {
+  const entry = await storeLastWav({ name: 'Corrupt.wav', blob: pcm });
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const open = indexedDB.open('chromaforge-wav-recovery');
     open.onsuccess = () => resolve(open.result);
@@ -71,7 +110,10 @@ test('damaged records do not become downloads; denied storage rejects cleanly an
     new DataView(damaged).setUint32(40, 0xfffffffd, true);
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction('exports', 'readwrite');
-      tx.objectStore('exports').put({ name: 'Corrupt.wav', blob: new Blob([damaged]) }, 'latest');
+      tx.objectStore('exports').put({ name: 'Corrupt.wav', blob: new Blob([damaged]) }, [
+        'wav-file',
+        entry.id,
+      ]);
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error);
     });
@@ -128,7 +170,7 @@ function testTake(megabytes: number) {
   return encodeWav([data.buffer], 48000);
 }
 
-test('Blob-restricted storage restores the exact WAV from bounded byte reads, cleans obsolete generations, and continues reading legacy Blob records', async () => {
+test('Blob-restricted storage restores the exact WAV from bounded byte reads, retains earlier takes, and migrates existing Blob records without copying audio', async () => {
   const wave = testTake(3);
   const requested: number[] = [],
     written: number[] = [];
@@ -143,9 +185,10 @@ test('Blob-restricted storage restores the exact WAV from bounded byte reads, cl
     }
   }
 
-  await inspectRecovery((store) =>
-    store.put({ name: 'Legacy reader.wav', blob: floating }, 'latest'),
-  );
+  await seedLegacy({ name: 'Legacy reader.wav', blob: floating });
+  const [legacy] = await listRecordings();
+  assert.equal(legacy.source, 'Recovered WAV');
+  assert.equal(legacy.size, floating.size);
   assert.deepEqual(await (await loadLastWav())!.blob.arrayBuffer(), await floating.arrayBuffer());
   rejectBlobRecords((bytes) => written.push(bytes.byteLength));
   try {
@@ -156,14 +199,29 @@ test('Blob-restricted storage restores the exact WAV from bounded byte reads, cl
     assert.equal(saved?.name, 'Long rehearsal.wav');
     assert.equal(saved?.blob.type, 'audio/wav');
     assert.deepEqual(await saved!.blob.arrayBuffer(), await wave.arrayBuffer());
-    assert.equal((await inspectRecovery((store) => store.getAllKeys())).length, 5);
-    await storeLastWav({ name: 'Short replacement.wav', blob: pcm });
-    assert.equal((await inspectRecovery((store) => store.getAllKeys())).length, 2);
+    let keys = await inspectRecovery((store) => store.getAllKeys());
+    assert.equal(
+      keys.filter((k) => Array.isArray(k) && k[0] === 'wav-chunks-v1' && k[1] === saved!.id).length,
+      4,
+    );
+    const short = await storeLastWav({ name: 'Short second take.wav', blob: pcm });
+    assert.equal((await listRecordings()).length, 3);
+    assert.deepEqual(
+      await (await loadRecording(legacy.id))!.blob.arrayBuffer(),
+      await floating.arrayBuffer(),
+    );
+    await deleteRecording(saved!.id!);
+    keys = await inspectRecovery((store) => store.getAllKeys());
+    assert.equal(keys.filter((k) => Array.isArray(k) && k[1] === saved!.id).length, 0);
+    assert.deepEqual(
+      await (await loadRecording(short.id))!.blob.arrayBuffer(),
+      await pcm.arrayBuffer(),
+    );
   } finally {
     IDBObjectStore.prototype.put = originalPut;
   }
   await storeLastWav({ name: 'Blob-capable browser.wav', blob: floating });
-  assert.deepEqual(await inspectRecovery((store) => store.getAllKeys()), ['latest']);
+  assert.equal((await listRecordings()).length, 3);
   assert.equal((await loadLastWav())?.name, 'Blob-capable browser.wav');
 });
 
@@ -230,7 +288,25 @@ test('overlapping byte-fallback writers expose only complete generations and a s
     await old;
     assert.equal((await loadLastWav())?.name, 'Fast second tab.wav');
     assert.deepEqual(await (await loadLastWav())!.blob.arrayBuffer(), await pcm.arrayBuffer());
-    assert.equal((await inspectRecovery((store) => store.getAllKeys())).length, 2);
+    const rows = await listRecordings();
+    assert.deepEqual(
+      rows.map((r) => r.name),
+      ['Fast second tab.wav', 'Slow first tab.wav', 'Before overlapping writes.wav'],
+    );
+    assert.deepEqual(
+      await (await loadRecording(rows[1].id))!.blob.arrayBuffer(),
+      await oldWave.arrayBuffer(),
+    );
+    assert.deepEqual(
+      await (await loadRecording(rows[2].id))!.blob.arrayBuffer(),
+      await floating.arrayBuffer(),
+    );
+    assert.equal(
+      (await inspectRecovery((store) => store.getAllKeys())).some(
+        (k) => Array.isArray(k) && k[0] === 'wav-pending',
+      ),
+      false,
+    );
   } finally {
     finish();
     IDBObjectStore.prototype.put = originalPut;
@@ -241,9 +317,8 @@ test('damaged byte manifests reject missing, extra and incorrectly sized chunks 
   rejectBlobRecords();
   try {
     for (const damage of ['missing', 'extra', 'short'] as const) {
-      await storeLastWav({ name: 'Validate chunk sizes.wav', blob: testTake(1) });
-      const keys = await inspectRecovery((store) => store.getAllKeys());
-      const [format, id] = keys.find((key) => Array.isArray(key)) as [string, string, number];
+      const { id } = await storeLastWav({ name: 'Validate chunk sizes.wav', blob: testTake(1) });
+      const format = 'wav-chunks-v1';
       if (damage === 'missing') await inspectRecovery((store) => store.delete([format, id, 1]));
       if (damage === 'extra')
         await inspectRecovery((store) => store.put(new ArrayBuffer(4), [format, id, 2]));
@@ -268,7 +343,7 @@ test('asynchronous Blob write failures fall back after the transaction aborts an
   IDBObjectStore.prototype.put = function (value, key) {
     if (value?.blob instanceof Blob) {
       // Existing key gives a real asynchronous request error/transaction abort.
-      return this.add(value, key);
+      return this.add(value, 'latest');
     }
     return originalPut.call(this, value, key);
   };
@@ -278,6 +353,104 @@ test('asynchronous Blob write failures fall back after the transaction aborts an
     const keys = await inspectRecovery((store) => store.getAllKeys());
     assert.equal(keys.filter((key) => Array.isArray(key) && key[1] === 'expired').length, 0);
     assert.equal(keys.filter((key) => Array.isArray(key) && key[1] === 'recent').length, 2);
+  } finally {
+    IDBObjectStore.prototype.put = originalPut;
+  }
+});
+
+test('v1 chunked recovery migrates in place, supports renaming and removes only its own payload', async () => {
+  const data = await floating.arrayBuffer(),
+    bytesKey = ['wav-chunks-v1', 'old-generation', 0];
+  await seedLegacy(
+    {
+      format: 'wav-chunks-v1',
+      id: 'old-generation',
+      name: 'Old stem.wav',
+      size: data.byteLength,
+      finishedAt: 1700000000000,
+    },
+    [[bytesKey, data]],
+  );
+  const [legacy] = await listRecordings();
+  assert.equal(legacy.finishedAt, 1700000000000);
+  assert.deepEqual(await inspectRecovery((s) => s.getAllKeys()), ['latest', bytesKey]);
+  const newFile = await storeLastWav({ blob: pcm, name: 'Old stem.wav' }, 'Timeline export', 'Set');
+  assert.equal(await renameRecording(legacy.id, '  Old print.WAV '), 'Old print.wav');
+  const migrated = await loadRecording(legacy.id);
+  assert.equal(migrated!.name, 'Old print.wav');
+  assert.deepEqual(await migrated!.blob.arrayBuffer(), data);
+  const rows = await listRecordings();
+  assert.deepEqual(
+    rows.map((r) => [r.source, r.project, r.name]),
+    [
+      ['Timeline export', 'Set', 'Old stem.wav'],
+      ['Recovered WAV', '', 'Old print.wav'],
+    ],
+  );
+  assert.equal(rows[1].audio?.rate, 48000);
+  assert.equal(rows[0].audio?.rate, 44100);
+  assert.equal(rows[0].audio?.channels, 2);
+  await assert.rejects(renameRecording(legacy.id, '../path'), /filename/);
+  await deleteRecording(legacy.id);
+  assert.equal(await loadRecording(legacy.id), null);
+  assert.deepEqual(await inspectRecovery((s) => s.getAllKeys()), [['wav-file', newFile.id]]);
+  await assert.rejects(renameRecording(legacy.id, 'Again'), /removed/);
+  assert.equal((await loadLastWav())?.id, newFile.id);
+});
+
+test('the shelf limit preserves every earlier recording and permits retry after an explicit deletion', async () => {
+  const full = await Promise.all(
+    Array.from({ length: RECORDING_LIMIT }, (_, i) =>
+      storeLastWav({ name: 'Take ' + i + '.wav', blob: pcm }),
+    ),
+  );
+  const before = await listRecordings();
+  await assert.rejects(
+    storeLastWav({ name: 'One more.wav', blob: floating }),
+    /Recordings is full/,
+  );
+  assert.deepEqual(await listRecordings(), before);
+  await deleteRecording(full[12].id);
+  await storeLastWav({ name: 'One more.wav', blob: floating });
+  assert.equal((await listRecordings()).length, RECORDING_LIMIT);
+  assert.deepEqual(
+    await (await loadRecording(full[0].id))!.blob.arrayBuffer(),
+    await pcm.arrayBuffer(),
+  );
+  assert.deepEqual(await (await loadLastWav())!.blob.arrayBuffer(), await floating.arrayBuffer());
+});
+
+test('storage errors from another realm retain their name and usable recovery instructions', async () => {
+  const quota = { name: 'QuotaExceededError', message: 'Host rejected write' };
+  assert.match(wavStorageError(quota), /Browser storage is full/);
+  assert.equal(
+    wavStorageError({ name: 'UnknownError', message: 'Storage is blocked' }),
+    'Storage is blocked',
+  );
+  IDBObjectStore.prototype.put = function (value, key) {
+    if (value?.blob instanceof Blob) throw { name: 'DataCloneError', message: 'No Blob support' };
+    return originalPut.call(this, value, key);
+  };
+  try {
+    const entry = await storeLastWav({ name: 'Foreign errors.wav', blob: floating });
+    const restored = await loadRecording(entry.id);
+    assert.deepEqual(await restored!.blob.arrayBuffer(), await floating.arrayBuffer());
+  } finally {
+    IDBObjectStore.prototype.put = originalPut;
+  }
+});
+
+test('a colliding recording ID cannot overwrite or clean up previously published bytes', async (t) => {
+  t.mock.method(globalThis.crypto, 'randomUUID', () => 'same-recording');
+  rejectBlobRecords();
+  try {
+    const original = await storeLastWav({ name: 'First.wav', blob: floating });
+    await assert.rejects(storeLastWav({ name: 'Second.wav', blob: pcm }), /already exists/);
+    assert.deepEqual(
+      await (await loadRecording(original.id))!.blob.arrayBuffer(),
+      await floating.arrayBuffer(),
+    );
+    assert.equal((await listRecordings()).length, 1);
   } finally {
     IDBObjectStore.prototype.put = originalPut;
   }

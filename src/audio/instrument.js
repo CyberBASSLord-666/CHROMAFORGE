@@ -338,7 +338,13 @@ function envelopeStep(level, held, attack, decay, sustain, release, stage) {
   if (stage) return Math.min(1, level + attack);
   return level + (sustain - level) * decay;
 }
+// Immutable source PCM is shared by all instruments in this AudioWorkletGlobalScope.
+const recordedBanks = new Map();
+export function registerRecordedBank(bank) {
+  recordedBanks.set(bank.id, bank.zones);
+}
 const initial = {
+  recordedBank: null,
   tuning: null,
   stringPosition: 0.19,
   stringDamping: 0.42,
@@ -434,6 +440,7 @@ export class InstrumentDSP {
     this.bpm = 120;
     this.voices = [];
     this.stringPool = [];
+    this.nextTake = new Map();
     this.sources = new Map();
     this.keys = [];
     this.queue = [];
@@ -555,6 +562,26 @@ export class InstrumentDSP {
     v.key = key;
   }
 
+  recordedAttack(note, velocity) {
+    const zones = recordedBanks.get(this.p.recordedBank);
+    if (!zones) return null;
+    const strike = clamp(Math.round(velocity * 127), 1, 127);
+    let selected,
+      nearest = Infinity;
+    for (const zone of zones) {
+      if (strike < zone.lowVelocity || strike > zone.highVelocity) continue;
+      const distance = Math.abs(note - zone.root);
+      if (distance < nearest || (distance === nearest && zone.root < selected.root)) {
+        selected = zone;
+        nearest = distance;
+      }
+    }
+    if (!selected || !selected.takes.length) return null;
+    const index = this.nextTake.get(selected) || 0;
+    this.nextTake.set(selected, (index + 1) % selected.takes.length);
+    return { take: selected.takes[index], rootHz: hz(selected.root), position: 0, step: 1 };
+  }
+
   noteOn(key) {
     const p = this.p;
     if (p.mode === 'mono') {
@@ -564,6 +591,8 @@ export class InstrumentDSP {
         return;
       }
     }
+    const recording = p.recordedBank ? this.recordedAttack(key.note, key.velocity) : null;
+    if (p.recordedBank && !recording) return;
     const live = this.voices.filter((v) => !v.stolen);
     if (live.length >= this.voiceLimit) {
       // Release tails are already on their way out. Next reclaim a pedal-only
@@ -583,6 +612,7 @@ export class InstrumentDSP {
     }
     const pan = (((key.note * 17) % 11) - 5) * 0.023;
     const v = {
+      recording,
       amp: 0,
       env: 0,
       held: true,
@@ -622,8 +652,10 @@ export class InstrumentDSP {
   reconcileMono() {
     const voice = this.voices.find((v) => v.held);
     const top =
-      this.keys.findLast((key) => key.down) ||
-      (voice && this.keys.includes(voice.key) ? voice.key : this.keys.at(-1));
+      this.keys.findLast((key) => key.down && !key.exhausted) ||
+      (voice && this.keys.includes(voice.key)
+        ? voice.key
+        : this.keys.findLast((key) => !key.exhausted));
     if (!top) {
       if (voice) this.release(voice);
     } else if (!voice) this.noteOn(top);
@@ -644,7 +676,8 @@ export class InstrumentDSP {
       .filter((key) => !key.down)
       .concat(this.keys.filter((key) => key.down))
       .slice(-this.voiceLimit);
-    for (const key of keys) if (!this.voices.some((v) => v.held && v.key === key)) this.noteOn(key);
+    for (const key of keys)
+      if (!key.exhausted && !this.voices.some((v) => v.held && v.key === key)) this.noteOn(key);
   }
 
   apply(e) {
@@ -663,6 +696,10 @@ export class InstrumentDSP {
       return;
     }
     if (e.type === 'patch') {
+      if ('recordedBank' in e.values && (e.values.recordedBank ?? null) !== this.p.recordedBank) {
+        this.reset();
+        this.nextTake.clear();
+      }
       const previousMode = this.p.mode;
       for (const [key, value] of Object.entries(e.values)) {
         if (!(key in initial)) continue;
@@ -713,6 +750,7 @@ export class InstrumentDSP {
     }
     const controller = this.source(e.source);
     if (e.type === 'noteOn') {
+      if (this.p.recordedBank && !recordedBanks.has(this.p.recordedBank)) return;
       if (this.p.tuning?.keyboardMap && hz(e.note, this.p.tuning) === null) return;
       // Poly pressure is addressed by pitch rather than note ID. An overlapping
       // strike on the same still-held pitch inherits its current pressure.
@@ -807,15 +845,17 @@ export class InstrumentDSP {
     v.freq += (v.targetHz - v.freq) * this.glideStep;
     const pitch = v.bend + (p.lfoTarget === 'pitch' ? this.lfo * lfoDepth * 0.8 : 0);
     const freq = (v.freq * 2 ** (pitch / 12)) / this.rate;
+    if (v.recording)
+      v.recording.step = freq * v.recording.take.rate / v.recording.rootHz;
     v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
     v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
     v.freqSub = Math.min(0.465, freq * 0.5);
-    if (this.stringA) this.stringFor(v, 'stringA', v.freq1);
+    if (!v.recording && this.stringA) this.stringFor(v, 'stringA', v.freq1);
     else if (v.stringA) {
       this.stringPool.push(v.stringA);
       v.stringA = null;
     }
-    if (this.stringB) this.stringFor(v, 'stringB', v.freq2);
+    if (!v.recording && this.stringB) this.stringFor(v, 'stringB', v.freq2);
     else if (v.stringB) {
       this.stringPool.push(v.stringB);
       v.stringB = null;
@@ -859,28 +899,23 @@ export class InstrumentDSP {
     v.gain += (targetGain - v.gain) * this.smooth;
   }
 
-  sampleVoice(v) {
+  recordedSample(v) {
+    const source = v.recording,
+      pcm = source.take.pcm;
+    const i = Math.floor(source.position);
+    if (i >= pcm.length - 1) {
+      v.key.exhausted = true;
+      v.held = false;
+      v.amp = 0;
+      return 0;
+    }
+    const sample = pcm[i] + (pcm[i + 1] - pcm[i]) * (source.position - i);
+    source.position += source.step;
+    return sample / 32768;
+  }
+
+  oscillatorSample(v) {
     const p = this.p;
-    v.amp = envelopeStep(
-      v.amp,
-      v.held,
-      this.attackStep,
-      this.decayStep,
-      p.sustain,
-      v.ampDrop,
-      v.attack,
-    );
-    v.env = envelopeStep(
-      v.env,
-      v.held,
-      this.fAttackStep,
-      this.fDecayStep,
-      p.filterSustain,
-      v.filterDrop,
-      v.filterAttack,
-    );
-    if (v.amp >= 1) v.attack = false;
-    if (v.env >= 1) v.filterAttack = false;
     let fm1 = 0,
       fm2 = 0;
     if (this.fmA) {
@@ -929,6 +964,33 @@ export class InstrumentDSP {
       this.seed = s;
       x += (s / 2147483648) * p.noise * 0.55;
     }
+    return x;
+  }
+
+  sampleVoice(v) {
+    const p = this.p;
+    v.amp = envelopeStep(
+      v.amp,
+      v.held,
+      this.attackStep,
+      this.decayStep,
+      p.sustain,
+      v.ampDrop,
+      v.attack,
+    );
+    v.env = envelopeStep(
+      v.env,
+      v.held,
+      this.fAttackStep,
+      this.fDecayStep,
+      p.filterSustain,
+      v.filterDrop,
+      v.filterAttack,
+    );
+    if (v.amp >= 1) v.attack = false;
+    if (v.env >= 1) v.filterAttack = false;
+    const x = v.recording ? this.recordedSample(v) : this.oscillatorSample(v);
+    const swaps = this.shapes;
     const v3 = x - v.ic2;
     const v1 = v.a1 * v.ic1 + v.a2 * v3;
     const v2 = v.ic2 + v.a2 * v.ic1 + v.a3 * v3;
@@ -1092,4 +1154,18 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
     }
   }
   registerProcessor('chromaforge-instrument', ChromaforgeInstrument);
+  class RecordedBankLoader extends AudioWorkletProcessor {
+    constructor() {
+      super();
+      this.port.onmessage = ({ data }) => {
+        registerRecordedBank(data);
+        this.port.postMessage(data.id);
+        this.port.close();
+      };
+    }
+    process() {
+      return false;
+    }
+  }
+  registerProcessor('chromaforge-recorded-bank', RecordedBankLoader);
 }
