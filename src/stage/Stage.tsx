@@ -1,3 +1,4 @@
+import { optionalSoundDefault } from '../model/types';
 import { drawSpectrum, drawTuner } from './analyzerViews';
 import { PitchDetector, spectrumPeak } from './analyzerMath';
 import type { AnalysisView, AnalysisFrame } from '../audio/masterAnalysis';
@@ -83,10 +84,11 @@ function Glyph({ children, size = 16 }: { children: ReactNode; size?: number }) 
 }
 
 function targetValue(p: Patch, t: ControlTarget) {
-  const value = p[t] ?? 0.5;
+  const value = p[t] ?? optionalSoundDefault(t);
   if (t === 'cutoff')
     return value >= 1000 ? (value / 1000).toFixed(1) + ' kHz' : Math.round(value) + ' Hz';
   if (t === 'resonance') return value.toFixed(1) + ' Q';
+  if(t==='stringDecay')return value.toFixed(2)+' s';
   if (t === 'fmRatio') return Number(value.toFixed(2)) + '×';
   if (t === 'fmIndex') return value.toFixed(2) + ' rad';
   if (t === 'detune') return Math.round(value) + ' ct';

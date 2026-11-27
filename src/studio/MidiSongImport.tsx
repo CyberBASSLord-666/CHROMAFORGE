@@ -1,3 +1,5 @@
+import { DemoAudition, DEMO_LISTEN_SECONDS, type DemoListening } from './DemoAudition';
+import type { SynthEngine } from '../audio';
 import { FactorySoundSelect } from '../design/FactorySoundSelect';
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, ChevronDown, FileMusic, Headphones, Music2, Upload } from 'lucide-react';
@@ -21,11 +23,14 @@ export interface MidiSongImportResult {
   warnings: string[];
 }
 export interface MidiSongImportProps {
+  engine: SynthEngine;
+  stopOtherPreviews: () => void;
   currentBpm: number;
   replacingSong: boolean;
   openRequest?: number;
   exampleRequestId?: string;
   onRequestOpened?: () => void;
+  onDismiss?: () => boolean;
   onImport: (result: MidiSongImportResult) => void | Promise<void>;
   onAudition?: (patch: Patch) => void | Promise<void>;
   onStopAudition?: () => void;
@@ -45,6 +50,8 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const example = examples.find((item) => item.id === exampleId) ?? examples[0];
   const exampleUrl = demoSongUrl(example);
   const [browse, setBrowse] = useState(false);
+  const [directLibrary, setDirectLibrary] = useState(false);
+  const [listening, setListening] = useState<DemoListening | null>(null);
   const [search, setSearch] = useState('');
   const matches = examples.filter((demo) =>
     [demo.title, demo.style, demo.focus, demo.description]
@@ -59,6 +66,13 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const [page, setPage] = useState(0);
   const [reading, setReading] = useState('');
   const [error, setError] = useState('');
+  const [demoPreview] = useState(
+    () =>
+      new DemoAudition(props.engine, (status, problem) => {
+        setListening(status);
+        if (problem) setError(problem);
+      }),
+  );
   const [proposal, setProposal] = useState<MidiSongImportResult | null>(null);
   const [applying, setApplying] = useState(false);
   const [building, setBuilding] = useState(false);
@@ -82,6 +96,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
   latest.current = props;
 
   function stopPreview() {
+    demoPreview.stop();
     audition.current++;
     if (hasAudition.current) {
       hasAudition.current = false;
@@ -116,6 +131,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
     cleanup();
     reset();
     setBrowse(showLibrary);
+    setDirectLibrary(showLibrary);
     setSearch('');
     setExampleId(requested?.id ?? examples[0].id);
     setOpen(true);
@@ -126,7 +142,8 @@ export function MidiSongImport(props: MidiSongImportProps) {
       lastRequest.current = props.openRequest;
       if ((props.openRequest ?? 0) > 0) {
         const requested = examples.find((demo) => demo.id === props.exampleRequestId);
-        if (!open || requested || props.exampleRequestId === 'browse') launch(requested, props.exampleRequestId === 'browse');
+        if (!open || requested || props.exampleRequestId === 'browse')
+          launch(requested, props.exampleRequestId === 'browse');
         latest.current.onRequestOpened?.();
       }
     }
@@ -136,6 +153,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
     cleanup();
     setOpen(false);
     reset();
+    if (latest.current.onDismiss?.()) return;
     requestAnimationFrame(() => {
       if (document.activeElement === document.body) {
         const target =
@@ -286,6 +304,8 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const openingMeter = conductor?.meter[0] ?? { numerator: 4, denominator: 4 };
   const first = page * pageSize,
     pages = Math.ceil(rows.length / pageSize);
+  const direct = directLibrary && browse;
+  const activeSong = examples.find((s) => s.id === listening?.songId);
   const warningList = proposal
     ? [...new Set([...(preview?.warnings ?? []), ...proposal.warnings])]
     : (preview?.warnings ?? []);
@@ -296,7 +316,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
         Import MIDI song
       </button>
       {open && (
-        <Dialog title="Import MIDI song" onClose={close}>
+        <Dialog title={direct ? 'Demo songs' : 'Import MIDI song'} onClose={close}>
           <LessonPanelHost />
           <fieldset className="midi-song-import" disabled={applying || building}>
             {proposal ? (
@@ -365,59 +385,90 @@ export function MidiSongImport(props: MidiSongImportProps) {
                     else setError('Drop one MIDI file at a time.');
                   }}
                 >
-                  <div className="midi-song-file-copy">
-                    <FileMusic aria-hidden="true" size={22} />
-                    <p>
-                      {song
-                        ? 'Choose another file to replace this preview.'
-                        : 'Turn a MIDI file into editable Studio tracks. Choose a file or drop it here.'}
-                    </p>
-                  </div>
-                  <label className="midi-song-tempo">
-                    Example song
-                    <select
-                      aria-label="Example song"
-                      value={exampleId}
-                      onChange={(e) => {
-                        cleanup();
-                        reset();
-                        setExampleId(e.target.value);
-                      }}
-                    >
-                      {examples.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="demo-song-summary">
-                    <strong>
-                      {example.style} · {secondsText(example.seconds)} · {example.trackCount} tracks
-                    </strong>
-                    <p>{example.description}</p>
-                    <p>{example.focus}</p>
-                  </div>
-                  <div className="midi-song-actions">
-                    <button type="button" aria-expanded={browse} onClick={() => setBrowse(!browse)}>
-                      Browse demo songs
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => input.current?.click()}
-                      disabled={applying}
-                    >
-                      <Upload size={15} aria-hidden="true" />
-                      Choose MIDI file
-                    </button>
-                    <button type="button" onClick={() => void load()} disabled={applying}>
-                      <Music2 size={15} aria-hidden="true" />
-                      Try example song
-                    </button>
-                  </div>
+                  {!direct && (
+                    <>
+                      <div className="midi-song-file-copy">
+                        <FileMusic aria-hidden="true" size={22} />
+                        <p>
+                          {song
+                            ? 'Choose another file to replace this preview.'
+                            : 'Turn a MIDI file into editable Studio tracks. Choose a file or drop it here.'}
+                        </p>
+                      </div>
+                      <label className="midi-song-tempo">
+                        Example song
+                        <select
+                          aria-label="Example song"
+                          value={exampleId}
+                          onChange={(e) => {
+                            cleanup();
+                            reset();
+                            setExampleId(e.target.value);
+                          }}
+                        >
+                          {examples.map((item) => (
+                            <option key={item.id} value={item.id}>
+                              {item.title}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="demo-song-summary">
+                        <strong>
+                          {example.style} · {secondsText(example.seconds)} · {example.trackCount}{' '}
+                          tracks
+                        </strong>
+                        <p>{example.description}</p>
+                        <p>{example.focus}</p>
+                      </div>
+                      <div className="midi-song-actions">
+                        <button
+                          type="button"
+                          aria-expanded={browse}
+                          onClick={() => {
+                            demoPreview.stop();
+                            setBrowse(!browse);
+                          }}
+                        >
+                          Browse demo songs
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => input.current?.click()}
+                          disabled={applying}
+                        >
+                          <Upload size={15} aria-hidden="true" />
+                          Choose MIDI file
+                        </button>
+                        <button type="button" onClick={() => void load()} disabled={applying}>
+                          <Music2 size={15} aria-hidden="true" />
+                          Try example song
+                        </button>
+                      </div>
+                    </>
+                  )}
                   {browse && (
                     <section className="demo-song-browser" aria-label="Demo song library">
-                      <h4>Demo song library</h4>
+                      {!direct && <h4>Demo song library</h4>}
+                      <p>
+                        Listen to the first {DEMO_LISTEN_SECONDS} seconds, or open a song’s tracks
+                        to choose what to import.
+                      </p>
+                      {activeSong && listening && (
+                        <div className="demo-listen-status" role="status">
+                          <span>
+                            {listening.mode === 'loading' ? 'Preparing preview' : 'Playing preview'}{' '}
+                            · {activeSong.title} · {secondsText(listening.seconds)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => demoPreview.stop()}
+                            aria-label="Stop current demo preview"
+                          >
+                            Stop
+                          </button>
+                        </div>
+                      )}
                       <label>
                         Search demo songs
                         <input
@@ -445,13 +496,36 @@ export function MidiSongImport(props: MidiSongImportProps) {
                             <div className="midi-song-actions">
                               <button
                                 type="button"
-                                aria-label={'Preview ' + demo.title}
+                                className="midi-song-primary"
+                                aria-pressed={listening?.songId === demo.id}
+                                aria-label={
+                                  (listening?.songId === demo.id
+                                    ? 'Stop preview of '
+                                    : 'Listen to ') + demo.title
+                                }
+                                onClick={() => {
+                                  if (listening?.songId === demo.id) {
+                                    demoPreview.stop();
+                                    return;
+                                  }
+                                  stopPreview();
+                                  props.stopOtherPreviews();
+                                  setError('');
+                                  void demoPreview.listen(demo);
+                                }}
+                              >
+                                <Headphones size={14} aria-hidden="true" />
+                                {listening?.songId === demo.id ? 'Stop preview' : 'Listen'}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={(direct ? 'Open tracks for ' : 'Preview ') + demo.title}
                                 onClick={() => {
                                   setExampleId(demo.id);
                                   void load(undefined, demo);
                                 }}
                               >
-                                Preview tracks
+                                {direct ? 'Open tracks' : 'Preview tracks'}
                               </button>
                               <a
                                 href={demoSongUrl(demo)}
@@ -704,7 +778,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                     </div>
                   </>
                 )}
-                {!reading && (
+                {!reading && !direct && (
                   <details>
                     <summary>Supported MIDI files and example</summary>
                     <p>

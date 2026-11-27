@@ -1,3 +1,4 @@
+import { pcm16Code } from '../audio/wav';
 import { newId } from '../model/types';
 import type { TimelineAsset } from './model';
 import { Sha256, crcUpdate } from './digest';
@@ -581,9 +582,7 @@ function encodePcmBlock(planar: Float32Array[]): Blob {
   const view = new DataView(bytes.buffer);
   for (let frame = 0; frame < frames; frame++) {
     for (let ch = 0; ch < channels; ch++) {
-      const sample = Math.min(1, Math.max(-1, planar[ch][frame]));
-      const value = Math.round(sample * (sample < 0 ? 32768 : 32767));
-      view.setInt16((frame * channels + ch) * 2, value, true);
+      view.setInt16((frame * channels + ch) * 2, pcm16Code(planar[ch][frame]), true);
     }
   }
   return new Blob([bytes]);

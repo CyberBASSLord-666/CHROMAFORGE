@@ -1,3 +1,4 @@
+import { STRING_DEFAULTS } from '../model/types';
 import type { ReturnBus } from './returnBus';
 import type { TrackRoute } from '../studio/routing';
 import type { StageFeed } from '../studio/stageFrames';
@@ -41,10 +42,27 @@ interface Hit {
   end: number;
 }
 
+const crossCurves = { A: crossCurve('A'), B: crossCurve('B') };
+function crossCurve(side: 'A' | 'B') {
+  // Web Audio maps a WaveShaper's input from -1 to +1. The constant
+  // source uses 0..1, yielding an equal-power crossfade at every sample.
+  return Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = Math.max(0, (i - 1024) / 1024);
+    if (x === 0 || x === 1) return side === (x === 0 ? 'A' : 'B') ? 1 : 0;
+    return side === 'A' ? Math.cos((x * Math.PI) / 2) : Math.sin((x * Math.PI) / 2);
+  });
+}
 /** One isolated instrument or sampler channel. Its destination determines whether it is recorded. */
 export class MixStem {
   private readonly input: GainNode;
   private readonly level: GainNode;
+  private automatic = false;
+  private cross?: {
+    control: ConstantSourceNode;
+    shape: WaveShaperNode;
+    level: GainNode;
+    side: 'A' | 'B';
+  };
   private devices?: ChannelDevices;
   private settings?: ChannelSettings;
   private readonly pan: StereoPannerNode;
@@ -126,8 +144,49 @@ export class MixStem {
     }
     return Math.min(1, peak);
   }
+  /** The fader and pan remain in the normal post-insert, pre-send strip.
+   * The separately modulated gain keeps a moving crossfade multiplicative. */
+  mixAutomation(side?: 'A' | 'B') {
+    this.automatic = true;
+    if (side && !this.cross) {
+      const control = this.ctx.createConstantSource(),
+        shape = this.ctx.createWaveShaper(),
+        level = this.ctx.createGain();
+      control.offset.value = side === 'A' ? 0 : 1;
+      level.gain.value = 0;
+      shape.curve = crossCurves[side];
+      control.connect(shape).connect(level.gain);
+      this.level.disconnect(this.pan);
+      this.level.connect(level).connect(this.pan);
+      control.start();
+      this.cross = { control, shape, level, side };
+    } else if (side && this.cross && side !== this.cross.side) {
+      this.cross.control.disconnect(this.cross.shape);
+      this.cross.shape.disconnect();
+      const shape = this.ctx.createWaveShaper();
+      shape.curve = crossCurves[side];
+      this.cross.control.connect(shape).connect(this.cross.level.gain);
+      this.cross.shape = shape;
+      this.cross.side = side;
+    }
+    return {
+      gain: this.level.gain,
+      pan: this.pan.pan,
+      cross: side ? this.cross?.control.offset : undefined,
+    };
+  }
   mix(gain: number, pan: number, at = this.ctx.currentTime, settings?: ChannelSettings) {
     this.setDevices(settings);
+    if (this.automatic) {
+      this.level.gain.cancelAndHoldAtTime(at);
+      this.pan.pan.cancelAndHoldAtTime(at);
+      if (this.cross) {
+        const p = this.cross.control.offset;
+        p.cancelAndHoldAtTime(at);
+        p.setValueAtTime(this.cross.side === 'A' ? 0 : 1, at);
+      }
+      this.automatic = false;
+    }
     this.level.gain.setTargetAtTime(clamp(gain, 0, 1.5), at, 0.005);
     this.pan.pan.setTargetAtTime(clamp(pan, -1, 1), at, 0.005);
   }
@@ -210,7 +269,9 @@ export class MixStem {
           trimDb: patch.trimDb ?? 0,
           waveTable: patch.waveTable ?? 'prism',
           wavePosition: patch.wavePosition ?? 0.5,
-          waveFrames: patch.waveFrames ?? null,
+          waveFrames: patch.waveFrames ?? null, stringExciter: patch.stringExciter ?? 'finger',
+      stringPosition: patch.stringPosition ?? STRING_DEFAULTS.stringPosition, stringDamping: patch.stringDamping ?? STRING_DEFAULTS.stringDamping,
+      stringDecay: patch.stringDecay ?? STRING_DEFAULTS.stringDecay, stringSympathy: patch.stringSympathy ?? STRING_DEFAULTS.stringSympathy,
         },
         instant: first,
       },
@@ -343,6 +404,13 @@ export class MixStem {
         this.synth.port.close();
       }
       this.devices?.dispose();
+      if (this.cross) {
+        this.cross.control.stop();
+        this.cross.control.disconnect();
+        this.cross.shape.disconnect();
+        this.cross.level.disconnect();
+        this.cross = undefined;
+      }
       this.echoSend?.disconnect();
       this.roomSend?.disconnect();
       this.input.disconnect();

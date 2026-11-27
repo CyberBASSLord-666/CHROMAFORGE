@@ -1,0 +1,394 @@
+// Runs against the distribution in a clean temp directory with no build step.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+import { unzipSync } from 'fflate';
+import { chromium, webkit, _android as android } from 'playwright';
+import { expect } from '@playwright/test';
+
+const browserName = process.env.PLATFORM_BROWSER || 'msedge';
+const sourceDir = path.resolve(process.env.DISTRIBUTION_DIR || 'dist');
+const evidenceDir = path.resolve(
+  process.env.EVIDENCE_DIR || path.join(os.tmpdir(), 'chromaforge-platform-evidence'),
+);
+const work = await mkdtemp(path.join(os.tmpdir(), 'chromaforge-release-'));
+const version = JSON.parse(await readFile('package.json', 'utf8')).version;
+const prefix = 'CHROMAFORGE-' + version;
+const archivePath = path.join(sourceDir, prefix + '.zip');
+const evidence = {
+  status: 'running',
+  version,
+  commit: process.env.GITHUB_SHA || 'local',
+  host: {
+    platform: os.platform(),
+    arch: os.arch(),
+    release: os.release(),
+    kernel: os.version(),
+    node: process.version,
+  },
+  browserName,
+  physicalAudioOrMidiHardwareTested: false,
+  checks: [],
+};
+const hash = (b) => createHash('sha256').update(b).digest('hex');
+let server, browser, device, androidPort, page;
+await mkdir(evidenceDir, { recursive: true });
+async function extract() {
+  const matches = (await readdir(sourceDir)).filter((n) => n === prefix + '.zip');
+  assert.equal(matches.length, 1);
+  const zip = await readFile(archivePath);
+  evidence.archive = { filename: matches[0], sha256: hash(zip), bytes: zip.length };
+  if (process.env.CI || process.env.EXPECTED_ARCHIVE_SHA256) {
+    assert.match(process.env.EXPECTED_ARCHIVE_SHA256 || '', /^[a-f0-9]{64}$/);
+    assert.equal(
+      evidence.archive.sha256,
+      process.env.EXPECTED_ARCHIVE_SHA256,
+      'The transfer must match the verified release ZIP',
+    );
+  }
+  const entries = unzipSync(zip);
+  for (const [name, data] of Object.entries(entries)) {
+    assert(name.startsWith(prefix + '/'), 'Unexpected ZIP root');
+    assert(
+      !name.includes('\\') &&
+        !name.split('/').some((p) => p === '..' || p === '.' || p.includes(':')),
+      'Invalid member name',
+    );
+    const file = path.join(work, ...name.split('/'));
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, data);
+  }
+  evidence.archive.entries = Object.keys(entries).length;
+  assert(
+    entries[prefix + '/.github/workflows/check.yml'],
+    'Release workflow is missing from the ZIP',
+  );
+  assert(
+    !Object.keys(entries).some((n) => n.split('/').includes('node_modules')),
+    'Release must not contain dependency trees',
+  );
+  if (process.env.EXPECT_NATIVE_WORKFLOW === '1') {
+    assert(
+      entries[prefix + '/.github/workflows/platforms.yml'],
+      'Native workflow is missing from the release ZIP',
+    );
+  }
+  const root = path.join(work, prefix);
+  assert(!(await readdir(root)).includes('node_modules'));
+  assert.equal(
+    JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8')).version,
+    version,
+  );
+  return root;
+}
+async function boot(root) {
+  const socket = createServer();
+  await new Promise((resolve, reject) =>
+    socket.once('error', reject).listen(0, '127.0.0.1', resolve),
+  );
+  const port = socket.address().port;
+  await new Promise((resolve) => socket.close(resolve));
+  server = spawn(process.execPath, [path.join(root, 'scripts', 'play.mjs')], {
+    cwd: root,
+    env: { ...process.env, PORT: String(port) },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  const base = 'http://127.0.0.1:' + port;
+  for (let i = 0; i < 60; i++) {
+    if (server.exitCode !== null) throw Error('Release launcher exited prematurely');
+    try {
+      const r = await fetch(base);
+      if (r.ok) {
+        assert((await r.text()).includes('name="chromaforge-standalone"'));
+        evidence.checks.push(
+          'Launched the extracted ZIP with its own server and standalone marker',
+        );
+        return { base, port };
+      }
+    } catch (e) {
+      if (e instanceof assert.AssertionError) throw e;
+    }
+    await delay(150);
+  }
+  throw Error('Release launcher did not become ready');
+}
+function pcm(bytes) {
+  assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(bytes.toString('ascii', 8, 12), 'WAVE');
+  assert.equal(bytes.readUInt16LE(20), 1);
+  assert.equal(bytes.readUInt16LE(22), 2);
+  assert.equal(bytes.readUInt16LE(34), 16);
+  assert.equal(bytes.readUInt32LE(40), bytes.length - 44);
+  const rate = bytes.readUInt32LE(24),
+    samples = (bytes.length - 44) / 2;
+  let peak = 0,
+    energy = 0;
+  for (let p = 44; p < bytes.length; p += 2) {
+    const value = bytes.readInt16LE(p) / 32768;
+    peak = Math.max(peak, Math.abs(value));
+    energy += value * value;
+  }
+  const rms = Math.sqrt(energy / samples),
+    duration = samples / (2 * rate);
+  assert(
+    duration > 0.2 && peak > 0.005 && rms > 0.0005,
+    'Recorded stereo WAV must contain the played chord',
+  );
+  return {
+    sha256: hash(bytes),
+    bytes: bytes.length,
+    rateHz: rate,
+    durationSeconds: duration,
+    peak,
+    rms,
+  };
+}
+const button = (owner, name) => owner.getByRole('button', { name, exact: true });
+const adb = (...args) =>
+  execFileSync(process.env.ADB || 'adb', args, { encoding: 'utf8', timeout: 30000 }).trim();
+async function setupAndroid(base, port) {
+  const devices = await android.devices({ omitDriverInstall: true });
+  assert.equal(devices.length, 1, 'One Android emulator must be connected');
+  [device] = devices;
+  androidPort = port;
+  adb('reverse', 'tcp:' + port, 'tcp:' + port);
+  adb('shell', 'am', 'force-stop', 'org.chromaforge.smoke');
+  adb('shell', 'am', 'start', '-W', '-n', 'org.chromaforge.smoke/.Player', '--es', 'origin', base);
+  const view = await device.webView({ pkg: 'org.chromaforge.smoke' }, { timeout: 40000 });
+  const p = await view.page();
+  await p.waitForURL(base + '/', { timeout: 30000 });
+  evidence.android = {
+    device: device.model(),
+    os: adb('shell', 'getprop', 'ro.build.version.release'),
+    sdk: adb('shell', 'getprop', 'ro.build.version.sdk'),
+    image: adb('shell', 'getprop', 'ro.build.fingerprint'),
+    emulator: adb('shell', 'getprop', 'ro.kernel.qemu'),
+    provider: adb('shell', 'dumpsys', 'webviewupdate')
+      .split('\n')
+      .find((s) => /Current WebView package/i.test(s))
+      ?.trim(),
+  };
+  assert.equal(evidence.android.emulator, '1', 'Expected a virtual device');
+  assert(evidence.android.provider, 'Missing WebView package version');
+  return p;
+}
+async function receiptBytes(p, filename) {
+  const receipt = p.getByRole('dialog', { name: 'Your WAV recording', exact: true });
+  await expect(receipt).toBeVisible();
+  const link = receipt.getByRole('link', { name: 'Download WAV', exact: true });
+  if (browserName === 'android-webview') {
+    // The Android host is an embedded WebView with no download-manager UI.
+    // Read the actual WAV Blob offered by the instrument’s export link.
+    const raw = await link.evaluate(async (anchor) => {
+      const response = await fetch(anchor.href),
+        blob = await response.blob();
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(reader.error);
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.readAsDataURL(blob);
+      });
+    });
+    const bytes = Buffer.from(raw, 'base64');
+    await writeFile(filename, bytes);
+    return bytes;
+  }
+  const [download] = await Promise.all([p.waitForEvent('download'), link.click()]);
+  assert(download.suggestedFilename().toLowerCase().endsWith('.wav'));
+  await download.saveAs(filename);
+  return readFile(filename);
+}
+async function record(p) {
+  await button(p, 'Start audio').click();
+  await expect(button(p, 'Audio on')).toBeVisible();
+  await button(p, 'Record WAV').click();
+  await expect(button(p, 'Finish WAV')).toBeVisible();
+  await button(p, 'Pads').click();
+  const pad = p.getByRole('button', { name: /^Pad 1,/ });
+  await pad.scrollIntoViewIfNeeded();
+  if (browserName === 'android-webview') {
+    // CDP touch input goes through Android WebView hit testing and pointer capture.
+    const client = await p.context().newCDPSession(p);
+    const box = await pad.boundingBox();
+    assert(box);
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2;
+    try {
+      await client.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y, radiusX: 3, radiusY: 3, force: 0.65 }],
+      });
+      await delay(480);
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+      await client.detach();
+    }
+  } else {
+    await pad.focus();
+    await p.keyboard.down('Space');
+    await delay(480);
+    await p.keyboard.up('Space');
+  }
+  await delay(180);
+  await button(p, 'Finish WAV').click();
+  const bytes = await receiptBytes(p, path.join(evidenceDir, 'performance.wav'));
+  evidence.wave = pcm(bytes);
+  await expect(p.getByText(/You can reopen this recording from Project/i)).toBeVisible();
+  await button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog').click();
+  await p.reload();
+  await button(p, 'Project').click();
+  await button(p, 'Last WAV').click();
+  const second = await receiptBytes(p, path.join(work, 'reopened.wav'));
+  assert.equal(hash(second), evidence.wave.sha256);
+  evidence.checks.push(
+    browserName === 'android-webview'
+      ? 'Recorded audible output in Android WebView and re-read its identical WAV export Blob after reload'
+      : 'Downloaded an audible PCM WAV and recovered identical bytes after reload',
+  );
+  await button(p.getByRole('dialog', { name: 'Your WAV recording' }), 'Close dialog').click();
+  const desk = p.getByRole('dialog', { name: 'Project desk' });
+  if (await desk.isVisible()) await button(desk, 'Close dialog').click();
+}
+async function demo(p) {
+  await button(p, 'Studio').click();
+  const s = p.getByRole('region', { name: 'Multitrack studio' });
+  await button(s, 'Load demo').click();
+  await button(s, 'Launch Pulse').click();
+  await expect(button(s, 'Stop studio')).toBeEnabled();
+  await p
+    .screenshot({ path: path.join(evidenceDir, 'demo.png'), animations: 'disabled', timeout: 5000 })
+    .catch((error) => {
+      evidence.screenshotWarning = error instanceof Error ? error.message : String(error);
+    });
+  await button(s, 'Stop studio').click();
+  evidence.checks.push('Launched and stopped the multitrack factory demo');
+}
+async function project(p, base) {
+  const name = 'Platform check ' + browserName;
+  await button(p, 'Project').click();
+  await p.getByLabel('Session name').fill(name);
+  await button(p, 'Save project').click();
+  await expect(p.getByRole('button', { name: new RegExp(name) })).toBeVisible();
+  await p.reload();
+  await button(p, 'Project').click();
+  await expect(p.getByLabel('Session name')).toHaveValue(name);
+  evidence.checks.push('Reopened named project after reload');
+  if (!browser) return;
+  const pending = p.waitForEvent('download');
+  await button(p, 'Export project bundle').click();
+  const download = await pending,
+    file = path.join(evidenceDir, 'project.chromaforge');
+  await download.saveAs(file);
+  const bundle = await readFile(file);
+  const document = JSON.parse(Buffer.from(unzipSync(bundle)['project.json']).toString('utf8'));
+  assert.equal(document.name, name);
+  assert(
+    document.studio.tracks.length > 1 && document.studio.arrangement.length > 0,
+    'Portable bundle must contain the multitrack song',
+  );
+  evidence.projectBundle = {
+    sha256: hash(bundle),
+    bytes: bundle.length,
+    tracks: document.studio.tracks.length,
+    sections: document.studio.arrangement.length,
+  };
+  const clean = await browser.newContext({ acceptDownloads: true });
+  try {
+    await clean.addInitScript(() =>
+      Object.defineProperty(navigator, 'requestMIDIAccess', {
+        configurable: true,
+        value: undefined,
+      }),
+    );
+    const next = await clean.newPage();
+    await next.goto(base);
+    await button(next, 'Connect MIDI').click();
+    const panel = next.getByRole('dialog', { name: 'MIDI connections' });
+    await expect(panel.getByText(/Web MIDI is unavailable here/i)).toBeVisible();
+    await button(panel, 'Close dialog').click();
+    await button(next, 'Project').click();
+    await next.getByLabel('Import portable project bundle').setInputFiles(file);
+    await expect(next.getByRole('dialog', { name: 'Project desk' })).toBeHidden({ timeout: 25000 });
+    await button(next, 'Project').click();
+    await expect(next.getByLabel('Session name')).toHaveValue(name);
+    await button(next.getByRole('dialog', { name: 'Project desk' }), 'Close dialog').click();
+    await button(next, 'Start audio').click();
+    await button(next, 'Studio').click();
+    const restored = next.getByRole('region', { name: 'Multitrack studio' });
+    await button(restored, 'Launch Pulse').click();
+    await expect(button(restored, 'Stop studio')).toBeEnabled();
+    await button(restored, 'Stop studio').click();
+    evidence.checks.push(
+      'Imported the portable bundle into a clean profile and played the restored scene',
+      'Verified explicit Web MIDI unavailable fallback',
+    );
+  } finally {
+    await clean.close();
+  }
+}
+try {
+  const root = await extract(),
+    { base, port } = await boot(root);
+  if (browserName === 'android-webview') {
+    page = await setupAndroid(base, port);
+  } else {
+    const engine = browserName === 'webkit' ? webkit : chromium;
+    const launch = process.env.CHROMAFORGE_BROWSER
+      ? { executablePath: process.env.CHROMAFORGE_BROWSER }
+      : browserName === 'msedge'
+        ? { channel: 'msedge' }
+        : {};
+    browser = await engine.launch({ headless: true, ...launch });
+    evidence.browserVersion = browser.version();
+    const ctx = await browser.newContext({
+      acceptDownloads: true,
+      viewport: { width: 1220, height: 840 },
+      reducedMotion: 'reduce',
+    });
+    page = await ctx.newPage();
+    await page.goto(base);
+  }
+  page.setDefaultTimeout(15000);
+  evidence.runtime = await page.evaluate(() => ({
+    userAgent: navigator.userAgent,
+    secure: isSecureContext,
+    webAudio: typeof AudioContext,
+    webMidi: typeof navigator.requestMIDIAccess,
+    audioWorklet: typeof AudioWorkletNode,
+    indexedDB: typeof indexedDB,
+    standalone: !!document.querySelector('meta[name="chromaforge-standalone"]'),
+  }));
+  assert(evidence.runtime.secure && evidence.runtime.standalone);
+  if (browserName === 'android-webview') evidence.browserVersion = evidence.runtime.userAgent;
+  await record(page);
+  await demo(page);
+  await project(page, base);
+  evidence.status = 'passed';
+} catch (e) {
+  evidence.status = 'failed';
+  evidence.error = e instanceof Error ? e.message : String(e);
+  if (page)
+    await page
+      .screenshot({ path: path.join(evidenceDir, 'failure.png'), timeout: 4000 })
+      .catch(() => {});
+  process.exitCode = 1;
+} finally {
+  await browser?.close().catch(() => {});
+  await device?.close().catch(() => {});
+  if (androidPort) {
+    try {
+      adb('reverse', '--remove', 'tcp:' + androidPort);
+    } catch {}
+  }
+  server?.kill();
+  if (server && server.exitCode === null && !server.signalCode)
+    await Promise.race([new Promise((r) => server.once('exit', r)), delay(2000)]);
+  await writeFile(path.join(evidenceDir, 'evidence.json'), JSON.stringify(evidence, null, 2));
+  console.log(JSON.stringify(evidence, null, 2));
+  await rm(work, { recursive: true, force: true, maxRetries: 3, retryDelay: 250 });
+}

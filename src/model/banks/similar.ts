@@ -12,6 +12,7 @@ function tone(p: Patch): number[] {
     two = p.mix;
   const fmLevel = (p.osc1 === 'fm' ? one : 0) + (p.osc2 === 'fm' ? two : 0);
   const tableLevel = (p.osc1 === 'wavetable' ? one : 0) + (p.osc2 === 'wavetable' ? two : 0);
+  const stringLevel = (p.osc1 === 'string' ? one : 0) + (p.osc2 === 'string' ? two : 0);
   const modulation = (fmLevel * p.fmIndex) / 10;
   const vector = [
     ...OSCILLATOR_WAVES.map((w) => (p.osc1 === w ? one : 0) + (p.osc2 === w ? two : 0)),
@@ -19,6 +20,13 @@ function tone(p: Patch): number[] {
       (p.waveTable ?? 'prism') === name ? 0.6 * tableLevel : 0,
     ),
     0.8 * tableLevel * (p.wavePosition ?? 0.5),
+    stringLevel * (p.stringPosition ?? 0.19) * 2,
+    stringLevel * (p.stringDamping ?? 0.42),
+    stringLevel * logPosition(p.stringDecay ?? 2.4, 0.18, 12),
+    stringLevel * (p.stringSympathy ?? 0.15),
+    ...(['finger', 'pick', 'hammer'] as const).map((e) =>
+      e === (p.stringExciter ?? 'finger') ? stringLevel : 0,
+    ),
     modulation,
     modulation * logPosition(p.fmRatio, 0.25, 12),
     (modulation * Math.log1p(p.fmDecay)) / Math.log(9),

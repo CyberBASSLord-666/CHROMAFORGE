@@ -1,3 +1,4 @@
+import { DuckingControl } from './DuckingControl';
 import { newId } from '../model/types';
 import { defaultRouting, directRoute, type StudioRouting, type TrackRoute } from './routing';
 import type { StudioState } from './model';
@@ -128,6 +129,15 @@ export function RoutingPanel({
                   if (e.key === 'Enter') e.currentTarget.blur();
                 }}
               />
+              <DuckingControl
+                group={g}
+                groups={routing.groups}
+                change={(duck) =>
+                  update({
+                    groups: routing.groups.map((x) => (x.id === g.id ? { ...x, duck } : x)),
+                  })
+                }
+              />
               <Level
                 label={'Group level for ' + g.name}
                 max={1.5}
@@ -158,7 +168,12 @@ export function RoutingPanel({
                 onClick={() =>
                   change({
                     ...studio,
-                    routing: { ...routing, groups: routing.groups.filter((x) => x.id !== g.id) },
+                    routing: {
+                      ...routing,
+                      groups: routing.groups
+                        .filter((x) => x.id !== g.id)
+                        .map((x) => (x.duck?.key === g.id ? { ...x, duck: undefined } : x)),
+                    },
                     tracks: studio.tracks.map((t) =>
                       t.route?.group === g.id ? { ...t, route: { ...t.route, group: null } } : t,
                     ),
@@ -178,7 +193,12 @@ export function RoutingPanel({
                   ...routing.groups,
                   {
                     id: newId(),
-                    name: 'Group ' + (routing.groups.length + 1),
+                    name: Array.from({ length: 9 }, (_, i) => 'Group ' + (i + 1)).find(
+                      (name) =>
+                        !routing.groups.some(
+                          (group) => group.name.toLowerCase() === name.toLowerCase(),
+                        ),
+                    )!,
                     gain: 1,
                     mute: false,
                   },

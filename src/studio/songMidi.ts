@@ -1,3 +1,4 @@
+import {rulesForLayer,variedEvent,songCycle,phraseHasVariableNotes} from '../loop/noteVariation';
 import {
   arrangementEndBeat,
   studioTempoMap,
@@ -183,8 +184,12 @@ function synthParts(runs: Run[], budget: Budget, ticks: (beat: number) => number
       // alternating banks suffice: a validated phrase can spill by at most one cycle.
       for (const [layerIndex, layer] of layers.entries()) {
         const states = new Map<string, SourceState>();
-        for (const { beat, event } of layer.events) {
+        const rules=rulesForLayer(layer);
+        for (const item of layer.events) {
+          const beat=item.beat;
           if (base + beat >= r.end - 1e-7) break;
+          const event=variedEvent(item.event,rules?.get(item),songCycle(base,r.period));
+          if(!event)continue;
           const t = Math.max(ticks(r.start), Math.min(end - 1, ticks(base + beat)));
           if (event.type === 'automation') {
             append(global, t, event);
@@ -355,6 +360,12 @@ export function encodeArrangementMidi(
       continue;
     }
     const { parts, global } = synthParts(runs, budget, ticks);
+    if(!parts.length && !global.length && runs.some(r=>r.clip.kind==='synth'&&phraseHasVariableNotes(r.clip.phrase))){
+      const rest=new Track();
+      rest.meta(0,3,text(strip.name+' — silent variation pass'));
+      finish(rest);hasPerformance=true;
+      continue;
+    }
     if (!parts.length && global.length)
       parts.push({ source: 'automation', layer: 1, events: [], lanes: [[]], expression: [] });
     const ccNames = [

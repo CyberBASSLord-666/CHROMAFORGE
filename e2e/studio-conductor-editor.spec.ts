@@ -33,7 +33,18 @@ test('edit tempo and meter, undo, save the song and restore both maps', async ({
   const meterRow = conductor.getByRole('button', { name: /Bar 2 · beat 1.*3\/8/ });
   await expect(meterRow).toBeVisible();
   await expect(coach).toContainText('2 of 2 steps practiced.');
-  await meterRow.click();
+  // A subsequent direct focus change (including an assistive technology
+  // gesture) must survive the next paint without a delayed marker callback
+  // moving the caret to the quarter-note field.
+  const keptEditFocus = await meterRow.evaluate(async row => {
+    row.click();
+    await Promise.resolve();
+    const input = row.closest('section')!.querySelector<HTMLInputElement>('input[name=numerator]')!;
+    input.focus();
+    await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+    return document.activeElement === input;
+  });
+  expect(keptEditFocus).toBe(true);
   await conductor.getByLabel('Beats per bar').fill('5');
   await btn('Apply meter marker').click();
   await expect(conductor.getByRole('button', { name: /5\/8/ })).toBeVisible();

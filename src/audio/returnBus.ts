@@ -36,11 +36,24 @@ export class ReturnBus {
   private feedback: GainNode;
   private damping: BiquadFilterNode;
   private groups = new Map<string, GainNode>();
+  private ducks = new Map<string, { input: GainNode; key?: GainNode; node: AudioWorkletNode }>();
+  private detachDuck(id: string) {
+    const old = this.ducks.get(id);
+    if (!old) return;
+    old.input.disconnect(old.node, 0, 0);
+    old.key?.disconnect(old.node, 0, 1);
+    old.node.disconnect();
+    old.node.port.postMessage('dispose');
+    old.node.port.close();
+    if (id !== this.detectorOnly) old.input.connect(this.master);
+    this.ducks.delete(id);
+  }
   private config = defaultRouting;
   private bpm = 120;
   constructor(
     private ctx: BaseAudioContext,
     readonly master: AudioNode,
+    private detectorOnly?: string,
   ) {
     this.echo = ctx.createDelay(12);
     this.feedback = ctx.createGain();
@@ -71,9 +84,55 @@ export class ReturnBus {
       if (!node) {
         node = this.ctx.createGain();
         node.gain.value = group.mute ? 0 : group.gain;
-        node.connect(this.master);
+        if (group.id !== this.detectorOnly) node.connect(this.master);
         this.groups.set(group.id, node);
       } else adjust(node.gain, group.mute ? 0 : group.gain);
+    }
+    for (const [id, old] of this.ducks) {
+      const group = config.groups.find((g) => g.id === id);
+      if (!group) {
+        this.detachDuck(id);
+        continue;
+      }
+      const nextKey = group.duck ? this.groups.get(group.duck.key) : undefined;
+      if (old.key !== nextKey) {
+        old.key?.disconnect(old.node, 0, 1);
+        nextKey?.connect(old.node, 0, 1);
+        old.key = nextKey;
+      }
+      // Keep the bounded group strip connected. At unity ratio its existing
+      // gain reduction releases smoothly when a musician bypasses the effect.
+      if (!nextKey) {
+        old.node.parameters.get('ratio')!.setValueAtTime(1, now);
+        old.node.parameters.get('release')!.setValueAtTime(10, now);
+      }
+    }
+    for (const group of config.groups) {
+      if (!group.duck || group.id === this.detectorOnly) continue;
+      const input = this.groups.get(group.id)!,
+        key = this.groups.get(group.duck.key);
+      if (!key) continue;
+      let duck = this.ducks.get(group.id);
+      if (!duck) {
+        const { threshold, ratio, attack, release } = group.duck;
+        const node = new AudioWorkletNode(this.ctx, 'chromaforge-group-ducker', {
+          numberOfInputs: 2,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+          channelCount: 2,
+          channelCountMode: 'explicit',
+          parameterData: { threshold, ratio, attack, release },
+        });
+        input.disconnect(this.master);
+        input.connect(node, 0, 0);
+        key.connect(node, 0, 1);
+        node.connect(this.master);
+        duck = { node, input, key };
+        this.ducks.set(group.id, duck);
+      } else {
+        for (const name of ['threshold', 'ratio', 'attack', 'release'] as const)
+          adjust(duck.node.parameters.get(name)!, group.duck[name]);
+      }
     }
     for (const [id, node] of this.groups) {
       if (!config.groups.some((g) => g.id === id)) {
@@ -94,9 +153,10 @@ export class ReturnBus {
   }
   sendLevel(route: TrackRoute) {
     const group = this.config.groups.find((g) => g.id === route.group);
-    return group?.mute ? 0 : (group?.gain ?? 1);
+    return group?.mute || route.group === this.detectorOnly ? 0 : (group?.gain ?? 1);
   }
   dispose() {
+    for (const id of this.ducks.keys()) this.detachDuck(id);
     for (const node of [
       this.echo,
       this.feedback,

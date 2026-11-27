@@ -198,7 +198,134 @@ export function previewTableSample(patch, phase) {
   );
 }
 
-function oscillator(shape, p, dt, fm = 0, wt = 0) {
+function pluckRamp(t, x) {
+  return t < x ? (2 * t) / x - 1 : 1 - (2 * (t - x)) / (1 - x);
+}
+function contactPulse(t, width) {
+  const d = Math.min(t, 1 - t);
+  return d < width ? 0.5 + 0.5 * Math.cos((Math.PI * d) / width) : 0;
+}
+/** Shape of the initial displacement or velocity pulse on a periodic string.
+ * A pluck displaces a point; the two linear segments return to the bridge.
+ * A hammer transfers two counter-travelling, finite-width contact pulses. */
+export function stringExcitation(phase, position, exciter, velocity = 0.8) {
+  const t = phase - Math.floor(phase),
+    x = clamp(position, 0.06, 0.5);
+  if (exciter === 'hammer') {
+    const width = 0.085 + 0.062 * (1 - velocity);
+    const shifted = t - x - Math.floor(t - x);
+    return contactPulse(t, width) - contactPulse(shifted, width);
+  }
+  const displacement = pluckRamp(t, x);
+  if (exciter !== 'pick') return displacement;
+  const edge = 0.018 + 0.018 * (1 - velocity);
+  const next = (t + edge) % 1,
+    before = (t - edge + 1) % 1;
+  return (
+    0.66 * displacement +
+    0.34 * clamp(((pluckRamp(next, x) - pluckRamp(before, x)) * 0.09) / edge, -1, 1)
+  );
+}
+
+/** Single travelling-wave loop. Its symmetric loss filter has exactly one
+ * sample of phase delay. The fractional allpass is tuned at the fundamental;
+ * no oscillator is mixed into the waveguide to fake the measured pitch. */
+class PluckedString {
+  constructor(rate) {
+    this.rate = rate;
+    this.line = new Float32Array(Math.ceil(rate / 8) + 8);
+  }
+  tune(step, damping, decay) {
+    step = clamp(step, 8 / this.rate, 0.465);
+    if (step === this.step && damping === this.damping && decay === this.decay) return;
+    this.step = step;
+    this.damping = damping;
+    this.decay = decay;
+    const period = 1 / step,
+      delay = period - 1,
+      omega = 2 * Math.PI * step;
+    this.integer = Math.floor(delay);
+    const fraction = delay - this.integer;
+    const a = Math.tan(omega * 0.5),
+      b = Math.tan(fraction * omega * 0.5);
+    this.ap = fraction < 1e-7 ? 1 : (a - b) / (a + b);
+    const fundamentalGain = Math.exp((-6.907755278982137 * period) / (this.rate * decay));
+    // Cap the loss filter at the requested fundamental decay so compensation
+    // never gives DC or any other partial a round-trip gain greater than one.
+    const bend = 1 - Math.cos(omega);
+    this.loss = Math.min(
+      0.015 + 0.475 * damping,
+      (0.96 * (1 - fundamentalGain)) / Math.max(1e-10, bend),
+    );
+    this.loopGain = fundamentalGain / (1 - this.loss * bend);
+    const sympatheticPhase = Math.PI * 2 * Math.min(0.47, step * 1.0014);
+    const r = Math.exp(-6.907755278982137 / (this.rate * (0.36 + decay * 1.35)));
+    this.dcPole = Math.exp((-2 * Math.PI * Math.min(12, step * this.rate * 0.045)) / this.rate);
+    this.poleCos = r * Math.cos(sympatheticPhase);
+    this.poleSin = r * Math.sin(sympatheticPhase);
+    this.couple = 2 * (1 - r);
+  }
+  strike(step, p, velocity) {
+    this.step = 0;
+    this.tune(step, p.stringDamping, p.stringDecay);
+    this.write = 0;
+    this.x1 = this.y1 = this.f1 = this.f2 = this.modeX = this.modeY = this.dcIn = this.dcOut = 0;
+    // Seed the initial string virtually. Materialize each initial sample at its
+    // first read, keeping a simultaneous low chord out of the note-on callback.
+    this.age = 0;
+    this.startStep = this.step;
+    this.pickPoint = p.stringPosition;
+    this.initialCount = Math.ceil(1 / this.step) + 3;
+    this.exciter = p.stringExciter;
+    this.velocity = velocity;
+  }
+  sample(sympathy) {
+    const line = this.line;
+    let read = this.write - this.integer;
+    if (read < 0) read += line.length;
+    const sourceAge = this.age - this.integer;
+    const input =
+      sourceAge >= 0
+        ? line[read]
+        : sourceAge >= -this.initialCount
+          ? stringExcitation(
+              sourceAge * this.startStep,
+              this.pickPoint,
+              this.exciter,
+              this.velocity,
+            )
+          : 0;
+    if (this.age < line.length) this.age++;
+    // Bypass a zero-length fractional delay. This avoids a hidden unit pole
+    // when the fundamental period lands on an integer sample count.
+    const y = this.ap === 1 ? input : this.ap * (input - this.y1) + this.x1;
+    this.x1 = input;
+    this.y1 = y;
+    line[this.write] =
+      this.loopGain * ((1 - this.loss) * this.f1 + 0.5 * this.loss * (y + this.f2));
+    this.f2 = this.f1;
+    this.f1 = y;
+    if (++this.write === line.length) this.write = 0;
+    // A physical pickup senses motion, not a stationary offset in a short
+    // sampled string. Remove DC outside the loop so its tuning is unchanged.
+    const pickup = y - this.dcIn + this.dcPole * this.dcOut;
+    this.dcIn = y;
+    this.dcOut = pickup;
+    if (sympathy < 0.0001) {
+      this.modeX = this.modeY = 0;
+      return pickup;
+    }
+    // A second lightly detuned resonant mode receives energy from the main
+    // string. Unlike an added pitched oscillator it is silent without a drive.
+    const real = this.poleCos * this.modeX - this.poleSin * this.modeY + this.couple * pickup;
+    this.modeY = this.poleSin * this.modeX + this.poleCos * this.modeY;
+    this.modeX = real;
+    return pickup + 0.55 * sympathy * real;
+  }
+}
+
+function oscillator(shape, p, dt, fm = 0, wt = 0, string = 0) {
+  if (shape === 'string') return string;
   if (shape === 'wavetable') return wt;
   if (shape === 'fm') return fm;
   if (shape === 'sine') return sinus(p);
@@ -213,6 +340,11 @@ function envelopeStep(level, held, attack, decay, sustain, release, stage) {
 }
 const initial = {
   tuning: null,
+  stringPosition: 0.19,
+  stringDamping: 0.42,
+  stringDecay: 2.4,
+  stringSympathy: 0.15,
+  stringExciter: 'finger',
   trimDb: 0,
   waveTable: 'prism',
   wavePosition: 0.5,
@@ -259,6 +391,9 @@ const initial = {
   bendRange: 2,
 };
 const smoothKeys = [
+  'stringDamping',
+  'stringDecay',
+  'stringSympathy',
   'wavePosition',
   'trimDb',
   'fmRatio',
@@ -298,6 +433,7 @@ export class InstrumentDSP {
     this.p = { ...initial };
     this.bpm = 120;
     this.voices = [];
+    this.stringPool = [];
     this.sources = new Map();
     this.keys = [];
     this.queue = [];
@@ -374,6 +510,7 @@ export class InstrumentDSP {
     this.panicL = this.lastL;
     this.panicR = this.lastR;
     this.panicFade = 1;
+    for (const voice of this.voices) this.recycleStrings(voice);
     this.voices.length = 0;
     this.keys.length = 0;
     this.sources.clear();
@@ -383,6 +520,23 @@ export class InstrumentDSP {
     this.roomDamp.fill(0);
   }
 
+  recycleStrings(v) {
+    if (v.stringA) {
+      this.stringPool.push(v.stringA);
+      v.stringA = null;
+    }
+    if (v.stringB) {
+      this.stringPool.push(v.stringB);
+      v.stringB = null;
+    }
+  }
+  stringFor(v, slot, step) {
+    if (!v[slot]) {
+      const line = this.stringPool.pop() || new PluckedString(this.rate);
+      line.strike(step, this.p, v.velocity);
+      v[slot] = line;
+    } else v[slot].tune(step, this.p.stringDamping, this.p.stringDecay);
+  }
   release(v, seconds) {
     if (!v.held && !seconds) return;
     v.held = false;
@@ -421,11 +575,11 @@ export class InstrumentDSP {
       candidate.stolen = true;
       this.release(candidate, 0.003);
       // A simultaneous large chord can steal several voices within one quantum.
-      if (this.voices.length >= this.voiceLimit + 4)
-        this.voices.splice(
-          this.voices.findIndex((v) => v.stolen),
-          1,
-        );
+      if (this.voices.length >= this.voiceLimit + 4) {
+        const index = this.voices.findIndex((v) => v.stolen);
+        this.recycleStrings(this.voices[index]);
+        this.voices.splice(index, 1);
+      }
     }
     const pan = (((key.note * 17) % 11) - 5) * 0.023;
     const v = {
@@ -622,6 +776,10 @@ export class InstrumentDSP {
     this.wtB =
       p.osc2 === 'wavetable' ||
       (this.shapes.osc2.previous === 'wavetable' && this.shapes.osc2.fade < 1);
+    this.stringA =
+      p.osc1 === 'string' || (this.shapes.osc1.previous === 'string' && this.shapes.osc1.fade < 1);
+    this.stringB =
+      p.osc2 === 'string' || (this.shapes.osc2.previous === 'string' && this.shapes.osc2.fade < 1);
     this.fmDecayFactor = p.fmDecay > 0 ? Math.exp(-CONTROL_STRIDE / (this.rate * p.fmDecay)) : 1;
     this.osc1Ratio = 2 ** (p.tune1 / 12 - p.detune / 2400);
     this.osc2Ratio = 2 ** (p.tune2 / 12 + p.detune / 2400);
@@ -652,6 +810,16 @@ export class InstrumentDSP {
     v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
     v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
     v.freqSub = Math.min(0.465, freq * 0.5);
+    if (this.stringA) this.stringFor(v, 'stringA', v.freq1);
+    else if (v.stringA) {
+      this.stringPool.push(v.stringA);
+      v.stringA = null;
+    }
+    if (this.stringB) this.stringFor(v, 'stringB', v.freq2);
+    else if (v.stringB) {
+      this.stringPool.push(v.stringB);
+      v.stringB = null;
+    }
     if (this.wtA || this.wtB) {
       v.tablePos = clamp(
         p.wavePosition + (p.lfoTarget === 'wavePosition' ? 0.5 * this.lfo * lfoDepth : 0),
@@ -733,15 +901,19 @@ export class InstrumentDSP {
       if (this.wtB)
         wt2 += (sampleTable(this.oldTable, v.p2, v.tablePos, v.mip2) - wt2) * (1 - this.tableFade);
     }
-    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1, wt1),
-      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2, wt2);
+    const string1 = this.stringA ? v.stringA.sample(p.stringSympathy) : 0;
+    const string2 = this.stringB ? v.stringB.sample(p.stringSympathy) : 0;
+    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1, wt1, string1),
+      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2, wt2, string2);
     const swaps = this.shapes;
     if (swaps.osc1.fade < 1)
       osc1 +=
-        (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1, wt1) - osc1) * (1 - swaps.osc1.fade);
+        (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1, wt1, string1) - osc1) *
+        (1 - swaps.osc1.fade);
     if (swaps.osc2.fade < 1)
       osc2 +=
-        (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2, wt2) - osc2) * (1 - swaps.osc2.fade);
+        (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2, wt2, string2) - osc2) *
+        (1 - swaps.osc2.fade);
     let x = osc1 * (1 - p.mix) + osc2 * p.mix + p.sub * sinus(v.ps) * 0.85;
     v.p1 += v.freq1;
     if (v.p1 >= 1) v.p1--;
@@ -788,6 +960,7 @@ export class InstrumentDSP {
       for (let j = this.voices.length - 1; j >= 0; j--) {
         const v = this.voices[j];
         if (!v.held && v.amp <= 0.000001) {
+          this.recycleStrings(v);
           this.voices.splice(j, 1);
           continue;
         }

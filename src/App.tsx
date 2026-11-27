@@ -240,7 +240,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     sceneId: string;
     original: Phrase;
   } | null>(null);
-  const [player] = useState(() => new StudioPlayback(i.audio, false, i.midi.output.clock));
+  const [player] = useState(() => new StudioPlayback(i.audio, false, i.midi.output.clock,i.midi.output.studio));
   useEffect(() => {
     player.setSession(studio);
   }, [player, studio]);
@@ -649,6 +649,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
   }
   function restore(p: Project, id: string) {
+    i.midi.output.studio.disarmAll();
     sessionGeneration.current++;
     drafts.beforeReplace();
     i.restore(p);
@@ -716,6 +717,11 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   }
   const studioMode = useSyncExternalStore(player.subscribe, () => player.getSnapshot().mode);
   const [songImportRequest, setSongImportRequest] = useState(0);
+  const demoOrigin = useRef<{
+    view: typeof view;
+    section: typeof studioSection;
+    focus: HTMLElement | null;
+  } | null>(null);
   const [exampleRequestId, setExampleRequestId] = useState<string>();
   const [importReport, setImportReport] = useState<{ tracks: Set<string>; notes: string[] } | null>(
     null,
@@ -740,6 +746,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notes: result.warnings,
     });
     i.loop.setTempo(result.bpm);
+    demoOrigin.current = null;
     setStudioSection('arrange');
     notify(result.name + ' is ready. Choose Play arrangement to hear it.');
   }
@@ -761,10 +768,28 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     }
     setFocused(false);
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    demoOrigin.current = typeof exampleId === 'string' ? {
+      view, section: studioSection,
+      focus: document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    } : null;
     setExampleRequestId(typeof exampleId === 'string' ? exampleId : undefined);
     setView('studio');
     setStudioSection('session');
     setSongImportRequest((n) => n + 1);
+  }
+
+  function dismissSongBrowser() {
+    const origin = demoOrigin.current;
+    if (!origin) return false;
+    demoOrigin.current = null;
+    setView(origin.view);
+    setStudioSection(origin.section);
+    requestAnimationFrame(() => {
+      const target = origin.focus?.isConnected && origin.focus !== document.body
+        ? origin.focus : document.querySelector<HTMLButtonElement>('.demo-launcher');
+      target?.focus({ preventScroll: true });
+    });
+    return true;
   }
 
   function editStudioPhrase(
@@ -1396,10 +1421,13 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 importSong={
                   <MidiSongImport
                     key={sessionId}
+                    engine={i.audio}
+                    stopOtherPreviews={()=>{i.audio.stopAudition();player.rangeAudition.stop();player.stopSampleAudition();}}
                     currentBpm={loop.phrase.bpm}
                     openRequest={songImportRequest}
                     exampleRequestId={exampleRequestId}
                     onRequestOpened={songRequestOpened}
+                    onDismiss={dismissSongBrowser}
                     replacingSong={
                       studio.tracks.length > 0 ||
                       studio.arrangement.length > 0 ||

@@ -1,3 +1,4 @@
+import { pcm16Code } from '../audio/wav';
 const worklet = new URL('./mic-processor.js', import.meta.url).href;
 const cancelled = () =>
   new DOMException('Microphone take cancelled.', 'AbortError');
@@ -22,8 +23,7 @@ export function encodeMicrophoneWav(pcm: Float32Array, rate: number): File {
   text(36, 'data');
   v.setUint32(40, pcm.length * 2, true);
   for (let i = 0; i < pcm.length; i++) {
-    const f = Math.max(-1, Math.min(1, pcm[i]));
-    v.setInt16(44 + 2 * i, Math.round(f * (f < 0 ? 32768 : 32767)), true);
+    v.setInt16(44 + 2 * i, pcm16Code(pcm[i]), true);
   }
   return new File(
     [bytes],

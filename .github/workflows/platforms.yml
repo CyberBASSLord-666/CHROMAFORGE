@@ -1,0 +1,102 @@
+name: Released package on native platforms
+on:
+  workflow_call:
+    inputs:
+      archive_sha256:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  desktop:
+    name: Native ${{ matrix.name }} package smoke
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - name: Windows Edge
+            runner: windows-2025
+            browser: msedge
+          - name: macOS WebKit
+            runner: macos-15
+            browser: webkit
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 18
+    env:
+      PLATFORM_BROWSER: ${{ matrix.browser }}
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EXPECTED_ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+      EVIDENCE_DIR: platform-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - run: npm ci
+      - name: Install the macOS WebKit build for this Playwright version
+        if: matrix.browser == 'webkit'
+        run: npx --no-install playwright install webkit
+      - name: Confirm the native Windows Edge installation
+        if: matrix.browser == 'msedge'
+        shell: pwsh
+        run: |
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          if (-not (Test-Path $edge)) { throw 'Microsoft Edge is absent from the native Windows runner.' }
+          (Get-Item $edge).VersionInfo | Select-Object ProductName, ProductVersion
+      - name: Play and record from the unpacked release
+        run: node e2e/platform/release-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-evidence-${{ matrix.browser }}-${{ github.run_attempt }}
+          path: platform-evidence
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          retention-days: 14
+
+  android:
+    name: Android system WebView package smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 32
+    env:
+      PLATFORM_BROWSER: android-webview
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EXPECTED_ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+      EVIDENCE_DIR: ${{ github.workspace }}/platform-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - run: npm ci
+      - name: Play from the ZIP in the Android system WebView
+        run: bash e2e/platform/android/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: platform-evidence-android-webview-${{ github.run_attempt }}
+          path: platform-evidence
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          retention-days: 14

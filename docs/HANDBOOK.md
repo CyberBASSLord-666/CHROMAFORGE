@@ -56,6 +56,14 @@ Connect the synth or MIDI interface, choose **Start audio**, then **Connect MIDI
 
 Hardware input, arpeggiators, phrases and arrangements play their notes inside CHROMAFORGE. **Panic** releases the selected output channel. Select **Off** to stop sending. After a disconnect, page reload or project restore, explicitly select the port again. A browser without physical MIDI access can still play the onscreen synth.
 
+### Play an external synth from an arrangement
+
+In **Studio → Session**, select a synth track and expand **Hardware MIDI output**. Choose **Find MIDI outputs** if the device list is empty. Select the named **Track MIDI destination** and its **Track MIDI channel**, then choose **Arm external track** and start the arrangement. Set the receiving instrument’s sound and pitch-bend range on the device. Each armed track needs a separate port/channel pair. You can use the same port on another channel for the virtual keyboard and send MIDI clock to the device at the same time.
+
+The arrangement sends notes, velocity, sustain, modulation, bend and channel or polyphonic pressure. Notes and optional clock pulses share the same audio-to-device timeline. Arming during a phrase restores sounding notes and controller state. Mute and solo silence the hardware track and Stop or Panic releases its notes. Session clips, incoming controller messages and offline renders do not transmit arrangement notes. A project saves the destination and channel. Re-arm after opening a project or reconnecting an output.
+
+The CHROMAFORGE patch still sounds locally. For a hardware-only layer, set the track’s **Mixer → Level** to 0% and leave **Mute** off. Connect your hardware’s audio outputs to an interface, then record its return in Timeline to include the actual device sound in a WAV or stem. MIDI carries performance instructions.
+
 ### Synchronize a hardware sequencer
 
 To run a drum machine or sequencer from Studio, select its output port and enable **Send Studio arrangement clock**. Set that device to external MIDI clock. **Play arrangement** sends Start and 24 timing pulses per quarter note at the arrangement’s tempo, including conductor changes. Starting at a later section sends its Song Position Pointer and Continue. During playback, a newly armed output joins on the next sixteenth note. Stop, Panic and disarming the port clear queued clock events and send Stop while the connection is available. The output channel applies to notes. Timing messages address the device across channels. Scene launches, phrase loops and offline renders do not generate external clock.
@@ -98,7 +106,7 @@ With the preset results focused, use Up and Down to browse, Space to audition, E
 
 In the preset browser, **Similar sounds** ranks the current shelf and filters against the loaded patch’s oscillator mix, filter, envelopes, modulation and effects. Audition neighboring sounds without changing the instrument. Toggle **Similar sounds** again to restore library order. After loading another patch, **Compare with** uses it as the new reference.
 
-The factory library has 3,080 programs. It retains the original 520 programs and adds 160 sound families, each with 16 playing articulations. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
+The factory library has 3,088 programs. The first 3,080 include the original 520 programs and 160 sound families with 16 playing articulations each. The eight String Workshop programs use a modeled string. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
 
 | Browse filter | Choices |
 | --- | --- |
@@ -107,6 +115,7 @@ The factory library has 3,080 programs. It retains the original 520 programs and
 | Keys and percussion packs | Tine Workshop, Keys on Tape, Struck Alloys, Hand and Hide |
 | Bass and lead packs | Lower Register, Pressure Circuit, Front of House, Raster Arcade |
 | Motion and scoring packs | Slow Horizons, Relay Clocks, Spectral Cabinet, Signal Cinema |
+| Modeled instruments | String Workshop |
 | Sound role | Bass, Lead, Keys, Pluck, Pad, Sequence, Percussion, Texture |
 
 Packs group sounds by musical character. Roles describe what a sound plays. For a warm chord bed, filter by Pad or Keys. To cut through a dense beat, try a Lead or Pluck and shorten its release.
@@ -114,6 +123,14 @@ Packs group sounds by musical character. Roles describe what a sound plays. For 
 **Sound design** exposes two oscillators, tuning, detune, sub, noise, independent amplitude and filter envelopes, resonance, and an assignable LFO with tempo sync. In mono/legato mode, hold one key and strike the next to hear glide without restarting the envelope. Drive, chorus, beat-synced delay and reverb feed the master dynamics stage. Save the edited preset to retain the patch, macro assignments and visual configuration.
 
 In **Sound design → Oscillators**, either oscillator can use **Two-operator FM**. Start with **Tine keys**, **Porcelain bell** or **Reed lead**. The frequency ratio sets how fast the modulator runs against the note. Raise the FM index for a more complex tone. Set index decay above zero for a bright attack that settles, or zero for sustained modulation. Save your own version from the preset browser.
+
+### Play a modeled string
+
+1. Choose **String Workshop** under **Sound pack**, then load **Cedar Fingerstyle**. Play a low bass note with the sustain pedal down and listen to its natural decay. Release the pedal to hear the patch’s shorter amplitude release.
+2. Open **Sound design → Oscillators → Modeled string**. Under **Excitation**, compare **Finger pluck**, **Plectrum** and **Felt hammer** with the same pitch and velocity. Move **Strike position** toward the bridge for a brighter, thinner attack. Increase **String damping** to hear the upper partials fade faster. Both oscillators use these physical settings when their wave shape is Modeled string.
+3. Try **Felted Courses** for hammered chords or **Harbor Harp** for rolled arpeggios. Raise **Sympathetic resonance** on a held note, then play its octave. The amount sets the coupling to a second ringing mode within each voice.
+
+To hear three of these sounds with an electronic rhythm section, open **Studio**, choose **Wire & Weather** under **Demo session** and press **Load demo**. In **Arrange**, play the eight-bar arrangement at 143 BPM. **Export song → Stereo mix · WAV → Render WAV** writes the mix. The Wire hook is panned by a beat-aligned automation lane; a second lane raises the harp in the breakdown.
 
 ### Make a moving wavetable patch
 
@@ -156,6 +173,10 @@ In the **Phrase editor**, open **Note tools** to work on several notes at once. 
 
 Open **Groove pool** in Notes to carry a performance’s timing and accents to another part. Choose **All notes in this source** or **Editor selection**, set eighths or sixteenths and a one-, two- or four-beat cycle, name it and choose **Extract groove**. Switch to the target source. Adjust **Groove timing** and **Groove velocity** independently, then use **Preview note changes**, **Hear original** and **Hear groove** to compare up to two bars from the first selected bar (up to 128 notes). **Apply groove** makes one undoable edit. Notes keep their pitches and lengths. Empty groove steps and controller automation stay in place. The project holds 16 grooves. **Grooves on this device** lets you keep a separate copy for another project.
 
+In **Note chance & velocity variation**, choose one note, marked notes or all source notes with **Transform scope**. Set **Play chance (%)** and **Velocity variation (± MIDI)**, then **Apply note variation**. A 25% chance averages one attack per four passes across many seeds. One particular pass can play more or fewer. A velocity of 70 with variation 12 draws an integer from 58 to 82 on sounding attacks. Values clamp to 1–127 near the MIDI limits. Skipped attacks also skip their paired releases. Durations, pedal and controller points keep their timing.
+
+**Variation seed** and **Variation pass** apply to this layer. **Repeat this pass** reproduces the same performance, including on export. **Advance with song cycles** adds the current transport position in whole phrase lengths to the pass, so another repeat can sound different. A standalone phrase MIDI file contains the first pass. A Studio arrangement’s live playback, WAV and MIDI render each repeat at its song position. **Next variation pass** and **New variation seed** each commit one undoable edit. Save the project to keep the editable original notes and their settings.
+
 ## Generate, import or arpeggiate notes
 
 **Pattern maker & MIDI import** builds editable phrases locally. Choose a key, one of four scales, a progression, 1, 2, 4 or 8 bars, note gate, swing and optional seventh chords. Styles include sustained chords, rising/falling/up-down arpeggios, syncopated bass and offbeat stabs. **Prepare pattern** shows the bar count, BPM and number of notes. **Replace current phrase** explicitly replaces a populated looper.
@@ -166,7 +187,16 @@ For a sung or played melody, open **Audio to MIDI** in **Pattern maker & MIDI im
 
 The live **Arpeggiator** turns keys held now into a rhythmic line. Enable it and choose Ascending, Descending, Up / down or Played order, 1/8 or 1/16, one to three octaves, and a 10–95% gate. A shorter gate leaves space between notes. **Audition** previews two bars over Cmaj7. Hold your own chord and record the generated notes into the phrase. The pedal holds the pattern. Projects restore arpeggiator settings with the switch off.
 
+## Make a bass duck under a kick
+
+1. In **Studio → Mixer**, expand **Groups and effect returns** and add two groups. Rename them Kick and Bass.
+2. In each instrument’s **Routing and sends**, choose its output group. Open Bass under Group buses and expand **Sidechain compression**. Set **Key signal** to Kick.
+3. Play a scene containing both sounds. Bring the threshold down until the bass dips on a kick. Shorten Attack for a faster dip. Lengthen Release for a more audible swell. The detector reads both channels of the key group after its fader. Shared echo and room sends branch before the group compressor.
+4. Under **Export song** select **Mixer group · WAV**, choose Bass and render. The kick shapes the isolated bass WAV without being mixed into it. Choose Stereo mix to hear both parts. Selecting Off for Key signal bypasses compression.
+
 ## Import a multitrack MIDI song
+
+Open **Demos**, then choose **Listen** beside a title for a 20-second preview played by its actual Studio instruments. **Stop preview** ends it, or choose another song to switch. Your open song stays in place and a live WAV recording remains free of demo audio. Choose **Open tracks** to inspect the instruments and select the parts you want to import.
 
 Open **Studio** and choose **Import MIDI song**. Use **Choose MIDI file** for your own Standard MIDI File or select an **Example song** and choose **Try example song**. **Midnight Switchboard** is a 24-bar electronic arrangement at 116 BPM. In **Glass Voltage**, vibraphone, lead, bass and drums move from 4/4 at 112 BPM into 7/8 at 132 BPM and 5/4 at 90 BPM. Listen for the Arc Ribbon lead held across the last meter change and the Studio scene boundary. Open **Supported MIDI files and example** and choose **Download example MIDI** to save the same score for another sequencer.
 
@@ -183,13 +213,21 @@ Whole-song import supports beat-timed SMF 0/1, up to 4 MiB, 256 source tracks an
 
 ## Build a Studio arrangement
 
-**Session** is a grid of tracks and scenes. Choose **Load demo** for Circuit Bloom and launch **Pulse**. The demo replaces the current Studio after confirmation. A synth track uses one patch across its clips. A drum track can hold a 16-step kick, snare, hi-hat and clap pattern or imported MIDI percussion. Select an imported drum clip and use **Timed percussion** to edit the beat, MIDI key, velocity or gate of each hit. The local kit plays General MIDI percussion keys 35–81 and uses a shared sound for additional keys. The MIDI export keeps each hit’s key, velocity and gate. A sample track holds imported audio. While Studio is running, a newly launched clip or scene enters at the next bar.
+**Session** is a grid of tracks and scenes. **Load demo** opens the selected **Demo session**. The default, **Circuit Bloom**, starts with **Pulse**. **Wire & Weather** opens a four-section arrangement for three modeled strings, bass and electronic percussion. The demo replaces the current Studio after confirmation. A synth track uses one patch across its clips. A drum track can hold a 16-step kick, snare, hi-hat and clap pattern or imported MIDI percussion. Select an imported drum clip and use **Timed percussion** to edit the beat, MIDI key, velocity or gate of each hit. The local kit plays General MIDI percussion keys 35–81 and uses a shared sound for additional keys. The MIDI export keeps each hit’s key, velocity and gate. A sample track holds imported audio. While Studio is running, a newly launched clip or scene enters at the next bar.
 
 To edit a synth clip, select its slot, choose **Edit in piano roll**, and make the changes in the working phrase. Choose **Save notes back to Studio** to update the original slot, or **Return without writing**. Choosing **Copy instrument phrase + sound** transfers the current phrase into a selected slot and applies its sound to the track.
 
 On a sample track, choose **Import audio sample** or record a short microphone take. In **Slice instrument**, choose a maximum of two to eight pads, then **Find transients** to detect attacks or **Equal slices** to divide the trimmed audio evenly. Play a pad and adjust its start boundary, or use digits 1–8 while a pad has keyboard focus. **Arm MIDI slice pads** routes notes starting at MIDI 36 from the selected controller to this kit while the editor is open. Select a pad and velocity, then tap the 16 steps to write a repeating one-bar pattern. A second tap with the same pad and velocity clears that step. **Use selected pad as one-shot** extracts the selected region into the clip. Studio Undo restores the kit. Save the project to keep the audio, boundaries and pattern together. A Studio WAV or stem includes the sliced sound.
 
 **Arrange** strings scenes together. Add a scene, choose its repeat count, move sections up or down, then select **Play arrangement**. Studio supports eight tracks, 32 scenes, 64 arrangement sections and 1–16 repeats per section. Each independent Studio synth track supports eight voices. **Mixer** changes track gain, pan, mute, solo and the Studio master during playback. Track peak meters show which channels are contributing signal.
+
+### Automate the Studio mix
+
+In **Arrange**, stop playback and open **Arrangement mixer automation**. Choose a track’s level or pan, **Studio master level**, or **A/B crossfader**. A synth, drum or sample track can have both level and pan lanes. Set crossfader sides in **Mixer**. Select **New point**, enter its absolute quarter-note **Beat** and **Value · %**, choose **Hold** or **Linear ramp**, then **Add mixer point**. The curve runs from this point to the next. Click or tap the graph to add a point and drag an existing point to move it. **Drawing grid** controls horizontal snapping. Exact entry accepts fractional beats. Choose **Update mixer point** or **Remove mixer point** for precise edits. One Studio Undo reverses one gesture.
+
+Use **Audition from beat** to repeat up to four beats of the rendered stereo mix, including linked Timeline audio. **Play from section** chases a ramp or hold already in progress at that section’s first beat. Before the first point the mixer’s manual value applies. The final point holds for the remaining arrangement and its tail. Session launches use the manual mix. Moving a mixer fader updates its manual value; drawing and exact entry write the automation points. Tempo markers change how long a beat lasts without moving the points. The Stage lights follow the automation.
+
+A stereo WAV includes track level, pan, the A/B mix and master automation after the Studio returns and linked Timeline audio. An isolated Studio track stem carries its own level and pan, with master and performance crossfader bypassed for that track. Saved projects preserve the editable lanes. Standard MIDI export carries the existing track setup and instrument gestures; use stereo WAV or stems for the arrangement mix curves.
 
 To record a Session performance, set your clips and mix, stop Studio, then open **Capture scene launches** and choose **Arm scene capture**. Launch a whole scene to begin. Launch more scenes as you play. Each change is recorded on the bar where it sounds. Let a scene run to record its repeats, or launch the same scene again to restart it. Choose **Finish scene capture** or **Stop studio** at the exact ending you want. Review the launch count and duration, then choose **Append captured take**. The take follows the previous arrangement end. In **Arrange**, edit its **Pass length · beats** and repeat counts or move sections. **Undo Studio edit** restores the previous sequence. Save the project to keep the take. Capture includes project tempo changes. Exported MIDI uses a multiple of the original source resolution when a shortened pass needs finer timing. It uses the scene clips and mix you prepared. Individual slot launches and mixer automation are outside scene capture.
 
@@ -249,6 +287,18 @@ A take is a recorded performance. A comp is the sequence of take ranges heard on
 A warp marker pairs one instant in a source recording with a beat relative to that take. In **Warp markers**, enter the source time in seconds and the beat where its attack should land. Choose **Add warp marker**. Source seconds and take-relative beats must both increase from one marker to the next. To adjust a marker, select it, change its values and choose **Apply warp marker**. Listen to the attacks on either side of the anchor.
 
 **Tempo map** changes the time between timeline beats. Choose **New tempo point**, enter **Tempo beat** and **Tempo BPM**, then choose **Add tempo point**. Use this when all Timeline tracks change tempo. Use a take’s warp markers when only a particular performance needs timing corrections. Warp changes use pitch-preserving time stretching. Listen closely at sustained vowels or fast transients after large changes.
+
+### Comp a performance across linked microphones
+
+For two drum overheads, import both microphones from each performance onto two Timeline tracks. Keep the takes at the same timeline position they occupied during recording. A multichannel interface can also record straight to those two existing tracks with **Separate mono tracks**. Each simultaneous recording retains its pass identity.
+
+1. Select the first microphone in **Timeline track**, open **Linked comping**, name the group and check the other microphone. Choose **Link selected tracks**. The first member provides the phase reference when paired takes share the same warp timing.
+2. With simultaneous Timeline recordings, select a **Take lane** and check the partners listed under **Linked comping**. For separately imported WAVs, choose one **Take for** each microphone, enter a **Performance name**, and choose **Save take pairing**. Repeat for the other performances. Distinct track names make partner selection easier.
+3. Select a take from the desired performance. Drag over its waveform or type **Range start beat** and **Range end beat**. Choose **Use take in range**. For example, a range from 4 to 8 selects the second bar of a 4/4 song on every group member. The same beats remain selected when you switch between linked tracks.
+4. **Split at cursor** cuts the sounding sections on all members at the same beat. **Apply section** and **Remove section** operate across matching section boundaries. If a take is missing or too short, the edit identifies the affected track. Pair a complete performance or shorten the selected range. **Undo timeline edit** restores the entire group in one action.
+5. Listen to the stereo result or choose **Selected audio track → Export timeline WAV** for each microphone stem. **Export project bundle** keeps the group, its explicit pairings and all original WAVs together. **Remove pairing** or **Unlink tracks** keeps the audible comp as edited.
+
+Linked comping cuts each member at the same session position and keeps its original playback offset. Align separately recorded takes first. Warp and move controls still edit the selected take. Equally aligned warp maps on a paired performance share their first microphone’s grain timing for phase-coherent playback and stems.
 
 ## Choose an export and back up the session
 

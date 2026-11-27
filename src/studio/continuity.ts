@@ -1,3 +1,4 @@
+import {phraseHasVariableNotes} from '../loop/noteVariation';
 import type { Phrase, TimedEvent } from '../loop/phrase';
 import { parsePerformanceEvent, record, type PerformanceEvent } from '../model/types';
 import { Sha256 } from '../timeline/digest';
@@ -41,7 +42,7 @@ export function phraseFingerprint(p: Phrase): string {
   return result;
 }
 export function parseContinuity(v: unknown, p: Phrase): ClipContinuity | undefined {
-  if (v === undefined) return;
+  if (v === undefined || phraseHasVariableNotes(p)) return;
   const m = record(v);
   const uint = (n: unknown, max: number): n is number =>
     typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= max;
@@ -105,6 +106,7 @@ export function canContinue(
   return (
     !!a &&
     !!b &&
+    !phraseHasVariableNotes(previous.phrase) && !phraseHasVariableNotes(next.phrase) &&
     a.chain === b.chain &&
     a.index + 1 === b.index &&
     a.fingerprint === phraseFingerprint(previous.phrase) &&

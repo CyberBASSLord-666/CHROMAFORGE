@@ -1,3 +1,4 @@
+import { rulesForLayer, variedEvent, phraseHasVariableNotes } from './noteVariation';
 import type { PerformanceEvent } from '../model/types';
 import { parsePhrase, type Phrase } from './phrase';
 
@@ -31,7 +32,11 @@ export function encodeMidiFile(input: Phrase, bendRange = 2): Uint8Array<ArrayBu
   let end = wrap;
   phrase.layers.forEach((layer, layerIndex) => {
     const sources = new Map<string, Part>();
-    for (const { beat, event } of layer.events) {
+    const rules = rulesForLayer(layer);
+    for (const row of layer.events) {
+      const event = variedEvent(row.event, rules?.get(row), 0);
+      if (!event) continue;
+      const beat = row.beat;
       const item: PartEvent = { tick: tickAt(beat), order: 0, event };
       end = Math.max(end, item.tick);
       if (event.type === 'automation') {
@@ -53,7 +58,7 @@ export function encodeMidiFile(input: Phrase, bendRange = 2): Uint8Array<ArrayBu
       part.events.push(item);
     }
   });
-  if (!parts.length && !automation.length)
+  if (!parts.length && !automation.length && !phraseHasVariableNotes(phrase))
     throw new Error('Record a phrase before exporting MIDI.');
   for (const part of parts) {
     splitUnisons(part);

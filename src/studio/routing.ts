@@ -1,6 +1,25 @@
 import { bool, bounded, record, textField } from '../model/types';
 
+export interface DuckSettings {
+  key: string;
+  threshold: number;
+  ratio: number;
+  attack: number;
+  release: number;
+}
+export const defaultDuck = { threshold: -24, ratio: 4, attack: 6, release: 140 };
+function parseDuck(input: unknown): DuckSettings {
+  const d = record(input);
+  return {
+    key: textField(d.key, 'sidechain key group'),
+    threshold: bounded(d.threshold, -60, 0, 'sidechain threshold'),
+    ratio: bounded(d.ratio, 1, 20, 'sidechain ratio'),
+    attack: bounded(d.attack, 0.2, 100, 'sidechain attack'),
+    release: bounded(d.release, 10, 1200, 'sidechain release'),
+  };
+}
 export interface MixGroup {
+  duck?: DuckSettings;
   id: string;
   name: string;
   gain: number;
@@ -36,6 +55,7 @@ export function parseRouting(raw: unknown): StudioRouting {
     const g = record(input);
     return {
       id: textField(g.id, 'group ID'),
+      ...(g.duck === undefined ? {} : { duck: parseDuck(g.duck) }),
       name: textField(g.name, 'group name'),
       gain: bounded(g.gain, 0, 1.5, 'group level'),
       mute: bool(g.mute, 'group mute'),
@@ -43,6 +63,9 @@ export function parseRouting(raw: unknown): StudioRouting {
   });
   if (new Set(groups.map((g) => g.id)).size !== groups.length)
     throw Error('Mixer group IDs must be unique.');
+  for (const group of groups)
+    if (group.duck && !groups.some((key) => key.id === group.duck?.key && key.id !== group.id))
+      throw Error('Choose a different existing group as the sidechain source.');
   return {
     groups,
     echoGain: bounded(r.echoGain, 0, 1.5, 'echo return'),

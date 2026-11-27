@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { previewTableSample } from '../audio/instrument.js';
+import { previewTableSample, stringExcitation } from '../audio/instrument.js';
 import { Headphones } from 'lucide-react';
 import type { OscillatorWave, Patch } from '../model/types';
 import type { LibraryEntry } from '../model/banks/search';
@@ -11,6 +11,7 @@ const waveNames = {
   sawtooth: 'Saw',
   fm: 'FM',
   wavetable: 'Wavetable',
+  string: 'Modeled string',
 };
 function oscillator(shape: OscillatorWave, phase: number, patch: Patch) {
   const t = phase - Math.floor(phase),
@@ -24,6 +25,8 @@ function oscillator(shape: OscillatorWave, phase: number, patch: Patch) {
       return 2 * t - 1;
     case 'square':
       return t < 0.5 ? 1 : -1;
+    case 'string':
+      return stringExcitation(phase, patch.stringPosition ?? 0.19, patch.stringExciter ?? 'finger');
     case 'wavetable':
       return previewTableSample(patch, phase);
     case 'fm':

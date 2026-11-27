@@ -2,6 +2,14 @@ import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Layers3, Redo2, Undo2 } from 'lucide-react';
 import { reportLearnAction } from '../learn/model';
 import { TimelineLanes } from './TimelineLanes';
+import { LinkedCompPanel } from './LinkedCompPanel';
+import {
+  compLinkedRange,
+  groupForTrack,
+  removeLinkedSection,
+  resolvePass,
+  splitLinked,
+} from './linkedComp';
 import {
   addTimelineTrack,
   changeComp,
@@ -295,6 +303,7 @@ export function TimelineEditor({
   canRedo,
 }: Props) {
   const track = s.tracks.find((t) => t.id === selectedTrackId) ?? s.tracks[0];
+  const group = groupForTrack(s, track?.id);
   const [takeId, setTake] = useState(''),
     [sectionId, setSection] = useState('');
   const take = track?.takes.find((k) => k.id === takeId) ?? track?.takes.at(-1);
@@ -324,9 +333,21 @@ export function TimelineEditor({
   };
   const selectTrack = (t: TimelineTrack) => {
     if (t.id !== track?.id) {
-      setRange(null);
-      setSection('');
-      setTake('');
+      const linked = group?.trackIds.includes(t.id);
+      const partner =
+        linked && group && take && track
+          ? resolvePass(s, group, track.id, take.id).members.find((row) => row.track.id === t.id)
+              ?.take
+          : undefined;
+      setRange(linked ? { trackId: t.id, start: rangeStart, end: rangeEnd } : null);
+      setSection(
+        linked
+          ? (t.sections.find(
+              (c) => c.startBeat === section?.startBeat && c.endBeat === section.endBeat,
+            )?.id ?? '')
+          : '',
+      );
+      setTake(partner?.id ?? '');
     }
     onSelectTrack(t.id);
   };
@@ -346,9 +367,15 @@ export function TimelineEditor({
       () => {
         const a = value(rangeStart, 'a range start'),
           b = value(rangeEnd, 'a range end');
-        return changeComp(s, track.id, take.id, a, b, replace ? section?.id : undefined);
+        return group
+          ? compLinkedRange(s, group, track.id, take.id, a, b, replace ? section : undefined)
+          : changeComp(s, track.id, take.id, a, b, replace ? section?.id : undefined);
       },
-      replace ? 'Comp section updated.' : 'Passage added to the comp.',
+      group
+        ? 'Linked comp updated on ' + group.trackIds.length + ' tracks.'
+        : replace
+          ? 'Comp section updated.'
+          : 'Passage added to the comp.',
       'timeline-comped',
     );
     const updated = next?.tracks.find((t) => t.id === track.id),
@@ -451,6 +478,7 @@ export function TimelineEditor({
             ? { startBeat: Number(range.start), endBeat: Number(range.end) }
             : undefined
         }
+        linkedTrackIds={group?.trackIds}
         cursor={cursorBeat}
         playing={playing}
         onTrack={selectTrack}
@@ -462,9 +490,18 @@ export function TimelineEditor({
           setRange({ trackId: tr.id, start: String(a), end: String(b) });
         }}
       />
+      {track && <LinkedCompPanel state={s} track={track} take={take} commit={edit} />}
       {track && take && (
         <div className="tl-comp">
-          <h4>Comp selection</h4>
+          <h4>
+            Comp selection{' '}
+            {group && (
+              <small>
+                {' '}
+                · {group.name} · {group.trackIds.length} linked tracks
+              </small>
+            )}
+          </h4>
           <div className="tl-controls">
             <label>
               Take lane
@@ -539,8 +576,11 @@ export function TimelineEditor({
               onClick={() =>
                 section &&
                 edit(
-                  () => setTimelineTrack(s, splitSection(track, section.id, cursorBeat)),
-                  'Comp section split.',
+                  () =>
+                    group
+                      ? splitLinked(s, group, cursorBeat)
+                      : setTimelineTrack(s, splitSection(track, section.id, cursorBeat)),
+                  group ? 'Linked sections split at the cursor.' : 'Comp section split.',
                   'timeline-comped',
                 )
               }
@@ -554,10 +594,12 @@ export function TimelineEditor({
                 if (section)
                   edit(
                     () =>
-                      setTimelineTrack(s, {
-                        ...track,
-                        sections: track.sections.filter((c) => c.id !== section.id),
-                      }),
+                      group
+                        ? removeLinkedSection(s, group, section)
+                        : setTimelineTrack(s, {
+                            ...track,
+                            sections: track.sections.filter((c) => c.id !== section.id),
+                          }),
                     'Section removed. The source take is available.',
                     'timeline-comped',
                   );

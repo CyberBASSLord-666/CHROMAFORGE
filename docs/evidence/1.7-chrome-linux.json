@@ -1,0 +1,157 @@
+{
+  "version": "1.7.0",
+  "date": "2026-11-27T13:22:34.998Z",
+  "platform": "linux 6.18.57",
+  "browser": "158.0.8127.88",
+  "sampleRate": 44100,
+  "nativeMidi": {
+    "status": "NotAllowedError"
+  },
+  "coldInteractiveMs": 202,
+  "startAudioMs": 182,
+  "keys": 24,
+  "eventToMasterOnsetMs": {
+    "min": 6.326530612244419,
+    "median": 6.326530612244918,
+    "p95": 17.936507936507915,
+    "max": 17.936507936507915
+  },
+  "absoluteInterOnsetErrorMs": {
+    "min": 0,
+    "median": 8.881784197001252e-13,
+    "p95": 11.609977324263053,
+    "max": 11.609977324263053
+  },
+  "reportedBaseLatency": 0.01,
+  "reportedOutputLatency": 0.032,
+  "independentDecoder": {
+    "codec_name": "pcm_s16le",
+    "sample_rate": "44100",
+    "channels": 2,
+    "duration": "7.790295"
+  },
+  "errors": [],
+  "method": "Browser keyboard event audio-clock time to first post-master sample exceeding 0.006 after 65 ms of quiet. Includes instrument attack and dynamics. Virtual audio backend. Excludes USB input and DAC/speaker delay. Cold navigation is an automated task, not a human usability score.",
+  "observations": [
+    {
+      "inputSeconds": 0.26702947845804986,
+      "onsetFrame": 12311,
+      "delayMs": 12.131519274376446
+    },
+    {
+      "inputSeconds": 0.5514739229024943,
+      "onsetFrame": 24599,
+      "delayMs": 6.326530612244974
+    },
+    {
+      "inputSeconds": 0.8504308390022676,
+      "onsetFrame": 38295,
+      "delayMs": 17.936507936507915
+    },
+    {
+      "inputSeconds": 1.1900226757369614,
+      "onsetFrame": 52759,
+      "delayMs": 6.326530612244863
+    },
+    {
+      "inputSeconds": 1.5209070294784581,
+      "onsetFrame": 67863,
+      "delayMs": 17.936507936507915
+    },
+    {
+      "inputSeconds": 1.8517913832199546,
+      "onsetFrame": 81943,
+      "delayMs": 6.326530612244863
+    },
+    {
+      "inputSeconds": 2.162358276643991,
+      "onsetFrame": 95639,
+      "delayMs": 6.326530612244863
+    },
+    {
+      "inputSeconds": 2.501950113378685,
+      "onsetFrame": 110615,
+      "delayMs": 6.326530612244863
+    },
+    {
+      "inputSeconds": 2.8212244897959184,
+      "onsetFrame": 124695,
+      "delayMs": 6.326530612244863
+    },
+    {
+      "inputSeconds": 3.120181405895692,
+      "onsetFrame": 137879,
+      "delayMs": 6.326530612244863
+    },
+    {
+      "inputSeconds": 3.422040816326531,
+      "onsetFrame": 151575,
+      "delayMs": 15.034013605442098
+    },
+    {
+      "inputSeconds": 3.7616326530612243,
+      "onsetFrame": 166167,
+      "delayMs": 6.326530612245307
+    },
+    {
+      "inputSeconds": 4.121541950113379,
+      "onsetFrame": 182039,
+      "delayMs": 6.326530612244419
+    },
+    {
+      "inputSeconds": 4.420498866213152,
+      "onsetFrame": 195223,
+      "delayMs": 6.326530612244419
+    },
+    {
+      "inputSeconds": 4.731065759637188,
+      "onsetFrame": 208919,
+      "delayMs": 6.326530612245307
+    },
+    {
+      "inputSeconds": 5.061950113378685,
+      "onsetFrame": 223511,
+      "delayMs": 6.326530612245307
+    },
+    {
+      "inputSeconds": 5.392834467120181,
+      "onsetFrame": 238103,
+      "delayMs": 6.326530612245307
+    },
+    {
+      "inputSeconds": 5.691791383219955,
+      "onsetFrame": 251287,
+      "delayMs": 6.326530612244419
+    },
+    {
+      "inputSeconds": 6.051700680272109,
+      "onsetFrame": 267159,
+      "delayMs": 6.326530612244419
+    },
+    {
+      "inputSeconds": 6.391292517006803,
+      "onsetFrame": 282135,
+      "delayMs": 6.326530612245307
+    },
+    {
+      "inputSeconds": 6.722176870748299,
+      "onsetFrame": 296727,
+      "delayMs": 6.326530612244419
+    },
+    {
+      "inputSeconds": 7.021133786848073,
+      "onsetFrame": 309911,
+      "delayMs": 6.326530612244419
+    },
+    {
+      "inputSeconds": 7.3317006802721085,
+      "onsetFrame": 323607,
+      "delayMs": 6.326530612245307
+    },
+    {
+      "inputSeconds": 7.650975056689342,
+      "onsetFrame": 337687,
+      "delayMs": 6.326530612245307
+    }
+  ]
+}

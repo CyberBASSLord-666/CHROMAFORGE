@@ -490,3 +490,10 @@
 .scene-capture summary strong {font: .75rem var(--mono);color:var(--studio-accent)}
 .scene-capture p:not(:empty){margin:.45rem 0}
 .studio-arrangement input[type=number]{width:6rem;min-width:0;max-width:100%}
+.track-midi-panel{border:1px solid #46524f;background:#20272a;border-radius:7px;padding:8px 11px;min-width:0}
+.track-midi-panel summary{cursor:pointer;color:#d0e5dd;font-size:13px}.track-midi-panel[open] summary{margin-bottom:9px}
+.track-midi-panel :is(p,small){display:block;line-height:1.45;margin:5px 0}.track-midi-panel select{max-width:100%}
+.track-midi-panel .studio-actions{align-items:end;gap:8px}.track-midi-panel label{min-width:0}
+
+.studio-demo-picker {display:inline-flex;align-items:center;gap:.45rem;font-size:.75rem;}
+.studio-demo-picker select {max-width:10rem;}

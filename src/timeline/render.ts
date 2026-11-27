@@ -1,4 +1,4 @@
-import { encodeWav } from '../audio/wav';
+import { encodeWav, pcm16Code } from '../audio/wav';
 import { hasTimelineAudio, MIX_RATE, timelineSeconds, type Stereo } from './dsp';
 import { beatToSeconds, secondsToBeat, type TimelineState } from './model';
 
@@ -161,7 +161,7 @@ export class TimelinePlayer {
       throw e;
     }
   }
-  startPrepared(when: number) {
+  startPrepared(when: number, destination?: AudioNode) {
     if (!this.first || !this.stream || !this.timeline) throw Error('Timeline audio is not ready.');
     try {
       const ctx = this.engine.mixContext,
@@ -170,7 +170,7 @@ export class TimelinePlayer {
       this.origin = when;
       bus.gain.setValueAtTime(0, when);
       bus.gain.linearRampToValueAtTime(this.level, when + 0.004);
-      bus.connect(this.engine.masterMixInput);
+      bus.connect(destination ?? this.engine.masterMixInput);
       this.enqueue(this.first);
       this.first = undefined;
       this.publish('playing');
@@ -286,7 +286,7 @@ export async function exportTimeline(timeline: TimelineState, options: TimelineE
             v <= 0.9 ? x : Math.sign(x) * (0.9 + 0.098 * Math.tanh((v - 0.9) / 0.098));
           bytes[2 * i + ch] = options.trackId
             ? x
-            : Math.round(limited * (limited < 0 ? 32768 : 32767));
+            : pcm16Code(limited);
         }
       chunks.push(new Blob([bytes.buffer]));
       options.onProgress?.((pos + n) / reader.total);

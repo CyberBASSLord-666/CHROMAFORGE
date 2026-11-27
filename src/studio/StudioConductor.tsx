@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Plus, Timer, Trash2 } from 'lucide-react';
 import { reportLearnAction } from '../learn/model';
 import {
@@ -37,7 +37,23 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
   const formRef = useRef<HTMLFormElement>(null);
   const listRef = useRef<HTMLOListElement>(null);
   const newButton = useRef<HTMLButtonElement>(null);
-  const focusNew = () => requestAnimationFrame(() => newButton.current?.focus());
+  const focusTarget = useRef<'form' | 'marker' | 'new' | null>(null);
+  const [focusRequest, advanceFocus] = useReducer((request: number) => request + 1, 0);
+  function focusAfterCommit(target: 'form' | 'marker' | 'new') {
+    focusTarget.current = target;
+    advanceFocus();
+  }
+  useLayoutEffect(() => {
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (target === 'form') {
+      formRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus();
+    } else if (target === 'marker') {
+      listRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus();
+    } else if (target === 'new') {
+      newButton.current?.focus();
+    }
+  }, [focusRequest]);
   const tempo = studioTempoMap(studio, projectBpm),
     meter = studioMeterMap(studio);
   const markers = kind === 'tempo' ? tempo : meter;
@@ -107,17 +123,12 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
     );
     select(position);
     setPage(Math.floor(revised[kind].findIndex((m) => m.beat === position) / pageSize));
-    requestAnimationFrame(() =>
-      listRef.current?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.focus(),
-    );
+    focusAfterCommit('marker');
     reportLearnAction(kind === 'tempo' ? 'studio-tempo-edited' : 'studio-meter-edited');
   }
   function pick(value: number | 'new') {
     select(value);
-    if (!playing)
-      requestAnimationFrame(() =>
-        formRef.current?.querySelector<HTMLInputElement>('input:not([readonly])')?.focus(),
-      );
+    if (!playing) focusAfterCommit('form');
     setResetting(false);
     announce('');
   }
@@ -129,7 +140,7 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
       'Removed ' + kind + ' marker. Studio Undo can restore it.',
     );
     select(null);
-    focusNew();
+    focusAfterCommit('new');
   }
   return (
     <section className="studio-conductor" aria-label="Studio conductor">
@@ -232,7 +243,7 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
             type="button"
             onClick={() => {
               stop();
-              focusNew();
+              focusAfterCommit('new');
             }}
           >
             Stop to edit conductor
@@ -344,7 +355,7 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
                   setResetting(false);
                   select(null);
                   setPage(0);
-                  focusNew();
+                  focusAfterCommit('new');
                 }}
               >
                 Confirm reset
@@ -353,7 +364,7 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
                 type="button"
                 onClick={() => {
                   setResetting(false);
-                  focusNew();
+                  focusAfterCommit('new');
                 }}
               >
                 Keep markers

@@ -130,6 +130,7 @@ const Strip = memo(function Strip({
 interface LaneProps {
   timeline: TimelineState;
   trackId?: string;
+  linkedTrackIds?: string[];
   takeId?: string;
   section?: CompSection;
   selection?: { startBeat: number; endBeat: number };
@@ -144,6 +145,7 @@ interface LaneProps {
 export function TimelineLanes({
   timeline,
   trackId,
+  linkedTrackIds,
   takeId,
   section,
   selection,
@@ -229,9 +231,11 @@ export function TimelineLanes({
         ? { startBeat: drag.lo, endBeat: drag.hi }
         : k?.id === takeId && k
           ? selection
-          : !k && t.id === trackId
-            ? section
-            : undefined;
+          : !k && linkedTrackIds?.includes(t.id)
+            ? (selection ?? section)
+            : !k && t.id === trackId
+              ? section
+              : undefined;
     const a = highlight ? between((highlight.startBeat - start) / span, 0, 1) : 0;
     const b = highlight ? between((highlight.endBeat - start) / span, 0, 1) : 0;
     return (

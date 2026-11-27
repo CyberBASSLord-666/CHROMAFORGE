@@ -23,6 +23,10 @@ export const EXPORT_CC: Record<ControlTarget, number> = {
   fmRatio: 25,
   fmIndex: 26,
   wavePosition: 27,
+  stringPosition: 28,
+  stringDamping: 29,
+  stringDecay: 30,
+  stringSympathy: 31,
 };
 
 export const ascii = (text: string) =>
@@ -164,8 +168,12 @@ export function partName(source: string): string {
   return match ? 'MIDI ' + match[1].slice(0, 32) + ' ch ' + match[2] : source.slice(0, 48);
 }
 
-export function finishMidi(chunks: Uint8Array<ArrayBuffer>[], division = PPQ): Uint8Array<ArrayBuffer> {
-  if (!Number.isInteger(division) || division < 1 || division > 32767) throw Error('Invalid MIDI beat division.');
+export function finishMidi(
+  chunks: Uint8Array<ArrayBuffer>[],
+  division = PPQ,
+): Uint8Array<ArrayBuffer> {
+  if (!Number.isInteger(division) || division < 1 || division > 32767)
+    throw Error('Invalid MIDI beat division.');
   const header = [
     ...ascii('MThd'),
     0,

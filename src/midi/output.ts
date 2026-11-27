@@ -1,3 +1,5 @@
+import { MidiOutputHub } from './outputHub';
+import { StudioMidiOutput } from './studioOutput';
 import { MidiClockSender } from './clock';
 import type { PerformanceEvent } from '../model/types';
 
@@ -14,6 +16,9 @@ const dataByte = (n: number) => Math.max(0, Math.min(127, Math.round(n * 127)));
 
 /** Session-only, opt-in destination for raw local keyboard and pad gestures. */
 export class LocalMidiOutput {
+  private readonly hub = new MidiOutputHub();
+  private readonly owner = Symbol('virtual keys');
+  readonly studio = new StudioMidiOutput(this.hub);
   readonly clock = new MidiClockSender((message, timingOnly) => {
     if (timingOnly) this.update({ sendClock: false, message });
     else this.disable(message);
@@ -51,6 +56,7 @@ export class LocalMidiOutput {
         .filter((p) => p.state === 'connected')
         .map((p) => [p.id, p]),
     );
+    this.studio.setPorts(this.ports);
     const available = Array.from(this.ports.values(), (p) => ({
       id: p.id,
       name: p.name || 'Unnamed MIDI output',
@@ -68,7 +74,7 @@ export class LocalMidiOutput {
   }
   private closePort(port: MIDIOutput) {
     try {
-      void port.close().catch(() => {});
+      this.hub.close(port, this.owner);
     } catch {
       /* The driver may have disconnected. */
     }
@@ -103,6 +109,7 @@ export class LocalMidiOutput {
     this.clock.attach();
     this.active = undefined;
     this.requested = undefined;
+    this.studio.reserveLocal('', 0);
     this.generation++;
     if (port) {
       try {
@@ -128,9 +135,10 @@ export class LocalMidiOutput {
     }
     const epoch = this.generation;
     this.requested = port;
+    this.studio.reserveLocal(id, this.state.channel);
     this.update({ selected: id, opening: true, message: 'Opening MIDI output…' });
     try {
-      await port.open();
+      await this.hub.open(port, this.owner);
       if (epoch !== this.generation) {
         if (this.requested !== port) this.closePort(port);
         return;
@@ -139,7 +147,14 @@ export class LocalMidiOutput {
       for (const channel of this.pendingResets.get(id) ?? []) this.resetChannel(port, channel);
       this.pendingResets.delete(id);
       this.active = port;
-      this.clock.attach(port);
+      const clockPort = this.hub.scope(port, this.owner, () =>
+        this.disable('MIDI clock output failed. Reconnect the device.'),
+      );
+      this.clock.attach(
+        typeof (port as MIDIOutput & { clear?: () => void }).clear === 'function'
+          ? clockPort
+          : { send: clockPort.send },
+      );
       this.update({
         opening: false,
         message: 'Sending local keys and pads to ' + (port.name || 'MIDI output') + '.',
@@ -160,6 +175,7 @@ export class LocalMidiOutput {
     if (!Number.isInteger(channel) || channel < 1 || channel > 16 || channel === this.state.channel)
       return;
     this.panic();
+    this.studio.reserveLocal(this.state.selected, channel);
     this.update({ channel });
   }
   panic(force = false) {
@@ -217,6 +233,7 @@ export class LocalMidiOutput {
     }
   }
   dispose() {
+    this.studio.dispose();
     this.disable();
     this.ports.clear();
     this.listeners.clear();

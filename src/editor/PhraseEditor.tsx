@@ -1,3 +1,4 @@
+import {NoteVariationPanel} from './NoteVariationPanel';
 import type { Groove } from '../loop/groove';
 import type { SynthEngine } from '../audio';
 import type { Patch } from '../model/types';
@@ -688,6 +689,7 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
           />
         </>
       )}
+      {mode==='notes' && n && <NoteVariationPanel layer={layer} selection={selection} locked={locked} apply={apply}/>}
       {mode === 'notes' && onGroovesChange && (
         <GroovePanel
           pool={grooves ?? []}

@@ -1,3 +1,4 @@
+import { rulesForLayer,variedEvent } from './noteVariation';
 import { CONTROL_TARGETS, type ControlTarget, type PerformanceEvent } from '../model/types';
 import {
   emptyPhrase,
@@ -411,6 +412,7 @@ export class PhraseLooper {
       }
   }
   private scheduleLayer(layer: Layer, from: number, to: number, now: number) {
+    const rules=rulesForLayer(layer);
     const first = Math.max(0, this.starts.get(layer.id) ?? 0, Math.floor(from / this.length) - 2);
     const last = Math.floor(to / this.length);
     for (let cycle = first; cycle <= last; cycle++) {
@@ -420,7 +422,8 @@ export class PhraseLooper {
         const beat = base + item.beat;
         if (beat >= to) break;
         const when = Math.max(now, this.timeAt(beat));
-        const event = item.event;
+        const event=variedEvent(item.event,rules?.get(item),cycle);
+        if(!event)continue;
         const source = 'loop:' + JSON.stringify([this.generation, layer.id, cycle, event.source]);
         this.emitted.set(source, {
           layer: layer.id,

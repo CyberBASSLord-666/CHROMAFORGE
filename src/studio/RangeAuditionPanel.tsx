@@ -16,6 +16,7 @@ export function RangeAuditionPanel({
   bpm,
   range,
   busy,
+  reportedReason,
 }: {
   player: StudioPlayback;
   studio: StudioState;
@@ -23,6 +24,7 @@ export function RangeAuditionPanel({
   bpm: number;
   range: RenderRange;
   busy: boolean;
+  reportedReason: string;
 }) {
   const audition = player.rangeAudition;
   const state = useSyncExternalStore(audition.subscribe, audition.getSnapshot);
@@ -67,6 +69,7 @@ export function RangeAuditionPanel({
   } catch (e) {
     reason = (e as Error).message;
   }
+  const status = error || (reason === reportedReason ? '' : reason) || state.message;
   const target = seek.trim() ? Number(seek) : NaN;
   return (
     <section className="range-audition" aria-label="Rendered loop audition">
@@ -78,6 +81,7 @@ export function RangeAuditionPanel({
         {state.mode === 'idle' ? (
           <button
             type="button"
+            title={reason || undefined}
             disabled={!!reason}
             onClick={() => {
               setError('');
@@ -131,9 +135,7 @@ export function RangeAuditionPanel({
           </>
         )}
       </div>
-      {(error || reason || state.message) && (
-        <small role="status">{error || reason || state.message}</small>
-      )}
+      {status && <small role="status">{status}</small>}
     </section>
   );
 }

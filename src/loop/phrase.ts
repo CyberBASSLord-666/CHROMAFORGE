@@ -1,9 +1,15 @@
+import {
+  readLayerVariation,
+  readNoteVariation,
+  type NoteVariation,
+  type LayerVariation,
+} from './noteVariation';
 import { parsePerformanceEvent, type PerformanceEvent } from '../model/types';
 
 export type Bars = 1 | 2 | 4 | 8;
 export type Grid = 'off' | '1/8' | '1/16';
-export type TimedEvent = { beat: number; event: PerformanceEvent };
-export type Layer = { id: string; events: TimedEvent[] };
+export type TimedEvent = { beat: number; event: PerformanceEvent; variation?: NoteVariation };
+export type Layer = { id: string; events: TimedEvent[]; variation?: LayerVariation };
 export type Phrase = {
   bars: Bars;
   bpm: number;
@@ -64,7 +70,10 @@ export function parsePhrase(value: unknown): Phrase {
         const event = parsePerformanceEvent(item.event);
         if (event.type === 'noteOn' && item.beat >= beats)
           throw new Error('Note starts outside the loop');
-        return { beat: item.beat, event };
+        if (item.variation !== undefined && event.type !== 'noteOn')
+          throw Error('Note variation belongs on a note attack.');
+        const variation = readNoteVariation(item.variation);
+        return { beat: item.beat, event, ...(variation ? { variation } : {}) };
       })
       .sort((a, b) => a.beat - b.beat);
     for (const { event } of events) {
@@ -85,7 +94,8 @@ export function parsePhrase(value: unknown): Phrase {
       }
     }
     if (notes.size || sustained.size) throw new Error('Loop contains an unclosed note or pedal');
-    return { id: layer.id, events };
+    const variation = readLayerVariation(layer.variation);
+    return { id: layer.id, events, ...(variation ? { variation } : {}) };
   });
   return {
     bars: phrase.bars,

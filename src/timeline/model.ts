@@ -1,4 +1,5 @@
 import { newId } from '../model/types';
+import { parseCompGroups, pruneGroups, type CompGroup } from './linkedComp';
 
 export interface TimelineAsset {
   id: string;
@@ -44,6 +45,7 @@ export interface TimelineTrack {
   sections: CompSection[];
 }
 export interface TimelineState {
+  compGroups?: CompGroup[];
   version: 1;
   lengthBeats: number;
   tempo: TempoPoint[];
@@ -278,7 +280,15 @@ export function parseTimeline(value: unknown): TimelineState {
     tracks.map((t) => t.id),
     'track ID',
   );
-  return { version: 1, lengthBeats, tempo, assets, tracks };
+  const compGroups = s.compGroups === undefined ? [] : parseCompGroups(s.compGroups, tracks);
+  return {
+    version: 1,
+    lengthBeats,
+    tempo,
+    assets,
+    tracks,
+    ...(compGroups.length ? { compGroups } : {}),
+  };
 }
 export function newTimelineTrack(name: string): TimelineTrack {
   return { id: newId(), name, gain: 1, pan: 0, mute: false, solo: false, takes: [], sections: [] };
@@ -529,7 +539,12 @@ export function setTimelineLength(s: TimelineState, lengthBeats: number): Timeli
 
 function pruneUnreferenced(s: TimelineState, tracks: TimelineTrack[]): TimelineState {
   const used = new Set(tracks.flatMap((t) => t.takes.map((k) => k.assetId)));
-  return parseTimeline({ ...s, tracks, assets: s.assets.filter((a) => used.has(a.id)) });
+  return parseTimeline({
+    ...s,
+    tracks,
+    compGroups: pruneGroups(s.compGroups, tracks),
+    assets: s.assets.filter((a) => used.has(a.id)),
+  });
 }
 export function removeTimelineTrack(s: TimelineState, id: string): TimelineState {
   findTrack(s, id);

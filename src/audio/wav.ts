@@ -1,3 +1,8 @@
+/** One signed PCM16 code is 1/32768 of full scale on either side of zero. */
+export function pcm16Code(value: number): number {
+  return Math.max(-32768, Math.min(32767, Math.round(value * 32768)));
+}
+
 /** Interleaved stereo payloads. Float stems preserve headroom above digital full scale. */
 export function encodeWav(
   chunks: (ArrayBuffer | Blob)[],

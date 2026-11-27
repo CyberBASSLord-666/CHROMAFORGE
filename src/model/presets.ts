@@ -12,6 +12,8 @@ import {
   textField,
   WAVES,
   OSCILLATOR_WAVES,
+  STRING_DEFAULTS,
+  STRING_EXCITERS,
   FM_DEFAULTS,
 } from './types';
 import type { Macro, MacroMapping, Patch, VisualConfig } from './types';
@@ -21,6 +23,7 @@ import { ELECTRIC_BANKS } from './banks/electric';
 import { ENSEMBLE_BANKS } from './banks/ensemble';
 import { KEYBOARD_BANKS } from './banks/keyboards';
 import { MOTION_BANKS } from './banks/motion';
+import { STRING_WORKSHOP } from './banks/strings';
 import { PLAYING_STYLES } from './banks/playingStyles';
 import { EXPANSION_TRIMS } from './banks/expansionTrims';
 import { TABLE_NAMES, parseWaveFrames } from './wavetable';
@@ -520,7 +523,67 @@ for (const bank of expansionBanks) {
     }
   }
 }
-export const FACTORY_PRESETS: Patch[] = [...ORIGINAL_PRESETS, ...expanded, ...newPrograms];
+const stringPrograms = STRING_WORKSHOP.map(([name, role, sound, description]) => {
+  const p = voice(
+    name,
+    role,
+    {
+      osc1: 'string',
+      osc2: 'sine',
+      mix: 0,
+      tune1: 0,
+      tune2: 0,
+      detune: 0,
+      sub: 0,
+      noise: 0,
+      attack: 0.002,
+      decay: 0.06,
+      sustain: 1,
+      release: 0.28,
+      cutoff: 6800,
+      resonance: 0.72,
+      filterType: 'lowpass',
+      filterAmount: 0.03,
+      filterAttack: 0.004,
+      filterDecay: 0.16,
+      filterSustain: 0,
+      filterRelease: 0.14,
+      lfoDepth: 0,
+      chorus: 0,
+      delay: 0,
+      reverb: 0.1,
+      drive: 0.015,
+      feedback: 0.18,
+      velocitySensitivity: 0.84,
+      volume: 0.72,
+      glide: 0,
+      ...sound,
+    },
+    { palette: 'ember', hueOffset: 36, xTarget: 'stringDamping', yTarget: 'stringSympathy' },
+    {
+      heat: { target: 'cutoff', min: 0.13, max: 1 },
+      motion: { target: 'stringPosition', min: 0, max: 1 },
+      space: { target: 'stringSympathy', min: 0, max: 1 },
+      edge: { target: 'stringDamping', min: 1, max: 0 },
+    },
+  );
+  p.id = 'factory-string-' + slug(name);
+  metadata.set(p.id, {
+    pack: 'String Workshop',
+    role,
+    family: name,
+    articulation: 'Original',
+    description,
+    tags: 'waveguide physical modeled string pluck hammer acoustic ' + p.stringExciter,
+  });
+  return p;
+});
+export const FACTORY_PRESETS: Patch[] = [
+  ...ORIGINAL_PRESETS,
+  ...expanded,
+  ...newPrograms,
+  ...stringPrograms,
+];
 export function getPresetInfo(id: string): PresetInfo | undefined {
   return metadata.get(id);
 }
@@ -532,8 +595,13 @@ export const PRESET_LIBRARY_INFO = {
   expansionPrograms: newPrograms.length,
   expansionFamilies: expansionBanks.reduce((sum, bank) => sum + bank.families.length, 0),
   expansionArticulations: 16,
+  modeledStrings: stringPrograms.length,
   articulations: 8,
-  packs: ['Originals', ...[...BANKS, ...expansionBanks].map((bank) => bank.name)],
+  packs: [
+    'Originals',
+    ...[...BANKS, ...expansionBanks].map((bank) => bank.name),
+    'String Workshop',
+  ],
 };
 
 export const PARAM_RANGES = {
@@ -568,6 +636,9 @@ export function parsePatch(input: unknown): Patch {
   const result: Patch = {
     ...BASE,
     ...(p.tuning === undefined ? {} : { tuning: parseTuning(p.tuning) }),
+    ...(p.stringExciter === undefined
+      ? {}
+      : { stringExciter: choice(p.stringExciter, STRING_EXCITERS, 'string excitation') }),
     ...(p.waveTable === undefined
       ? {}
       : { waveTable: choice(p.waveTable, TABLE_NAMES, 'wavetable') }),
@@ -615,7 +686,11 @@ export function parsePatch(input: unknown): Patch {
   const parameters: Record<string, unknown> = { ...FM_DEFAULTS, ...p };
   for (const key of Object.keys(PARAM_RANGES) as (keyof typeof PARAM_RANGES)[]) {
     const [min, max] = PARAM_RANGES[key];
-    if ((key === 'wavePosition' || key === 'trimDb') && parameters[key] === undefined) continue;
+    if (
+      (key === 'wavePosition' || key === 'trimDb' || Object.hasOwn(STRING_DEFAULTS, key)) &&
+      parameters[key] === undefined
+    )
+      continue;
     result[key] = bounded(parameters[key], min, max, key);
   }
   for (const key of MACROS) {

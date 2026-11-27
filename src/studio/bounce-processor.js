@@ -1,5 +1,8 @@
 // Keep the stereo stream and DSP state continuous for the entire render. The
 // OfflineAudioContext only allocates a silent mono clock buffer.
+function pcm16Code(value) {
+  return Math.max(-32768, Math.min(32767, Math.round(value * 32768)));
+}
 class OfflineWav extends AudioWorkletProcessor {
   constructor({ processorOptions: { frames, floating } }) {
     super();
@@ -22,8 +25,8 @@ class OfflineWav extends AudioWorkletProcessor {
         this.pcm[this.used++] = l;
         this.pcm[this.used++] = r;
       } else {
-        this.pcm[this.used++] = Math.round(Math.max(-1, Math.min(1, l)) * (l < 0 ? 32768 : 32767));
-        this.pcm[this.used++] = Math.round(Math.max(-1, Math.min(1, r)) * (r < 0 ? 32768 : 32767));
+        this.pcm[this.used++] = pcm16Code(l);
+        this.pcm[this.used++] = pcm16Code(r);
       }
       if (this.used === this.pcm.length) {
         this.port.postMessage(this.pcm.buffer, [this.pcm.buffer]);

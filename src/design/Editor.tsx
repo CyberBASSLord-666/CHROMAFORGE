@@ -8,6 +8,8 @@ import {
   SOUND_TARGETS,
   WAVES,
   OSCILLATOR_WAVES,
+  STRING_EXCITERS,
+  optionalSoundDefault,
   getControl,
   isControlTarget,
   setControl,
@@ -146,10 +148,10 @@ export function SoundDesigner({
   const field = (key: NumericKey, label: string, unit: NumberUnit = '%', log = false) => {
     const [min, max] = PARAM_RANGES[key],
       id = uid + '-' + key,
-      val = p[key] ?? (key === 'trimDb' ? 0 : 0.5),
+      val = p[key] ?? optionalSoundDefault(key),
       def =
         (defaults ?? FACTORY_PRESETS.find((f) => f.id === p.id) ?? FACTORY_PRESETS[0])[key] ??
-        (key === 'trimDb' ? 0 : 0.5);
+        optionalSoundDefault(key);
     const toRaw = (x: number) => (log ? min * (max / min) ** x : x);
     const step = log || max <= 1.5 ? 0.001 : unit === 'st' ? 1 : max <= 50 ? 0.01 : 1;
     return (
@@ -230,7 +232,7 @@ export function SoundDesigner({
               <Pick
                 label="Wave shape"
                 options={OSCILLATOR_WAVES}
-                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable' }}
+                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable', string: 'Modeled string' }}
                 value={p.osc1}
                 onChange={(v) => change('osc1', v)}
               />
@@ -240,7 +242,7 @@ export function SoundDesigner({
               <Pick
                 label="Wave shape"
                 options={OSCILLATOR_WAVES}
-                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable' }}
+                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable', string: 'Modeled string' }}
                 value={p.osc2}
                 onChange={(v) => change('osc2', v)}
               />
@@ -254,6 +256,25 @@ export function SoundDesigner({
                 onChange={onChange}
                 position={field('wavePosition', 'Position')}
               />
+            )}
+            {(p.osc1 === 'string' || p.osc2 === 'string') && (
+              <Group title="Modeled string">
+                <Pick
+                  label="Excitation"
+                  options={STRING_EXCITERS}
+                  value={p.stringExciter ?? 'finger'}
+                  names={{ finger: 'Finger pluck', pick: 'Plectrum', hammer: 'Felt hammer' }}
+                  onChange={(v) => change('stringExciter', v)}
+                />
+                {field('stringPosition', 'Strike position')}
+                {field('stringDamping', 'String damping')}
+                {field('stringDecay', 'Natural decay', 's', true)}
+                {field('stringSympathy', 'Sympathetic resonance')}
+                <p>
+                  Strike position sets the next attack. Natural decay is the time a held string
+                  takes to fall 60 dB. The amp envelope shapes its key release.
+                </p>
+              </Group>
             )}
             {(p.osc1 === 'fm' || p.osc2 === 'fm') && (
               <Group title="Two-operator FM">

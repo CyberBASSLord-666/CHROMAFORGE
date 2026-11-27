@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 .sites-runtime/
 test-results/
@@ -6,3 +6,8 @@ playwright-report/
 *.log
 .env*
 !.env.example
+measurement-output/
+.platform-input/
+.platform-evidence/
+platform-evidence/
+*.tsbuildinfo

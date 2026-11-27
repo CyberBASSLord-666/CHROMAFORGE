@@ -16,7 +16,7 @@ import {
 } from '../src/model/banks/search';
 import { referenceLevel, registerPeak } from './preset-levels';
 
-test('3,080 programs preserve the complete 520-sound legacy library byte for byte, including order', () => {
+test('3,088 programs preserve all 3,080 earlier sounds byte for byte, including order', () => {
   assert.equal(LEGACY_PROGRAMS, 520);
   assert.equal(
     createHash('sha256')
@@ -24,13 +24,19 @@ test('3,080 programs preserve the complete 520-sound legacy library byte for byt
       .digest('hex'),
     '0c9fd3063c2f1ccd0302248e3f6a8a44ed45948943be672988f080afbe6f7f1e',
   );
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 3080);
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.name)).size, 3080);
+  assert.equal(
+    createHash('sha256')
+      .update(JSON.stringify(FACTORY_PRESETS.slice(0, 3080)))
+      .digest('hex'),
+    'f39248031a6b66e0593b8a6416f55f3b0537dd4481d67d54a1fdbb6227713167',
+  );
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 3088);
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.name)).size, 3088);
   for (const p of FACTORY_PRESETS) assert.deepEqual(parsePatch(p), p, p.name);
 });
 
 test('the library exposes eight legacy series and 160 newly voiced families in sixteen playing styles', () => {
-  assert.equal(PRESET_LIBRARY_INFO.total, 3080);
+  assert.equal(PRESET_LIBRARY_INFO.total, 3088);
   assert.equal(PRESET_LIBRARY_INFO.families, 224);
   const families = new Map<string, Set<string>>();
   for (const p of FACTORY_PRESETS.slice(8, 520)) {
@@ -44,7 +50,7 @@ test('the library exposes eight legacy series and 160 newly voiced families in s
   for (const pack of PRESET_LIBRARY_INFO.packs.slice(1, 9)) {
     assert.equal(searchLibrary(FACTORY_ENTRIES, '', pack, '').length, 64);
   }
-  const newer = FACTORY_PRESETS.slice(520);
+  const newer = FACTORY_PRESETS.slice(520, 3080);
   const newFamilies = new Map<string, Set<string>>();
   for (const p of newer) {
     const m = getPresetInfo(p.id)!;
@@ -55,11 +61,12 @@ test('the library exposes eight legacy series and 160 newly voiced families in s
   }
   assert.equal(newFamilies.size, 160);
   assert.ok([...newFamilies.values()].every((s) => s.size === 16));
-  for (const pack of PRESET_LIBRARY_INFO.packs.slice(9))
+  for (const pack of PRESET_LIBRARY_INFO.packs.slice(9, 25))
     assert.equal(searchLibrary(FACTORY_ENTRIES, '', pack, '').length, 160);
   assert.ok(searchLibrary(FACTORY_ENTRIES, 'vocal', 'Human Air', 'Pad').length >= 48);
   assert.ok(newer.filter((p) => p.osc1 === 'fm' || p.osc2 === 'fm').length > 900);
   assert.ok(newer.filter((p) => p.osc1 === 'wavetable' || p.osc2 === 'wavetable').length > 200);
+  assert.equal(searchLibrary(FACTORY_ENTRIES, 'waveguide', 'String Workshop', '').length, 8);
   const leads = searchLibrary(FACTORY_ENTRIES, 'FESTIVAL flare', 'Mainstage', 'Lead');
   assert.ok(leads.length >= 2);
   assert.ok(leads.every((e) => e.info?.articulation === 'Unison flare'));
@@ -82,7 +89,7 @@ test('stars persist per browser and sequential changes preserve other saved favo
   assert.deepEqual(readFavorites(disk), new Set([b.id]));
 });
 
-test('all 3,080 programs produce distinct finite render signatures and bounded pre-limiter peaks', () => {
+test('all 3,088 programs produce distinct finite render signatures and bounded pre-limiter peaks', () => {
   const signatures = new Map<number, string>();
   const levels: number[] = [];
   for (const p of FACTORY_PRESETS) {

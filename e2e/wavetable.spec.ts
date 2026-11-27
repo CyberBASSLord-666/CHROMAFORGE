@@ -1,46 +1,12 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { test, expect } from '@playwright/test';
 import { makeProject, FACTORY_PRESETS, type Patch } from '../src/model';
 import { importCycleWav } from '../src/design/waveImport';
 import { encodeWav } from '../src/audio/wav';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyStudio, newTrack } from '../src/studio/model';
-import { dismissWavReceipt } from './wav-receipt';
+import { recording } from './wav-spectrum';
 
-async function recording(page: Page, button: Locator) {
-  const [d] = await Promise.all([page.waitForEvent('download'), button.click()]);
-  await dismissWavReceipt(page, d.suggestedFilename());
-  const b = await readFile((await d.path())!);
-  const floating = b.readUInt16LE(20) === 3,
-    start = floating ? 58 : 44,
-    step = floating ? 8 : 4,
-    rate = b.readUInt32LE(24);
-  const samples = Float32Array.from({ length: Math.floor((b.length - start) / step) }, (_, i) =>
-    floating ? b.readFloatLE(start + i * step) : b.readInt16LE(start + i * step) / 32768,
-  );
-  function amplitude(hz: number, from = 0, to = samples.length / rate) {
-    let max = 0;
-    const n = Math.floor(0.075 * rate);
-    for (
-      let pos = Math.floor(from * rate);
-      pos + n < Math.min(samples.length, to * rate);
-      pos += Math.floor(n / 2)
-    ) {
-      let a = 0,
-        b = 0;
-      for (let i = 0; i < n; i++) {
-        const v = samples[pos + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n)),
-          angle = (2 * Math.PI * i * hz) / rate;
-        a += v * Math.cos(angle);
-        b += v * Math.sin(angle);
-      }
-      max = Math.max(max, (4 * Math.hypot(a, b)) / n);
-    }
-    return max;
-  }
-  return amplitude;
-}
 test('imported WAV cycles play at keyboard pitch and the recorded wavetable scan reaches the offline stem', async ({
   page,
 }) => {
@@ -127,13 +93,11 @@ test('imported WAV cycles play at keyboard pitch and the recorded wavetable scan
     .selectOption('wavetable');
   const group = page.getByRole('group', { name: 'Wavetable', exact: true });
   await group.getByText('Import a wavetable', { exact: true }).click();
-  await group
-    .getByLabel('Cycle WAV file')
-    .setInputFiles({
-      name: 'Two colors.wav',
-      mimeType: 'audio/wav',
-      buffer: Buffer.from(await wav.arrayBuffer()),
-    });
+  await group.getByLabel('Cycle WAV file').setInputFiles({
+    name: 'Two colors.wav',
+    mimeType: 'audio/wav',
+    buffer: Buffer.from(await wav.arrayBuffer()),
+  });
   await expect(group.getByRole('status')).toContainText('Loaded 2 frames');
   await group.getByRole('slider', { name: 'Position', exact: true }).fill('1');
   const record = page.getByRole('button', { name: 'Record WAV', exact: true });

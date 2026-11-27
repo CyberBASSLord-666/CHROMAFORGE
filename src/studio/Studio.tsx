@@ -1,4 +1,7 @@
+import {MixAutomationEditor} from './MixAutomationEditor';
+import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
+import { wireWeather } from './wireWeather';
 import { RoutingPanel, TrackRouting } from './RoutingPanel';
 import type { MidiManager } from '../midi/manager';
 import { FactorySoundSelect } from '../design/FactorySoundSelect';
@@ -184,6 +187,7 @@ export function Studio({
     [sceneId, setSceneId] = useState(''),
     [addKind, setAddKind] = useState<TrackKind>('synth');
   const [busy, setBusy] = useState(false);
+  const [demoName, setDemoName] = useState('Circuit Bloom');
   const fileInput = useRef<HTMLInputElement>(null),
     current = useRef(studio);
   current.current = studio;
@@ -236,7 +240,7 @@ export function Studio({
     )
       return;
     playback.stop();
-    const next = demo ? demoStudio() : emptyStudio();
+    const next = demo ? (demoName === 'Wire & Weather' ? wireWeather() : demoStudio()) : emptyStudio();
     onChange(next);
     setSceneId(next.scenes[0].id);
     setTrackId(next.tracks[0]?.id ?? '');
@@ -247,7 +251,9 @@ export function Studio({
     }
     notify(
       demo
-        ? 'Loaded Circuit Bloom. Launch Pulse to hear the opening scene.'
+        ? demoName === 'Wire & Weather'
+          ? 'Loaded Wire & Weather. Choose Arrange and Play arrangement for the 143 BPM score.'
+          : 'Loaded Circuit Bloom. Launch Pulse to hear the opening scene.'
         : 'Blank Studio ready.',
     );
   }
@@ -441,6 +447,13 @@ export function Studio({
           >
             Redo
           </button>
+          <label className="studio-demo-picker">
+            Demo
+            <select aria-label="Demo session" value={demoName} onChange={(e) => setDemoName(e.target.value)}>
+              <option>Circuit Bloom</option>
+              <option>Wire &amp; Weather</option>
+            </select>
+          </label>
           <button onClick={() => reset(true)}>Load demo</button>
           <button onClick={() => reset(false)}>Blank studio</button>
         </div>
@@ -767,6 +780,7 @@ export function Studio({
                 </div>
                 {track.kind === 'synth' && (
                   <>
+                    {midi && <TrackMidiPanel track={track} midi={midi} change={midiOut=>changeTrack(track.id,{midiOut})}/>}
                     <button
                       disabled={!phrase.layers.some((l) => l.events.length)}
                       onClick={capture}
@@ -940,6 +954,7 @@ export function Studio({
                         onChange(
                           removeUnusedAssets({
                             ...studio,
+                            ...(studio.automation ? {automation:studio.automation.filter(l=>l.trackId!==track.id)} : {}),
                             tracks: studio.tracks.filter(
                               (t) => t.id !== track.id,
                             ),
@@ -1000,6 +1015,7 @@ export function Studio({
               top to bottom.
             </p>
           )}
+          <MixAutomationEditor studio={studio} player={playback} playing={transport.mode!=='stopped'} onChange={onChange}/>
           <div className="studio-arrange-body">
           <StudioConductor
             studio={studio}

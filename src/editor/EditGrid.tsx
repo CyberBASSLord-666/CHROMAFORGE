@@ -135,6 +135,15 @@ export function EditGrid(p: GridProps) {
           ctx.globalAlpha = active ? 1 : 0.55 + 0.4 * n.velocity;
           ctx.fillStyle = active ? '#c9a5ff' : marked ? '#ae8be2' : '#72d6c1';
           ctx.fillRect(x, y, width, rowHeight - 2);
+          if(n.variation && n.variation.chance<100){
+            ctx.setLineDash([2,2]);
+            ctx.strokeStyle = '#213133';
+            ctx.beginPath();
+            ctx.moveTo(x + 1, y + 1.5);
+            ctx.lineTo(x + width - 1, y + 1.5);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
           if (marked) {
             ctx.fillStyle = '#e6d5ff';
             ctx.fillRect(x, y, Math.min(3, width), rowHeight - 2);

@@ -1,3 +1,4 @@
+import { phraseUsesVariation } from '../loop/noteVariation';
 import { parseGrooves, type Groove } from '../loop/groove';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
 import { emptyTimeline, parseTimeline, type TimelineState } from '../timeline/model';
@@ -17,7 +18,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7;
+  version: 4 | 5 | 6 | 7 | 8;
   grooves?: Groove[];
   timeline: TimelineState;
   studio: StudioState;
@@ -55,7 +56,8 @@ export function parseProject(input: unknown): Project {
     p.version !== 4 &&
     p.version !== 5 &&
     p.version !== 6 &&
-    p.version !== 7
+    p.version !== 7 &&
+    p.version !== 8
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   const phrase = parsePhrase(p.phrase);
@@ -148,10 +150,43 @@ export function parseProject(input: unknown): Project {
             (clip.kind === 'synth' && tableAutomation(clip.phrase)),
         ),
     );
+  const stringTarget = (target: string) =>
+    ['stringPosition', 'stringDamping', 'stringDecay', 'stringSympathy'].includes(target);
+  const stringPatch = (sound: Patch) =>
+    sound.osc1 === 'string' ||
+    sound.osc2 === 'string' ||
+    sound.stringExciter !== undefined ||
+    sound.stringPosition !== undefined ||
+    sound.stringDamping !== undefined ||
+    sound.stringDecay !== undefined ||
+    sound.stringSympathy !== undefined ||
+    stringTarget(sound.visual.xTarget) ||
+    stringTarget(sound.visual.yTarget) ||
+    stringTarget(sound.lfoTarget) ||
+    Object.values(sound.mappings).some((m) => stringTarget(m.target));
+  const extendedPhrase = (p: Phrase) =>
+    phraseUsesVariation(p) ||
+    p.layers.some((layer) =>
+      layer.events.some(({ event }) => event.type === 'automation' && stringTarget(event.target)),
+    );
+  const needsV8 =
+    !!timeline.compGroups?.length ||
+    !!studio.automation?.length ||
+    !!studio.routing?.groups.some((g) => g.duck) ||
+    stringPatch(patch) ||
+    extendedPhrase(phrase) ||
+    controller.faders.some(stringTarget) ||
+    midi.profiles.some((pr) => pr.bindings.some((b) => stringTarget(b.target))) ||
+    studio.tracks.some(
+      (t) =>
+        !!t.midiOut ||
+        stringPatch(t.patch) ||
+        Object.values(t.clips).some((c) => c.kind === 'synth' && extendedPhrase(c.phrase)),
+    );
   return {
     format: 'chromaforge.project',
     ...(grooves.length ? { grooves } : {}),
-    version: needsV7 ? 7 : needsV6 ? 6 : extended ? 5 : 4,
+    version: needsV8 ? 8 : needsV7 ? 7 : needsV6 ? 6 : extended ? 5 : 4,
     timeline,
     arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
     studio,

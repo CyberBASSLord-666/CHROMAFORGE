@@ -1,8 +1,21 @@
 # CHROMAFORGE verification
 
+## Version 1.7.0
+
+The [measurement report](docs/BENCHMARKS.md) contains raw keyboard-event and audio-frame timings, independent decoder results, a first-use walkthrough and the comparison conditions. [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml) records release-specific operating systems, browser versions, gate results and the published asset.
+
+| Workflow | Release evidence |
+| --- | --- |
+| Physical string synthesis and new music | Eight new instruments preserve the first 3,080 factory programs, bringing the catalog to 3,088. Measured live and offline output responds to pitch, excitation, decay and modulation. Wire & Weather uses six original tracks, a 143 BPM conductor, four sections, two automation lanes and kick-keyed compression. [Model and listening tests](docs/STRING-MODEL.md) |
+| Seeded note chance | Repeats yielded two attacks in the first pass and four in the second for a known seed. Live and offline worklet messages and independently decoded SMF matched all pitches and velocities. Both WAVs contained the expected six attacks. Undo, reseeding, saved projects and older phrases were exercised. |
+| Automated mix | Draw, drag, type, undo, save/reload and seek were tested with hold and linear lanes. Across a 120→60 BPM marker, the rendered duration of a gate with fractional endpoints measured within one 44.1 kHz frame. Post-return automation silenced a ringing echo. Synth and percussion stems muted and reopened as authored. |
+| Hardware MIDI parts | Named destinations and channel settings reopened disarmed. Simulated input/output ports covered late arming, state recovery, repeated notes, unplugging, re-arming, Panic, loopback isolation and offline rendering without triggering an external note. |
+| Linked takes and file fidelity | Matched warp/comp decisions retained a common sample clock across generated microphone sources. Independent FFmpeg and SciPy decoding measured stem alignment, stereo preservation, edge fades, zero input leakage at pan endpoints and 16-bit transfer at unity. [Numeric results](docs/NEUTRALITY.md) |
+| Demo listening | Monitor-only Listen starts from the library without overwriting the working arrangement. Tests exercised switching, cancellation, failed loads, isolated capture and regular track inspection. The optional Learn courses and handbook explain the related workflows. |
+
 ## Version 1.6.0
 
-The release workflow runs the complete model, storage, DSP, browser and build suites in independent Chrome and Edge jobs before publishing the ZIP. The workflow logs identify the exact binaries and test counts. [Release checks](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml)
+Both GitHub jobs passed 216 Node checks. Chrome 158 passed 137 of 139 browser scenarios. The render range showed its validation message twice, and a Studio meter edit failed to display 5/8. Edge 158 passed 138 of 139 scenarios and reproduced the duplicated range message. GitHub skipped the release, and v1.6.0 was left untagged. [v1.6.0 check run](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46005147599)
 
 | Workflow | What was exercised |
 | --- | --- |

@@ -1,3 +1,4 @@
+import { optionalSoundDefault } from '../model/types';
 import { useId, useState } from 'react';
 import { ChevronDown, SlidersVertical } from 'lucide-react';
 import {
@@ -10,12 +11,13 @@ import {
 import './faders.css';
 
 function readout(patch: Patch, target: ControlTarget) {
-  const value = patch[target] ?? 0.5;
+  const value = patch[target] ?? optionalSoundDefault(target);
   switch (target) {
     case 'cutoff':
       return value >= 1000 ? (value / 1000).toFixed(2) + ' kHz' : Math.round(value) + ' Hz';
     case 'resonance':
       return value.toFixed(1) + ' Q';
+    case 'stringDecay': return value.toFixed(2)+' s';
     case 'fmRatio':
       return Number(value.toFixed(2)) + '×';
     case 'fmIndex':

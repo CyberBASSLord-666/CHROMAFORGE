@@ -1,3 +1,4 @@
+import type {NoteVariation} from '../loop/noteVariation';
 import { newId, CONTROL_LABELS, type ControlTarget, type PerformanceEvent } from '../model/types';
 import type { Layer, Phrase, TimedEvent } from '../loop/phrase';
 
@@ -6,7 +7,7 @@ const sharpNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A'
 export const noteName = (n: number) => sharpNames[n % 12] + (Math.floor(n / 12) - 1);
 export const bounded = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export const snapped = (v: number, grid: number) => (grid ? Math.round(v / grid) * grid : v);
-export type NoteValues = { start: number; length: number; pitch: number; velocity: number };
+export type NoteValues = { variation?:NoteVariation; start: number; length: number; pitch: number; velocity: number };
 export type EditorNote = NoteValues & {
   key: string;
   source: string;
@@ -28,6 +29,7 @@ export function collectNotes(layer: Layer): EditorNote[] {
       const note = {
         source: e.source,
         id: e.id,
+        ...(layer.events[ix].variation?{variation:layer.events[ix].variation}:{}),
         key: identity + '/' + count,
         on: ix,
         off: -1,
@@ -70,6 +72,7 @@ export function createNote(layer: Layer, values: NoteValues, beats: number, sour
     ...layer.events,
     {
       beat: values.start,
+      ...(values.variation?{variation:values.variation}:{}),
       event: { type: 'noteOn', source, id, note: values.pitch, velocity: values.velocity },
     },
     {
@@ -112,6 +115,7 @@ export function updateNotes(
     const retimed = n.start !== v.start || n.length !== v.length;
     const id = retimed && repeated.has(JSON.stringify([n.source, n.id])) ? 'edit-' + newId() : n.id;
     events[n.on] = {
+      ...events[n.on],
       beat: v.start,
       event: { type: 'noteOn', source: n.source, id, note: v.pitch, velocity: v.velocity },
     };

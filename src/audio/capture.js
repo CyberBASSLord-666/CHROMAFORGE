@@ -64,8 +64,8 @@ class ChromaforgeCapture extends AudioWorkletProcessor {
     const count = Math.min(channels?.[0]?.length || 128, take.left);
     for (let i = 0; i < count; i++) {
       for (let c = 0; c < 2; c++) {
-        const sample = Math.max(-1, Math.min(1, (channels[c] || channels[0])?.[i] || 0));
-        take.pcm[take.used * 2 + c] = Math.round(sample * (sample < 0 ? 32768 : 32767));
+        const sample = (channels[c] || channels[0])?.[i] || 0;
+        take.pcm[take.used * 2 + c] = Math.max(-32768, Math.min(32767, Math.round(sample * 32768)));
       }
       if (++take.used === FRAMES_PER_CHUNK) this.sendChunk();
     }

@@ -20,6 +20,10 @@ export const CONTROL_RANGES = {
   fmRatio: [0.25, 12],
   fmIndex: [0, 10],
   wavePosition: [0, 1],
+  stringPosition: [0.06, 0.5],
+  stringDamping: [0, 1],
+  stringDecay: [0.18, 12],
+  stringSympathy: [0, 1],
 } as const;
 export type SoundTarget = keyof typeof CONTROL_RANGES;
 export type ControlTarget = SoundTarget | Macro;
@@ -47,13 +51,31 @@ export const CONTROL_LABELS: Record<ControlTarget, string> = {
   fmRatio: 'FM frequency ratio',
   fmIndex: 'FM index',
   wavePosition: 'Wavetable position',
+  stringPosition: 'String strike position',
+  stringDamping: 'String damping',
+  stringDecay: 'String decay',
+  stringSympathy: 'Sympathetic resonance',
 };
 export const isControlTarget = (v: unknown): v is ControlTarget =>
   CONTROL_TARGETS.includes(v as ControlTarget);
 export type Wave = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export const WAVES: Wave[] = ['sine', 'triangle', 'sawtooth', 'square'];
-export type OscillatorWave = Wave | 'fm' | 'wavetable';
-export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm', 'wavetable'];
+export type OscillatorWave = Wave | 'fm' | 'wavetable' | 'string';
+export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm', 'wavetable', 'string'];
+export const STRING_EXCITERS = ['finger', 'pick', 'hammer'] as const;
+export const STRING_DEFAULTS = {
+  stringPosition: 0.19,
+  stringDamping: 0.42,
+  stringDecay: 2.4,
+  stringSympathy: 0.15,
+} as const;
+export function optionalSoundDefault(field: string): number {
+  return Object.hasOwn(STRING_DEFAULTS, field)
+    ? STRING_DEFAULTS[field as keyof typeof STRING_DEFAULTS]
+    : field === 'trimDb'
+      ? 0
+      : 0.5;
+}
 export const FM_DEFAULTS = { fmRatio: 2, fmIndex: 2, fmDecay: 0 };
 export interface MacroMapping {
   target: SoundTarget;
@@ -74,6 +96,11 @@ export interface VisualConfig {
 export interface Patch {
   tuning?: ScaleTuning;
   trimDb?: number;
+  stringExciter?: (typeof STRING_EXCITERS)[number];
+  stringPosition?: number;
+  stringDamping?: number;
+  stringDecay?: number;
+  stringSympathy?: number;
   waveTable?: TableName;
   wavePosition?: number;
   waveFrames?: WaveFrames;
@@ -196,7 +223,7 @@ export function parsePerformanceEvent(input: unknown): PerformanceEvent {
 export function getControl(p: Patch, target: ControlTarget): number {
   if (MACROS.includes(target as Macro)) return p[target] ?? 0.5;
   const [lo, hi] = CONTROL_RANGES[target as SoundTarget];
-  const raw = p[target] ?? 0.5;
+  const raw = p[target] ?? optionalSoundDefault(target);
   return target === 'cutoff' ? Math.log(raw / lo) / Math.log(hi / lo) : (raw - lo) / (hi - lo);
 }
 export function setControl(p: Patch, target: ControlTarget, value: number): Patch {

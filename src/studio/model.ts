@@ -1,3 +1,5 @@
+import {parseMidiDestination,type MidiDestination} from './midiDestination';
+import { parseMixLanes, type MixLane } from './mixAutomation';
 import { parseRoute, parseRouting, type StudioRouting, type TrackRoute } from './routing';
 import type { ArrangementStep } from './arrangementStep';
 import { parseSampleSlices, type SampleSlices } from './sampleSlices';
@@ -58,6 +60,7 @@ function parseMidiProgram(raw: unknown): MidiProgram {
   };
 }
 export interface StudioTrack {
+  midiOut?:MidiDestination;
   route?: TrackRoute;
   devices?: ChannelSettings;
   midiProgram?: MidiProgram;
@@ -84,6 +87,7 @@ export interface StudioAsset {
 }
 export { stepBeats, type ArrangementStep } from './arrangementStep';
 export interface StudioState {
+  automation?: MixLane[];
   routing?: StudioRouting;
   conductor?: StudioConductor;
   masterGain: number;
@@ -255,7 +259,9 @@ export function parseStudio(value: unknown): StudioState {
         clips[scene] = clip;
       }
     }
+    if(t.midiOut!==undefined && kind!=='synth')throw Error('Only melodic phrase tracks can send hardware MIDI.');
     return {
+      ...(t.midiOut===undefined?{}:{midiOut:parseMidiDestination(t.midiOut)}),
       ...(t.route === undefined ? {} : { route: parseRoute(t.route, routing) }),
       ...(t.midiProgram === undefined ? {} : { midiProgram: parseMidiProgram(t.midiProgram) }),
       ...(t.devices === undefined ? {} : { devices: parseChannelSettings(t.devices) }),
@@ -291,7 +297,12 @@ export function parseStudio(value: unknown): StudioState {
     },
   );
   unique(arrangement, 'arrangement step');
+  const automation =
+    raw.automation === undefined
+      ? []
+      : parseMixLanes(raw.automation, new Set(tracks.map((t) => t.id)));
   return {
+    ...(automation.length ? { automation } : {}),
     ...(raw.conductor === undefined ? {} : { conductor: parseConductor(raw.conductor) }),
     ...(routing ? { routing } : {}),
     masterGain:

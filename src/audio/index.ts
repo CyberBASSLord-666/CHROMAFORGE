@@ -1,3 +1,4 @@
+import { STRING_DEFAULTS } from '../model/types';
 import { MasterAnalysis, type AnalysisView } from './masterAnalysis';
 import { FACTORY_PRESETS, MACROS, setControl } from '../model';
 import type { Macro, Patch, PerformanceEvent, SoundTarget } from '../model';
@@ -194,6 +195,7 @@ export class SynthEngine {
       this.resume(ctx),
       ctx.audioWorklet.addModule(new URL('./instrument.js', import.meta.url).href),
       ctx.audioWorklet.addModule(new URL('./capture.js', import.meta.url).href),
+      ctx.audioWorklet.addModule(new URL('./ducker.js', import.meta.url).href),
     ]);
     if (epoch !== this.epoch) throw new Error('Audio startup was cancelled.');
     const instrument = new AudioWorkletNode(ctx, 'chromaforge-instrument', {
@@ -271,7 +273,9 @@ export class SynthEngine {
       tuning: patch.tuning ?? null,
       trimDb: patch.trimDb ?? 0,
       waveTable: patch.waveTable ?? 'prism',
-      waveFrames: patch.waveFrames ?? null,
+      waveFrames: patch.waveFrames ?? null, stringExciter: patch.stringExciter ?? 'finger',
+      stringPosition: patch.stringPosition ?? STRING_DEFAULTS.stringPosition, stringDamping: patch.stringDamping ?? STRING_DEFAULTS.stringDamping,
+      stringDecay: patch.stringDecay ?? STRING_DEFAULTS.stringDecay, stringSympathy: patch.stringSympathy ?? STRING_DEFAULTS.stringSympathy,
       wavePosition: patch.wavePosition ?? 0.5,
     };
     // A loop can change the actual DSP value on the audio thread after it was
@@ -351,8 +355,8 @@ export class SynthEngine {
       throw new Error('Start audio before playing the studio.');
     return this.ctx;
   }
-  createMixStem(onError: (message: string) => void) {
-    return new MixStem(this.mixContext, this.masterInput!, onError, true);
+  createMixStem(onError: (message: string) => void, destination?: AudioNode) {
+    return new MixStem(this.mixContext, destination ?? this.masterInput!, onError, true);
   }
 
   async audition(

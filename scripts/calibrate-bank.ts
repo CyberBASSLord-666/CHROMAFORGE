@@ -9,7 +9,7 @@ const levels: number[] = [],
   peaks: number[] = [],
   quiet: string[] = [];
 for (const [i, p] of FACTORY_PRESETS.entries()) {
-  const legacy = i < LEGACY_PROGRAMS;
+  const legacy = i < LEGACY_PROGRAMS || p.id.startsWith('factory-string-');
   const source = legacy ? p : { ...p, volume: 1, trimDb: 0 };
   const { db, peak } = referenceLevel(source);
   const stressed = legacy ? 0 : registerPeak(source);

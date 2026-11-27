@@ -6,6 +6,7 @@ import {
   type TimelineState,
   type TimelineTake,
 } from './model';
+import { groupForTrack, resolvePass } from './linkedComp';
 
 export type Stereo = [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>];
 export type OpenPCM = (
@@ -129,7 +130,13 @@ class Sources {
 }
 
 type Point = { x: number; y: number };
-type TakeMap = { asset: TimelineAsset; points: Point[]; unity: boolean; end: number };
+type TakeMap = {
+  asset: TimelineAsset;
+  points: Point[];
+  unity: boolean;
+  end: number;
+  shared?: LinkedGrainPlan;
+};
 function position(points: Point[], x: number) {
   let lo = 0,
     hi = points.length - 1;
@@ -176,6 +183,48 @@ class GrainWindow {
     );
   }
 }
+function correlateGrain(
+  source: Float32Array[],
+  tail: Float32Array[],
+  hop: number,
+  radius: number,
+  low: number,
+  high: number,
+) {
+  let best = radius;
+  const score = (d: number) => {
+    let dot = 0,
+      power = 0;
+    for (let c = 0; c < source.length; c++) {
+      const x = source[c],
+        y = tail[c];
+      for (let i = 0; i < hop; i += 8) {
+        const v = x[d + i];
+        dot += v * y[i];
+        power += v * v;
+      }
+    }
+    return (dot / Math.sqrt(power + 1e-9)) * (1 - (0.015 * Math.abs(d - radius)) / (radius || 1));
+  };
+  let max = score(best);
+  for (let d = low; d <= high; d += 5) {
+    const v = score(d);
+    if (v > max) {
+      best = d;
+      max = v;
+    }
+  }
+  const coarse = best;
+  for (let d = Math.max(low, coarse - 4); d <= Math.min(high, coarse + 4); d++) {
+    const v = score(d);
+    if (v > max) {
+      best = d;
+      max = v;
+    }
+  }
+  return best;
+}
+
 class GrainStream {
   private grain?: Float32Array[];
   private tail?: Float32Array[];
@@ -201,38 +250,7 @@ class GrainStream {
         maxSource = Math.ceil(this.map.points.at(-1)!.y);
       const low = Math.max(0, minSource - nominal + radius),
         high = Math.min(2 * radius, maxSource - 1 - nominal + radius);
-      const score = (d: number) => {
-        let dot = 0,
-          power = 0;
-        for (let c = 0; c < source.length; c++) {
-          const x = source[c],
-            y = tail[c];
-          for (let i = 0; i < this.window.hop; i += 8) {
-            const v = x[d + i];
-            dot += v * y[i];
-            power += v * v;
-          }
-        }
-        return (
-          (dot / Math.sqrt(power + 1e-9)) * (1 - (0.015 * Math.abs(d - radius)) / (radius || 1))
-        );
-      };
-      let max = score(best);
-      for (let d = low; d <= high; d += 5) {
-        const v = score(d);
-        if (v > max) {
-          best = d;
-          max = v;
-        }
-      }
-      const coarse = best;
-      for (let d = Math.max(low, coarse - 4); d <= Math.min(high, coarse + 4); d++) {
-        const v = score(d);
-        if (v > max) {
-          best = d;
-          max = v;
-        }
-      }
+      best = correlateGrain(source, tail, this.window.hop, radius, low, high);
     }
     // Never draw PCM beyond the take's source handles at the final grain.
     const available = Math.max(
@@ -271,13 +289,107 @@ class GrainStream {
     return out;
   }
 }
+// Share one WSOLA alignment decision across all microphones. Evaluating offsets on a
+// take-relative grid makes a seek, a later punch-in and an isolated stem use the
+// same grain as a continuous render. Small checkpoints bound random-access work.
+class LinkedGrainPlan {
+  readonly origin: number;
+  private offsets = new Map<number, number>();
+  constructor(
+    readonly map: TakeMap,
+    private pool: Sources,
+    readonly window: GrainWindow,
+  ) {
+    this.origin = Math.round(map.points[0].x);
+  }
+  frame(index: number) {
+    return this.origin + index * this.window.hop;
+  }
+  private remember(index: number, delta: number) {
+    this.offsets.set(index, delta);
+    if (this.offsets.size > 256) this.offsets.delete(this.offsets.keys().next().value!);
+  }
+  async delta(index: number) {
+    const known = this.offsets.get(index);
+    if (known !== undefined) return known;
+    const checkpoint = index - (index % 32);
+    let i = index;
+    while (i > checkpoint && !this.offsets.has(i)) i--;
+    let previous = this.offsets.get(i) ?? 0;
+    this.remember(i, previous);
+    const { hop, sweep } = this.window;
+    const end = Math.round(this.map.points.at(-1)!.y);
+    for (i++; i <= index; i++) {
+      const last = Math.round(position(this.map.points, this.frame(i - 1))) + previous + hop;
+      const nominal = Math.round(position(this.map.points, this.frame(i)));
+      const tail = await this.pool.window(this.map.asset, last, hop);
+      if (last + hop > end) for (const ch of tail) ch.fill(0, Math.max(0, end - last));
+      const source = await this.pool.window(this.map.asset, nominal - sweep, 2 * sweep + hop);
+      const low = Math.max(0, Math.ceil(this.map.points[0].y) - nominal + sweep);
+      const high = Math.min(2 * sweep, end - 1 - nominal + sweep);
+      previous = correlateGrain(source, tail, hop, sweep, low, high) - sweep;
+      this.remember(i, previous);
+    }
+    return previous;
+  }
+}
+
+class LinkedGrainStream {
+  private last = -1;
+  private head?: Float32Array[];
+  private tail?: Float32Array[];
+  constructor(
+    private map: TakeMap,
+    private pool: Sources,
+    private plan: LinkedGrainPlan,
+  ) {}
+  private async samples(index: number, from: number, n: number) {
+    const offset = await this.plan.delta(index);
+    const start = Math.round(position(this.map.points, this.plan.frame(index))) + offset + from;
+    const source = await this.pool.window(this.map.asset, start, n);
+    const remaining = Math.max(0, Math.round(this.map.points.at(-1)!.y) - start);
+    if (remaining < n) for (const ch of source) ch.fill(0, remaining);
+    return source;
+  }
+  private async grain(index: number) {
+    const { hop, weights } = this.plan.window;
+    const samples = await this.samples(index, 0, hop * 2);
+    let tail = this.tail;
+    if (index !== this.last + 1)
+      tail = index > 0 ? await this.samples(index - 1, hop, hop) : undefined;
+    this.head = samples.map((ch, c) => {
+      const head = ch.subarray(0, hop);
+      if (tail)
+        for (let i = 0; i < hop; i++) head[i] = tail[c][i] + (head[i] - tail[c][i]) * weights[i];
+      return head;
+    });
+    this.tail = samples.map((ch) => ch.subarray(hop));
+    this.last = index;
+  }
+  async read(start: number, n: number) {
+    const out = Array.from({ length: this.map.asset.channels }, () => new Float32Array(n));
+    const hop = this.plan.window.hop;
+    for (let i = 0; i < n; ) {
+      const frame = start + i - this.plan.origin;
+      const index = Math.max(0, Math.floor(frame / hop)),
+        offset = Math.max(0, frame - index * hop);
+      if (!this.head || index !== this.last) await this.grain(index);
+      const count = Math.min(n - i, hop - offset);
+      for (let c = 0; c < out.length; c++)
+        out[c].set(this.head![c].subarray(offset, offset + count), i);
+      i += count;
+    }
+    return out;
+  }
+}
+
 type LaneRegion = {
   start: number;
   end: number;
   fadeIn: number;
   fadeOut: number;
   map: TakeMap;
-  stream?: GrainStream;
+  stream?: GrainStream | LinkedGrainStream;
 };
 type Lane = { gain: number; pan: number; regions: LaneRegion[]; cursor: number };
 export class TimelineMixer {
@@ -291,10 +403,12 @@ export class TimelineMixer {
     this.pool = new Sources(rate, open);
     this.window = new GrainWindow(rate);
     const byId = new Map(s.assets.map((a) => [a.id, a]));
+    const sharedPlans = new Map<string, LinkedGrainPlan>();
     const anySolo = s.tracks.some((t) => t.solo);
     const fade = Math.round(0.006 * rate);
     for (const track of s.tracks) {
       if (trackId ? track.id !== trackId : track.mute || (anySolo && !track.solo)) continue;
+      const group = groupForTrack(s, track.id);
       const maps = new Map<string, TakeMap>();
       const regions: LaneRegion[] = [];
       for (const r of track.sections) {
@@ -304,6 +418,33 @@ export class TimelineMixer {
           const asset = take && byId.get(take.assetId);
           if (!take || !asset) throw Error('Comp source is missing.');
           map = buildMap(s, take, asset, rate);
+          if (group && !map.unity) {
+            const pairing = resolvePass(s, group, track.id, take.id).members;
+            const lead = pairing[0].take;
+            if (lead && pairing.some((row, i) => i > 0 && row.take)) {
+              const key = JSON.stringify([group.id, lead.id]);
+              let plan = sharedPlans.get(key);
+              if (!plan) {
+                plan = new LinkedGrainPlan(
+                  buildMap(s, lead, byId.get(lead.assetId)!, rate),
+                  this.pool,
+                  this.window,
+                );
+                sharedPlans.set(key, plan);
+              }
+              const points = plan.map.points;
+              const offset = Math.round(points[0].y - map.points[0].y);
+              if (
+                points.length === map.points.length &&
+                map.points.every(
+                  (p, i) =>
+                    Math.abs(points[i].x - p.x) < 1e-6 &&
+                    Math.abs(points[i].y - p.y - offset) < 1e-6,
+                )
+              )
+                map.shared = plan;
+            }
+          }
           maps.set(r.takeId, map);
         }
         const start = Math.round(beatToSeconds(r.startBeat, s.tempo) * rate),
@@ -364,7 +505,9 @@ export class TimelineMixer {
         const first = Math.max(start, r.start),
           n = Math.min(start + count, r.end) - first;
         if (n <= 0) continue;
-        const stream = (r.stream ??= new GrainStream(r.map, this.pool, this.window));
+        const stream = (r.stream ??= r.map.shared
+          ? new LinkedGrainStream(r.map, this.pool, r.map.shared)
+          : new GrainStream(r.map, this.pool, this.window));
         const audio = await stream.read(first, n);
         // Completed micro-edits must not hold previous grains until the entire
         // requested window has finished. Only still-overlapping regions persist.
@@ -373,7 +516,9 @@ export class TimelineMixer {
           pan = lane.pan;
         // Constant-power mono panning and the Web Audio stereo crossfeed law.
         const a = mono ? ((pan + 1) * Math.PI) / 4 : ((pan <= 0 ? pan + 1 : pan) * Math.PI) / 2;
-        const cos = Math.cos(a),
+        // At center stereo (or hard-right mono), the cross-channel coefficient is
+        // exactly zero. Residual cos(π/2) would leak signal into digital silence.
+        const cos = a === Math.PI / 2 ? 0 : Math.cos(a),
           sin = Math.sin(a),
           dst = first - start;
         for (let j = 0; j < n; j++) {

@@ -15,6 +15,7 @@ type History = {
 /** Coalesce one moving fader. Fast changes to two different controls remain independently undoable. */
 function sliderKey(a: StudioState, b: StudioState) {
   if (
+    a.automation !== b.automation ||
     a.conductor !== b.conductor ||
     a.scenes !== b.scenes ||
     a.arrangement !== b.arrangement ||

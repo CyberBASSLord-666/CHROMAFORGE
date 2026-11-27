@@ -1,4 +1,5 @@
-import { crossfadeGain } from './routing';
+import { crossfadeGain, defaultRouting } from './routing';
+import { mixValueAt, type MixTarget } from './mixAutomation';
 import type { LightVoice } from '../stage/filaments';
 import type { StudioState } from './model';
 
@@ -60,7 +61,20 @@ export class StudioStageFrames {
     if (this.hits.length === 512) this.hits.shift();
     this.hits.push({ track, note, velocity, time, duration: buffer.duration, envelope });
   }
-  frame(at: number, state: StudioState): LightVoice[] {
+  frame(at: number, state: StudioState, beat?: number): LightVoice[] {
+    const value = (target: MixTarget, base: number, trackId?: string) => {
+      if (beat === undefined) return base;
+      const l = state.automation?.find((x) => x.target === target && x.trackId === trackId);
+      return l ? mixValueAt(l.points, beat, base) : base;
+    };
+    const routing =
+      beat === undefined || !state.automation?.length
+        ? state.routing
+        : {
+            ...(state.routing ?? defaultRouting),
+            crossfader: value('crossfader', state.routing?.crossfader ?? 0.5),
+          };
+    const master = value('masterGain', state.masterGain);
     const groups = new Map(state.routing?.groups.map((g) => [g.id, g.mute ? 0 : g.gain]));
     const solo = state.tracks.some((t) => t.solo),
       levels = new Map(
@@ -68,9 +82,9 @@ export class StudioStageFrames {
           t.id,
           t.mute || (solo && !t.solo)
             ? 0
-            : t.gain *
-              crossfadeGain(t.route, state.routing) *
-              state.masterGain *
+            : value('gain', t.gain, t.id) *
+              crossfadeGain(t.route, routing) *
+              master *
               (groups.get(t.route?.group ?? '') ?? 1),
         ]),
       );

@@ -20,23 +20,32 @@ Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or a
 
 | Musical task | Where to work |
 | --- | --- |
-| Find a bass, lead, pluck or pad | Browse 3,080 factory programs by pack, family, playing role, category or search. Use headphone audition, Similar sounds, Favorites and My presets. |
-| Design a sound | **Sound design** offers subtractive, two-operator FM and scanning wavetable oscillators, periodic WAV import, custom Scala tuning and keyboard maps, sub and noise, envelopes, filtering, modulation and effects. Presets include sound, effects, macro mappings and visual configuration. |
+| Find a bass, lead, pluck or pad | Browse 3,088 factory programs by pack, family, playing role, category or search. Use headphone audition, Similar sounds, Favorites and My presets. |
+| Design a sound | **Sound design** offers subtractive, two-operator FM, scanning wavetable and physical string oscillators, periodic WAV import, custom Scala tuning and keyboard maps, sub and noise, envelopes, filtering, modulation and effects. Presets include sound, effects, macro mappings and visual configuration. |
 | Perform without hardware | **Keys** and eight **Pads** support velocity, bend, modulation, pressure and sustain. Number keys 1–8 play pads. Use the fader bank or XY surface to shape the sound. |
 | Recover an improvised phrase | **Capture last take** recalls 1, 2, 4 or 8 bars of recent live input, including expression. |
 | Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase, imports an excerpt or transcribes a clean single-note melody from audio. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
-| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 12 original multitrack songs. Studio also includes the Circuit Bloom clip session. |
+| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 12 original multitrack songs. Studio also includes the Circuit Bloom and Wire & Weather clip sessions. |
 | Record and edit longer audio | **Timeline** holds audio tracks, takes, comp sections, warp markers and a tempo map. Record several performances onto one track, select the best range from each and export the result. |
 | Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export a project bundle for an editable backup with its audio takes. |
 
 ## Listen, edit and download a demo
 
-1. Select **Demos**, choose an example and press **Try example song**. Inspect the track list and choose **Import selected tracks**. **Undo Studio edit** restores your previous arrangement.
+1. Select **Demos** and press **Listen** beside a song for a 20-second preview. To edit it, choose **Open tracks**, inspect the parts and choose **Import selected tracks**. **Undo Studio edit** restores your previous arrangement.
 2. Press **Play arrangement**. In **Mixer**, put two tracks on opposite crossfader sides under **Routing and sends**, or use **Groups and effect returns** to mix them through a common room or echo.
 3. Open **Export song**. Keep **Stereo mix · WAV** for a playable audio file. Choose **Entire song** or **Selected beats**, set an effects tail and press **Render WAV**. Listen to the result in the recording window and choose **Download WAV** to save another copy.
 4. Use **All track stems · ZIP** when you need separate audio for each instrument. **Arrangement notes · MIDI** keeps the performance editable in another sequencer.
 
 The mobile Performance navigation jumps to the transport, color field, keys or looper. On the field, switch between moving ribbons, a labeled pitch map, an oscilloscope, a stereo spectrum and a chromatic tuner. The last three show the real master output.
+
+## Produce a finished arrangement
+
+- **Bring the drums through a pad.** In **Studio → Mixer**, create groups named Kick and Pads. Assign each track to its group. Expand **Sidechain compression** under Pads and choose Kick as its key. Lower Threshold until the pad dips with the kick, then adjust Release to bring the pad back in time. Under **Export song**, choose **Mixer group · WAV** to print the pad bass-ducked by the kick. The key signal stays out of that isolated file.
+- **Write a mixer move.** In **Studio → Arrange**, open mixer automation. Select a track's gain or pan, or choose the master or crossfader. Add a start and end point and use linear interpolation for a fade. Play from a later section to hear the value reached there.
+- **Comp microphones together.** Link the relevant Timeline tracks and pair imported takes, or use the passes created by simultaneous recording. Select the beat range and choose the performance. One undo restores every affected channel.
+- **Send a part to hardware.** Choose a synth track's **Hardware MIDI output**, select the OS port and MIDI channel, then arm the track. To include an external synth's sound in a WAV, record its audio return onto Timeline.
+
+[Musician’s handbook](docs/HANDBOOK.md) · [Repeatable measurements and comparison limits](docs/BENCHMARKS.md)
 
 ## Connect a Korg or another controller
 
@@ -50,11 +59,11 @@ The [workflow comparison](docs/SUITE-WORKFLOWS.md) covers all 43 chapters of the
 
 ## Bring a MIDI song into Studio
 
-Open **Demos** or **Studio → Import MIDI song**. Choose *Cathedral Relay* for a progressive electronic-rock arrangement with saw bass, strings and choir, or search the 12 examples by style. Choose your own MIDI file, or select **Try example song** for the original 24-bar *Midnight Switchboard*. For a shorter session, choose *Glass Voltage* in the example selector. Its four parts move from 4/4 to 7/8 to 5/4, with a lead note held across a scene change. Review the parts, listen to a factory sound, choose up to eight tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Export song** renders the result. In **Arrange**, edit tempo and meter in **Conductor**, or use the section’s play button. In **Mixer**, expand **Channel devices** for a three-band equalizer, stereo width and compressor. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
+Open **Demos** or **Studio → Import MIDI song**. Choose *Cathedral Relay* for a progressive electronic-rock arrangement with saw bass, strings and choir, or search the 12 examples by style. **Listen** plays the original arrangement without changing the project. **Open tracks** lets you choose the parts to edit. In Studio, **Demo session** also offers *Wire & Weather*, a six-part 143 BPM D Dorian arrangement for modeled strings and drums. Choose your own MIDI file, or select **Try example song** for the original 24-bar *Midnight Switchboard*. For a shorter session, choose *Glass Voltage* in the example selector. Its four parts move from 4/4 to 7/8 to 5/4, with a lead note held across a scene change. Review the parts, listen to a factory sound, choose up to eight tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Export song** renders the result. In **Arrange**, edit tempo and meter in **Conductor**, or use the section’s play button. In **Mixer**, expand **Channel devices** for a three-band equalizer, stereo width and compressor. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
 
 ## Install or serve the app
 
-Download **CHROMAFORGE-1.6.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
+Download **CHROMAFORGE-1.7.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
 
 ```sh
 node scripts/play.mjs
@@ -74,8 +83,8 @@ Use `npm run dev` during development. For static hosting, serve the contents of 
 
 ## Storage, timing and interoperability
 
-Project files retain the patch, effects, colors, mappings, virtual controller, arpeggiator, phrase, Studio and audio Timeline. Version 7 retains new routing, sliced instruments, captured scenes, grooves, wavetable and field settings. Files that use only the earlier conductor, cross-scene ties, channel inserts, FM controls or custom tuning use version 6. Earlier projects open with defaults for newer features. **Save project** stores a named session in this browser. **Project** also offers recovery of an interrupted edit. For a portable copy, use **Export project bundle** and keep the resulting `.chromaforge` file. **Export JSON** includes the audio when the full project fits the 16 MiB file limit. Use a bundle for larger sessions. Local sessions and recovery drafts belong to the current browser profile and origin.
+Project files retain the patch, effects, colors, mappings, virtual controller, arpeggiator, phrase, Studio and audio Timeline. Version 8 stores physical strings, seeded note variation, linked microphone comps, mixer automation, sidechain keys and external MIDI track destinations. Version 7 retains routing, sliced instruments, captured scenes, grooves, wavetable and field settings. Files that use only the earlier conductor, cross-scene ties, channel inserts, FM controls or custom tuning use version 6. Earlier projects open with defaults for newer features. **Save project** stores a named session in this browser. **Project** also offers recovery of an interrupted edit. For a portable copy, use **Export project bundle** and keep the resulting `.chromaforge` file. **Export JSON** includes the audio when the full project fits the 16 MiB file limit. Use a bundle for larger sessions. Local sessions and recovery drafts belong to the current browser profile and origin.
 
 An AudioWorklet generates sound. The live note path sends input immediately. Phrase and Studio playback schedule against the audio clock. Canvas 2D renders color from audible voice envelopes and the measured output. A separate capture worklet records the final stereo signal. Fonts and worklets ship with the application.
 
-For a desktop DAW handoff, use MIDI for editable note and controller data, track stems for further mixing, or the stereo WAV for the finished sound. The audio Timeline exports recorded takes and comps as audio. For native plug-ins or an Ableton project, import the rendered audio and editable MIDI into your DAW. [Export formats and MIDI CC routing](docs/HANDBOOK.md#choose-an-export-and-back-up-the-session) · [Verification and repeatable tests](VERIFICATION.md) · [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions) · [Third-party notices](public/licenses)
+For a desktop DAW handoff, use MIDI for editable note and controller data, track stems for further mixing, or the stereo WAV for the finished sound. The audio Timeline exports recorded takes and comps as audio. For native plug-ins or an Ableton project, import the rendered audio and editable MIDI into your DAW. [Export formats and MIDI CC routing](docs/HANDBOOK.md#choose-an-export-and-back-up-the-session) · [Verification and repeatable tests](VERIFICATION.md) · [Native release checks](docs/PLATFORM-CHECKS.md) · [GitHub Actions](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions) · [Third-party notices](public/licenses)
