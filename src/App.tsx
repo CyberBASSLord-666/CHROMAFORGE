@@ -77,6 +77,8 @@ import { FaderBank } from './ui/FaderBank';
 import { Keyboard } from './ui/Keyboard';
 import { Macros } from './ui/Macros';
 import { Dialog } from './ui/Dialog';
+import { WavReceipt } from './ui/WavReceipt';
+import { loadLastWav, storeLastWav, type SavedWav } from './ui/wavRecovery';
 import {
   download,
   fileStem,
@@ -146,7 +148,34 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const [resetKey, setResetKey] = useState(0),
     [rec, setRec] = useState(false),
     [encoding, setEncoding] = useState(false),
-    [lastWav, setLastWav] = useState<Blob | null>(null);
+    [lastWav, setLastWav] = useState<SavedWav | null>(null),
+    [wavOpen, setWavOpen] = useState(false),
+    [wavStorage, setWavStorage] = useState<'saving' | 'saved' | 'unavailable'>('unavailable');
+  const wavRevision = useRef(0);
+  useEffect(() => {
+    let active = true;
+    void loadLastWav()
+      .then((take) => {
+        if (active && take && wavRevision.current === 0) {
+          setLastWav(take);
+          setWavStorage('saved');
+        }
+      })
+      .catch(() => {
+        /* Live recording still works when storage is unavailable. */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const wavButton = useRef<HTMLButtonElement>(null);
+  function closeWav() {
+    setWavOpen(false);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body && !document.querySelector('dialog[open]'))
+        wavButton.current?.focus({ preventScroll: true });
+    });
+  }
   const previousArpEnabled = useRef(arp.enabled);
   useEffect(() => {
     if (previousArpEnabled.current !== arp.enabled) {
@@ -258,14 +287,39 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       notify('Draft restored. Save project to update the named save.');
     },
   });
-  const waveName = () =>
-    fileStem(name) + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.wav';
-  const saveWav = (blob: Blob) => {
-    setLastWav(blob);
-    download(blob, waveName());
-    reportLearnAction('wav-exported');
-    notify('Stereo WAV exported.');
-  };
+  const presentWav = useCallback(
+    (blob: Blob, filename: string, requestDownload = true) => {
+      const take = { blob, name: filename };
+      const revision = ++wavRevision.current;
+      setLastWav(take);
+      setWavStorage('saving');
+      setWavOpen(true);
+      void storeLastWav(take).then(
+        () => {
+          if (revision === wavRevision.current) setWavStorage('saved');
+        },
+        () => {
+          if (revision === wavRevision.current) setWavStorage('unavailable');
+        },
+      );
+      if (requestDownload) {
+        try {
+          download(blob, filename);
+        } catch {
+          notify('Automatic download could not start. Use the recording window to save your file.');
+        }
+      }
+    },
+    [notify],
+  );
+  const finishCapture = useCallback(
+    (blob: Blob, requestDownload = true) => {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      presentWav(blob, fileStem(name) + '-' + stamp + '.wav', requestDownload);
+      reportLearnAction('wav-exported');
+    },
+    [name, presentWav],
+  );
   const start = useCallback(async () => {
     setStarting(true);
     try {
@@ -300,13 +354,13 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   useEffect(() => {
     i.audio.onRecordingLimit = (blob) => {
       setRec(false);
-      setLastWav(blob);
-      notify('Recording finished. Download the captured WAV from Project.');
+      finishCapture(blob, false);
+      notify('Recording limit reached. Your WAV is ready to preview and download.');
     };
     return () => {
       i.audio.onRecordingLimit = undefined;
     };
-  }, [i, notify]);
+  }, [i, notify, finishCapture]);
   useEffect(() => {
     if (audio !== 'running') {
       setTele({ peak: 0, notes: new Set(), count: 0 });
@@ -439,7 +493,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         setEncoding(true);
         const blob = await i.audio.stopRecording();
         setRec(false);
-        saveWav(blob);
+        finishCapture(blob);
       } else {
         if (i.audio.state !== 'running') await start();
         i.audio.startRecording();
@@ -751,15 +805,15 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
         ? 'Stop phrase recording first.'
         : undefined;
-  const operations = useRef({ save, locked, takeBusy, panel, learnOpen });
-  operations.current = { save, locked, takeBusy, panel, learnOpen };
+  const operations = useRef({ save, locked, takeBusy, panel, learnOpen, wavOpen });
+  operations.current = { save, locked, takeBusy, panel, learnOpen, wavOpen };
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.isComposing || e.repeat || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
       const current = operations.current;
       if (e.code === 'KeyS') {
         e.preventDefault();
-        if (current.panel || current.learnOpen) return;
+        if (current.panel || current.learnOpen || current.wavOpen) return;
         if (current.takeBusy) {
           notify('Finish the take before saving.');
           return;
@@ -768,7 +822,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       }
       if (e.code === 'KeyK') {
         e.preventDefault();
-        if (!current.panel && !current.learnOpen && !current.takeBusy) setPanel('commands');
+        if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy)
+          setPanel('commands');
       }
     };
     window.addEventListener('keydown', key);
@@ -865,7 +920,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       release={i.release}
       active={tele.notes}
       enabled={ready}
-      canType={!panel && !learnOpen}
+      canType={!panel && !learnOpen && !wavOpen}
       notify={notify}
       resetKey={resetKey}
       settings={controller}
@@ -1069,6 +1124,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               {playingTop ? <Square size={15} /> : <Play size={16} />}
             </button>
             <button
+              ref={wavButton}
               className={'wave-record ' + (rec ? 'is-recording' : '')}
               onClick={() => void capture()}
               disabled={encoding || starting}
@@ -1121,6 +1177,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             <TimelineWorkspace
               key={sessionId}
               ref={timelineControls}
+              onWavReady={presentWav}
               focusRequest={timelineFocus}
               engine={i.audio}
               timeline={timeline}
@@ -1161,6 +1218,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
               {performanceKeys}
             </details>
             <StudioExports
+              onWavReady={presentWav}
               timeline={timeline}
               player={player}
               studio={studio}
@@ -1370,7 +1428,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                     restore(p, newId());
                     notify('Project imported. Save it to keep a local copy.');
                   }}
-                  onWav={lastWav ? () => saveWav(lastWav) : undefined}
+                  onWav={lastWav ? () => setWavOpen(true) : undefined}
                   notify={notify}
                 />
               </>
@@ -1396,7 +1454,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                   <li>
                     <strong>Capture an idea.</strong> Record into Phrase looper to edit and overdub.
                     Export MIDI sends a recorded phrase to your DAW. Record WAV captures the stereo
-                    mix until you select Finish WAV.
+                    mix until you select Finish WAV. Listen to the result there or reopen it from
+                    Project → Last WAV.
                   </li>
                 </ol>
                 <p>
@@ -1464,7 +1523,8 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           </Suspense>
         </Dialog>
       )}
-      {notice && !panel && (
+      {wavOpen && lastWav && <WavReceipt take={lastWav} storage={wavStorage} onClose={closeWav} />}
+      {notice && !panel && !wavOpen && (
         <div className="toast" role="status">
           <Radio size={15} />
           {notice}

@@ -1,3 +1,4 @@
+import { dismissWavReceipt } from './wav-receipt';
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { makeProject, FACTORY_PRESETS } from '../src/model';
@@ -51,6 +52,7 @@ function measure(bytes: Buffer) {
 }
 async function download(page: Page, button: Locator) {
   const [d] = await Promise.all([page.waitForEvent('download'), button.click()]);
+  await dismissWavReceipt(page, d.suggestedFilename());
   return measure(await readFile((await d.path())!));
 }
 test('a disk-backed timeline take reaches live Studio capture, the combined master, and only its aligned stem', async ({

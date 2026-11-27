@@ -1,3 +1,4 @@
+import { dismissWavReceipt } from './wav-receipt';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -7,6 +8,7 @@ async function download(page: Page, text: string) {
     page.waitForEvent('download'),
     page.getByRole('button', { name: text, exact: true }).click(),
   ]);
+  if (text === 'Download original WAV') await dismissWavReceipt(page, file.suggestedFilename());
   return readFile((await file.path())!);
 }
 test('command search opens Timeline, a synth chord prints to an original WAV, and a small JSON backup restores its audio in a fresh profile', async ({

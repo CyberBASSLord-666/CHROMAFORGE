@@ -1,0 +1,174 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Download, ExternalLink, FileAudio2, Share2 } from 'lucide-react';
+import { Dialog } from './Dialog';
+import './wav-receipt.css';
+
+export interface WavReceiptProps {
+  take: { blob: Blob; name: string };
+  onClose: () => void;
+  storage: 'saving' | 'saved' | 'unavailable';
+}
+
+function embeddedSite() {
+  if (window.self === window.top) return null;
+  const address = new URL(window.location.href);
+  if (!['https:', 'http:'].includes(address.protocol) || address.origin !== window.location.origin)
+    return null;
+  return address.origin + address.pathname;
+}
+
+const storageText: Record<WavReceiptProps['storage'], string> = {
+  saving: 'Saving a copy in this browser…',
+  saved: 'You can reopen this recording from Project → Last WAV in this browser.',
+  unavailable: 'This browser could not keep a copy. Save your WAV before closing this window.',
+};
+
+export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
+  const { blob, name } = take;
+  const preview = useRef<HTMLAudioElement>(null);
+  const lastDownload = useRef('');
+  const generation = useRef(0);
+  const [url, setUrl] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [sharing, setSharing] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+  const standalone = embeddedSite();
+  const shareFile = useMemo(() => {
+    if (!navigator.share || !navigator.canShare || typeof File === 'undefined') return null;
+    try {
+      const file = new File([blob], name, { type: 'audio/wav' });
+      return navigator.canShare({ files: [file] }) ? file : null;
+    } catch {
+      return null;
+    }
+  }, [blob, name]);
+
+  // The parent may replace the recording while this dialog stays open.
+  useLayoutEffect(() => {
+    const audio = preview.current!;
+    const objectURL = URL.createObjectURL(blob);
+    audio.src = objectURL;
+    setUrl(objectURL);
+    setAudioError(false);
+    setFeedback('');
+    setSharing(false);
+    return () => {
+      generation.current++;
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      // A freshly activated download may resolve the Blob on its next navigation task.
+      if (lastDownload.current === objectURL)
+        window.setTimeout(() => URL.revokeObjectURL(objectURL), 1500);
+      else URL.revokeObjectURL(objectURL);
+    };
+  }, [blob]);
+
+  // Native dialog focus restoration handles normal dismissal. This also covers
+  // unmounting a modal from a parent state change while its audio control has focus.
+  useLayoutEffect(() => {
+    const opener = document.activeElement;
+    return () => {
+      queueMicrotask(() => {
+        if (
+          opener instanceof HTMLElement &&
+          opener.isConnected &&
+          document.activeElement === document.body
+        )
+          opener.focus({ preventScroll: true });
+      });
+    };
+  }, []);
+
+  function close() {
+    preview.current?.pause();
+    onClose();
+  }
+
+  async function share() {
+    if (!shareFile || sharing) return;
+    const token = generation.current;
+    setSharing(true);
+    setFeedback('');
+    try {
+      await navigator.share({ files: [shareFile] });
+      if (token === generation.current) setFeedback('Share sheet closed.');
+    } catch (error) {
+      if (token === generation.current) {
+        setFeedback(
+          error instanceof DOMException && error.name === 'AbortError'
+            ? 'Sharing canceled. Your WAV is still here.'
+            : 'Sharing is unavailable. Use Download WAV to save a copy.',
+        );
+      }
+    } finally {
+      if (token === generation.current) setSharing(false);
+    }
+  }
+
+  return (
+    <Dialog title="Your WAV recording" onClose={close}>
+      <div className="wav-receipt">
+        <div className="wav-receipt-file">
+          <FileAudio2 aria-hidden="true" size={25} />
+          <div>
+            <strong>{name}</strong>
+            <small>
+              {blob.size < 1048576
+                ? Math.max(1, Math.round(blob.size / 1024)) + ' KiB'
+                : (blob.size / 1048576).toFixed(1) + ' MiB'}{' '}
+              · WAV audio
+            </small>
+          </div>
+        </div>
+        <audio
+          ref={preview}
+          controls
+          preload="metadata"
+          aria-label="WAV recording preview"
+          onError={() => {
+            if (preview.current?.getAttribute('src')) setAudioError(true);
+          }}
+        />
+        {audioError && (
+          <p>This browser could not preview the recording. You can still download the WAV.</p>
+        )}
+        <div className="wav-receipt-actions">
+          <a
+            className="wav-receipt-download"
+            href={url || undefined}
+            download={name}
+            onClick={() => {
+              lastDownload.current = url;
+              setFeedback(
+                'Download requested. Check your browser’s downloads or chosen save location.',
+              );
+            }}
+          >
+            <Download aria-hidden="true" size={16} /> Download WAV
+          </a>
+          {shareFile && (
+            <button type="button" disabled={sharing} onClick={share}>
+              <Share2 aria-hidden="true" size={15} /> {sharing ? 'Sharing…' : 'Share WAV'}
+            </button>
+          )}
+        </div>
+        <div className="wav-receipt-status" role="status">
+          <p>{storageText[storage]}</p>
+          {feedback && <p>{feedback}</p>}
+        </div>
+        {standalone && (
+          <div className="wav-receipt-standalone">
+            <p>
+              Keep this page open. A new tab may have separate storage. If the preview blocks the
+              link, copy its address into your browser.
+            </p>
+            <a href={standalone} target="_blank" rel="noopener noreferrer">
+              Open CHROMAFORGE in a new tab <ExternalLink aria-hidden="true" size={13} />
+            </a>
+          </div>
+        )}
+      </div>
+    </Dialog>
+  );
+}

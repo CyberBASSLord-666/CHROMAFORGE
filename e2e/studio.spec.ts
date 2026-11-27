@@ -1,3 +1,4 @@
+import { dismissWavReceipt } from './wav-receipt';
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -29,7 +30,8 @@ test('starter song launches clips and scenes, records the studio mix, and retain
   await page.waitForTimeout(1200);
   const capturing = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Finish WAV', exact: true }).click();
-  const wave = await readFile((await (await capturing).path())!);
+  const recording = await capturing;
+  const wave = await readFile((await recording.path())!);
   const left: number[] = [],
     right: number[] = [];
   for (let i = 44; i + 3 < wave.length; i += 4) {
@@ -40,6 +42,7 @@ test('starter song launches clips and scenes, records the studio mix, and retain
     samples.reduce((a, n) => a + n * n, 0) / samples.length;
   expect(energy(right)).toBeGreaterThan(100);
   expect(energy(right)).toBeGreaterThan(energy(left) * 2);
+  await dismissWavReceipt(page, recording.suggestedFilename());
   await button('Stop studio').click();
   await button('Arrange').click();
   await studio

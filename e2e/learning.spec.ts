@@ -1,3 +1,4 @@
+import { dismissWavReceipt } from './wav-receipt';
 import { expect, test, type Page } from '@playwright/test';
 import { encodeWav } from '../src/audio/wav';
 
@@ -211,6 +212,7 @@ test('real synth print, source audition and WAV download complete the Timeline l
     output.getByRole('button', { name: 'Export timeline WAV' }).click(),
   ]);
   expect(file.suggestedFilename()).toMatch(/\.wav$/);
+  await dismissWavReceipt(page, file.suggestedFilename());
   await expect(coach(page)).toContainText('1 of 1 steps practiced.');
 });
 

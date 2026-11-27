@@ -22,7 +22,7 @@ import {
   type TimelineState,
 } from './model';
 import type { SynthEngine } from '../audio';
-import { download, fileStem } from '../ui/Sessions';
+import { fileStem } from '../ui/Sessions';
 import { reportLearnAction } from '../learn/model';
 import './workspace.css';
 
@@ -41,6 +41,7 @@ interface Props {
   canRedo: boolean;
   startAudio: () => Promise<void>;
   notify: (s: string) => void;
+  onWavReady: (blob: Blob, name: string) => void;
   name: string;
   keyboard: ReactNode;
   onBusyChange: (busy: boolean) => void;
@@ -63,6 +64,7 @@ export function TimelineWorkspace({
   canRedo,
   startAudio,
   notify,
+  onWavReady,
   name,
   keyboard,
   onBusyChange,
@@ -188,16 +190,14 @@ export function TimelineWorkspace({
         },
       });
       if (task.signal.aborted) return;
-      download(
+      onWavReady(
         wav,
         fileStem(name) +
           '-' +
           (format === 'track' ? fileStem(selected!.name) : 'timeline-mix') +
           '.wav',
       );
-      setMessage('Timeline WAV exported.');
       reportLearnAction('timeline-exported');
-      notify('Timeline WAV exported.');
     } catch (e) {
       if (!task.signal.aborted) {
         setMessage((e as Error).message);
@@ -342,7 +342,7 @@ export function TimelineWorkspace({
         </div>
         <p role="status">{message}</p>
       </section>
-      <ProjectAudio assets={timeline.assets} notify={notify} />
+      <ProjectAudio assets={timeline.assets} notify={notify} onWavReady={onWavReady} />
     </section>
   );
 }

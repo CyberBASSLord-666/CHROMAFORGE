@@ -1,8 +1,14 @@
-# CHROMAFORGE 1.3.0 verification
+# CHROMAFORGE 1.3.1 verification
 
-## Timeline and session checks
+## WAV recording and download recovery
 
-The integrated Node suite passed 118 of 118 checks on Node 24.22.3. The release workflow runs 58 production-browser scenarios separately in Google Chrome and Microsoft Edge. [Instrument checks](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions)
+Google Chrome and Microsoft Edge each recorded a chord, downloaded stereo PCM, played the preview and retrieved the identical bytes and filename through **Project → Last WAV** after reload. A same-origin iframe without download permission blocked the automatic download. The recording still played inside the frame and could be downloaded from a standalone tab sharing its storage. A browser that partitions storage may keep a separate copy in each context.
+
+Storage tests also covered quota or permission failures, corrupt data and overlapping writes. Actual Android share sheets and a physical MIDI controller were outside these checks.
+
+## Earlier Timeline and session checks
+
+Version 1.3.0 passed 118 Node checks and 58 production-browser scenarios in each desktop browser. [Instrument checks](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions)
 
 | Area | Observed result |
 | --- | --- |
@@ -55,7 +61,7 @@ CHROMAFORGE_BROWSER=/opt/google/chrome/chrome npm run test:e2e
 CHROMAFORGE_BROWSER=/opt/microsoft/msedge/msedge npm run test:e2e
 ```
 
-Set `CHROMAFORGE_URL` to exercise an existing deployment. Reproduce the factory-level measurements with `node --import tsx scripts/calibrate-bank.ts`. To check the portable build, extract `dist/CHROMAFORGE-1.3.0.zip` into an empty directory and run `node scripts/play.mjs` from the extracted root.
+Set `CHROMAFORGE_URL` to exercise an existing deployment. Reproduce the factory-level measurements with `node --import tsx scripts/calibrate-bank.ts`. To check the portable build, extract `dist/CHROMAFORGE-1.3.1.zip` into an empty directory and run `node scripts/play.mjs` from the extracted root.
 
 ## Hands-on acceptance
 

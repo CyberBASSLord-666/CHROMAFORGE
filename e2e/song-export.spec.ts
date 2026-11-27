@@ -1,3 +1,4 @@
+import { dismissWavReceipt } from './wav-receipt';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
@@ -40,6 +41,7 @@ test('render a finished arrangement, aligned individual track stems and editable
     page,
     exports.getByRole('button', { name: 'Render WAV', exact: true }),
   );
+  await dismissWavReceipt(page, mix.name);
   const master = inspect(mix.data);
   expect(master.format).toBe(1);
   expect(master.peak).toBeGreaterThan(0.01);

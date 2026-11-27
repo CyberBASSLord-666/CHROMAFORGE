@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react';
 import { Database, Download } from 'lucide-react';
 import { readTimelineAudio } from './assets';
 import type { TimelineAsset } from './model';
-import { download, fileStem } from '../ui/Sessions';
+import { fileStem } from '../ui/Sessions';
 
 const size = (bytes: number) =>
   bytes < 1048576 ? (bytes / 1024).toFixed(0) + ' KiB' : (bytes / 1048576).toFixed(1) + ' MiB';
 export function ProjectAudio({
   assets,
   notify,
+  onWavReady,
 }: {
   assets: TimelineAsset[];
   notify: (s: string) => void;
+  onWavReady: (blob: Blob, name: string) => void;
 }) {
   const [open, setOpen] = useState(false),
     [estimate, setEstimate] = useState<StorageEstimate>(),
@@ -59,11 +61,10 @@ export function ProjectAudio({
     if (!current) return;
     setBusy(true);
     try {
-      download(
+      onWavReady(
         await readTimelineAudio(current.id),
         fileStem(current.name.replace(/\.wav$/i, '')) + '.wav',
       );
-      notify('Original take downloaded.');
     } catch (e) {
       notify((e as Error).message);
     } finally {

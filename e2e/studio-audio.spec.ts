@@ -1,3 +1,4 @@
+import { dismissWavReceipt } from './wav-receipt';
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { emptyStudio, newTrack, type StudioClip } from '../src/studio/model';
@@ -94,6 +95,7 @@ async function downloadTake(page: Page) {
   const next = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Finish WAV', exact: true }).click();
   const file = await next;
+  await dismissWavReceipt(page, file.suggestedFilename());
   return readFile((await file.path())!);
 }
 // Max magnitude of a Hann-windowed frequency projection over the recorded take.
@@ -248,7 +250,9 @@ test('offline song and float stem share their timeline; a muted sampler stem ret
   async function exportWav() {
     const result = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Render WAV', exact: true }).click();
-    return readFile((await (await result).path())!);
+    const file = await result;
+    await dismissWavReceipt(page, file.suggestedFilename());
+    return readFile((await file.path())!);
   }
   const master = await exportWav();
   expect(master.readUInt16LE(20)).toBe(1);

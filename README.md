@@ -10,7 +10,7 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 2. Connect a USB MIDI keyboard or interface, choose **Connect MIDI**, grant permission, and select its OS input name. Start with all channels. Play a note and watch the input indicator. Korg keyboards use the same standard MIDI path.
 3. Open the preset browser and audition a sound. Choose its name to load it. Move through the XY field or turn **Heat**, **Motion**, **Space** and **Edge** while playing. Each macro displays its sound destination.
 4. Choose a tempo and loop length, select **Record** in **Phrase looper**, and play. Stop or let the take wrap into playback. Overdub another part or open **Phrase editor** to draw notes and automation.
-5. Choose **Record WAV**, perform or play the phrase, then select **Finish WAV**. Open **Project** to save the editable session locally or back it up as JSON.
+5. Choose **Record WAV**, perform or play the phrase, then select **Finish WAV**. Press play in the recording window to hear the file. Choose **Download WAV** to save it or **Share WAV** when your device offers sharing. **Project → Last WAV** reopens the latest WAV in this browser when local storage is available. Open **Project** to save the editable session locally or back it up as JSON.
 
 To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input.
 
@@ -37,7 +37,7 @@ For hardware input, use the standalone HTTPS app or the local launcher. Permissi
 
 ## Install or serve the app
 
-Download **CHROMAFORGE-1.3.0.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
+Download **CHROMAFORGE-1.3.1.zip** from GitHub Releases and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
 
 ```sh
 node scripts/play.mjs

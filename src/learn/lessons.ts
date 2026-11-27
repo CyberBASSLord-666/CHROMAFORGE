@@ -348,7 +348,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Download the recording',
-        'Choose Finish WAV. Your browser downloads the stereo performance.',
+        'Choose Finish WAV and press Play in the recording window to hear your take. Choose Download WAV to save a copy, or reopen the latest take from Project → Last WAV.',
         'wav-exported',
         'performance',
       ),

@@ -15,8 +15,9 @@ type Props = {
   bpm: number;
   name: string;
   notify: (message: string) => void;
+  onWavReady: (blob: Blob, name: string) => void;
 };
-export function StudioExports({ player, studio, timeline, bpm, name, notify }: Props) {
+export function StudioExports({ player, studio, timeline, bpm, name, notify, onWavReady }: Props) {
   const [format, setFormat] = useState('master'),
     [tail, setTail] = useState(4),
     [track, setTrack] = useState('');
@@ -124,15 +125,11 @@ export function StudioExports({ player, studio, timeline, bpm, name, notify }: P
           onProgress: begin,
         });
         current();
-        download(wav, prefix + '-' + (single ? fileStem(selected.name) : 'mix') + '.wav');
+        onWavReady(wav, prefix + '-' + (single ? fileStem(selected.name) : 'mix') + '.wav');
         reportLearnAction('song-exported');
+        return;
       }
-      const text =
-        format === 'midi'
-          ? 'Arrangement MIDI exported.'
-          : format === 'stems'
-            ? 'Aligned WAV stems exported.'
-            : 'Arrangement WAV exported.';
+      const text = format === 'midi' ? 'Arrangement MIDI exported.' : 'Aligned WAV stems exported.';
       setMessage([text, ...warnings].join(' '));
       notify(text);
     } catch (e) {

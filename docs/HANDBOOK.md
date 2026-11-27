@@ -116,7 +116,7 @@ A warp marker pairs one instant in a source recording with a beat relative to th
 
 | Deliverable | When to choose it |
 | --- | --- |
-| **Record WAV / Finish WAV** | Record the live stereo master, including effects. Let the last delay or reverb finish before ending the take. Output is 16-bit PCM at the active device rate, bounded at eight minutes or 112 MiB of captured PCM. The metronome and preset preview stay in the monitor. |
+| **Record WAV / Finish WAV** | Record the live stereo master, including effects. Let the last delay or reverb finish before ending the take. Output is 16-bit PCM at the active device rate, bounded at eight minutes or 112 MiB of captured PCM. The metronome and preset preview stay in the monitor. Press Play in the recording window to hear the file. Choose **Download WAV** to save a copy or **Share WAV** on a supported device. **Project → Last WAV** reopens the latest WAV produced in this browser when storage is available. |
 | **Export MIDI** | Move the instrument phrase into a DAW. The file holds one pass, notes, expression, automation and releases beyond the loop marker. Assign instruments in the receiving application. |
 | **Export timeline WAV** | Under **Export timeline audio**, choose **Stereo timeline mix**, or select a track and choose **Selected audio track** for its aligned stem. Repeat for the other tracks and place the WAVs at the same start in the receiving DAW. |
 | **Project / Export project bundle** | Back up the editable session and all its audio in one portable `.chromaforge` file. **Export JSON** also carries audio within its 16 MiB file limit. |
