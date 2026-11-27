@@ -94,6 +94,40 @@ function locate(name, mode) {
   return null;
 }
 
+function tapTargetTrace() {
+  if (window.__cfTapLog) return;
+  window.__cfTapLog=[];
+  for (const kind of ['pointerdown','pointerup','pointercancel','click']) {
+    window.addEventListener(kind,event=>{
+      const el=event.target.closest?.('button,input,select,a,summary');
+      const name=el?.getAttribute('aria-label') || (el?.tagName==='INPUT' ? el.closest('label')?.innerText : el?.textContent) || '';
+      const row={kind,label:name.trim().replace(/\s+/g,' ').slice(0,100),tag:event.target.tagName,
+        x:Math.round(event.clientX),y:Math.round(event.clientY),t:event.timeStamp,js:performance.now(),trusted:event.isTrusted};
+      window.__cfTapLog.push(row);
+      if(window.__cfTapLog.length>64)window.__cfTapLog.shift();
+    },true);
+  }
+}
+function transitionComplete(label,priorDialog) {
+  const dialogs=[...document.querySelectorAll('dialog[open]')], modal=dialogs.at(-1);
+  const heading=modal?.querySelector('h1,h2,h3')?.textContent?.trim() || '';
+  const b=name=>[...(modal??document).querySelectorAll('button')].some(el=>(el.getAttribute('aria-label')||el.textContent||'').trim()===name && el.getClientRects().length);
+  const status=document.querySelector('.studio-mode')?.textContent.trim();
+  const result={
+    'Start audio': document.querySelector('.audio-button')?.textContent.trim()==='Audio on',
+    'Record WAV': b('Finish WAV'), 'Finish WAV': !!modal?.querySelector('.wav-receipt-download'),
+    'Pads': document.querySelector('button[aria-label="Pad 1, Cmaj7"]')!=null,
+    'Project': heading==='Project desk', 'Last WAV': !!modal?.querySelector('.wav-receipt-download'),
+    'Open field settings': !!document.querySelector('.cf-field-dialog[open]'),
+    'Close field settings': !document.querySelector('.cf-field-dialog[open]'),
+    'Close dialog': !!priorDialog && heading!==priorDialog,
+    'Studio': !!document.querySelector('.studio-transport'),
+    'Load demo': b('Launch Pulse'), 'Launch Pulse': status==='Session live'&&document.querySelector('.studio-transport')?.textContent.includes('Pulse'),
+    'Stop studio': status==='Stopped', 'Session name': document.activeElement?.closest('label')?.textContent.trim()==='Session name',
+    'Save project': [...(modal??document).querySelectorAll('.session-row')].some(el=>el.textContent.startsWith('Platform check android webview')),
+  };
+  return Boolean(result[label]);
+}
 function receiptData() {
   const link = document.querySelector('dialog[open] a.wav-receipt-download');
   if (!link || !link.href.startsWith('blob:'+location.origin+'/')) return null;
@@ -127,15 +161,52 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
     catch(err){stamp.status='failed';stamp.error=String(err.message??err);throw err;}
     finally{stamp.elapsedMs=Math.round(performance.now()-start);}
   }
+  async function screenPoint(label) {
+    await until('visible Android control '+label,()=>query(label,'point'));
+    // Allow the compositor to present the instant scroll while keeping the query bounded
+    // on a busy emulator. Always re-read the actual hit point before physical input.
+    await evaluate('new Promise(resolve=>{let done=false;const finish=()=>{if(!done){done=true;resolve(true)}};setTimeout(finish,350);requestAnimationFrame(()=>requestAnimationFrame(finish));})');
+    const xy=await until('current touch target '+label,()=>query(label,'point'));
+    const measured=await adb('shell','run-as',pkg,'cat','files/view-rect.txt');
+    assert.match(measured,/^-?\d+ -?\d+ \d+ \d+$/);
+    const [left,top,width,height]=measured.split(' ').map(Number),scale=width/xy.viewportWidth;
+    const x=Math.round(left+xy.cssX*scale),y=Math.round(top+xy.cssY*scale);
+    assert(x>=left&&x<left+width&&y>=top&&y<top+height,'Native touch outside WebView');
+    return {screen:[x,y],nativeRect:[left,top,width,height],css:xy};
+  }
   const tap=(label,hold=0)=>action((hold?'Hold ':'Tap ')+label,async stamp=>{
-    const xy=await until('visible touch target '+label,()=>query(label,'point'));
-    const measured=await adb('shell','run-as',pkg,'cat','files/view-rect.txt');assert.match(measured,/^-?\d+ -?\d+ \d+ \d+$/);
-    const [left,top,width,height]=measured.split(' ').map(Number);
-    const scale=width/xy.viewportWidth;
-    const x=Math.round(left+xy.cssX*scale), y=Math.round(top+xy.cssY*scale);
-    assert(x>=left && x<left+width && y>=top && y<top+height,'Measured hit outside native WebView');
-    Object.assign(stamp,{screen:[x,y],nativeRect:[left,top,width,height],css:xy,holdMs:hold});
-    if(!hold) { await adb('shell','input','touchscreen','tap',String(x),String(y)); return; }
+    await evaluate('('+tapTargetTrace+')();true');
+    if (!hold) {
+      const prior=await evaluate('Array.from(document.querySelectorAll("dialog[open]")).at(-1)?.querySelector("h1,h2,h3")?.textContent?.trim()||""');
+      const done=()=>evaluate('('+transitionComplete+')('+JSON.stringify(label)+','+JSON.stringify(prior)+')');
+      stamp.attempts=[];
+      for(let attempt=0;attempt<3;attempt++) {
+        if(await done())return;
+        const point=await screenPoint(label),[x,y]=point.screen;
+        if(await done())return;
+        const mark=await evaluate('performance.now()');
+        const hit={...point};stamp.attempts.push(hit);
+        await adb('shell','input','touchscreen','tap',String(x),String(y));
+        const untilTime=performance.now()+2500;
+        do {
+          if(await done()) {
+            hit.events=await evaluate('window.__cfTapLog.filter(e=>e.js>='+mark+')');return;
+          }
+          await delay(180);
+        } while(performance.now()<untilTime);
+        hit.events=await evaluate('window.__cfTapLog.filter(e=>e.js>='+mark+')');
+        const confirmed=hit.events.some(e=>e.trusted&&e.kind==='click'&&e.label===label);
+        const safeToReopen=['Pads','Studio','Project','Open field settings','Session name'].includes(label);
+        if((confirmed && !safeToReopen) || !(await query(label))) {
+          // A triggered/pending transition may still be saving or closing its dialog.
+          // Do not replay a click on a button that already received it.
+          await until(label+' state after touch',done,30000);return;
+        }
+      }
+      throw Error('Android control failed to reach requested state after remeasuring missed touches: '+label);
+    }
+    const point=await screenPoint(label),[x,y]=point.screen;
+    Object.assign(stamp,point,{holdMs:hold});
     const down = () => evaluate(`(() => {
       const event=window.__nativeQaPad.find(e=>e.kind==='pointerdown'&&e.trusted&&e.pointerType==='touch');
       const voices=parseInt(document.querySelector('[data-testid="synth-voice-count"]')?.textContent,10);
@@ -190,9 +261,50 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       cd=await debuggerConnection('ws://127.0.0.1:'+fwd+pathname,evidence.androidPageEvents);
       const then=performance.now();await ready('Start audio');evidence.android.instrumentReadyMs=Math.round(performance.now()-then);
       evidence.runtime=await evaluate('({origin:location.origin,userAgent:navigator.userAgent,secure:isSecureContext,standalone:!!document.querySelector(\'meta[name="chromaforge-standalone"]\'),webAudio:typeof AudioContext,webMidi:typeof navigator.requestMIDIAccess,audioWorklet:typeof AudioWorkletNode,indexedDB:typeof indexedDB})');
+      evidence.androidVisualPreferences=await evaluate("({systemReducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,visibility:document.visibilityState,devicePixelRatio,innerWidth,innerHeight})");
+      assert.equal(evidence.androidVisualPreferences.systemReducedMotion,false,'Expected unchanged Android full-motion preference');
       evidence.browserVersion=evidence.runtime.userAgent;assert.equal(evidence.runtime.origin,base);assert(evidence.runtime.secure&&evidence.runtime.standalone);assert(evidence.browserVersion.includes('Chrome/'+expectedProvider));
     });
-    evidence.scope='Isolated public Project desk save and reopen on a fresh WebView profile';
+    await tap('Open field settings');
+    await action('Read unmodified instrument visual settings',async()=>{
+      const config=await until('field quality and reduced-motion readings',()=>evaluate(`(()=>{
+        const dlg=document.querySelector('.cf-field-dialog[open]');
+        const quality=[...dlg?.querySelectorAll('select')??[]].find(s=>s.closest('label')?.innerText.includes('Detail'))?.value;
+        const reduced=dlg?.querySelector('.cf-field-check input[type="checkbox"]');
+        return quality && reduced ? {quality,patchReducedMotion:reduced.checked} : null;
+      })()`));
+      Object.assign(evidence.androidVisualPreferences,config);
+      assert.equal(config.quality,'high');assert.equal(config.patchReducedMotion,false);
+    });
+    await tap('Close field settings');
+    await tap('Start audio');await action('Audio activation',()=>ready('Audio on'));
+    await tap('Record WAV');await action('Recorder active',()=>ready('Finish WAV'));await tap('Pads');
+    await evaluate(`window.__nativeQaPad=[];for(const kind of ['pointerdown','pointerup','pointercancel'])addEventListener(kind,e=>{if(e.target.closest?.('button[aria-label="Pad 1, Cmaj7"]'))window.__nativeQaPad.push({kind,ms:performance.now(),eventMs:e.timeStamp,trusted:e.isTrusted,pointerType:e.pointerType})},true);true`);
+    await tap('Pad 1, Cmaj7',800);
+    await action('Verify native pad contact',async()=>{
+      const events=await until('native pad press and release',async()=>{const e=await evaluate('window.__nativeQaPad');return e.some(x=>x.kind==='pointerup'||x.kind==='pointercancel')&&e;});
+      evidence.androidPadEvents=events;
+      assert(events.some(x=>x.kind==='pointerdown'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad down');
+      assert(events.some(x=>x.kind==='pointerup'&&x.trusted&&x.pointerType==='touch'),'Missing trusted native pad up');
+      const down=events.find(x=>x.kind==='pointerdown'),up=events.find(x=>x.kind==='pointerup');
+      evidence.androidPadDurationMs=up.eventMs-down.eventMs;
+      evidence.androidPadDeliveryMs=up.ms-down.ms;
+      assert(evidence.androidPadDeliveryMs>=600,'Renderer did not observe the sustained pad');
+      await until('all worklet voices released after pad lift',()=>evaluate(`parseInt(document.querySelector('[data-testid="synth-voice-count"]').textContent,10)===0`),20000);
+    });
+    await delay(180);await tap('Finish WAV');
+    const first=await action('Decode first WAV export bytes',()=>capture(path.join(evidenceDir,'performance.wav')));evidence.wave=first.decoded;
+    await action('Recovery receipt stored',()=>until('reopen receipt message',()=>evaluate('document.querySelector("dialog[open] .wav-receipt-status")?.textContent.includes("You can reopen this recording")')));
+    await tap('Close dialog');await reload();await tap('Project');await tap('Last WAV');
+    await action('Compare WAV bytes after reload',async()=>{
+      const second=await capture(path.join(work,'reopened.wav'));assert.equal(second.name,first.name);assert(first.bytes.equals(second.bytes),'Recovered WAV bytes differ');evidence.recoveredWave={name:second.name,...second.decoded};
+    });
+    evidence.checks.push('Native touch played the pad; original and reopened stereo WAV export bytes match after reload');
+    await tap('Close dialog');if(await query('Close dialog'))await tap('Close dialog');
+    await tap('Studio');await tap('Load demo');await tap('Launch Pulse');
+    await action('Verify Pulse is playing',async()=>{evidence.androidStudioLive=await until('live Pulse transport',()=>evaluate('(()=>{const s=document.querySelector(".studio-transport")?.innerText??"";return s.includes("Session live")&&s.includes("Pulse")&&s})()'));});
+    await tap('Stop studio');await action('Verify Studio is stopped',()=>until('stopped transport',()=>evaluate('document.querySelector(".studio-mode")?.textContent === "Stopped"')));
+    evidence.checks.push('Launched the factory Pulse scene and observed the live and stopped transports');
     const name='Platform check android webview';
     await tap('Project');await tap('Session name');
     await action('Enter name with WebView IME protocol after native touch',async()=>{

@@ -128,9 +128,10 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell svc power stayon true
 adb shell settings put system screen_off_timeout 1800000
-adb shell settings put global window_animation_scale 0
-adb shell settings put global transition_animation_scale 0
-adb shell settings put global animator_duration_scale 0
+for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
+  printf '%s: ' "$setting"
+  adb shell settings get global "$setting"
+done > "$EVIDENCE_DIR/android-animation-defaults.txt"
 adb install -r "$scratch/ready.apk"
 adb shell getprop ro.build.fingerprint | tee "$EVIDENCE_DIR/android-build.txt"
 adb shell dumpsys webviewupdate > "$EVIDENCE_DIR/webview-provider.txt"
