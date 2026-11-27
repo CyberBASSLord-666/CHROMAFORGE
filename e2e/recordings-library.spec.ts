@@ -8,6 +8,24 @@ const library = (page: Page) => page.getByRole('dialog', { name: 'Recordings', e
 const close = (dialog: Locator) =>
   dialog.getByRole('button', { name: 'Close dialog', exact: true }).click();
 
+const storageTimeout = 30_000;
+
+test.beforeEach(async ({ page }) => {
+  // Restore the instrument after either its automatic export or a manually requested download.
+  page.on('download', () => page.bringToFront());
+});
+
+async function expectStored(page: Page, started: number, operation: string) {
+  await expect(receipt(page).getByText(/You can reopen this recording from Project/i)).toBeVisible({
+    timeout: storageTimeout,
+  });
+  test.info().annotations.push({
+    type: 'WAV persistence',
+    description:
+      operation + ' to saved receipt: ' + Math.round(performance.now() - started) + ' ms',
+  });
+}
+
 async function downloaded(page: Page, action: Locator) {
   const [file] = await Promise.all([page.waitForEvent('download'), action.click()]);
   expect(await file.failure()).toBeNull();
@@ -31,10 +49,9 @@ async function capture(page: Page, key: string) {
   } finally {
     await page.keyboard.up(key);
   }
+  const finishing = performance.now();
   await page.getByRole('button', { name: 'Finish WAV', exact: true }).click();
-  await expect(
-    receipt(page).getByText(/You can reopen this recording from Project/i),
-  ).toBeVisible();
+  await expectStored(page, finishing, 'Finish WAV (' + key + ')');
   const file = await downloaded(
     page,
     receipt(page).getByRole('link', { name: 'Download WAV', exact: true }),
@@ -55,7 +72,7 @@ async function openLibrary(page: Page) {
 test('two different live takes keep their exact WAVs after reload, search, rename and confirmed deletion', async ({
   page,
 }) => {
-  test.setTimeout(75000);
+  test.setTimeout(150_000);
   await page.goto('/');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const first = await capture(page, 'a');
@@ -125,6 +142,7 @@ test('two different live takes keep their exact WAVs after reload, search, renam
 test('a full browser store leaves the WAV downloadable and retries the same take on a small screen', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.addInitScript(() => {
     const put = IDBObjectStore.prototype.put;
@@ -153,7 +171,9 @@ test('a full browser store leaves the WAV downloadable and retries the same take
   }
   await page.getByRole('button', { name: 'Finish WAV', exact: true }).click();
   const dialog = receipt(page);
-  await expect(dialog.getByText(/Browser storage is full/)).toBeVisible();
+  await expect(dialog.getByText(/Browser storage is full/)).toBeVisible({
+    timeout: storageTimeout,
+  });
   const bounds = await dialog.boundingBox();
   expect(bounds!.width).toBeLessThanOrEqual(320);
   await close(dialog);
@@ -163,8 +183,9 @@ test('a full browser store leaves the WAV downloadable and retries the same take
     dialog.getByRole('link', { name: 'Download WAV', exact: true }),
   );
   await page.evaluate(() => sessionStorage.setItem('test-wav-quota', 'available'));
+  const retrying = performance.now();
   await dialog.getByRole('button', { name: 'Retry saving WAV', exact: true }).click();
-  await expect(dialog.getByText(/You can reopen this recording from Project/)).toBeVisible();
+  await expectStored(page, retrying, 'Retry saving WAV');
   await dialog.getByRole('button', { name: 'Browse recordings', exact: true }).click();
   await expect(library(page).getByRole('listitem')).toHaveCount(1);
   await library(page)

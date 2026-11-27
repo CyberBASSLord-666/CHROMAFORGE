@@ -168,6 +168,7 @@ async function releaseFeatureChecks(base) {
     'e2e/borrowed-daylight.spec.ts',
     'e2e/returns-and-display.spec.ts',
     'e2e/startup-shortcuts.spec.ts',
+    'e2e/stage-modal.spec.ts',
   ];
   const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
     '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];

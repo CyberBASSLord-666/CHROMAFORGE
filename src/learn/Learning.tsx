@@ -1,3 +1,4 @@
+import { showAppModal } from '../ui/modalVisibility';
 import { createPortal } from 'react-dom';
 import {
   useCallback,
@@ -109,9 +110,9 @@ function Library({ state, onBegin, close, dismiss, onHandbook, initialQuery = ''
   useLayoutEffect(() => {
     const element = dialog.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    element?.showModal();
+    const closeModal = element && showAppModal(element);
     return () => {
-      element?.close();
+      closeModal?.();
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);

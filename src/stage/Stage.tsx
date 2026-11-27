@@ -1,3 +1,4 @@
+import { showAppModal, watchAppModals } from '../ui/modalVisibility';
 import { recordedControl } from '../model/recordedPatch';
 import { optionalSoundDefault } from '../model/types';
 import { drawSpectrum, drawTuner } from './analyzerViews';
@@ -108,8 +109,7 @@ function Settings({
   const labelId = useId();
   useEffect(() => {
     const dialog = dlg.current;
-    dialog?.showModal();
-    return () => dialog?.close();
+    if (dialog) return showAppModal(dialog);
   }, []);
   function dismiss() {
     dlg.current?.close();
@@ -290,7 +290,8 @@ export function Stage(props: StageProps) {
       raf = 0,
       last = -Infinity,
       lastLabels = -Infinity;
-    let onScreen = true,
+    let modalOpen = false,
+      onScreen = true,
       slowFrames = 0,
       constrained = false;
     let animationTime = 0,
@@ -321,7 +322,7 @@ export function Stage(props: StageProps) {
     };
     const render = (now: number) => {
       raf = 0;
-      if (!onScreen || document.hidden) return;
+      if (!onScreen || document.hidden || modalOpen) return;
       raf = requestAnimationFrame(render);
       const { patch: p, getVisuals } = latest.current;
       if (previousCfg.quality !== p.visual.quality) {
@@ -442,7 +443,7 @@ export function Stage(props: StageProps) {
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
       lastClock = 0;
-      if (onScreen && !document.hidden) raf = requestAnimationFrame(render);
+      if (onScreen && !document.hidden && !modalOpen) raf = requestAnimationFrame(render);
       else if (analyzing) {
         latest.current.releaseAnalysis?.();
         analyzing = false;
@@ -460,8 +461,12 @@ export function Stage(props: StageProps) {
     io?.observe(host);
     document.addEventListener('visibilitychange', wake);
     resize();
-    wake();
+    const stopWatchingModals = watchAppModals((open) => {
+      modalOpen = open;
+      wake();
+    });
     return () => {
+      stopWatchingModals();
       cancelAnimationFrame(raf);
       if (analyzing) latest.current.releaseAnalysis?.();
       ro.disconnect();

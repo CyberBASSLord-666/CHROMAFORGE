@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { showAppModal } from './modalVisibility';
 export function Dialog({
   title,
   onClose,
@@ -13,9 +14,9 @@ export function Dialog({
   useEffect(() => {
     const d = ref.current!;
     const trigger = document.activeElement;
-    d.showModal();
+    const close = showAppModal(d);
     return () => {
-      d.close();
+      close();
       requestAnimationFrame(() => {
         if (
           trigger instanceof HTMLElement &&

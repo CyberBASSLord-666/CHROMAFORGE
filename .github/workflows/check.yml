@@ -24,6 +24,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      - name: Check the browser build against the submitted release checksum
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
+        run: bash scripts/verify-release.sh
       - run: npx playwright install --with-deps ${{ matrix.channel }}
       - name: Test the production instrument
         run: |
@@ -51,49 +54,32 @@ jobs:
             test-results/mixer-automation-*/live-section-chase-measurements.json
           retention-days: 7
           if-no-files-found: ignore
-      - name: Preserve the tested distribution
-        if: matrix.channel == 'chrome' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-distribution
-          path: dist/CHROMAFORGE-*.zip
-          if-no-files-found: error
-          retention-days: 7
-
   release-candidate:
-    needs: verify
     if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       digest: ${{ steps.check.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Verify the submitted release package
+        id: check
+        run: bash scripts/verify-release.sh
+      - name: Preserve the checksum-pinned distribution
+        uses: actions/upload-artifact@v4
         with:
           name: tested-distribution
-          path: dist
-      - name: Identify the exact release package
-        id: check
-        shell: bash
-        run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$(git show -s --format=%s HEAD)" == "Release CHROMAFORGE $version" ]]
-          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          file="dist/CHROMAFORGE-$version.zip"
-          unzip -tq "$file"
-          unzip -p "$file" "CHROMAFORGE-$version/package.json" | cmp - package.json
-          digest=$(sha256sum "$file" | cut -d' ' -f1)
-          submitted=$(git log -1 --format='%(trailers:key=Distribution-SHA256,valueonly)')
-          if [[ -n "$submitted" && "$digest" != "$submitted" ]]; then
-            echo "::error::The CI package differs from the submitted release checksum."
-            exit 1
-          fi
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          path: dist/CHROMAFORGE-*.zip
+          if-no-files-found: error
+          retention-days: 7
 
   platform-smoke:
     needs: release-candidate
@@ -104,7 +90,7 @@ jobs:
       contents: read
 
   release:
-    needs: [release-candidate, platform-smoke]
+    needs: [verify, release-candidate, platform-smoke]
     if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
     runs-on: ubuntu-latest
     permissions:

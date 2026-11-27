@@ -1,6 +1,6 @@
 # Release package checks on Windows, macOS and Android
 
-Each release candidate runs from the same ZIP that the Linux browser matrix produced. GitHub compares the commit subject with the project version, hashes the ZIP and passes that digest to each platform job. The harness verifies the transferred bytes, extracts the package in an empty temporary directory and starts its bundled Node launcher. It checks the standalone HTML marker before playing. The extraction has no installed dependencies.
+Each release uses one ZIP pinned to the submitted SHA-256. GitHub compares the commit subject with the project version and verifies the archive digest. Native checks unpack the candidate while the Linux Chrome and Edge jobs build the same source, verify their ZIP bytes against that digest and run the full instrument suite. The harness verifies the transferred bytes, extracts the package in an empty temporary directory and starts its bundled Node launcher. It checks the standalone HTML marker before playing. The extraction has no installed dependencies.
 
 | Execution environment | Music and file checks |
 | --- | --- |
@@ -10,6 +10,8 @@ Each release candidate runs from the same ZIP that the Linux browser matrix prod
 | Ubuntu 24.04 runner, Android 15 / API 35 emulator | Boot the official x86_64 AOSP system image with KVM. A small Java activity opens the instrument in its installed system WebView. The checker sends native Android touchscreen input for controls and a held pad, measures the resulting WAV, and compares its bytes after reload. It plays a demo, taps the session-name field, enters a name through the WebView text-input protocol, saves with a native tap, and verifies the restored name after reload. The WAV comes from the receipt’s export link. |
 
 On the 1.8 release path, the desktop probes also exercise the recorded guitar and searchable recording history from the extracted package. After publishing, the release job reads the WAV-enabled package back from its tagged GitHub release, checks the digest and size, and compares the bytes.
+
+To prepare a release commit, build with the locked dependencies, run `sha256sum dist/CHROMAFORGE-<version>.zip`, and use the subject `Release CHROMAFORGE <version>`. Include the full digest as a `Distribution-SHA256` Git trailer in the commit body. All three Linux builders check that value before publication.
 
 The native jobs run only for a release candidate. They have separate time limits and publish their evidence independently. The release job waits for all of them to pass. Run status, exact browser and OS versions, the ZIP digest, PCM duration, sample rate, peak and RMS live in each job’s `evidence.json`. The uploaded artifacts include the captured `performance.wav`. Desktop artifacts also contain the exported portable project. An Android run records the image fingerprint and the installed system WebView provider. Only completed jobs provide platform evidence. [Release workflow runs](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml)
 
