@@ -71,6 +71,16 @@ jobs:
       - name: Measure actual ephemeral and persistent browser storage
         run: node .platform-diagnosis/idb.mjs
       - run: node e2e/platform/release-smoke.mjs
+      - name: Run actual high-precision Studio and Timeline exports in macOS WebKit
+        if: always() && contains(github.event.head_commit.message, 'precision')
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p platform-evidence
+          unzip -q .platform-input/CHROMAFORGE-*.zip -d "$RUNNER_TEMP/precision-app"
+          root=$(find "$RUNNER_TEMP/precision-app" -maxdepth 1 -type d -name 'CHROMAFORGE-*' -print)
+          export QA_RELEASE_ROOT="$root"
+          npx --no-install playwright test -c .platform-diagnosis/webkit.config.mjs e2e/live-recording-precision.spec.ts e2e/studio-export-precision.spec.ts e2e/timeline-master-precision.spec.ts --reporter=line --output="$RUNNER_TEMP/precision-results" 2>&1 | tee platform-evidence/precision-summary.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
