@@ -21,49 +21,11 @@ import {
 } from 'lucide-react';
 import type { KeyboardSettings, PerformanceEvent } from '../model';
 import { chordBank, KeyGestures, NOTE_NAMES, strikeVelocity } from './keyGestures';
+import { DEFAULT_KEYMAP, keycap, type ComputerKeymap } from '../model/keymap';
+import { KeymapEditor } from './KeymapEditor';
 import './controller.css';
 
 const white = [0, 2, 4, 5, 7, 9, 11];
-const keyCodes = [
-  'KeyA',
-  'KeyW',
-  'KeyS',
-  'KeyE',
-  'KeyD',
-  'KeyF',
-  'KeyT',
-  'KeyG',
-  'KeyY',
-  'KeyH',
-  'KeyU',
-  'KeyJ',
-  'KeyK',
-  'KeyO',
-  'KeyL',
-  'KeyP',
-  'Semicolon',
-  'Quote',
-];
-const keyCaps = [
-  'A',
-  'W',
-  'S',
-  'E',
-  'D',
-  'F',
-  'T',
-  'G',
-  'Y',
-  'H',
-  'U',
-  'J',
-  'K',
-  'O',
-  'L',
-  'P',
-  ';',
-  "'",
-];
 const pitchNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const SOURCE = 'keys';
 type Props = {
@@ -85,7 +47,8 @@ function noteLabel(note: number) {
 }
 function typingTarget(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
-  if (target.closest('dialog,textarea,select') || target.isContentEditable) return true;
+  if (target.closest('dialog,textarea,select,.cf-keymap-editor') || target.isContentEditable)
+    return true;
   if (!(target instanceof HTMLInputElement)) return false;
   return !['range', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(target.type);
 }
@@ -115,7 +78,21 @@ export function Keyboard({
 }: Props) {
   const { octave, padScale, padRoot, velocity, velocityMode, layout } = settings;
   const base = 48 + octave * 12;
+  const [editKeys, setEditKeys] = useState(false);
+  const keymap = settings.keymap ?? DEFAULT_KEYMAP;
+  const changeKeymap = useCallback(
+    (keymap: ComputerKeymap | undefined) => {
+      const { keymap: _, ...other } = settings;
+      onSettingsChange(keymap ? { ...other, keymap } : other);
+    },
+    [settings, onSettingsChange],
+  );
+  const noteNames = useMemo(
+    () => Array.from({ length: 37 }, (_, i) => noteLabel(base + i)),
+    [base],
+  );
   const chords = useMemo(() => chordBank(base, padRoot, padScale), [base, padRoot, padScale]);
+  const chordNames = useMemo(() => chords.map((c) => c.name), [chords]);
   const gestures = useMemo(() => new KeyGestures(emit), [emit]);
   const pointers = useRef(new Map<number, { pressureCapable: boolean }>());
   const bank = useRef<HTMLDivElement>(null);
@@ -165,7 +142,7 @@ export function Keyboard({
     // Routing changes can unmount the captured key or lose a physical keyup.
     // Reset one source so external MIDI and the transport keep their own notes.
     reset();
-  }, [resetKey, enabled, canType, layout, base, padRoot, padScale, reset]);
+  }, [resetKey, enabled, canType, layout, base, padRoot, padScale, keymap, editKeys, reset]);
   useEffect(() => {
     function hidden() {
       if (document.hidden) reset();
@@ -195,19 +172,19 @@ export function Keyboard({
         typingTarget(e.target)
       )
         return;
-      if (e.code === 'Backquote') {
+      if (e.code === keymap.sustain) {
         e.preventDefault();
         pedal('momentary', true);
         return;
       }
-      const idx = keyCodes.indexOf(e.code);
-      const pad = /^Digit[1-8]$/.test(e.code) ? chords[Number(e.code.slice(-1)) - 1] : undefined;
+      const idx = keymap.notes.indexOf(e.code);
+      const pad = chords[keymap.pads.indexOf(e.code)];
       if (!pad && idx === -1) return;
       e.preventDefault();
       if (available()) gestures.start('kbd:' + e.code, pad?.notes ?? [base + idx], velocity);
     }
     function up(e: KeyboardEvent) {
-      if (e.code === 'Backquote') pedal('momentary', false);
+      if (e.code === keymap.sustain) pedal('momentary', false);
       gestures.end('kbd:' + e.code);
     }
     window.addEventListener('keydown', down);
@@ -216,7 +193,7 @@ export function Keyboard({
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
     };
-  }, [available, base, canType, chords, gestures, pedal, velocity]);
+  }, [available, base, canType, chords, gestures, pedal, velocity, keymap]);
 
   function noteButton(notes: number[], key: string) {
     const data = {
@@ -324,7 +301,12 @@ export function Keyboard({
   ] as const;
   const sustainState = expression.latch ? 'Latched' : expression.momentary ? 'Held' : 'Off';
   return (
-    <section className="rack keyboard-rack" aria-label="Performance keyboard">
+    <section
+      id="performance-keys"
+      tabIndex={-1}
+      className="rack keyboard-rack"
+      aria-label="Performance keyboard"
+    >
       <div className="rack-head">
         <h2>
           <Piano size={17} /> Performance keys
@@ -347,6 +329,14 @@ export function Keyboard({
             Pads
           </button>
         </div>
+        <button
+          type="button"
+          className="cf-keymap-toggle"
+          aria-expanded={editKeys}
+          onClick={() => setEditKeys(!editKeys)}
+        >
+          Key assignments
+        </button>
         <div className="octave">
           <span>OCTAVE</span>
           <button
@@ -369,6 +359,16 @@ export function Keyboard({
           </button>
         </div>
       </div>
+      {editKeys && (
+        <KeymapEditor
+          map={keymap}
+          customized={!!settings.keymap}
+          notes={noteNames}
+          chords={chordNames}
+          canType={canType}
+          change={changeKeymap}
+        />
+      )}
       <div className="cf-expression" role="group" aria-label="Virtual expression controls">
         <div className="cf-express-unit cf-velocity">
           <label htmlFor="virtual-velocity">
@@ -452,7 +452,13 @@ export function Keyboard({
             aria-label="Sustain latch"
             aria-pressed={expression.latch}
             disabled={!enabled}
-            title="Click to latch the pedal. Hold the backquote key for momentary sustain."
+            title={
+              keymap.sustain
+                ? 'Click to latch. Hold ' +
+                  keycap(keymap.sustain, keymap) +
+                  ' for momentary sustain.'
+                : 'Click to latch the sustain pedal.'
+            }
             className={sustainState === 'Off' ? '' : 'engaged'}
             onClick={() => pedal('latch', !controls.current.latch)}
           >
@@ -461,7 +467,13 @@ export function Keyboard({
             <output aria-label="Sustain pedal state">{sustainState}</output>
           </button>
           <small>
-            Hold <kbd>&#96;</kbd> for pedal
+            {keymap.sustain ? (
+              <>
+                Hold <kbd>{keycap(keymap.sustain, keymap)}</kbd> for pedal
+              </>
+            ) : (
+              'Momentary key unassigned'
+            )}
           </small>
         </div>
       </div>
@@ -492,9 +504,7 @@ export function Keyboard({
               <option value="minor">Minor</option>
             </select>
           </label>
-          <span>
-            Play pads with <kbd>1–8</kbd>
-          </span>
+          <span>Play the keys shown on the pads</span>
         </div>
       )}
       <div className="keyboard-body" ref={bank}>
@@ -507,9 +517,12 @@ export function Keyboard({
                 aria-label={'Pad ' + (i + 1) + ', ' + c.name}
                 className={c.notes.every((n) => active.has(n)) ? 'lit' : ''}
                 {...noteButton(c.notes, 'pad' + i)}
-                title={'Digit ' + (i + 1) + ' · ' + c.notes.map(noteLabel).join(' · ')}
+                title={[
+                  keycap(keymap.pads[i], keymap) || 'Unassigned',
+                  ...c.notes.map(noteLabel),
+                ].join(' · ')}
               >
-                <span className="cf-pad-index">{i + 1}</span>
+                <span className="cf-pad-index">{keycap(keymap.pads[i], keymap) || '—'}</span>
                 <b>{c.name}</b>
                 <small>{c.degree}</small>
               </button>
@@ -526,7 +539,7 @@ export function Keyboard({
                   {...noteButton([note], String(note))}
                 >
                   {note % 12 === 0 && <b>{noteLabel(note)}</b>}
-                  <small>{keyCaps[note - base]}</small>
+                  <small>{keycap(keymap.notes[note - base], keymap)}</small>
                 </button>
                 {i < keys.length - 1 && keys[i + 1] - note === 2 && (
                   <button
@@ -535,7 +548,7 @@ export function Keyboard({
                     className={'black-key ' + (active.has(note + 1) ? 'lit' : '')}
                     {...noteButton([note + 1], String(note + 1))}
                   >
-                    <small>{keyCaps[note + 1 - base]}</small>
+                    <small>{keycap(keymap.notes[note + 1 - base], keymap)}</small>
                   </button>
                 )}
               </div>

@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test';
+import { PRESET_LIBRARY_INFO } from '../src/model/presets';
 
-test('browse 520 sounds progressively, audition without replacing a patch and reopen a saved favorite', async ({
+test('browse the factory catalog progressively, audition without replacing a patch and reopen a saved favorite', async ({
   page,
 }) => {
   await page.goto('/');
   const browse = page.getByRole('button', { name: /Browse presets/ });
   await browse.click();
   const shelf = page.getByRole('dialog', { name: 'Preset browser' });
-  await expect(shelf.getByText('520 sounds', { exact: true })).toBeVisible();
+  await expect(
+    shelf.getByText(PRESET_LIBRARY_INFO.total.toLocaleString('en-US') + ' sounds', { exact: true }),
+  ).toBeVisible();
   await expect(shelf.locator('.cd-preset')).toHaveCount(24);
   await shelf.getByRole('button', { name: 'Show 24 more' }).click();
   await expect(shelf.locator('.cd-preset')).toHaveCount(48);

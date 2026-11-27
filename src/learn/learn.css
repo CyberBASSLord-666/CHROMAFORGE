@@ -400,3 +400,57 @@
 .cf-learn-host:empty {
   display: none;
 }
+.cf-learn-discovery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 14px 0 9px;
+}
+.cf-learn-discovery label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  color: #dbe3dd;
+}
+.cf-learn-discovery input,
+.cf-learn-discovery select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+}
+.cf-learn-library .cf-learn-path-goal {
+  margin: 5px 0 12px;
+}
+.cf-learn-results {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 7px 0;
+}
+.cf-learn-results span {
+  font-size: 13px;
+}
+.cf-learn-results button {
+  background: transparent;
+  border: 0;
+  font-size: 12px;
+  text-decoration: underline;
+}
+.cf-learn-finished .cf-learn-buttons {
+  flex-wrap: wrap;
+}
+@media (max-width: 560px) {
+  .cf-learn-discovery {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+  }
+  .cf-learn-library .cf-learn-filters button,
+  .cf-learn-library footer button,
+  .cf-learn-location {
+    min-height: 44px;
+  }
+  .cf-learn-library-body {
+    padding: 10px 12px;
+  }
+}

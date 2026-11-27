@@ -1,5 +1,6 @@
 import { ArrangementClock } from './tempoClock';
-import type { StudioState } from './model';
+import {stepBeats} from './arrangementStep';
+import type {StudioState} from './model';
 import type { TempoPoint } from '../timeline/model';
 
 export type TempoMarker = TempoPoint;
@@ -194,9 +195,9 @@ export function studioBarCount(studio: ClockSource, endBeat: number): number {
 export function arrangementGridEndBeat(
   studio: Pick<StudioState, 'scenes' | 'arrangement'>,
 ): number {
-  const lengths = new Map(studio.scenes.map((s) => [s.id, s.bars * 4]));
+  const lengths = new Map(studio.scenes.map((s) => [s.id, s.bars]));
   return studio.arrangement.reduce(
-    (sum, step) => sum + (lengths.get(step.sceneId) ?? 0) * step.repeats,
+    (sum, step) => sum + stepBeats(step,lengths.get(step.sceneId) ?? 0) * step.repeats,
     0,
   );
 }
@@ -216,7 +217,10 @@ export function withEditedStudioEnd(previous: StudioState, next: StudioState): S
     (previous.arrangement.length === next.arrangement.length &&
       previous.arrangement.every(
         (s, i) =>
-          s.sceneId === next.arrangement[i].sceneId && s.repeats === next.arrangement[i].repeats,
+          s.sceneId === next.arrangement[i].sceneId &&
+          s.repeats === next.arrangement[i].repeats &&
+          s.beats === next.arrangement[i].beats &&
+          s.launch === next.arrangement[i].launch,
       ));
   const sameScenes =
     previous.scenes === next.scenes ||

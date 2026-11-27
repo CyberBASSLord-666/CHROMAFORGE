@@ -12,8 +12,21 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current!;
+    const trigger = document.activeElement;
     d.showModal();
-    return () => d.close();
+    return () => {
+      d.close();
+      requestAnimationFrame(() => {
+        if (
+          trigger instanceof HTMLElement &&
+          trigger.isConnected &&
+          document.activeElement === document.body &&
+          !document.querySelector('dialog[open]')
+        ) {
+          trigger.focus({ preventScroll: true });
+        }
+      });
+    };
   }, []);
   return (
     <dialog

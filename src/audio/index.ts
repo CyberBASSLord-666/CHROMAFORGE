@@ -1,3 +1,4 @@
+import { MasterAnalysis, type AnalysisView } from './masterAnalysis';
 import { FACTORY_PRESETS, MACROS, setControl } from '../model';
 import type { Macro, Patch, PerformanceEvent, SoundTarget } from '../model';
 import { encodeWav } from './wav';
@@ -44,6 +45,16 @@ export class SynthEngine {
   private instrument?: AudioWorkletNode;
   private capture?: AudioWorkletNode;
   private analyser?: AnalyserNode;
+  private masterAnalysis?: MasterAnalysis;
+  readMasterAnalysis = (view: AnalysisView) => {
+    if (!this.analyser || this.state !== 'running') return undefined;
+    this.masterAnalysis ??= new MasterAnalysis(this.analyser);
+    return this.masterAnalysis.read(view);
+  };
+  releaseMasterAnalysis = () => {
+    this.masterAnalysis?.dispose();
+    this.masterAnalysis = undefined;
+  };
   private pending?: Promise<void>;
   private patch: Patch = FACTORY_PRESETS[0];
   private bpm = 120;
@@ -56,6 +67,7 @@ export class SynthEngine {
   private auditionCeiling?: WaveShaperNode;
   private auditionTimer?: ReturnType<typeof setTimeout>;
   private auditionEpoch = 0;
+  private auditionOwner?: symbol;
   private panicHandlers = new Set<() => void>();
   private wave = new Float32Array(1024);
   private snapshots: Snapshot[] = [];
@@ -255,7 +267,13 @@ export class SynthEngine {
   }
 
   setPatch(patch: Patch, at = this.now) {
-    const changes: Record<string, unknown> = { tuning: patch.tuning ?? null };
+    const changes: Record<string, unknown> = {
+      tuning: patch.tuning ?? null,
+      trimDb: patch.trimDb ?? 0,
+      waveTable: patch.waveTable ?? 'prism',
+      waveFrames: patch.waveFrames ?? null,
+      wavePosition: patch.wavePosition ?? 0.5,
+    };
     // A loop can change the actual DSP value on the audio thread after it was
     // scheduled. An explicit patch apply must therefore restore every sound field,
     // including values equal to the previous main-thread preset snapshot.
@@ -337,8 +355,40 @@ export class SynthEngine {
     return new MixStem(this.mixContext, this.masterInput!, onError, true);
   }
 
-  async audition(patch: Patch) {
+  async audition(
+    patch: Patch,
+    phrase?: {
+      bpm: number;
+      notes: { note: number; velocity: number; start: number; length: number }[];
+    },
+    owner?: symbol,
+  ) {
+    if (
+      phrase &&
+      (!Number.isFinite(phrase.bpm) ||
+        phrase.bpm < 30 ||
+        phrase.bpm > 300 ||
+        !phrase.notes.length ||
+        phrase.notes.length > 128 ||
+        phrase.notes.some(
+          (n) =>
+            !Number.isInteger(n.note) ||
+            n.note < 0 ||
+            n.note > 127 ||
+            !Number.isFinite(n.start) ||
+            n.start < 0 ||
+            n.start >= 8 ||
+            !Number.isFinite(n.length) ||
+            n.length <= 0 ||
+            n.length + n.start > 8.000001 ||
+            !Number.isFinite(n.velocity) ||
+            n.velocity < 0 ||
+            n.velocity > 1,
+        ))
+    )
+      throw new Error('An audition supports two bars of up to 128 notes at the current tempo.');
     this.stopAudition();
+    this.auditionOwner = owner;
     const epoch = this.auditionEpoch;
     await this.start();
     if (epoch !== this.auditionEpoch) return;
@@ -357,26 +407,39 @@ export class SynthEngine {
     this.auditionStem = stem;
     const at = ctx.currentTime + 0.02;
     stem.mix(0.62, 0, ctx.currentTime);
-    stem.setTempo(this.bpm, at);
+    stem.setTempo(phrase?.bpm ?? this.bpm, at);
     stem.setPatch(patch, at);
-    const notes = patch.mode === 'mono' ? [48, 55, 60] : [60, 64, 67];
-    notes.forEach((note, i) => {
-      const start = at + (patch.mode === 'mono' ? i * 0.24 : i * 0.04),
-        duration = patch.mode === 'mono' ? 0.21 : 0.73;
-      stem.event(
-        { type: 'noteOn', source: 'audition', id: String(i), note, velocity: 0.77 },
-        start,
-      );
+    const notes = phrase
+      ? phrase.notes.map((n) => ({
+          ...n,
+          start: (n.start * 60) / phrase.bpm,
+          length: (n.length * 60) / phrase.bpm,
+        }))
+      : (patch.mode === 'mono' ? [48, 55, 60] : [60, 64, 67]).map((note, i) => ({
+          note,
+          start: patch.mode === 'mono' ? i * 0.24 : i * 0.04,
+          length: patch.mode === 'mono' ? 0.21 : 0.73,
+          velocity: 0.77,
+        }));
+    let durationSeconds = 0;
+    notes.forEach(({ note, start: offset, length: duration, velocity }, i) => {
+      const start = at + offset;
+      durationSeconds = Math.max(durationSeconds, offset + duration);
+      stem.event({ type: 'noteOn', source: 'audition', id: String(i), note, velocity }, start);
       stem.event({ type: 'noteOff', source: 'audition', id: String(i), note }, start + duration);
     });
     this.auditionTimer = setTimeout(
       () => {
         if (epoch === this.auditionEpoch) this.stopAudition();
       },
-      Math.min(6500, 1800 + patch.release * 1000),
+      phrase
+        ? 1000 * (durationSeconds + Math.min(5, patch.release + 0.3))
+        : Math.min(6500, 1800 + patch.release * 1000),
     );
   }
-  stopAudition() {
+  stopAudition(owner?: symbol) {
+    if (owner !== undefined && this.auditionOwner !== owner) return;
+    this.auditionOwner = undefined;
     ++this.auditionEpoch;
     clearTimeout(this.auditionTimer);
     this.auditionStem?.dispose();
@@ -497,6 +560,7 @@ export class SynthEngine {
   }
 
   async dispose(): Promise<void> {
+    this.releaseMasterAnalysis();
     const epoch = ++this.epoch;
     const ctx = this.ctx,
       instrument = this.instrument,

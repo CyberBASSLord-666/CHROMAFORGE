@@ -1,3 +1,4 @@
+import { MidiClockSender } from './clock';
 import type { PerformanceEvent } from '../model/types';
 
 interface OutputState {
@@ -5,6 +6,7 @@ interface OutputState {
   selected: string;
   channel: number;
   opening: boolean;
+  sendClock: boolean;
   message: string;
 }
 const off = 'Output is off.';
@@ -12,6 +14,10 @@ const dataByte = (n: number) => Math.max(0, Math.min(127, Math.round(n * 127)));
 
 /** Session-only, opt-in destination for raw local keyboard and pad gestures. */
 export class LocalMidiOutput {
+  readonly clock = new MidiClockSender((message, timingOnly) => {
+    if (timingOnly) this.update({ sendClock: false, message });
+    else this.disable(message);
+  });
   private ports = new Map<string, MIDIOutput>();
   private active?: MIDIOutput;
   private requested?: MIDIOutput;
@@ -25,6 +31,7 @@ export class LocalMidiOutput {
     selected: '',
     channel: 1,
     opening: false,
+    sendClock: false,
     message: off,
   };
   snapshot = () => this.state;
@@ -93,6 +100,7 @@ export class LocalMidiOutput {
   }
   disable(message = off) {
     const port = this.active;
+    this.clock.attach();
     this.active = undefined;
     this.requested = undefined;
     this.generation++;
@@ -107,7 +115,7 @@ export class LocalMidiOutput {
     this.held.clear();
     this.touched = false;
     if (this.state.selected || this.state.message !== message || this.state.opening)
-      this.update({ selected: '', opening: false, message });
+      this.update({ selected: '', opening: false, sendClock: false, message });
   }
   async select(id: string) {
     if (id && id === this.state.selected) return;
@@ -131,6 +139,7 @@ export class LocalMidiOutput {
       for (const channel of this.pendingResets.get(id) ?? []) this.resetChannel(port, channel);
       this.pendingResets.delete(id);
       this.active = port;
+      this.clock.attach(port);
       this.update({
         opening: false,
         message: 'Sending local keys and pads to ' + (port.name || 'MIDI output') + '.',
@@ -142,6 +151,11 @@ export class LocalMidiOutput {
       }
     }
   }
+  setClockEnabled(enabled: boolean) {
+    const armed = Boolean(enabled && this.active);
+    this.clock.arm(armed);
+    this.update({ sendClock: armed });
+  }
   setChannel(channel: number) {
     if (!Number.isInteger(channel) || channel < 1 || channel > 16 || channel === this.state.channel)
       return;
@@ -149,6 +163,7 @@ export class LocalMidiOutput {
     this.update({ channel });
   }
   panic(force = false) {
+    if (force) this.clock.stop();
     if (!this.active) return;
     try {
       this.release(this.active, force);

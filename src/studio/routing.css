@@ -1,0 +1,51 @@
+.studio-buses,
+.track-sends {
+  margin: 0.65rem 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.studio-buses summary,
+.track-sends summary {
+  padding: 0.75rem 0.1rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+.bus-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.bus-panel fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  padding: 0.65rem;
+}
+.bus-panel select,
+.track-sends select,
+.bus-group input {
+  max-width: 100%;
+}
+.bus-panel legend {
+  color: var(--lime);
+  padding: 0 0.35rem;
+}
+.bus-panel .bus-slider,
+.track-sends .bus-slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem;
+  margin: 0.6rem 0;
+}
+.bus-slider input {
+  grid-column: 1/-1;
+}
+.bus-slider output {
+  font-variant-numeric: tabular-nums;
+}
+.bus-group {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.5rem;
+}

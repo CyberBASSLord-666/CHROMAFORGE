@@ -1,3 +1,5 @@
+import type { ReturnBus } from './returnBus';
+import type { TrackRoute } from '../studio/routing';
 import type { StageFeed } from '../studio/stageFrames';
 import { ChannelDevices } from './channelDevices';
 import { neutralChannel, type ChannelSettings } from '../studio/channelSettings';
@@ -46,6 +48,9 @@ export class MixStem {
   private devices?: ChannelDevices;
   private settings?: ChannelSettings;
   private readonly pan: StereoPannerNode;
+  private dryDestination: AudioNode;
+  private echoSend?: GainNode;
+  private roomSend?: GainNode;
   private meters: AnalyserNode[] = [];
   private splitter?: ChannelSplitterNode;
   private samples = new Float32Array(1024);
@@ -62,6 +67,7 @@ export class MixStem {
     private fault: (message: string) => void,
     measure = false,
   ) {
+    this.dryDestination = destination;
     this.input = ctx.createGain();
     this.level = ctx.createGain();
     this.input.connect(this.level);
@@ -79,6 +85,26 @@ export class MixStem {
         this.meters.push(meter);
       }
     }
+  }
+  setRouting(bus: ReturnBus, route: TrackRoute) {
+    const next = bus.group(route);
+    if (this.dryDestination !== next) {
+      this.pan.disconnect(this.dryDestination);
+      this.pan.connect(next);
+      this.dryDestination = next;
+    }
+    if (!this.echoSend && !this.roomSend && !route.echo && !route.room) return;
+    if (!this.echoSend || !this.roomSend) {
+      this.echoSend = this.ctx.createGain();
+      this.roomSend = this.ctx.createGain();
+      this.echoSend.gain.value = 0;
+      this.roomSend.gain.value = 0;
+      this.pan.connect(this.echoSend).connect(bus.echo);
+      this.pan.connect(this.roomSend).connect(bus.room);
+    }
+    const gain = bus.sendLevel(route);
+    this.echoSend.gain.setTargetAtTime(route.echo * gain, this.ctx.currentTime, 0.006);
+    this.roomSend.gain.setTargetAtTime(route.room * gain, this.ctx.currentTime, 0.006);
   }
   private setDevices(settings?: ChannelSettings) {
     if (this.settings === settings) return;
@@ -175,7 +201,21 @@ export class MixStem {
       this.send({ type: 'tempo', value: this.tempo }, at);
     }
     this.patch = patch;
-    this.send({ type: 'patch', values: { ...patch, tuning: patch.tuning ?? null }, instant: first }, at);
+    this.send(
+      {
+        type: 'patch',
+        values: {
+          ...patch,
+          tuning: patch.tuning ?? null,
+          trimDb: patch.trimDb ?? 0,
+          waveTable: patch.waveTable ?? 'prism',
+          wavePosition: patch.wavePosition ?? 0.5,
+          waveFrames: patch.waveFrames ?? null,
+        },
+        instant: first,
+      },
+      at,
+    );
   }
   setTempo(value: number, at = this.ctx.currentTime) {
     this.tempo = value;
@@ -303,6 +343,8 @@ export class MixStem {
         this.synth.port.close();
       }
       this.devices?.dispose();
+      this.echoSend?.disconnect();
+      this.roomSend?.disconnect();
       this.input.disconnect();
       this.level.disconnect();
       this.pan.disconnect();

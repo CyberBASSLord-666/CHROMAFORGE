@@ -355,6 +355,7 @@ export function addTimelineTake(
   trackId: string | null,
   input: TimelineAsset,
   startBeat: number,
+  takeId?: string,
 ): TimelineState {
   const asset = parseTimelineAsset(input);
   range(startBeat, 0, TIMELINE_LIMITS.lengthBeats, 'recording start');
@@ -376,7 +377,7 @@ export function addTimelineTake(
     { beat: end - startBeat, second: asset.duration },
   ];
   const take: TimelineTake = {
-    id: newId(),
+    id: takeId ?? newId(),
     name: asset.name.slice(0, 160),
     assetId: asset.id,
     startBeat,

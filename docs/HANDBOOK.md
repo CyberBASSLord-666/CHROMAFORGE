@@ -10,9 +10,29 @@
 6. Choose **Add to arrangement**. In **Arrange**, set the repeat count to two. Use **Mixer** to lower the drum level until the pluck remains clear. Return to **Arrange**, select **Record WAV** in the top bar, then choose **Play arrangement**. After the last reverb tail, select **Finish WAV**. In **Your WAV recording**, press Play to hear the take or **Download WAV** to save another copy. Choose **Close dialog** to return to the instrument.
 7. Open **Project**, name your session, then choose **Save project** and **Export JSON**. The JSON is your editable backup. The WAV plays in a media player.
 
-The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 21 lessons contain 45 activity-checked steps covering playing, phrase editing, Studio, the audio Timeline, MIDI and sharing. Learning progress belongs to this browser profile.
+The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 27 lessons contain 74 activity-checked steps. Use **Learning path** to follow a sequence for a first recording, controller performance, songwriting, sound design or audio comping. Search Learn by an instrument term or a musical task such as “mixdown”. Each completed lesson in a path offers the next one. Learning progress belongs to this browser profile.
 
 **Commands** opens a searchable list of workspaces and actions. Press **Ctrl+K** or **⌘K**, enter words such as “record” or “comping”, then use Up, Down and Enter. Choose **Record and edit long takes** for Timeline. **Ctrl+S** or **⌘S** saves the current project.
+
+## Play and save a take on a phone
+
+1. Open the instrument in its own browser tab. Turn up media volume and tap **Start audio**. On the **Performance** screen, find the keyboard, tap **Pads** and hold the first pad. One finger voices an entire chord. Lift your finger and listen for the decay.
+2. Tap **Record WAV** in the transport. Wait for **Finish WAV** before playing. Hold the first pad for one beat, leave one beat of space, then try the fourth pad. Leave the tab visible and wait for the last echo before tapping **Finish WAV**.
+3. In **Your WAV recording**, press Play to hear the saved file. Choose **Download WAV** to send a copy to the browser’s downloads, or **Share WAV** if your device offers a file-sharing sheet. Use the displayed filename to locate the copy in your browser or file manager.
+4. Choose **Close dialog** to return. When browser storage is available, **Project → Last WAV** reopens the most recent WAV. To continue composing tomorrow, give the editable project a name and choose **Save project**. A WAV contains the recorded sound. A project preserves the patch, notes and arrangement.
+
+In **Learn**, choose the **First recording** learning path for a guided version. It checks a played chord, playback of the finished file and your request for a copy.
+
+## Find a missing recording or silent output
+
+| What happened | How to check | Next action |
+| --- | --- | --- |
+| A key or pad is silent | Open **Performance**, choose **Start audio** or **Resume audio**, hold a white key and look for a voice count in the spectral field. | If voices appear, check the instrument’s master volume, browser tab mute and selected system output. Try the built-in **Prism Current** patch. If a virtual key works but the controller is silent, check **MIDI connections**. |
+| The controller shows activity but plays no notes | Check **Input device** and set **Listen on** to **All channels**. Play a key. A knob sends control changes and can light the indicator without sounding a note. | Match the transmitting channel. Choose **Panic** to release a held note or latched pedal. |
+| A learned fader seems stuck | Look for a pickup message under **MIDI Learn**. The physical fader and the software may be at different positions after a preset change. | Move slowly across the current software value. Check **Min %**, **Max %** and **Invert** if the control moves in an unexpected range or direction. |
+| The WAV window opened but the file is missing | Press Play in **Your WAV recording**. Check that the take contains your performance and note its filename. | Choose **Download WAV** and check the browser’s downloads list. In a restricted embed use the offered standalone link. Open **Project → Last WAV** in the original browser profile if its stored copy is available. |
+| The recording contains silence or only part of the song | Listen to its preview. Confirm **Record WAV** had changed to **Finish WAV** before performing or starting playback. Preset auditions and the metronome are monitor-only. | Start the appropriate phrase or arrangement transport after recording begins, or use **Studio → Export song → Stereo mix · WAV → Render WAV** for a complete arranged mix. |
+| Studio is silent after importing | In **Arrange** choose **Play arrangement**. Check each track’s level, mute and solo in **Mixer**. An empty scene or a timeline-only take has no Studio notes to play. | Try launching an occupied clip in **Session**. For a timeline-only project use **Timeline** playback and export. |
 
 ## Connect a keyboard or Korg controller
 
@@ -34,11 +54,19 @@ Standard note, bend, modulation, sustain and pressure messages work across manuf
 
 Connect the synth or MIDI interface, choose **Start audio**, then **Connect MIDI**. Expand **External MIDI output**, choose the instrument’s operating-system port under **Send local keys to**, and match **Output channel** to the receiver. Computer keys, onscreen keys and chord pads send their original notes. The local sustain, pitch bend, modulation and pressure controls send standard MIDI messages on that channel. Set the sound and bend range on the receiving instrument.
 
-Input from hardware, arpeggiator steps, phrase playback and Studio arrangements stay inside CHROMAFORGE. **Panic** releases the selected output channel. Select **Off** to stop sending. After a disconnect, page reload or project restore, explicitly select the port again. A browser without physical MIDI access can still play the onscreen synth.
+Hardware input, arpeggiators, phrases and arrangements play their notes inside CHROMAFORGE. **Panic** releases the selected output channel. Select **Off** to stop sending. After a disconnect, page reload or project restore, explicitly select the port again. A browser without physical MIDI access can still play the onscreen synth.
+
+### Synchronize a hardware sequencer
+
+To run a drum machine or sequencer from Studio, select its output port and enable **Send Studio arrangement clock**. Set that device to external MIDI clock. **Play arrangement** sends Start and 24 timing pulses per quarter note at the arrangement’s tempo, including conductor changes. Starting at a later section sends its Song Position Pointer and Continue. During playback, a newly armed output joins on the next sixteenth note. Stop, Panic and disarming the port clear queued clock events and send Stop while the connection is available. The output channel applies to notes. Timing messages address the device across channels. Scene launches, phrase loops and offline renders do not generate external clock.
+
+To use hardware transport buttons, start audio, select the incoming port and expand **Incoming clock and remote transport**. The monitor shows median tempo and RMS timing jitter for up to 48 pulse intervals, plus rejected intervals outside 3–150 ms or arriving out of order. Enable **Remote-control Studio transport** to receive Start, Stop and Continue. Continue accepts a Song Position Pointer at an existing arrangement section start. The app reports other positions. Start runs the local arrangement on its own tempo map. Choose matching tempo maps if the hardware also plays music. Listening for transport and transmitting clock are mutually exclusive. The monitor measures browser message arrival. Browsers without a cancellable MIDI output queue use foreground timers, so heavy page activity or a background tab can increase outgoing jitter. Hardware, cable and driver latency require a test with your equipment. [MIDI message reference](https://midi.org/expanded-midi-1-0-messages-list) · [Web MIDI output scheduling](https://developer.mozilla.org/en-US/docs/Web/API/MIDIOutput/send)
 
 ## Perform with keys, pads and color
 
 **Keys** supports pointer glissando and computer-key chords. **Pads** maps number keys 1–8 to seven scale-degree seventh chords and a tonic add-nine. Select the root and major or minor voicing. A focused onscreen key or pad responds to Space or Enter. Octave controls move the virtual playing range.
+
+To change your computer layout, open **Performance keys → Key assignments**. Select a note, chord pad or momentary sustain in **Target**, choose **Learn key** and press a letter, digit, punctuation or numeric keypad key. The key moves from its old assignment and the onscreen label changes. **Clear key** unbinds the selected target. **Reset key assignments** restores the defaults. Save the project to keep your layout.
 
 The 1–127 **Velocity** value sets computer-key attacks. **Fixed** also gives each pointer strike that value. **Expressive** uses contact pressure or strike position up to that ceiling. **Pitch bend** springs back to center. **Modulation** changes LFO depth. **Aftertouch** opens the filter. Click **Sustain** to latch or release it. Hold the backquote key for a momentary pedal.
 
@@ -46,17 +74,39 @@ Pitch class chooses hue, octave changes position, velocity sets attack energy, a
 
 **Heat**, **Motion**, **Space** and **Edge** display their destination. Drag vertically, hold Shift for precision, or use arrow keys. Double-click or Home restores the selected preset’s macro value. Expand **Virtual faders** and use **Edit assignments** to customize eight faders across the available sound destinations. Double-click or Alt+Home resets a fader.
 
+## Choose a field view while playing
+
+1. Start audio and hold **A + D + G**, or play a single chord pad. Use **Field view → Pitch map**. Read the pitch-class labels for C, E and G. Repeat the notes one octave higher to see their register change while their pitch classes stay the same. Strike more softly to reduce the initial energy.
+2. Choose **Oscilloscope**. Hold one note and watch the actual output waveform. Play the note more softly and watch its smaller vertical excursion. The scope uses a fixed amplitude scale. Check the output meter and system volume when a clearly moving trace is inaudible.
+3. Choose **Ribbons** for the performance view. Drag across the field to adjust the two destinations named on the axes. To keep the picture steadier open **Open field settings** and enable **Reduce motion**. The selected field view saves with the patch and project.
+
+In Studio, **Open Studio stage** brings in the audible synth and drum tracks while you play over the arrangement. Use track mute or solo in Mixer to decide which pitches contribute to the field.
+
+## Read the tuner and spectrum
+
+1. Start audio, open **Field view** and choose **Chromatic tuner**. Play one sustained pitched note. A simple patch with little chorus makes the fundamental easier to identify. Read the note, frequency and deviation in cents. A positive deviation is sharp and a negative one is flat.
+2. Set **A4 reference (Hz)** between 400 and 480 and press Enter to compare the output to that reference. The reference changes the measurement. A steady 432 Hz tone reads A4 at zero cents with the reference set to 432 Hz. To retune the sound itself, open **Sound design → Tuning**. For polyphonic passages, solo a pitched track in **Studio → Mixer**, then open **Studio stage** to isolate its reading.
+3. Choose **Spectrum** and compare a held note with a different oscillator shape. A sine concentrates energy near its fundamental. A sawtooth places energy at many harmonics above it. Drag the filter cutoff down and listen as the high-frequency components weaken. The grid shows peak dBFS, with a logarithmic frequency axis from 20 Hz to the lower of 20 kHz or half the device’s sample rate. Read the strongest frequency below the graph.
+
+Both analyzers read the stereo master after limiting, including Studio and Timeline playback. For a microphone or external instrument, record a dry take and play it back in Timeline. Chords and drums can give an unstable tuner reading.
+
 ## Find a sound and shape it
 
-Browse by pack, sound category, name, description or tag. A headphone audition previews a sound independently of the active phrase and recording. Select the sound’s name to load it. The star marks a favorite. **My presets** holds your saved sounds.
+Use **Search presets** or filter by **Sound pack**, **Sound category** and **Sound family**. For example, select **Human Air** to find synthesized vocal timbres, or **Chamber Desks** for bowed and plucked orchestral colors. A headphone audition previews a program independently of the active phrase and recording. Select the sound’s name to load it, then choose **Done**. The star marks a favorite. **Recent** keeps the last 32 loaded sounds in this browser. **My presets** holds your own sounds. **Preset bank backup** transfers the entire user library in a versioned JSON file (up to 256 programs and 16 MiB). Import previews the count before **Add presets to library**. Identical copies are skipped. Different programs with the same name receive an import number.
+
+With the preset results focused, use Up and Down to browse, Space to audition, Enter to load and F to toggle a favorite. Home and End reach the ends of the filtered list. Use **Previous results** and **Next results** for a page at a time. Press / to return to search. **Clear filters** broadens the results without changing the current patch.
 
 In the preset browser, **Similar sounds** ranks the current shelf and filters against the loaded patch’s oscillator mix, filter, envelopes, modulation and effects. Audition neighboring sounds without changing the instrument. Toggle **Similar sounds** again to restore library order. After loading another patch, **Compare with** uses it as the new reference.
 
-The 520 factory programs include eight original patches and eight expansion packs with 64 programs each. Each expansion pack contains eight sound families with eight articulations per family.
+The factory library has 3,080 programs. It retains the original 520 programs and adds 160 sound families, each with 16 playing articulations. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
 
 | Browse filter | Choices |
 | --- | --- |
-| Pack | Mainstage, Afterhours, Pulse Machines, Live Voltage, Key Cabinet, Percussion Lab, Scoring Stage, Deep Atmosphere |
+| Earlier packs | Mainstage, Afterhours, Pulse Machines, Live Voltage, Key Cabinet, Percussion Lab, Scoring Stage, Deep Atmosphere |
+| Ensemble packs | Chamber Desks, Human Air, Valve and Reed, Wood and Wire |
+| Keys and percussion packs | Tine Workshop, Keys on Tape, Struck Alloys, Hand and Hide |
+| Bass and lead packs | Lower Register, Pressure Circuit, Front of House, Raster Arcade |
+| Motion and scoring packs | Slow Horizons, Relay Clocks, Spectral Cabinet, Signal Cinema |
 | Sound role | Bass, Lead, Keys, Pluck, Pad, Sequence, Percussion, Texture |
 
 Packs group sounds by musical character. Roles describe what a sound plays. For a warm chord bed, filter by Pad or Keys. To cut through a dense beat, try a Lead or Pluck and shorten its release.
@@ -64,6 +114,13 @@ Packs group sounds by musical character. Roles describe what a sound plays. For 
 **Sound design** exposes two oscillators, tuning, detune, sub, noise, independent amplitude and filter envelopes, resonance, and an assignable LFO with tempo sync. In mono/legato mode, hold one key and strike the next to hear glide without restarting the envelope. Drive, chorus, beat-synced delay and reverb feed the master dynamics stage. Save the edited preset to retain the patch, macro assignments and visual configuration.
 
 In **Sound design → Oscillators**, either oscillator can use **Two-operator FM**. Start with **Tine keys**, **Porcelain bell** or **Reed lead**. The frequency ratio sets how fast the modulator runs against the note. Raise the FM index for a more complex tone. Set index decay above zero for a bright attack that settles, or zero for sustained modulation. Save your own version from the preset browser.
+
+### Make a moving wavetable patch
+
+1. Search the preset library for **Vowel Mirror** in the **Spectral Cabinet** pack. Load the sound and hold a chord. Under **Sound design → Oscillators**, find the **Wavetable** group. You can also start from another patch and choose Wavetable as either oscillator’s wave shape.
+2. Select **Vowel choir** under **Table**. Sweep **Position** slowly to hear its five frames blend into one another. For a contrasting texture, compare **Struck alloy** and **Hollow pipes** using the same notes. Both wavetable oscillators share the table and position. Their pitch and tuning are independent.
+3. In **Modulation → Destination** choose **Wavetable position**. Start with a slow rate and low **Modulation depth**. Increase the depth while holding a note and listen for a change in vowel color. Save a user preset to keep this movement.
+4. To use your own timbre, prepare a PCM WAV with one to eight consecutive cycles, each the same length. Open **Import a wavetable** and under **Frame length** select the matching number of samples (128, 256, 512, 1024 or 2048) and choose **Import cycle WAV**. The instrument extracts up to 32 harmonics per frame and saves the resulting table with the patch or project.
 
 ## Tune the keyboard with Scala
 
@@ -73,7 +130,9 @@ Choose **Reference MIDI note** (0–127) and **Reference frequency (Hz)** (1–2
 
 A file can contain 1–256 degrees and up to 64 KiB. Use signed decimal cents such as `-12.5`, positive integer ratios such as `15/16`, or a bare positive integer such as `3` for 3/1. Each degree can span up to eight octaves above or below unison. A blank description uses the file name. The pitch of the reference remains fixed as you import another scale. [Scala scale file format](https://www.huygens-fokker.org/scala/scl_format.html)
 
-Save a user preset or project to keep the scale and its reference. **Copy instrument phrase + sound** transfers them to a Studio synth track. Both live playback and rendered WAV use that track’s tuning. MIDI files and external note messages carry their original MIDI key numbers. Set the scale in the destination instrument when exchanging MIDI. Custom `.kbm` mappings and MIDI Tuning Standard output are outside this release.
+Save a user preset or project to keep the scale and its reference. **Copy instrument phrase + sound** transfers them to a Studio synth track. Both live playback and rendered WAV use that track’s tuning. MIDI files and external note messages carry their original MIDI key numbers. Set the scale in the destination instrument when exchanging MIDI.
+
+An optional Scala keyboard mapping changes which physical keys use those scale degrees. In **Sound design → Tuning**, use **Import keyboard map** to load a `.kbm` file together with the `.scl` scale, in either order. A mapped key sounds its assigned scale degree, an `x` slot is silent, and keys outside the declared range use ordinary 12-tone equal temperament. Open **Inspect a mapped key**, enter an **Inspect MIDI note**, and check the reported frequency or **Unmapped · silent**. Choose **Remove keyboard map** to return to the scale’s default key layout. Save the patch or project to keep the map.
 
 ## Record a phrase or recover the last take
 
@@ -95,6 +154,8 @@ In **Automation**, choose a sound destination, macro, bend, modulation, channel 
 
 In the **Phrase editor**, open **Note tools** to work on several notes at once. Shift-click notes, mark focused notes using the buttons, or select a beat range. The end beat is excluded. Snap pitches to a scale, draw a velocity ramp across the selected notes, stretch their timing from the selection start, or swing the eighth notes. For triplet swing, use 66.67%. Preview the result before applying it. One Undo restores all of the changed notes. The automation lanes keep their existing timing and pitch assignments.
 
+Open **Groove pool** in Notes to carry a performance’s timing and accents to another part. Choose **All notes in this source** or **Editor selection**, set eighths or sixteenths and a one-, two- or four-beat cycle, name it and choose **Extract groove**. Switch to the target source. Adjust **Groove timing** and **Groove velocity** independently, then use **Preview note changes**, **Hear original** and **Hear groove** to compare up to two bars from the first selected bar (up to 128 notes). **Apply groove** makes one undoable edit. Notes keep their pitches and lengths. Empty groove steps and controller automation stay in place. The project holds 16 grooves. **Grooves on this device** lets you keep a separate copy for another project.
+
 ## Generate, import or arpeggiate notes
 
 **Pattern maker & MIDI import** builds editable phrases locally. Choose a key, one of four scales, a progression, 1, 2, 4 or 8 bars, note gate, swing and optional seventh chords. Styles include sustained chords, rising/falling/up-down arpeggios, syncopated bass and offbeat stabs. **Prepare pattern** shows the bar count, BPM and number of notes. **Replace current phrase** explicitly replaces a populated looper.
@@ -108,6 +169,8 @@ The live **Arpeggiator** turns keys held now into a rhythmic line. Enable it and
 ## Import a multitrack MIDI song
 
 Open **Studio** and choose **Import MIDI song**. Use **Choose MIDI file** for your own Standard MIDI File or select an **Example song** and choose **Try example song**. **Midnight Switchboard** is a 24-bar electronic arrangement at 116 BPM. In **Glass Voltage**, vibraphone, lead, bass and drums move from 4/4 at 112 BPM into 7/8 at 132 BPM and 5/4 at 90 BPM. Listen for the Arc Ribbon lead held across the last meter change and the Studio scene boundary. Open **Supported MIDI files and example** and choose **Download example MIDI** to save the same score for another sequencer.
+
+Choose **Browse demo songs** to search twelve original arrangements by title, style or instrument. Each entry includes its duration, track count, a listening exercise and a direct MIDI download. Try **Cathedral Relay** for industrial rock with saw bass, strings and choir, **Halogen Run** for liquid drum & bass, or **Open Circuit Rain** for a drumless waltz. **Preview tracks** opens the editable import choices. Your Studio song remains available until you confirm the import.
 
 **Midnight Switchboard** opens with a clipped saw hook and syncopated bass. The middle section adds a four-on-the-floor kick and choir responses. In the last section the drums drop to half time, then return for a short closing phrase. The five MIDI parts are **Pocket Saw**, **Nightline Strings**, **Afterhours Choir**, **Pavement Bass** and **Switchboard Drums**. The source file also contains section markers at bars 1, 9 and 17 named Dial tone, Crossed wires and Last call.
 
@@ -124,13 +187,31 @@ Whole-song import supports beat-timed SMF 0/1, up to 4 MiB, 256 source tracks an
 
 To edit a synth clip, select its slot, choose **Edit in piano roll**, and make the changes in the working phrase. Choose **Save notes back to Studio** to update the original slot, or **Return without writing**. Choosing **Copy instrument phrase + sound** transfers the current phrase into a selected slot and applies its sound to the track.
 
+On a sample track, choose **Import audio sample** or record a short microphone take. In **Slice instrument**, choose a maximum of two to eight pads, then **Find transients** to detect attacks or **Equal slices** to divide the trimmed audio evenly. Play a pad and adjust its start boundary, or use digits 1–8 while a pad has keyboard focus. **Arm MIDI slice pads** routes notes starting at MIDI 36 from the selected controller to this kit while the editor is open. Select a pad and velocity, then tap the 16 steps to write a repeating one-bar pattern. A second tap with the same pad and velocity clears that step. **Use selected pad as one-shot** extracts the selected region into the clip. Studio Undo restores the kit. Save the project to keep the audio, boundaries and pattern together. A Studio WAV or stem includes the sliced sound.
+
 **Arrange** strings scenes together. Add a scene, choose its repeat count, move sections up or down, then select **Play arrangement**. Studio supports eight tracks, 32 scenes, 64 arrangement sections and 1–16 repeats per section. Each independent Studio synth track supports eight voices. **Mixer** changes track gain, pan, mute, solo and the Studio master during playback. Track peak meters show which channels are contributing signal.
+
+To record a Session performance, set your clips and mix, stop Studio, then open **Capture scene launches** and choose **Arm scene capture**. Launch a whole scene to begin. Launch more scenes as you play. Each change is recorded on the bar where it sounds. Let a scene run to record its repeats, or launch the same scene again to restart it. Choose **Finish scene capture** or **Stop studio** at the exact ending you want. Review the launch count and duration, then choose **Append captured take**. The take follows the previous arrangement end. In **Arrange**, edit its **Pass length · beats** and repeat counts or move sections. **Undo Studio edit** restores the previous sequence. Save the project to keep the take. Capture includes project tempo changes. Exported MIDI uses a multiple of the original source resolution when a shortened pass needs finer timing. It uses the scene clips and mix you prepared. Individual slot launches and mixer automation are outside scene capture.
 
 Choose **Open Studio stage** to see the arrangement’s sounding synth notes and drum hits alongside the notes you play live. Start it using the transport button labeled **Play Studio arrangement**, or open the stage while it is already playing. The field shows sounding pitches and their voice count, and follows track mute and solo. Use **Open field settings → Reduce motion** for steadier visuals. **Exit Studio stage** returns to the mixer or arrangement while the song keeps playing.
 
 In **Mixer**, expand **Channel devices** on a Studio track. Use the 160 Hz low shelf for bass weight, the sweepable mid band to shape the body of the sound, or the 4.8 kHz high shelf for brightness. **Stereo width** at 0% collapses the signal to mono, 100% preserves its width, and 200% expands it. Enable **Compressor** to set threshold, ratio, attack, release and makeup gain. **Bypass** lets you compare processed and unprocessed levels. **Reset devices** removes the track’s settings. The devices run before the track fader in playback, the stereo render and that track’s stem.
 
 Import mono or stereo samples the current browser can decode. Each asset is limited to 2 MiB and 15 seconds. A project may hold 24 assets with an aggregate 4 MiB base64-text budget. Short samples retrigger when their scene loops. Longer samples end at the clip boundary. To reuse an asset, choose it from **Sample pool**. **Record microphone** requests microphone access and records a dry mono take of up to 15 seconds. Monitoring stays off during capture. **Stop + use take** places it in the slot. **Cancel mic take** discards it. In the sample editor, trim the start and end, adjust clip gain, transpose by up to 24 semitones in either direction or reverse the sound. Each clip keeps its own settings while sharing the original asset. Transpose changes playback speed and duration. The drum voices are synthesized locally.
+
+## Mix a drum track against a melody
+
+1. Open a populated arrangement, or load a bundled demo into a fresh project. Choose **Arrange → Play arrangement**. Listen for a passage where the melody and kick enter together. Lower the listening volume to a comfortable level before comparing tracks.
+2. In **Mixer**, use **Solo** on the drum track briefly to identify its part, then release Solo. Lower its **Level** a little, listen with the melody, and raise it until the beat is clear without masking the tune.
+3. Open **Channel devices** on the drum track. Change **Low shelf · 160 Hz** by a few decibels and use **Bypass** to compare at similar loudness. Try **Stereo width** at 0% to hear the track in mono, then return it to 100% or your preferred setting. **Reset devices** restores the track’s neutral processing.
+4. Stop Studio. Choose **Export song → One track stem · WAV**, pick the drum **Stem track** and **Render WAV**. Listen for the drum sound you processed. For the full song choose **Stereo mix · WAV**, then **Render WAV**. The stem and mix share a starting position when rendered with the same arrangement and effects tail.
+
+### Route tracks to a group and shared effects
+
+1. In **Studio → Mixer**, expand **Groups and effect returns**, then choose **Add group**. Open **Routing and sends** on two tracks, such as drums and percussion, and set each **Output** to that group. Adjust the group level to move them together while preserving their balance.
+2. On a melody track, raise **Echo send** for rhythmic repeats, or **Room send** for shared reverb. The return levels in **Groups and effect returns** control the wet effect in the mix. Play a short note and leave a gap so you can hear the tail.
+3. To crossfade parts, choose **A** under **Crossfader assignment** on one track and **B** on another. Move **Performance crossfader** between the sides while they play. Keep a drum track on **Always on** if its beat should continue through the transition.
+4. To capture a live fader performance, start **Record WAV**, play the arrangement and move the controls. Use **Finish WAV** after the tail. For an offline mix at the current mixer settings choose **Export song → Stereo mix · WAV → Render WAV**.
 
 ## Conduct the tempo and meter
 
@@ -151,6 +232,13 @@ Open **Timeline** for a long performance such as a vocal, guitar line or live sy
 4. To bring in an existing recording, select the track and choose **Import audio**. Finishing a take releases the input. To disarm without recording, choose **Release input**. If a take was interrupted, choose **Recover interrupted takes**, review the entry, then use **Place at cursor**. Recovery can restore blocks already written before interruption. While another timeline part plays, **Input offset (ms)** moves a microphone take earlier by the measured interface delay, from 0 to 500 ms.
 
 Long takes use browser audio storage. For existing WAVs, use mono or stereo 16-, 24- or 32-bit PCM, or 32-bit float at 8–192 kHz. Large files stream from WAV. Other browser-decodable audio formats may be imported up to two minutes and 20 MiB. A WAV source can be up to two hours or 512 MiB, whichever limit it reaches first. The timeline holds up to 16 tracks, 64 takes per track and 128 audio assets with a total budget of 1.75 GiB. Available browser storage can be smaller. Expand **Project audio & storage** on Timeline to inspect the app’s storage estimate and download a source with **Download original WAV**. Browsers that support it also offer **Request persistent storage**. Export a project bundle to keep an independent copy of the audio.
+
+### Record several inputs together
+
+1. Connect one multichannel interface to the computer. In **Timeline → Take recorder**, select **Microphone / line input**, choose the device and **Enable input**. Check the number of input channels the browser actually delivers. A mono input records one take. A browser exposing only a downmixed stereo signal offers the ordinary stereo take.
+2. For one lane per independent microphone choose **Recording layout → Separate mono tracks**. For stereo instruments, choose **Stereo pairs** when at least three channels are available. Inputs 1–2 form one pair and 3–4 the next. An odd final input can record in mono. Up to eight channels from the selected device can be armed.
+3. Arm the inputs you need. Choose **New track** or a different existing Timeline destination for each. Place the cursor, choose **Record take** once, and finish with **Finish take**. The group shares a start sample and length. **Undo timeline edit** removes the whole placement and **Redo timeline edit** restores it.
+4. If disk storage is interrupted, choose **Retry save**, or retain the disk-backed portion and choose **Recover interrupted takes → Place aligned tracks at cursor**. A recovered group goes onto new tracks together. Choose **Save project** to preserve the placement in the named session, or export a project bundle to carry all its WAV sources. **Discard recording** during a grouped take removes the new capture after confirmation.
 
 ## Assemble a comp and align its timing
 
@@ -178,6 +266,8 @@ Timeline WAVs are stereo at 44.1 kHz. The listening mix uses 16-bit PCM. An indi
 For a song with both Studio scenes and Timeline recordings, **Play arrangement** starts both at bar one. Studio scenes follow the arrangement conductor and the audio tracks follow their Timeline tempo map. **Export song** combines both, using the longer duration plus the selected effects tail. Choose Timeline’s own export for longer audio-only material.
 
 In Studio’s **Export song** panel, choose **Stereo mix · WAV** for the complete master, **All track stems · ZIP** for a set of aligned stems, or **One track stem · WAV** for a single part. Choose **Render WAV** for a mix or single stem, or **Render stems** for the ZIP. The master is stereo 16-bit PCM at 44.1 kHz and follows the mixer. Stems are stereo 32-bit float at the same rate, follow their track’s gain and pan, and bypass mute/solo and master limiting so they can be remixed. Import all stems at the same starting time in your DAW.
+
+To hear a passage in context, open **Export song**, choose **Selected beats** in **Render range** and enter the start and exclusive end in quarter notes from zero. Choose **Loop selected mix** to render and repeat up to two minutes of the linked Studio and Timeline mix. **Seek to beat** and **Seek audition** move within the rendered passage. Playback preserves the conductor and sound already in progress at the start. The preview has 1.5 ms edge fades and runs through the listening output independently of live Studio, outgoing MIDI clock and Record WAV. **Stop loop audition**, editing the mix or range, closing Export song, and Panic all end the preview. Render a WAV or stems with the same range for a file.
 
 Choose 0, 2, 4, 8 or 12 seconds of effects tail. Studio renders up to 20 minutes including the tail. A complete stem ZIP has a 1 GiB audio budget. Export tracks individually for a larger set. Leave the tab open during rendering. You can cancel without downloading a partial audio file. Choose **Arrangement notes · MIDI**, then **Export arrangement MIDI**, to write the tempo and meter changes, scene order and repeats, section markers, per-track pan and level, synth gestures, automation, and drum hits on GM channel 10. Muted or excluded solo tracks follow the mix. Sample clips appear as named cue markers in a file with MIDI instruments. Choose WAV or stems for an all-audio song. Long MIDI exports are bounded at 250,000 expanded events and 16 MiB.
 

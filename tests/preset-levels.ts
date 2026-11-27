@@ -23,6 +23,7 @@ export function referenceLevel(p: Patch) {
   if (role === 'Pad' || role === 'Keys') strike('c', note + 12, 0.61, 0.83);
   const l = new Float32Array(128),
     r = new Float32Array(128);
+  const outputGain = p.volume * 10 ** ((p.trimDb ?? 0) / 20);
   const energies: number[] = [];
   let sum = 0,
     count = 0,
@@ -39,8 +40,33 @@ export function referenceLevel(p: Patch) {
         count = 0;
       }
     }
-    signature = Math.imul(signature ^ Math.round(((l[50] + r[40]) * 1e6) / p.volume), 16777619);
+    signature = Math.imul(signature ^ Math.round(((l[50] + r[40]) * 1e6) / outputGain), 16777619);
   }
   energies.sort((a, b) => a - b);
   return { db: 10 * Math.log10(energies[energies.length - 1]), peak, signature };
+}
+
+/** Full-velocity accents step through bass, middle and upper octaves. Sustain
+ * several notes together to catch resonances absent from the calibration line. */
+export function registerPeak(p: Patch) {
+  const rate = 16000,
+    dsp = new InstrumentDSP(rate);
+  dsp.enqueue({ type: 'patch', values: p, instant: true }, 0);
+  for (const [i, n] of [38, 45, 57, 64, 73, 84].entries()) {
+    const start = Math.round(i * 0.105 * rate),
+      id = 'probe-' + i;
+    dsp.enqueue({ type: 'noteOn', source: 'stress', note: n, id, velocity: 1 }, start);
+    dsp.enqueue(
+      { type: 'noteOff', source: 'stress', note: n, id },
+      start + Math.round(0.49 * rate),
+    );
+  }
+  const l = new Float32Array(128),
+    r = new Float32Array(128);
+  let peak = 0;
+  for (let i = 0; i < rate * 1.08; i += l.length) {
+    dsp.render(l, r, i);
+    for (let j = 0; j < l.length; j++) peak = Math.max(peak, Math.abs(l[j]), Math.abs(r[j]));
+  }
+  return peak;
 }

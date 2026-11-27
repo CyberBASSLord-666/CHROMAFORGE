@@ -17,6 +17,13 @@ import {
 import type { Macro, MacroMapping, Patch, VisualConfig } from './types';
 import { BANKS, type Role } from './banks/families';
 import { ARTICULATIONS, ROLE_SETTINGS } from './banks/articulations';
+import { ELECTRIC_BANKS } from './banks/electric';
+import { ENSEMBLE_BANKS } from './banks/ensemble';
+import { KEYBOARD_BANKS } from './banks/keyboards';
+import { MOTION_BANKS } from './banks/motion';
+import { PLAYING_STYLES } from './banks/playingStyles';
+import { EXPANSION_TRIMS } from './banks/expansionTrims';
+import { TABLE_NAMES, parseWaveFrames } from './wavetable';
 import { VOLUMES } from './banks/trims';
 export { ROLES } from './banks/families';
 
@@ -439,21 +446,100 @@ for (let index = 0; index < 8; index++)
       expanded.push(p);
     }
   }
-export const FACTORY_PRESETS: Patch[] = [...ORIGINAL_PRESETS, ...expanded];
+export const LEGACY_PROGRAMS = ORIGINAL_PRESETS.length + expanded.length;
+const expansionBanks = [...ELECTRIC_BANKS, ...KEYBOARD_BANKS, ...ENSEMBLE_BANKS, ...MOTION_BANKS];
+const newPrograms: Patch[] = [];
+const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-$/, '');
+// Compile each source once. All variants retain the source's own filter,
+// oscillator and articulation decisions unless the playing technique calls for a change.
+for (const bank of expansionBanks) {
+  for (const [family, role, sound, description] of bank.families) {
+    const usesTable = sound.osc1 === 'wavetable' || sound.osc2 === 'wavetable';
+    const usesFm = sound.osc1 === 'fm' || sound.osc2 === 'fm';
+    const edge = usesTable
+      ? { target: 'wavePosition' as const, min: 0, max: 1 }
+      : usesFm
+        ? { target: 'fmIndex' as const, min: 0.01, max: 0.82 }
+        : undefined;
+    const seed = voice(
+      family,
+      role,
+      { ...ROLE_SETTINGS[role], ...sound },
+      {
+        hueOffset: bank.hue,
+        palette: bank.hue < 80 ? 'ember' : bank.hue > 160 ? 'aurora' : 'spectrum',
+        ...(usesTable
+          ? { yTarget: 'wavePosition' as const }
+          : usesFm
+            ? { yTarget: 'fmIndex' as const }
+            : {}),
+      },
+      { ...ROLE_MACROS[role], ...(edge ? { edge } : {}) },
+    );
+    const styles = [...ARTICULATIONS[role], ...PLAYING_STYLES[role]];
+    for (const [index, [articulation, shape]] of styles.entries()) {
+      const gain = EXPANSION_TRIMS[family]?.[index] ?? 0.7;
+      const p: Patch = {
+        ...seed,
+        ...shape(seed),
+        ...(gain > 1 ? { trimDb: Number((20 * Math.log10(gain)).toFixed(4)) } : {}),
+        id: 'factory-atelier-' + slug(family) + '-' + slug(articulation),
+        name: index ? family + ' · ' + articulation : family,
+        volume: Math.min(1, gain),
+      };
+      p.visual = { ...p.visual, pitchHues: [...p.visual.pitchHues] };
+      p.mappings = {
+        heat: { ...p.mappings.heat },
+        motion: { ...p.mappings.motion },
+        space: { ...p.mappings.space },
+        edge: { ...p.mappings.edge },
+      };
+      for (const macro of MACROS) {
+        const { target, min, max } = p.mappings[macro];
+        p[macro] = Math.max(0, Math.min(1, (getControl(p, target) - min) / (max - min)));
+      }
+      metadata.set(p.id, {
+        pack: bank.name,
+        role,
+        family,
+        articulation,
+        description,
+        tags: [
+          bank.tags,
+          usesTable ? 'wavetable morph scan' : '',
+          usesFm ? 'FM frequency modulation' : '',
+        ]
+          .join(' ')
+          .trim(),
+      });
+      newPrograms.push(p);
+    }
+  }
+}
+export const FACTORY_PRESETS: Patch[] = [...ORIGINAL_PRESETS, ...expanded, ...newPrograms];
 export function getPresetInfo(id: string): PresetInfo | undefined {
   return metadata.get(id);
 }
 export const PRESET_LIBRARY_INFO = {
   total: FACTORY_PRESETS.length,
   originals: ORIGINAL_PRESETS.length,
-  families: BANKS.reduce((sum, bank) => sum + bank.families.length, 0),
+  families: [...BANKS, ...expansionBanks].reduce((sum, bank) => sum + bank.families.length, 0),
+  legacyPrograms: LEGACY_PROGRAMS,
+  expansionPrograms: newPrograms.length,
+  expansionFamilies: expansionBanks.reduce((sum, bank) => sum + bank.families.length, 0),
+  expansionArticulations: 16,
   articulations: 8,
-  packs: ['Originals', ...BANKS.map((bank) => bank.name)],
+  packs: ['Originals', ...[...BANKS, ...expansionBanks].map((bank) => bank.name)],
 };
 
 export const PARAM_RANGES = {
   ...CONTROL_RANGES,
   fmDecay: [0, 8],
+  trimDb: [-12, 16],
   tune1: [-24, 24],
   tune2: [-24, 24],
   attack: [0.001, 8],
@@ -482,6 +568,10 @@ export function parsePatch(input: unknown): Patch {
   const result: Patch = {
     ...BASE,
     ...(p.tuning === undefined ? {} : { tuning: parseTuning(p.tuning) }),
+    ...(p.waveTable === undefined
+      ? {}
+      : { waveTable: choice(p.waveTable, TABLE_NAMES, 'wavetable') }),
+    ...(p.waveFrames === undefined ? {} : { waveFrames: parseWaveFrames(p.waveFrames) }),
     id: textField(p.id, 'patch ID'),
     name: textField(p.name, 'patch name'),
     category: textField(p.category, 'category'),
@@ -489,11 +579,23 @@ export function parsePatch(input: unknown): Patch {
     osc1: choice(p.osc1, OSCILLATOR_WAVES, 'wave 1'),
     osc2: choice(p.osc2, OSCILLATOR_WAVES, 'wave 2'),
     filterType: choice(p.filterType, ['lowpass', 'highpass', 'bandpass'], 'filter type'),
-    lfoTarget: choice(p.lfoTarget, ['pitch', 'cutoff', 'amp'], 'LFO destination'),
+    lfoTarget: choice(p.lfoTarget, ['pitch', 'cutoff', 'amp', 'wavePosition'], 'LFO destination'),
     lfoShape: choice(p.lfoShape, WAVES, 'LFO shape'),
     lfoSync: bool(p.lfoSync, 'LFO sync'),
     mappings: { ...BASE.mappings },
     visual: {
+      ...(v.pitchReference === undefined
+        ? {}
+        : { pitchReference: bounded(v.pitchReference, 400, 480, 'tuner reference') }),
+      ...(v.stageView === undefined
+        ? {}
+        : {
+            stageView: choice(
+              v.stageView,
+              ['pitch-map', 'oscilloscope', 'spectrum', 'tuner'] as const,
+              'field view',
+            ),
+          }),
       palette: choice(v.palette, ['spectrum', 'aurora', 'ember'], 'palette'),
       quality: choice(v.quality, ['low', 'medium', 'high'], 'quality'),
       hueOffset: bounded(v.hueOffset, 0, 360, 'hue offset'),
@@ -503,6 +605,8 @@ export function parsePatch(input: unknown): Patch {
       pitchHues: [],
     },
   };
+  if (result.waveTable === 'custom' && !result.waveFrames)
+    throw Error('Imported wavetable data is missing');
   if (result.visual.xTarget === result.visual.yTarget)
     throw new Error('Choose separate parameters for the X and Y axes');
   if (!Array.isArray(v.pitchHues) || v.pitchHues.length !== 12)
@@ -511,6 +615,7 @@ export function parsePatch(input: unknown): Patch {
   const parameters: Record<string, unknown> = { ...FM_DEFAULTS, ...p };
   for (const key of Object.keys(PARAM_RANGES) as (keyof typeof PARAM_RANGES)[]) {
     const [min, max] = PARAM_RANGES[key];
+    if ((key === 'wavePosition' || key === 'trimDb') && parameters[key] === undefined) continue;
     result[key] = bounded(parameters[key], min, max, key);
   }
   for (const key of MACROS) {

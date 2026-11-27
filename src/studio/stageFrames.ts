@@ -1,3 +1,4 @@
+import { crossfadeGain } from './routing';
 import type { LightVoice } from '../stage/filaments';
 import type { StudioState } from './model';
 
@@ -60,11 +61,17 @@ export class StudioStageFrames {
     this.hits.push({ track, note, velocity, time, duration: buffer.duration, envelope });
   }
   frame(at: number, state: StudioState): LightVoice[] {
+    const groups = new Map(state.routing?.groups.map((g) => [g.id, g.mute ? 0 : g.gain]));
     const solo = state.tracks.some((t) => t.solo),
       levels = new Map(
         state.tracks.map((t) => [
           t.id,
-          t.mute || (solo && !t.solo) ? 0 : t.gain * state.masterGain,
+          t.mute || (solo && !t.solo)
+            ? 0
+            : t.gain *
+              crossfadeGain(t.route, state.routing) *
+              state.masterGain *
+              (groups.get(t.route?.group ?? '') ?? 1),
         ]),
       );
     const result: LightVoice[] = [];

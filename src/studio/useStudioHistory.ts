@@ -1,11 +1,19 @@
 import { useCallback, useRef, useState } from 'react';
+import { defaultRouting } from './routing';
 import { withEditedStudioEnd } from './conductor';
 import { type StudioState } from './model';
 
 type TempoChange = { before: number; after: number };
 type Point = { value: StudioState; tempo?: TempoChange };
-type History = { value: StudioState; past: Point[]; future: Point[]; lastMix: number };
-function mixOnly(a: StudioState, b: StudioState) {
+type History = {
+  value: StudioState;
+  past: Point[];
+  future: Point[];
+  lastMix: number;
+  mixKey?: string;
+};
+/** Coalesce one moving fader. Fast changes to two different controls remain independently undoable. */
+function sliderKey(a: StudioState, b: StudioState) {
   if (
     a.conductor !== b.conductor ||
     a.scenes !== b.scenes ||
@@ -13,24 +21,45 @@ function mixOnly(a: StudioState, b: StudioState) {
     a.assets !== b.assets ||
     a.tracks.length !== b.tracks.length
   )
-    return false;
-  let changed = 0;
-  for (let n = 0; n < a.tracks.length; n++) {
-    const x = a.tracks[n],
-      y = b.tracks[n];
-    if (x === y) continue;
-    if (
-      x.id !== y.id ||
-      x.clips !== y.clips ||
-      x.name !== y.name ||
-      x.patch !== y.patch ||
-      x.mute !== y.mute ||
-      x.solo !== y.solo
-    )
-      return false;
-    changed++;
+    return;
+  if (a.tracks === b.tracks) {
+    if (a.routing === b.routing) return a.masterGain !== b.masterGain ? 'master' : undefined;
+    const x = a.routing ?? defaultRouting,
+      y = b.routing ?? defaultRouting;
+    for (const key of ['crossfader', 'echoGain', 'roomGain', 'feedback'] as const)
+      if (x[key] !== y[key]) return key;
+    if (x.groups.length !== y.groups.length) return;
+    const changed = y.groups.filter((group, i) => group !== x.groups[i]);
+    if (changed.length !== 1) return;
+    const group = changed[0],
+      prev = x.groups.find((g) => g.id === group.id);
+    return prev && prev.name === group.name && prev.mute === group.mute && prev.gain !== group.gain
+      ? 'group/' + group.id
+      : undefined;
   }
-  return changed === 1;
+  if (a.routing !== b.routing || a.masterGain !== b.masterGain) return;
+  const i = b.tracks.findIndex((t, index) => t !== a.tracks[index]);
+  if (i < 0 || b.tracks.some((t, index) => t !== a.tracks[index] && index !== i)) return;
+  const x = a.tracks[i],
+    y = b.tracks[i];
+  if (
+    x.id !== y.id ||
+    x.clips !== y.clips ||
+    x.name !== y.name ||
+    x.patch !== y.patch ||
+    x.mute !== y.mute ||
+    x.solo !== y.solo
+  )
+    return;
+  for (const key of ['gain', 'pan'] as const) if (x[key] !== y[key]) return x.id + '/' + key;
+  for (const key of ['echo', 'room'] as const)
+    if ((x.route?.[key] ?? 0) !== (y.route?.[key] ?? 0)) return x.id + '/' + key;
+  if (x.devices !== y.devices) {
+    const fields = Object.keys(y.devices ?? {}) as (keyof NonNullable<typeof y.devices>)[];
+    const keys = fields.filter((key) => x.devices?.[key] !== y.devices?.[key]);
+    if (keys.length === 1 && typeof y.devices?.[keys[0]] === 'number')
+      return x.id + '/device/' + keys[0];
+  }
 }
 export function useStudioHistory(initial: () => StudioState) {
   const [history, set] = useState<History>(() => ({
@@ -50,13 +79,15 @@ export function useStudioHistory(initial: () => StudioState) {
       if (value === prev.value) return;
       if (!tempo) value = withEditedStudioEnd(prev.value, value);
       const now = performance.now();
-      const mixer = !tempo && mixOnly(prev.value, value);
-      const grouped = mixer && prev.lastMix > 0 && now - prev.lastMix < 600;
+      const mixKey = tempo ? undefined : sliderKey(prev.value, value);
+      const grouped =
+        mixKey && mixKey === prev.mixKey && prev.lastMix > 0 && now - prev.lastMix < 600;
       publish({
         value,
         past: grouped ? prev.past : [...prev.past.slice(-23), { value: prev.value, tempo }],
         future: [],
-        lastMix: mixer ? now : 0,
+        lastMix: mixKey ? now : 0,
+        mixKey,
       });
     },
     [publish],

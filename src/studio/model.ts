@@ -1,3 +1,6 @@
+import { parseRoute, parseRouting, type StudioRouting, type TrackRoute } from './routing';
+import type { ArrangementStep } from './arrangementStep';
+import { parseSampleSlices, type SampleSlices } from './sampleSlices';
 import { parseChannelSettings, type ChannelSettings } from './channelSettings';
 import { parseConductor, type StudioConductor } from './conductor';
 import { parseContinuity, type ClipContinuity } from './continuity';
@@ -9,6 +12,7 @@ export type TrackKind = 'synth' | 'drums' | 'sample';
 export interface SampleClip {
   kind: 'sample';
   assetId: string;
+  slices?: SampleSlices;
   trimStart?: number;
   trimEnd?: number;
   gain?: number;
@@ -54,6 +58,7 @@ function parseMidiProgram(raw: unknown): MidiProgram {
   };
 }
 export interface StudioTrack {
+  route?: TrackRoute;
   devices?: ChannelSettings;
   midiProgram?: MidiProgram;
   id: string;
@@ -77,12 +82,9 @@ export interface StudioAsset {
   mime: string;
   data: string;
 }
-export interface ArrangementStep {
-  id: string;
-  sceneId: string;
-  repeats: number;
-}
+export { stepBeats, type ArrangementStep } from './arrangementStep';
 export interface StudioState {
+  routing?: StudioRouting;
   conductor?: StudioConductor;
   masterGain: number;
   tracks: StudioTrack[];
@@ -184,6 +186,7 @@ function parseDrums(c: Record<string, unknown>): DrumClip {
 }
 export function parseStudio(value: unknown): StudioState {
   const raw = record(value);
+  const routing = raw.routing === undefined ? undefined : parseRouting(raw.routing);
   const scenes = list(raw.scenes, SCENE_LIMIT, 'scenes').map((s) => ({
     id: id(s.id, 'scene ID'),
     name: textField(s.name, 'scene name'),
@@ -248,10 +251,12 @@ export function parseStudio(value: unknown): StudioState {
           clip.transpose = bounded(c.transpose, -24, 24, 'sample transpose');
           if (!Number.isInteger(clip.transpose)) throw Error('Transpose must use whole semitones');
         }
+        if (c.slices !== undefined) clip.slices = parseSampleSlices(c.slices);
         clips[scene] = clip;
       }
     }
     return {
+      ...(t.route === undefined ? {} : { route: parseRoute(t.route, routing) }),
       ...(t.midiProgram === undefined ? {} : { midiProgram: parseMidiProgram(t.midiProgram) }),
       ...(t.devices === undefined ? {} : { devices: parseChannelSettings(t.devices) }),
       id: id(t.id, 'track ID'),
@@ -266,16 +271,29 @@ export function parseStudio(value: unknown): StudioState {
     };
   });
   unique(tracks, 'track');
-  const arrangement = list(raw.arrangement, ARRANGEMENT_LIMIT, 'arrangement').map((a) => {
-    const sceneId = id(a.sceneId, 'arrangement scene');
-    if (!sceneIds.has(sceneId)) throw Error('Arrangement refers to a missing scene');
-    const repeats = bounded(a.repeats, 1, 16, 'repeat count');
-    if (!Number.isInteger(repeats)) throw Error('Repeat count must be a whole number');
-    return { id: id(a.id, 'step ID'), sceneId, repeats };
-  });
+  const arrangement = list(raw.arrangement, ARRANGEMENT_LIMIT, 'arrangement').map(
+    (a): ArrangementStep => {
+      const sceneId = id(a.sceneId, 'arrangement scene');
+      if (!sceneIds.has(sceneId)) throw Error('Arrangement refers to a missing scene');
+      const repeats = bounded(a.repeats, 1, 16, 'repeat count');
+      if (!Number.isInteger(repeats)) throw Error('Repeat count must be a whole number');
+      const beats = a.beats === undefined ? undefined : bounded(a.beats, 1e-6, 32, 'section beats');
+      const launch = a.launch;
+      if (launch !== undefined && launch !== 'restart' && launch !== 'continue')
+        throw Error('Invalid scene launch mode.');
+      return {
+        id: id(a.id, 'step ID'),
+        sceneId,
+        repeats,
+        ...(beats === undefined ? {} : { beats }),
+        ...(launch === undefined ? {} : { launch }),
+      };
+    },
+  );
   unique(arrangement, 'arrangement step');
   return {
     ...(raw.conductor === undefined ? {} : { conductor: parseConductor(raw.conductor) }),
+    ...(routing ? { routing } : {}),
     masterGain:
       raw.masterGain === undefined ? 1 : bounded(raw.masterGain, 0, 1.5, 'Studio master gain'),
     tracks,

@@ -210,6 +210,7 @@ export function TimelineLanes({
     onSeek(next);
   };
   const track = timeline.tracks.find((t) => t.id === trackId);
+  const selectedTake = track?.takes.find((k) => k.id === takeId);
   function row(t: TimelineTrack, k?: TimelineTake) {
     const active = k ? k.id === takeId : t.id === trackId;
     const hit = (v: number) => t.sections.find((c) => c.startBeat <= v && v < c.endBeat);
@@ -254,7 +255,7 @@ export function TimelineLanes({
           aria-label={k ? 'Select range on take ' + k.name : 'Scrub track ' + t.name}
           onKeyDown={keySeek}
           onPointerDown={(e) => {
-            if (!e.isPrimary || e.button !== 0) return;
+            if (!e.isPrimary || e.button !== 0 || position.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
             position.current = { beat: project(e), x: e.clientX, id: e.pointerId };
           }}
@@ -282,7 +283,14 @@ export function TimelineLanes({
             }
             select(v);
           }}
-          onPointerCancel={() => {
+          onLostPointerCapture={(e) => {
+            if (e.target === e.currentTarget && position.current?.id === e.pointerId) {
+              position.current = null;
+              setDrag(null);
+            }
+          }}
+          onPointerCancel={(e) => {
+            if (position.current?.id !== e.pointerId) return;
             position.current = null;
             setDrag(null);
           }}
@@ -355,6 +363,22 @@ export function TimelineLanes({
           >
             Fit session
           </button>
+          {selectedTake && (
+            <button
+              type="button"
+              onClick={() => {
+                const width = Math.min(
+                  timeline.lengthBeats,
+                  Math.max(1, takeEnd(selectedTake) - selectedTake.startBeat),
+                );
+                setFollow(false);
+                setZoom(width);
+                setLeft(between(selectedTake.startBeat, 0, timeline.lengthBeats - width));
+              }}
+            >
+              Fit take
+            </button>
+          )}
           <button
             type="button"
             aria-label="Next timeline page"

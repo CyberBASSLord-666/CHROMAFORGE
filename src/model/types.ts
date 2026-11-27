@@ -1,3 +1,4 @@
+import type { TableName, WaveFrames } from './wavetable';
 import type { ScaleTuning } from './tuning';
 export const MACROS = ['heat', 'motion', 'space', 'edge'] as const;
 export type Macro = (typeof MACROS)[number];
@@ -18,6 +19,7 @@ export const CONTROL_RANGES = {
   glide: [0, 1.5],
   fmRatio: [0.25, 12],
   fmIndex: [0, 10],
+  wavePosition: [0, 1],
 } as const;
 export type SoundTarget = keyof typeof CONTROL_RANGES;
 export type ControlTarget = SoundTarget | Macro;
@@ -44,13 +46,14 @@ export const CONTROL_LABELS: Record<ControlTarget, string> = {
   glide: 'Glide time',
   fmRatio: 'FM frequency ratio',
   fmIndex: 'FM index',
+  wavePosition: 'Wavetable position',
 };
 export const isControlTarget = (v: unknown): v is ControlTarget =>
   CONTROL_TARGETS.includes(v as ControlTarget);
 export type Wave = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export const WAVES: Wave[] = ['sine', 'triangle', 'sawtooth', 'square'];
-export type OscillatorWave = Wave | 'fm';
-export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm'];
+export type OscillatorWave = Wave | 'fm' | 'wavetable';
+export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm', 'wavetable'];
 export const FM_DEFAULTS = { fmRatio: 2, fmIndex: 2, fmDecay: 0 };
 export interface MacroMapping {
   target: SoundTarget;
@@ -58,6 +61,8 @@ export interface MacroMapping {
   max: number;
 }
 export interface VisualConfig {
+  stageView?: 'pitch-map' | 'oscilloscope' | 'spectrum' | 'tuner';
+  pitchReference?: number;
   palette: 'spectrum' | 'aurora' | 'ember';
   hueOffset: number;
   pitchHues: number[];
@@ -68,6 +73,10 @@ export interface VisualConfig {
 }
 export interface Patch {
   tuning?: ScaleTuning;
+  trimDb?: number;
+  waveTable?: TableName;
+  wavePosition?: number;
+  waveFrames?: WaveFrames;
   id: string;
   name: string;
   category: string;
@@ -101,7 +110,7 @@ export interface Patch {
   lfoSync: boolean;
   lfoDivision: number;
   lfoDepth: number;
-  lfoTarget: 'pitch' | 'cutoff' | 'amp';
+  lfoTarget: 'pitch' | 'cutoff' | 'amp' | 'wavePosition';
   drive: number;
   chorus: number;
   delay: number;
@@ -185,11 +194,10 @@ export function parsePerformanceEvent(input: unknown): PerformanceEvent {
   throw new Error('Unknown performance event');
 }
 export function getControl(p: Patch, target: ControlTarget): number {
-  if (MACROS.includes(target as Macro)) return p[target];
+  if (MACROS.includes(target as Macro)) return p[target] ?? 0.5;
   const [lo, hi] = CONTROL_RANGES[target as SoundTarget];
-  return target === 'cutoff'
-    ? Math.log(p[target] / lo) / Math.log(hi / lo)
-    : (p[target] - lo) / (hi - lo);
+  const raw = p[target] ?? 0.5;
+  return target === 'cutoff' ? Math.log(raw / lo) / Math.log(hi / lo) : (raw - lo) / (hi - lo);
 }
 export function setControl(p: Patch, target: ControlTarget, value: number): Patch {
   if (!Number.isFinite(value)) return p;

@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Download, ExternalLink, FileAudio2, Share2 } from 'lucide-react';
+import { LessonPanelHost } from '../learn/panelHost';
+import { reportLearnAction } from '../learn/model';
 import { Dialog } from './Dialog';
 import './wav-receipt.css';
 
@@ -92,7 +94,10 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
     setFeedback('');
     try {
       await navigator.share({ files: [shareFile] });
-      if (token === generation.current) setFeedback('Share sheet closed.');
+      if (token === generation.current) {
+        setFeedback('Share sheet closed.');
+        reportLearnAction('wav-requested');
+      }
     } catch (error) {
       if (token === generation.current) {
         setFeedback(
@@ -108,6 +113,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
 
   return (
     <Dialog title="Your WAV recording" onClose={close}>
+      <LessonPanelHost />
       <div className="wav-receipt">
         <div className="wav-receipt-file">
           <FileAudio2 aria-hidden="true" size={25} />
@@ -126,6 +132,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
           controls
           preload="metadata"
           aria-label="WAV recording preview"
+          onPlaying={() => reportLearnAction('wav-previewed')}
           onError={() => {
             if (preview.current?.getAttribute('src')) setAudioError(true);
           }}
@@ -140,6 +147,7 @@ export function WavReceipt({ take, onClose, storage }: WavReceiptProps) {
             download={name}
             onClick={() => {
               lastDownload.current = url;
+              if (url) reportLearnAction('wav-requested');
               setFeedback(
                 'Download requested. Check your browser’s downloads or chosen save location.',
               );

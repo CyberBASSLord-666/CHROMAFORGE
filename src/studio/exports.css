@@ -51,3 +51,9 @@
   font: 11px var(--mono);
   color: var(--muted);
 }
+
+.range-audition {display:grid;gap:.6rem;padding:.75rem;border:1px solid var(--line);border-radius:6px}
+.range-audition .export-run label {display:flex;align-items:center;flex-wrap:wrap;gap:.4rem}
+.range-audition input {width:6rem;max-width:100%}
+.range-audition small {color:var(--muted)}
+@media(pointer:coarse){.range-audition :is(button,input){min-height:44px}}

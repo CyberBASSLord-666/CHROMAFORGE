@@ -1,14 +1,20 @@
+import { drawSpectrum, drawTuner } from './analyzerViews';
+import { PitchDetector, spectrumPeak } from './analyzerMath';
+import type { AnalysisView, AnalysisFrame } from '../audio/masterAnalysis';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { CONTROL_LABELS, CONTROL_TARGETS, getControl } from '../model/types';
 import type { ControlTarget, Patch, VisualConfig } from '../model/types';
 import { drawFilaments } from './filaments';
+import { drawPitchMap, drawScope } from './fieldViews';
 import type { LightVoice } from './filaments';
 import './stage.css';
 import { reportLearnAction } from '../learn/model';
 
 export interface StageProps {
   patch: Patch;
+  readAnalysis?: (view: AnalysisView) => AnalysisFrame | undefined;
+  releaseAnalysis?: () => void;
   getVisuals: () => {
     voices: readonly LightVoice[];
     peak: number;
@@ -19,6 +25,41 @@ export interface StageProps {
   onVisualChange: (changes: Partial<VisualConfig>) => void;
 }
 
+function pitchReference(p: Patch) {
+  const tuningHz = p.tuning?.referenceNote === 69 ? p.tuning.referenceHz : 440;
+  return p.visual.pitchReference ?? (tuningHz >= 400 && tuningHz <= 480 ? tuningHz : 440);
+}
+function TunerReference({ value, commit }: { value: number; commit: (v: number) => void }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  return (
+    <label className="cf-tuner-reference">
+      A4 reference (Hz)
+      <input
+        aria-label="A4 reference (Hz)"
+        type="number"
+        min="400"
+        max="480"
+        step=".1"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.currentTarget.blur();
+        }}
+        onBlur={() => {
+          const next = Number(draft);
+          if (!draft || !Number.isFinite(next)) {
+            setDraft(String(value));
+            return;
+          }
+          const bounded = Math.max(400, Math.min(480, Math.round(next * 10) / 10));
+          setDraft(String(bounded));
+          if (bounded !== value) commit(bounded);
+        }}
+      />
+    </label>
+  );
+}
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const noteName = (note: number) => NOTE_NAMES[note % 12] + (Math.floor(note / 12) - 1);
@@ -42,12 +83,12 @@ function Glyph({ children, size = 16 }: { children: ReactNode; size?: number }) 
 }
 
 function targetValue(p: Patch, t: ControlTarget) {
-  const value = p[t];
+  const value = p[t] ?? 0.5;
   if (t === 'cutoff')
     return value >= 1000 ? (value / 1000).toFixed(1) + ' kHz' : Math.round(value) + ' Hz';
   if (t === 'resonance') return value.toFixed(1) + ' Q';
-  if(t==='fmRatio')return Number(value.toFixed(2))+'×';
-  if(t==='fmIndex')return value.toFixed(2)+' rad';
+  if (t === 'fmRatio') return Number(value.toFixed(2)) + '×';
+  if (t === 'fmIndex') return value.toFixed(2) + ' rad';
   if (t === 'detune') return Math.round(value) + ' ct';
   if (t === 'glide') return Math.round(value * 1000) + ' ms';
   return Math.round(value * 100) + '%';
@@ -228,6 +269,7 @@ export function Stage(props: StageProps) {
   const [settings, setSettings] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
   const [noteInfo, setNoteInfo] = useState({ count: 0, label: '' });
+  const [analysisText, setAnalysisText] = useState('');
   const stageId = useId();
   useEffect(() => {
     latest.current = props;
@@ -253,6 +295,8 @@ export function Stage(props: StageProps) {
       previousCount = '',
       previousCfg = latest.current.patch.visual;
     let lastStaticPatch: Patch | undefined;
+    const detector = new PitchDetector();
+    let analyzing = false;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     const resize = () => {
       const bounds = host.getBoundingClientRect();
@@ -284,17 +328,69 @@ export function Stage(props: StageProps) {
       }
       previousCfg = p.visual;
       const reduced = reduce.matches || p.visual.reducedMotion;
-      const frameMs = reduced || p.visual.quality === 'low' || constrained ? 1000 / 24 : 1000 / 40;
+      const view = p.visual.stageView;
+      const examining = view === 'spectrum' || view === 'tuner';
+      if (!examining && analyzing) {
+        latest.current.releaseAnalysis?.();
+        analyzing = false;
+        setAnalysisText('');
+      }
+      const frameMs = examining
+        ? view === 'tuner' || reduced
+          ? 110
+          : 58
+        : reduced || p.visual.quality === 'low' || constrained
+          ? 1000 / 24
+          : 1000 / 40;
       if (now - last < frameMs - 1) return;
       const sinceLast = lastClock ? Math.min(0.12, (now - lastClock) / 1000) : 0;
       lastClock = now;
       last = now;
+      if (view === 'spectrum' || view === 'tuner') {
+        analyzing = true;
+        lastStaticPatch = undefined;
+        const frame = latest.current.readAnalysis?.(view);
+        if (view === 'spectrum') {
+          const peak = frame ? spectrumPeak(frame) : null;
+          drawSpectrum(ctx, width, height, frame);
+          setAnalysisText(
+            peak
+              ? 'Peak ' + peak.hz.toFixed(1) + ' Hz · ' + peak.db.toFixed(1) + ' dBFS'
+              : frame
+                ? 'No signal'
+                : 'Start audio',
+          );
+        } else {
+          const reference = pitchReference(p);
+          const pitch = frame ? detector.read(frame, reference) : null;
+          drawTuner(ctx, width, height, pitch, reference);
+          setAnalysisText(
+            pitch
+              ? pitch.note +
+                  ' · ' +
+                  pitch.hz.toFixed(1) +
+                  ' Hz · ' +
+                  (pitch.cents < -0.5 ? '−' : pitch.cents >= 0.5 ? '+' : '') +
+                  Math.abs(Math.round(pitch.cents)) +
+                  ' cents'
+              : frame
+                ? 'Waiting for a steady note'
+                : 'Start audio',
+          );
+        }
+        return;
+      }
       const snapshot = getVisuals();
       if (!reduced) animationTime += sinceLast;
       const active = snapshot.voices.filter((voice) => voice.level > 0.003);
       const x = getControl(p, p.visual.xTarget),
         y = getControl(p, p.visual.yTarget);
-      const staticFrame = reduced && active.length === 0 && snapshot.peak < 0.0001;
+      const staticFrame =
+        reduced &&
+        active.length === 0 &&
+        snapshot.peak < 0.0001 &&
+        (p.visual.stageView !== 'oscilloscope' ||
+          !snapshot.wave.some((sample) => Math.abs(sample) > 0.0001));
       if (now - lastLabels > 85 || (staticFrame && lastStaticPatch === undefined)) {
         const notes = [...new Set(active.map((v) => v.note))].sort((a, b) => a - b);
         const label =
@@ -310,7 +406,13 @@ export function Stage(props: StageProps) {
       if (staticFrame && lastStaticPatch === p) return;
       lastStaticPatch = staticFrame ? p : undefined;
       const started = performance.now();
-      drawFilaments(ctx, width, height, animationTime, {
+      const draw =
+        p.visual.stageView === 'pitch-map'
+          ? drawPitchMap
+          : p.visual.stageView === 'oscilloscope'
+            ? drawScope
+            : drawFilaments;
+      draw(ctx, width, height, animationTime, {
         voices: active,
         level: snapshot.rms * 1.6,
         edge: clamp(p.edge * 0.4 + p.drive * 0.35 + p.filterAmount * 0.25),
@@ -338,6 +440,10 @@ export function Stage(props: StageProps) {
       raf = 0;
       lastClock = 0;
       if (onScreen && !document.hidden) raf = requestAnimationFrame(render);
+      else if (analyzing) {
+        latest.current.releaseAnalysis?.();
+        analyzing = false;
+      }
     };
     const ro = new ResizeObserver(resize);
     ro.observe(host);
@@ -354,6 +460,7 @@ export function Stage(props: StageProps) {
     wake();
     return () => {
       cancelAnimationFrame(raf);
+      if (analyzing) latest.current.releaseAnalysis?.();
       ro.disconnect();
       io?.disconnect();
       document.removeEventListener('visibilitychange', wake);
@@ -400,6 +507,29 @@ export function Stage(props: StageProps) {
           <h2 id={stageId}>Spectral field</h2>
         </div>
         <div className="cf-field-tools">
+          <label className="cf-field-palette cf-field-view">
+            <select
+              aria-label="Field view"
+              value={cfg.stageView ?? 'ribbons'}
+              onChange={(e) =>
+                onVisualChange({
+                  stageView:
+                    e.target.value === 'ribbons'
+                      ? undefined
+                      : (e.target.value as VisualConfig['stageView']),
+                })
+              }
+            >
+              <option value="ribbons">Ribbons</option>
+              <option value="pitch-map">Pitch map</option>
+              <option value="oscilloscope">Oscilloscope</option>
+              <option value="spectrum">Spectrum</option>
+              <option value="tuner">Chromatic tuner</option>
+            </select>
+            <Glyph size={12}>
+              <path d="m6 9 6 6 6-6" />
+            </Glyph>
+          </label>
           <label className="cf-field-palette">
             <span className={'cf-field-palette-dot ' + cfg.palette} aria-hidden="true" />
             <select
@@ -476,9 +606,20 @@ export function Stage(props: StageProps) {
         <span className="cf-field-mark bl" />
         <span className="cf-field-mark br" />
         <span className="cf-field-surface-caption">
-          <i /> XY SURFACE
+          <i />{' '}
+          {cfg.stageView === 'spectrum'
+            ? 'LOG FREQUENCY / dBFS'
+            : cfg.stageView === 'tuner'
+              ? 'CHROMATIC / MASTER'
+              : cfg.stageView === 'pitch-map'
+                ? 'PITCH CLASS / REGISTER'
+                : cfg.stageView === 'oscilloscope'
+                  ? 'OUTPUT WAVEFORM'
+                  : 'XY SURFACE'}
         </span>
-        <span className="cf-field-notes">{noteInfo.label}</span>
+        <span className="cf-field-notes">
+          {cfg.stageView === 'spectrum' || cfg.stageView === 'tuner' ? '' : noteInfo.label}
+        </span>
         <span className="cf-field-drag">
           <Glyph size={12}>
             <path d="M12 3v18M3 12h18m-12-6 3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3" />
@@ -495,6 +636,22 @@ export function Stage(props: StageProps) {
           />
         )}
       </div>
+      {(cfg.stageView === 'tuner' || cfg.stageView === 'spectrum') && (
+        <div className="cf-analysis-reading">
+          <output
+            aria-label={cfg.stageView === 'tuner' ? 'Tuner reading' : 'Spectrum reading'}
+            aria-live="off"
+          >
+            {analysisText || 'Start audio'}
+          </output>
+          {cfg.stageView === 'tuner' && (
+            <TunerReference
+              value={pitchReference(patch)}
+              commit={(pitchReference) => onVisualChange({ pitchReference })}
+            />
+          )}
+        </div>
+      )}
       <div className="cf-field-footer">
         <span>
           <b>X</b>
@@ -506,10 +663,12 @@ export function Stage(props: StageProps) {
           {CONTROL_LABELS[cfg.yTarget]}
           <em>{targetValue(patch, cfg.yTarget)}</em>
         </span>
-        <span className="cf-field-voices">
-          <i className={noteInfo.count ? 'lit' : ''} />
-          {noteInfo.count} {noteInfo.count === 1 ? 'voice' : 'voices'}
-        </span>
+        {cfg.stageView !== 'spectrum' && cfg.stageView !== 'tuner' && (
+          <span className="cf-field-voices">
+            <i className={noteInfo.count ? 'lit' : ''} />
+            {noteInfo.count} {noteInfo.count === 1 ? 'voice' : 'voices'}
+          </span>
+        )}
       </div>
       {settings && (
         <Settings

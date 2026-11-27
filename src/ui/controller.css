@@ -236,3 +236,63 @@
     font-size: 9px;
   }
 }
+
+.cf-keymap-toggle {
+  flex: 0 0 auto;
+  font: 600 11px var(--sans);
+}
+.cf-keymap-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  row-gap: 8px;
+  background: #202626;
+  color: #d4deda;
+  padding: 12px 16px;
+  border-bottom: 1px solid #3a4341;
+}
+.cf-keymap-editor label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 12px var(--sans);
+}
+.cf-keymap-editor select {
+  max-width: 100%;
+  min-height: 34px;
+  background: #171b1d;
+  color: inherit;
+  border: 1px solid #505d54;
+  border-radius: 5px;
+}
+.cf-keymap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cf-keymap-editor button {
+  min-height: 34px;
+}
+.cf-keymap-editor p {
+  flex-basis: 100%;
+  margin: 0;
+  color: #aebdb4;
+  font: 12px var(--sans);
+}
+.cf-keymap-editor button[aria-pressed='true'] {
+  color: #e0fbba;
+  border-color: #91a979;
+}
+@media (max-width: 580px) {
+  .keyboard-rack .rack-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .cf-keymap-editor {
+    padding: 10px;
+  }
+  .cf-keymap-toggle {
+    min-height: 30px;
+  }
+}

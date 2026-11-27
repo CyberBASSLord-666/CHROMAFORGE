@@ -10,7 +10,7 @@ import {
 import './faders.css';
 
 function readout(patch: Patch, target: ControlTarget) {
-  const value = patch[target];
+  const value = patch[target] ?? 0.5;
   switch (target) {
     case 'cutoff':
       return value >= 1000 ? (value / 1000).toFixed(2) + ' kHz' : Math.round(value) + ' Hz';

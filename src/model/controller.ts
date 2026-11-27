@@ -1,6 +1,9 @@
 import { choice, CONTROL_TARGETS, record, type ControlTarget } from './types';
 
+import { parseComputerKeymap, type ComputerKeymap } from './keymap';
+
 export interface KeyboardSettings {
+  keymap?: ComputerKeymap;
   velocity: number;
   velocityMode: 'expressive' | 'fixed';
   octave: number;
@@ -36,6 +39,7 @@ export function parseControllerSettings(input: unknown): KeyboardSettings {
     throw new Error('Expected eight controller fader assignments');
   }
   return {
+    ...(p.keymap === undefined ? {} : { keymap: parseComputerKeymap(p.keymap) }),
     velocity: integer(p.velocity, 1, 127, 'velocity'),
     velocityMode: choice(p.velocityMode, ['expressive', 'fixed'], 'velocity mode'),
     octave: integer(p.octave, -3, 3, 'octave'),

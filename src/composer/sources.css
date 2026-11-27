@@ -74,3 +74,11 @@
   min-width: 0;
   width: 100%;
 }
+
+.clip-sources-body,.cs-fields,.cs-fields label,.cs-preview {min-width:0}
+.cs-fields :is(select,input:not([type='checkbox'])) {width:100%;min-width:0}
+.cs-preview {overflow-wrap:anywhere}
+@media(pointer:coarse){
+ .clip-sources :is(button,summary,select,input:not([type='checkbox'])),.clip-sources .cs-check {min-height:44px}
+ .clip-sources :is(select,input:not([type='checkbox'])) {font-size:1rem}
+}

@@ -173,6 +173,7 @@
   min-height: 38px;
 }
 .tl-strip canvas {
+  pointer-events: none;
   width: 100%;
   height: 36px;
   display: block;

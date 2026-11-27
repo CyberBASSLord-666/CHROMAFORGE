@@ -100,3 +100,19 @@ dialog[aria-label='Musician’s handbook'] {
     border-bottom: 1px solid var(--line);
   }
 }
+.hb-reader .hb-match-count {
+  color: var(--muted);
+  font-size: 13px;
+  margin: -4px 0 9px;
+}
+.hb-layout article h3:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .hb-layout nav button,
+  .hb-tools input,
+  .hb-tools button {
+    min-height: 44px;
+  }
+}

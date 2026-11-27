@@ -55,6 +55,7 @@ export class BounceCapture {
     ctx: OfflineAudioContext,
     private frames: number,
     private floating: boolean,
+    private skipFrames = 0,
   ) {
     this.node = new AudioWorkletNode(ctx, 'chromaforge-offline-wav', {
       numberOfInputs: 1,
@@ -75,7 +76,11 @@ export class BounceCapture {
         this.bytes += data.byteLength;
         if (this.bytes > this.frames * (this.floating ? 8 : 4))
           return this.reject(Error('The renderer returned excess PCM data.'));
-        this.blocks.push(new Blob([data]));
+        const offset = Math.max(
+          0,
+          this.skipFrames * (this.floating ? 8 : 4) - (this.bytes - data.byteLength),
+        );
+        if (offset < data.byteLength) this.blocks.push(new Blob([new Uint8Array(data, offset)]));
       } else if (data === 'done') {
         if (this.bytes === this.frames * (this.floating ? 8 : 4)) this.finish();
         else this.reject(Error('The renderer returned an incomplete WAV.'));

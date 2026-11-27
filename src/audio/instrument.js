@@ -7,13 +7,33 @@ const sine = Float64Array.from({ length: TABLE_SIZE + 1 }, (_, i) =>
   Math.sin((i * 2 * Math.PI) / TABLE_SIZE),
 );
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+function mappedDegree(note, map) {
+  const delta = note - map.middleKey,
+    size = map.degree.length;
+  if (!size) return delta;
+  const cycle = Math.floor(delta / size),
+    entry = map.degree[delta - cycle * size];
+  return entry === null ? null : entry + cycle * map.formalOctave;
+}
+function centsAt(steps, degree) {
+  const cycle = Math.floor(degree / steps.length),
+    index = degree - cycle * steps.length;
+  return cycle * steps[steps.length - 1] + (index ? steps[index - 1] : 0);
+}
 function hz(note, tuning) {
   if (!tuning) return 440 * 2 ** ((note - 69) / 12);
-  const steps = tuning.cents;
-  const delta = note - tuning.referenceNote;
-  const cycle = Math.floor(delta / steps.length);
-  const degree = delta - cycle * steps.length;
-  const cents = cycle * steps[steps.length - 1] + (degree ? steps[degree - 1] : 0);
+  let cents;
+  const map = tuning.keyboardMap;
+  if (map) {
+    if (note < map.firstKey || note > map.lastKey) return 440 * 2 ** ((note - 69) / 12);
+    const degree = mappedDegree(note, map);
+    if (degree === null) return null;
+    cents =
+      centsAt(tuning.cents, degree) -
+      centsAt(tuning.cents, mappedDegree(tuning.referenceNote, map));
+  } else {
+    cents = centsAt(tuning.cents, note - tuning.referenceNote);
+  }
   // Keep extreme repeated periods finite. The limits are far outside the audio band.
   return tuning.referenceHz * 2 ** clamp(cents / 1200, -64, 64);
 }
@@ -41,7 +61,145 @@ function fmCarrier(carrier, modulator, index) {
   const phase = carrier + (sinus(modulator) * index) / (2 * Math.PI);
   return sinus(phase - Math.floor(phase));
 }
-function oscillator(shape, p, dt, fm = 0) {
+// Each frame contains sine and cosine amplitudes for harmonics 1..32.
+// Tables recombine original additive spectra, or the bounded Fourier projection
+// of an imported cycle. Every mip retains only harmonics safe for its register.
+const WT_SIZE = 512;
+const WT_PARTIALS = 32;
+const wtSine = Float64Array.from({ length: WT_SIZE }, (_, i) =>
+  Math.sin((2 * Math.PI * i) / WT_SIZE),
+);
+const tableBanks = new Map();
+let latestImported;
+let latestImportedKey;
+let latestImportedRef;
+function authoredFrames(name) {
+  return Array.from({ length: 5 }, (_, frame) => {
+    const t = frame / 4;
+    const band = (n, center, width) => Math.exp(-0.5 * ((n - center) / width) ** 2);
+    const coefficients = [];
+    for (let n = 1; n <= WT_PARTIALS; n++) {
+      let amplitude;
+      // Keep a playable fundamental through every scan. The vowel formants
+      // are expressed relative to the carrier, so the spectrum follows pitch.
+      if (name === 'reed')
+        amplitude =
+          n === 1
+            ? 1
+            : ((n % 2 ? 0.93 : 0.08 + 0.46 * t) * (1 + 0.55 * band(n, 3 + 6 * t, 1.45))) /
+              n ** (0.96 - 0.3 * t);
+      else if (name === 'fold')
+        amplitude =
+          n === 1
+            ? 1
+            : ((n % 2 ? 1 : -0.39) * Math.sin(n * (0.31 + 0.43 * t)) * (0.3 + 1.3 * t)) / n ** 0.64;
+      else if (name === 'hollow')
+        amplitude =
+          n === 1
+            ? 1
+            : n % 2
+              ? (0.35 + 1.46 * band(n, 3 + 10 * t, 1.7)) / n ** 0.72
+              : (0.028 * t) / n;
+      else if (name === 'vowel')
+        amplitude =
+          n === 1
+            ? 1
+            : (0.13 +
+                1.07 * band(n, 2 + 4 * t, 0.85) +
+                1.51 * band(n, 10 - 3 * t, 1.55) +
+                0.69 * band(n, 14 + 6 * t, 1.6)) /
+              Math.sqrt(n);
+      else if (name === 'alloy')
+        amplitude =
+          n === 1
+            ? 0.8
+            : ((0.14 + 1.51 * band(n, 3 + 3 * t, 1.1) + 1.59 * band(n, 11 + 11 * t, 1.2)) *
+                (0.53 + 0.47 * Math.cos(n * 1.38))) /
+              n ** 0.47;
+      else
+        amplitude =
+          n === 1
+            ? 1
+            : ((0.16 + 0.84 * (0.5 + 0.5 * Math.cos((n * Math.PI) / (1.07 + 2.1 * t)))) *
+                (0.33 + 0.98 * t)) /
+              n ** 0.82;
+      const phase = name === 'alloy' ? 0.83 * n : name === 'fold' ? 0.37 * n : 0;
+      coefficients.push(amplitude * Math.sin(phase), amplitude * Math.cos(phase));
+    }
+    return coefficients;
+  });
+}
+function compileTable(frames) {
+  return frames.map((coefficients) => {
+    const cycle = new Float64Array(WT_SIZE),
+      levels = [];
+    for (let n = 1; n <= WT_PARTIALS; n++) {
+      const a = coefficients[2 * n - 2],
+        b = coefficients[2 * n - 1];
+      for (let i = 0; i < WT_SIZE; i++) {
+        const k = (i * n) & (WT_SIZE - 1);
+        cycle[i] += a * wtSine[(k + WT_SIZE / 4) & (WT_SIZE - 1)] + b * wtSine[k];
+      }
+      if ((n & (n - 1)) === 0) {
+        const samples = new Float32Array(WT_SIZE + 1);
+        samples.set(cycle);
+        samples[WT_SIZE] = samples[0];
+        levels.push(samples);
+      }
+    }
+    let peak = 0;
+    for (const sample of cycle) peak = Math.max(peak, Math.abs(sample));
+    const gain = 0.96 / Math.max(0.000001, peak);
+    for (const samples of levels) for (let i = 0; i <= WT_SIZE; i++) samples[i] *= gain;
+    return levels;
+  });
+}
+function selectTable(name, custom) {
+  if (name === 'custom' && custom?.frames?.length) {
+    if (custom === latestImportedRef) return latestImported;
+    latestImportedRef = custom;
+    const key = JSON.stringify(custom.frames);
+    if (key !== latestImportedKey) {
+      latestImported = compileTable(custom.frames);
+      latestImportedKey = key;
+    }
+    return latestImported;
+  }
+  name = name || 'prism';
+  if (!tableBanks.has(name)) tableBanks.set(name, compileTable(authoredFrames(name)));
+  return tableBanks.get(name);
+}
+function readCycle(table, index, fraction) {
+  return table[index] + (table[index + 1] - table[index]) * fraction;
+}
+function readMip(frame, lower, upper, blend, index, fraction) {
+  const a = readCycle(frame[lower], index, fraction);
+  return a + (readCycle(frame[upper], index, fraction) - a) * blend;
+}
+function sampleTable(bank, phase, position, mip) {
+  const f = position * (bank.length - 1),
+    frame = f | 0;
+  const step = phase * WT_SIZE,
+    i = step | 0,
+    frac = step - i;
+  const upper = Math.min(5, mip | 0),
+    lower = Math.max(0, upper - 1),
+    t = Math.min(1, mip - upper);
+  const a = readMip(bank[frame], lower, upper, t, i, frac);
+  const b = readMip(bank[Math.min(bank.length - 1, frame + 1)], lower, upper, t, i, frac);
+  return a + (b - a) * (f - frame);
+}
+export function previewTableSample(patch, phase) {
+  return sampleTable(
+    selectTable(patch.waveTable, patch.waveFrames),
+    phase - Math.floor(phase),
+    patch.wavePosition ?? 0.5,
+    6,
+  );
+}
+
+function oscillator(shape, p, dt, fm = 0, wt = 0) {
+  if (shape === 'wavetable') return wt;
   if (shape === 'fm') return fm;
   if (shape === 'sine') return sinus(p);
   if (shape === 'triangle') return 1 - 4 * Math.abs(p - 0.5);
@@ -55,6 +213,10 @@ function envelopeStep(level, held, attack, decay, sustain, release, stage) {
 }
 const initial = {
   tuning: null,
+  trimDb: 0,
+  waveTable: 'prism',
+  wavePosition: 0.5,
+  waveFrames: null,
   mode: 'poly',
   glide: 0,
   osc1: 'sawtooth',
@@ -97,6 +259,8 @@ const initial = {
   bendRange: 2,
 };
 const smoothKeys = [
+  'wavePosition',
+  'trimDb',
   'fmRatio',
   'fmIndex',
   'mix',
@@ -355,10 +519,28 @@ export class InstrumentDSP {
         this.target[key] = value;
         if (!smoothKeys.includes(key)) this.p[key] = value;
       }
+      if (
+        ('waveTable' in e.values || 'waveFrames' in e.values || !this.table) &&
+        (this.p.osc1 === 'wavetable' || this.p.osc2 === 'wavetable' || this.table)
+      ) {
+        const bank = selectTable(this.p.waveTable, this.p.waveFrames);
+        if (this.table !== bank) {
+          this.oldTable = this.table;
+          this.tableFade = e.instant || !this.table ? 1 : 0;
+          this.table = bank;
+        }
+      }
       // Avoid ramping from the default patch before the first note.
       if (e.instant) Object.assign(this.p, this.target);
       if ('tuning' in e.values) {
-        for (const v of this.voices) v.targetHz = hz(v.note, this.p.tuning);
+        if (this.p.tuning?.keyboardMap)
+          this.keys = this.keys.filter((k) => hz(k.note, this.p.tuning) !== null);
+        for (const v of this.voices) {
+          const next = hz(v.note, this.p.tuning);
+          if (next === null) this.release(v, 0.006);
+          else v.targetHz = next;
+        }
+        if (this.p.mode === 'mono' && this.p.tuning?.keyboardMap) this.reconcileMono();
       }
       this.updateControls();
       if (previousMode !== this.p.mode) this.changeMode();
@@ -377,6 +559,7 @@ export class InstrumentDSP {
     }
     const controller = this.source(e.source);
     if (e.type === 'noteOn') {
+      if (this.p.tuning?.keyboardMap && hz(e.note, this.p.tuning) === null) return;
       // Poly pressure is addressed by pitch rather than note ID. An overlapping
       // strike on the same still-held pitch inherits its current pressure.
       const pressed = this.keys.findLast(
@@ -427,11 +610,18 @@ export class InstrumentDSP {
       p.glide < 0.001 ? 1 : 1 - Math.exp(-CONTROL_STRIDE / (this.rate * p.glide * 0.22));
     this.lfoStep =
       (p.lfoSync ? this.bpm / (60 * Math.max(0.0625, p.lfoDivision)) : p.lfoRate) / this.rate;
+    this.outputGain = p.trimDb === 0 ? p.volume : p.volume * 10 ** (p.trimDb / 20);
     this.lfo = oscillator(p.lfoShape, this.phase, this.lfoStep);
     this.cutIndex = Math.log2(Math.max(20, p.cutoff) / 20);
     this.qInv = 1 / clamp(p.resonance, 0.1, 16);
     this.fmA = p.osc1 === 'fm' || (this.shapes.osc1.previous === 'fm' && this.shapes.osc1.fade < 1);
     this.fmB = p.osc2 === 'fm' || (this.shapes.osc2.previous === 'fm' && this.shapes.osc2.fade < 1);
+    this.wtA =
+      p.osc1 === 'wavetable' ||
+      (this.shapes.osc1.previous === 'wavetable' && this.shapes.osc1.fade < 1);
+    this.wtB =
+      p.osc2 === 'wavetable' ||
+      (this.shapes.osc2.previous === 'wavetable' && this.shapes.osc2.fade < 1);
     this.fmDecayFactor = p.fmDecay > 0 ? Math.exp(-CONTROL_STRIDE / (this.rate * p.fmDecay)) : 1;
     this.osc1Ratio = 2 ** (p.tune1 / 12 - p.detune / 2400);
     this.osc2Ratio = 2 ** (p.tune2 / 12 + p.detune / 2400);
@@ -462,6 +652,15 @@ export class InstrumentDSP {
     v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
     v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
     v.freqSub = Math.min(0.465, freq * 0.5);
+    if (this.wtA || this.wtB) {
+      v.tablePos = clamp(
+        p.wavePosition + (p.lfoTarget === 'wavePosition' ? 0.5 * this.lfo * lfoDepth : 0),
+        0,
+        1,
+      );
+      if (this.wtA) v.mip1 = Math.max(0, Math.min(6, Math.log2(0.465 / v.freq1)));
+      if (this.wtB) v.mip2 = Math.max(0, Math.min(6, Math.log2(0.465 / v.freq2)));
+    }
     if (this.fmA || this.fmB) {
       if (p.fmDecay > 0) v.fmEnv *= this.fmDecayFactor;
       else v.fmEnv += (1 - v.fmEnv) * this.smooth;
@@ -526,13 +725,23 @@ export class InstrumentDSP {
       v.modPhase2 += v.modStep2;
       if (v.modPhase2 >= 1) v.modPhase2--;
     }
-    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1),
-      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2);
+    let wt1 = this.wtA ? sampleTable(this.table, v.p1, v.tablePos, v.mip1) : 0;
+    let wt2 = this.wtB ? sampleTable(this.table, v.p2, v.tablePos, v.mip2) : 0;
+    if (this.tableFade < 1 && this.oldTable) {
+      if (this.wtA)
+        wt1 += (sampleTable(this.oldTable, v.p1, v.tablePos, v.mip1) - wt1) * (1 - this.tableFade);
+      if (this.wtB)
+        wt2 += (sampleTable(this.oldTable, v.p2, v.tablePos, v.mip2) - wt2) * (1 - this.tableFade);
+    }
+    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1, wt1),
+      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2, wt2);
     const swaps = this.shapes;
     if (swaps.osc1.fade < 1)
-      osc1 += (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1) - osc1) * (1 - swaps.osc1.fade);
+      osc1 +=
+        (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1, wt1) - osc1) * (1 - swaps.osc1.fade);
     if (swaps.osc2.fade < 1)
-      osc2 += (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2) - osc2) * (1 - swaps.osc2.fade);
+      osc2 +=
+        (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2, wt2) - osc2) * (1 - swaps.osc2.fade);
     let x = osc1 * (1 - p.mix) + osc2 * p.mix + p.sub * sinus(v.ps) * 0.85;
     v.p1 += v.freq1;
     if (v.p1 >= 1) v.p1--;
@@ -631,10 +840,11 @@ export class InstrumentDSP {
       room[2][pos[2]] = -sendR + (d[0] + d[1] - d[2] - d[3]) * 0.399;
       room[3][pos[3]] = sendL + (d[0] - d[1] - d[2] + d[3]) * 0.399;
       for (let j = 0; j < 4; j++) if (++pos[j] === room[j].length) pos[j] = 0;
-      this.lastL = (l + (d[0] - d[2]) * 0.32) * p.volume + this.panicL * this.panicFade;
-      this.lastR = (r + (d[1] + d[3]) * 0.32) * p.volume + this.panicR * this.panicFade;
+      this.lastL = (l + (d[0] - d[2]) * 0.32) * this.outputGain + this.panicL * this.panicFade;
+      this.lastR = (r + (d[1] + d[3]) * 0.32) * this.outputGain + this.panicR * this.panicFade;
       left[i] = this.lastL;
       right[i] = this.lastR;
+      if (this.tableFade < 1) this.tableFade = Math.min(1, this.tableFade + this.shapeFadeStep);
       if (this.panicFade > 0)
         this.panicFade = Math.max(0, this.panicFade - 1 / (this.rate * 0.004));
       this.phase += this.lfoStep;
@@ -658,7 +868,12 @@ export class InstrumentDSP {
   }
 }
 
+export { hz as noteFrequency };
+
 if (typeof AudioWorkletProcessor !== 'undefined') {
+  // Factory tables are shared by all stems in this worklet global scope.
+  // Prepare them during module loading so a first note never constructs a bank.
+  for (const name of ['prism', 'reed', 'fold', 'hollow', 'vowel', 'alloy']) selectTable(name);
   class ChromaforgeInstrument extends AudioWorkletProcessor {
     constructor(options) {
       super();

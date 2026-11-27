@@ -3,6 +3,10 @@ class TimelineTakeInput extends AudioWorkletProcessor {
   constructor({ processorOptions }) {
     super();
     this.channels = processorOptions.channels;
+    this.indices = Array.from({ length: this.channels }, (_, index) => index);
+    this.probeCount = 0;
+    this.probeQuanta = 0;
+    this.reportedCount = 0;
     this.chunkFrames = 16384;
     this.credits = 8;
     this.frames = 0;
@@ -19,6 +23,8 @@ class TimelineTakeInput extends AudioWorkletProcessor {
         this.position = 0;
         this.pcm = null;
         this.maxFrames = data.maxFrames;
+        if (data.indices) this.indices = data.indices;
+        this.channels = this.indices.length;
       } else if (data.type === 'ack') this.credits++;
       else if (data.type === 'stop') this.finish(data.reason || '');
       else if (data.type === 'close') this.closed = true;
@@ -47,6 +53,24 @@ class TimelineTakeInput extends AudioWorkletProcessor {
   process(inputs, outputs) {
     if (this.closed) return false;
     const input = inputs[0] || [];
+    // Read the unmodified input bus. Requiring several real render quanta avoids
+    // exposing an initial placeholder width while the MediaStream source connects.
+    if (input.length && !this.recording) {
+      const width = Math.min(8, input.length);
+      if (this.probeCount !== width) {
+        this.probeCount = width;
+        this.probeQuanta = 0;
+      }
+      if (this.probeQuanta < 3) this.probeQuanta++;
+      if (this.probeQuanta === 3 && this.reportedCount !== width) {
+        this.reportedCount = width;
+        this.port.postMessage({ type: 'channels', count: width });
+      }
+    }
+    if (this.recording && input.length && this.indices.some((index) => index >= input.length)) {
+      this.finish('The device channel layout changed. All lanes end at the last aligned sample.');
+      return true;
+    }
     const length = input[0]?.length ?? outputs[0]?.[0]?.length ?? 128;
     for (const channel of input) {
       for (let i = 0; i < channel.length; i++)
@@ -78,7 +102,7 @@ class TimelineTakeInput extends AudioWorkletProcessor {
       );
       for (let c = 0; c < this.channels; c++) {
         // A temporarily absent channel contributes silence at its original position.
-        const channel = input[c];
+        const channel = input[this.indices[c]];
         if (channel) this.pcm[c].set(channel.subarray(offset, offset + count), this.position);
       }
       this.position += count;

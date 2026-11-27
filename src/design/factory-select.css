@@ -1,0 +1,28 @@
+.cf-mini-picker {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(142px, 100%), 1fr));
+  gap: 6px;
+}
+.cf-mini-picker label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-width: 0;
+}
+.cf-mini-picker input,
+.cf-mini-picker select {
+  min-width: 0;
+  width: 100%;
+}
+.cf-mini-pages {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font: 10px var(--mono);
+}
+.cf-mini-pages button {
+  min-width: 32px;
+}

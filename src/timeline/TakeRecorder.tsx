@@ -3,6 +3,11 @@ import { AudioLines, Circle, Headphones, Mic, Square, Upload } from 'lucide-reac
 import { reportLearnAction } from '../learn/model';
 import {
   beginAudioAsset,
+  beginAudioTakeGroup,
+  recoverAudioTakeGroups,
+  finishAudioTakeGroup,
+  discardAudioTakeGroup,
+  type GroupDraftInfo,
   discardAudioDraft,
   finishAudioDraft,
   readTimelineAudio,
@@ -10,7 +15,16 @@ import {
   type AudioAssetWriter,
   type AudioDraftInfo,
 } from './assets';
-import type { TimelineAsset } from './model';
+import { TIMELINE_LIMITS, type TimelineAsset, type TimelineState } from './model';
+import {
+  inputLanes,
+  routingProblem,
+  type InputLayout,
+  type InputLane,
+  type TakePlacement,
+} from './inputRouting';
+import { groupAlreadyPlaced } from './recordingReceipts';
+import { InputRouting } from './InputRouting';
 import { openTakeInput, takeError, type InputTap, type RecordingSource } from './takeInput';
 import { TakeQueue, takeStartBeat } from './takeQueue';
 import { importAudioTake } from './importTake';
@@ -22,6 +36,8 @@ export interface TakeRecorderProps {
   getBeatBefore?: (elapsedSeconds: number) => number;
   playing: boolean;
   onTake: (asset: TimelineAsset, startBeat: number) => void | Promise<void>;
+  timeline: TimelineState;
+  onTakeGroup: (items: TakePlacement[], beat: number, groupId: string) => void;
   onBusyChange?: (busy: boolean) => void;
   notify?: (message: string) => void;
   onPanic?: (handler: () => void) => () => void;
@@ -38,13 +54,17 @@ type Phase =
   | 'retry'
   | 'importing';
 interface Job {
-  writer: AudioAssetWriter;
+  writer: Pick<AudioAssetWriter, 'append' | 'abort' | 'preserve'> & {
+    finalize(): Promise<TakePlacement[]>;
+  };
+  groupId?: string;
+  discard?: boolean;
   queue: TakeQueue;
   beat: number;
   frames: number;
   saving?: boolean;
   reason: string;
-  asset?: TimelineAsset;
+  items?: TakePlacement[];
 }
 type Saved = { asset: TimelineAsset; beat: number; kind: 'import' | 'record'; reason?: string };
 const formatTime = (s: number) =>
@@ -75,6 +95,23 @@ export function TakeRecorder(props: TakeRecorderProps) {
   const [source, setSource] = useState<RecordingSource>('mic'),
     [device, setDevice] = useState(''),
     [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [channelCount, setChannelCount] = useState(1);
+  const [routingNotice, setRoutingNotice] = useState<string>();
+  const [layout, setLayout] = useState<InputLayout>('single');
+  const [lanes, setLanes] = useState<InputLane[]>([]);
+  const [groups, setGroups] = useState<GroupDraftInfo[]>([]);
+  const selectedLanes = lanes.filter((l) => l.armed);
+  const split = source === 'mic' && layout !== 'single';
+  const room =
+    TIMELINE_LIMITS.totalAssetBytes - props.timeline.assets.reduce((n, a) => n + a.bytes, 0);
+  const problem = !split
+    ? ''
+    : routingProblem(selectedLanes, props.timeline.tracks) ||
+      (props.timeline.assets.length + selectedLanes.length > TIMELINE_LIMITS.assets
+        ? 'The project audio asset pool is full. Free space or arm fewer inputs.'
+        : room <= selectedLanes.length * 44
+          ? 'The project audio storage limit has been reached.'
+          : '');
   const [inputLabel, setInputLabel] = useState(''),
     [meter, setMeter] = useState(0),
     [elapsed, setElapsed] = useState(0),
@@ -183,6 +220,10 @@ export function TakeRecorder(props: TakeRecorderProps) {
       }
       tap.current = input;
       setInputLabel(input.label);
+      setChannelCount(input.availableChannels);
+      setRoutingNotice(input.routingNotice);
+      setLayout('single');
+      setLanes(inputLanes(input.availableChannels, 'single'));
       setElapsed(0);
       state('armed');
       say('Input ready. Check the meter, then record.');
@@ -221,6 +262,14 @@ export function TakeRecorder(props: TakeRecorderProps) {
     say('Saving audio and preparing its waveform…');
     release();
     try {
+      if (j.discard) {
+        await j.queue.finish().catch(() => {});
+        await j.writer.abort();
+        job.current = null;
+        state('idle');
+        say('Recording discarded. No takes were added.');
+        return;
+      }
       await j.queue.finish(retry);
       if (!j.frames) {
         await j.writer.abort();
@@ -229,8 +278,23 @@ export function TakeRecorder(props: TakeRecorderProps) {
         say('No audio frames were received. Enable the input and try again.');
         return;
       }
-      if (!j.asset) j.asset = await j.writer.finalize();
-      await attach({ asset: j.asset, beat: j.beat, kind: 'record', reason: j.reason });
+      j.items ??= await j.writer.finalize();
+      if (j.groupId) {
+        if (alive.current && !pageLeaving.current) {
+          latest.current.onTakeGroup(j.items, j.beat, j.groupId);
+          setLast(j.items[0].asset);
+          setRecovery(false);
+          reportLearnAction('timeline-recorded');
+          tell(
+            (j.reason ? j.reason + ' ' : '') +
+              j.items.length +
+              ' aligned input tracks added at beat ' +
+              (j.beat + 1).toFixed(2) +
+              '.',
+          );
+        }
+      } else
+        await attach({ asset: j.items[0].asset, beat: j.beat, kind: 'record', reason: j.reason });
       job.current = null;
       state('idle');
     } catch (error) {
@@ -242,24 +306,46 @@ export function TakeRecorder(props: TakeRecorderProps) {
   }
   async function record() {
     const input = tap.current;
-    if (!input || phaseRef.current !== 'armed') return;
+    if (!input || phaseRef.current !== 'armed' || problem) return;
     state('preparing');
     setElapsed(0);
     say('Preparing take…');
     const stoppedAnchor = latest.current.getBeat(),
       wasPlaying = latest.current.playing;
-    let writer: AudioAssetWriter | undefined;
+    let writer: Job['writer'] | undefined;
+    let groupId: string | undefined;
+    const indices = split ? selectedLanes.flatMap((l) => l.channels) : undefined;
     try {
       const time = new Date().toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
       });
-      writer = await beginAudioAsset({
-        name: (source === 'print' ? 'Instrument' : 'Mic') + ' take ' + time,
-        sampleRate: input.sampleRate,
-        channels: input.channels,
-      });
+      if (split) {
+        const group = await beginAudioTakeGroup({
+          sampleRate: input.sampleRate,
+          lanes: selectedLanes.map((l) => ({
+            name: l.label + ' take ' + time,
+            channels: l.channels.length as 1 | 2,
+            label: l.label,
+            target: l.target,
+          })),
+        });
+        writer = group;
+        groupId = group.id;
+      } else {
+        const single = await beginAudioAsset({
+          name: (source === 'print' ? 'Instrument' : 'Mic') + ' take ' + time,
+          sampleRate: input.sampleRate,
+          channels: input.channels,
+        });
+        writer = {
+          ...single,
+          finalize: async () => [
+            { asset: await single.finalize(), target: null, label: input.label },
+          ],
+        };
+      }
       if (!alive.current || tap.current !== input) {
         await writer.abort();
         return;
@@ -267,30 +353,35 @@ export function TakeRecorder(props: TakeRecorderProps) {
       const queue = new TakeQueue(writer.append, input.ack, () =>
         input.stop('Recording stopped when an audio block could not be written to disk.'),
       );
-      const j: Job = { writer, queue, frames: 0, beat: stoppedAnchor, reason: '' };
+      const j: Job = { writer, groupId, queue, frames: 0, beat: stoppedAnchor, reason: '' };
       job.current = j;
-      input.record({
-        first: (delay) => {
-          j.beat = wasPlaying
-            ? takeStartBeat(
-                latest.current.getBeat(),
-                latest.current.bpm,
-                true,
-                delay,
-                source === 'mic' ? advance : 0,
-                latest.current.getBeatBefore,
-              )
-            : stoppedAnchor;
+      input.record(
+        {
+          first: (delay) => {
+            j.beat = wasPlaying
+              ? takeStartBeat(
+                  latest.current.getBeat(),
+                  latest.current.bpm,
+                  true,
+                  delay,
+                  source === 'mic' ? advance : 0,
+                  latest.current.getBeatBefore,
+                )
+              : stoppedAnchor;
+          },
+          chunk: (block) => {
+            j.frames += block[0].length;
+            j.queue.push(block);
+          },
+          finished: (reason) => {
+            j.reason = reason;
+            void saveJob(j);
+          },
         },
-        chunk: (block) => {
-          j.frames += block[0].length;
-          j.queue.push(block);
-        },
-        finished: (reason) => {
-          j.reason = reason;
-          void saveJob(j);
-        },
-      });
+        indices,
+        split ? Math.max(...selectedLanes.map((l) => l.channels.length)) : input.channels,
+        split ? Math.floor((room - 44 * selectedLanes.length) / (2 * indices!.length)) : undefined,
+      );
       state('recording');
       say('Recording ' + input.label + '.');
     } catch (error) {
@@ -356,7 +447,9 @@ export function TakeRecorder(props: TakeRecorderProps) {
   }
   async function listRecovery() {
     try {
-      setDrafts(await recoverAudioDrafts());
+      const [single, grouped] = await Promise.all([recoverAudioDrafts(), recoverAudioTakeGroups()]);
+      setDrafts(single);
+      setGroups(grouped.filter((g) => !groupAlreadyPlaced(latest.current.timeline, g)));
       setOrphans(unattached());
       setRecovery(true);
     } catch (error) {
@@ -376,6 +469,28 @@ export function TakeRecorder(props: TakeRecorderProps) {
     } catch (error) {
       state(pending.current ? 'retry' : 'idle');
       say(takeError(error));
+    }
+  }
+  async function recoverGroup(group: GroupDraftInfo) {
+    if (phaseRef.current !== 'idle') return;
+    const beat = latest.current.getBeat();
+    state('saving');
+    try {
+      const items = await finishAudioTakeGroup(group.id);
+      if (!alive.current || pageLeaving.current) return;
+      latest.current.onTakeGroup(
+        items.map((i) => ({ ...i, target: null })),
+        beat,
+        group.id,
+      );
+      setLast(items[0].asset);
+      setRecovery(false);
+      reportLearnAction('timeline-recorded');
+      tell(items.length + ' aligned takes recovered at the cursor.');
+    } catch (e) {
+      say(takeError(e));
+    } finally {
+      state('idle');
     }
   }
   async function preview() {
@@ -550,6 +665,24 @@ export function TakeRecorder(props: TakeRecorderProps) {
           />
         </div>
       </div>
+      {source === 'mic' && (armed || recording) && (
+        <InputRouting
+          count={channelCount}
+          notice={routingNotice}
+          layout={layout}
+          lanes={lanes}
+          tracks={props.timeline.tracks}
+          locked={recording}
+          onLayout={(value) => {
+            setLayout(value);
+            setLanes(inputLanes(channelCount, value));
+          }}
+          onLane={(index, change) =>
+            setLanes((all) => all.map((l, i) => (i === index ? { ...l, ...change } : l)))
+          }
+        />
+      )}
+      {armed && problem && <p role="alert">{problem}</p>}
       <div className="take-actions">
         {idle && (
           <button onClick={enable}>
@@ -570,7 +703,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
         )}
         {armed && (
           <>
-            <button className="take-arm" onClick={record}>
+            <button className="take-arm" onClick={record} disabled={!!problem}>
               <Circle size={13} />
               Record take
             </button>
@@ -595,6 +728,18 @@ export function TakeRecorder(props: TakeRecorderProps) {
           >
             <Square size={12} />
             Finish take
+          </button>
+        )}
+        {recording && job.current?.groupId && (
+          <button
+            onClick={() => {
+              if (!window.confirm('Discard every input from this recording?')) return;
+              if (job.current) job.current.discard = true;
+              state('saving');
+              tap.current?.stop();
+            }}
+          >
+            Discard recording
           </button>
         )}
         {idle && (
@@ -628,7 +773,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
           <>
             <button onClick={retry}>{failedImport.current ? 'Retry import' : 'Retry save'}</button>
             <button onClick={deferRetry}>
-              {job.current && !job.current.asset
+              {job.current && !job.current.items
                 ? 'Keep disk-backed portion'
                 : 'Return to recorder'}
             </button>
@@ -649,7 +794,29 @@ export function TakeRecorder(props: TakeRecorderProps) {
       </p>
       {recovery && idle && (
         <div className="take-recovery">
-          {drafts.length + orphans.length === 0 && <span>No interrupted takes found.</span>}
+          {groups.length + drafts.length + orphans.length === 0 && (
+            <span>No interrupted takes found.</span>
+          )}
+          {groups.map((g) => (
+            <div key={g.id}>
+              <span>
+                {g.name} · {g.lanes} aligned tracks · {formatTime(g.frames / g.sampleRate)}
+              </span>
+              {g.frames > 0 && (
+                <button onClick={() => void recoverGroup(g)}>Place aligned tracks at cursor</button>
+              )}
+              <button
+                onClick={() => {
+                  if (!window.confirm('Discard this recovered recording group?')) return;
+                  void discardAudioTakeGroup(g.id)
+                    .then(listRecovery)
+                    .catch((e) => say(takeError(e)));
+                }}
+              >
+                Discard recovered group
+              </button>
+            </div>
+          ))}
           {drafts.map((d) => (
             <div key={d.id}>
               <span>

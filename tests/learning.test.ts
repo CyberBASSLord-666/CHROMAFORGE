@@ -84,7 +84,11 @@ test('completed engine actions reach current observers and cleanup detaches them
 });
 
 test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
-  assert.equal(LESSONS.length, 21);
+  assert.equal(LESSONS.length, 27);
+  assert.equal(
+    LESSONS.reduce((n, l) => n + l.steps.length, 0),
+    74,
+  );
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const lesson of LESSONS) {
     assert.ok(lesson.steps.length);
@@ -107,4 +111,42 @@ test('an existing library keeps its practice credit when timeline lessons are in
   const completed = evolve(recorded, { type: 'report', action: 'timeline-auditioned' });
   assert.deepEqual(completed.runs['timeline-record'].marks, ['practiced', 'practiced']);
   assert.deepEqual(completed.runs['first-note'].learned, [true, true]);
+});
+
+test('a selected course resumes after reload and ordinary lesson browsing clears the course', async () => {
+  const { LEARNING_PATHS } = await import('../src/learn/paths');
+  for (const path of LEARNING_PATHS) {
+    assert.equal(new Set(path.lessons).size, path.lessons.length);
+    assert.ok(path.lessons.every((id) => LESSONS.some((l) => l.id === id)));
+  }
+  const start = evolve(
+    blankLearnState(),
+    { type: 'begin', id: 'phone-first-wav', path: 'first-recording' },
+    { type: 'report', action: 'audio-ready' },
+    { type: 'pause' },
+  );
+  const restored = parseLearnState(JSON.stringify(start), LESSONS);
+  assert.equal(restored.path, 'first-recording');
+  assert.equal(restored.runs['phone-first-wav'].position, 1);
+  const independent = evolve(restored, {
+    type: 'begin',
+    id: 'fm-articulation',
+    path: 'first-recording',
+  });
+  assert.equal(independent.path, undefined);
+});
+
+test('search ranks task phrases, partial terms and aliases and omits misses', async () => {
+  const { helpResults, LESSON_TERMS } = await import('../src/learn/search');
+  const find = (query: string) =>
+    helpResults(LESSONS, query, (l) => ({
+      title: l.title,
+      text: l.intro + ' ' + l.steps.map((s) => s.instruction).join(' '),
+      terms: LESSON_TERMS[l.id],
+    })).map((x) => x.id);
+  assert.equal(find('how do I save a WAV on my phone')[0], 'phone-first-wav');
+  assert.equal(find('mîxdown')[0], 'mix-and-deliver');
+  assert.ok(find('usb fader').includes('controller-expression'));
+  assert.ok(find('microphone').includes('timeline-record'));
+  assert.deepEqual(find('unmatchable87813'), []);
 });

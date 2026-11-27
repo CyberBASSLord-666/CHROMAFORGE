@@ -237,3 +237,17 @@
   display: block;
   color: #decdf0;
 }
+
+.pe-page {display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.pe-page button {min-width:36px;font-size:18px}
+.pe-page output {font:12px var(--mono);color:#d6cae5}
+.pe-fields label,.pe-page label,.pe-tool-row label {min-width:0;max-width:100%}
+@media(pointer:coarse){
+  .pe-page button,.pe-history button,.pe-select>button,.pe-info button {min-width:44px}
+  .pe-body select,.pe-body input:not([type='checkbox']) {font-size:1rem}
+  .pe-body label:has(input[type='checkbox']) {min-height:44px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .pe-grid.notes {height:clamp(176px,52dvh,250px)}
+  .pe-grid.automation {height:clamp(135px,42dvh,190px)}
+}

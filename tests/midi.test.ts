@@ -282,3 +282,28 @@ test('settings importer rejects corrupt, duplicate and unsafe mappings before ap
   ])
     assert.throws(() => parseMidiSettings(invalid));
 });
+
+test('armed one-shot sample pads keep overlapping synth and pad releases independent', async (t)=>{
+  const {manager,access,events}=instrument();
+  t.after(()=>manager.dispose());
+  const input=new Input('sampler','Simulated pad controller');
+  access.change(input,'connected');await manager.connect();
+  const attacks:number[]=[];
+  input.send(0x90,36,63);
+  let stops=0;
+  const disarm=manager.routeSamplePads((note,velocity)=>{
+    if(note!==36)return false;
+    attacks.push(velocity);return true;
+  },()=>stops++);
+  input.send(0x90,36,114);
+  input.send(0x90,52,88);
+  disarm();
+  input.send(0x80,36,0);
+  input.send(0x90,36,0);
+  input.send(0x80,52,0);
+  assert.deepEqual(attacks,[114/127]);
+  assert.equal(stops,1);
+  const on=events.filter(e=>e.type==='noteOn'),off=events.filter(e=>e.type==='noteOff');
+  assert.deepEqual(on.map(e=>e.note),[36,52]);
+  assert.deepEqual(off.map(e=>e.id),on.map(e=>e.id));
+});

@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
 import { TIMELINE_LIMITS, type TimelineState } from '../timeline/model';
 import { linkedTimelineSeconds } from '../timeline/dsp';
 import type { StudioPlayback } from './playback';
 import type { StudioState } from './model';
 import { arrangementSeconds } from './clock';
+import { arrangementEndBeat, studioSecondsToBeat } from './conductor';
+import { renderWindow } from './renderRange';
+import { RangeAuditionPanel } from './RangeAuditionPanel';
 import type { BounceRequest } from './bounceToTimeline';
 import {
   BOUNCE_RATE,
@@ -44,10 +47,14 @@ export function StudioExports({
   const [format, setFormat] = useState('master'),
     [tail, setTail] = useState(4),
     [track, setTrack] = useState('');
+  const [selectionOn, setSelectionOn] = useState(false);
+  const [rangeStart, setRangeStart] = useState('0'),
+    [rangeEnd, setRangeEnd] = useState('');
   const [progress, setProgress] = useState<number | null>(null),
     [message, setMessage] = useState('');
   const [receipt, setReceipt] = useState<{ timeline: TimelineState; text: string } | null>(null);
   const pending = useRef<AbortController | null>(null);
+  const auditionRendering=useSyncExternalStore(player.rangeAudition.subscribe,()=>player.rangeAudition.getSnapshot().mode==='preparing');
   useEffect(
     () => () => {
       pending.current?.abort();
@@ -75,16 +82,30 @@ export function StudioExports({
     })),
   ];
   const selected = musicalTracks.find((t) => t.id === track) ?? musicalTracks[0];
-  const beats = studio.arrangement.reduce(
-    (n, s) => n + (studio.scenes.find((x) => x.id === s.sceneId)?.bars ?? 0) * 4 * s.repeats,
-    0,
-  );
+  const beats = arrangementEndBeat(studio);
   const studioSeconds = arrangementSeconds(studio, bpm);
   const liveSeconds = Math.max(
       studioSeconds,
       linkedTimelineSeconds(timeline, format === 'stems' || format === 'track'),
     ),
-    duration = liveSeconds + tail;
+    songBeats = studioSecondsToBeat(studio, liveSeconds, bpm);
+  const range =
+    format !== 'midi' && selectionOn
+      ? {
+          start: rangeStart.trim() ? Number(rangeStart) : NaN,
+          end: rangeEnd.trim() ? Number(rangeEnd) : songBeats,
+        }
+      : undefined;
+  let regionError = '',
+    duration = liveSeconds + tail,
+    clockDuration = duration;
+  try {
+    const window = renderWindow(studio, bpm, liveSeconds, range);
+    clockDuration = window.endSeconds + tail;
+    duration = clockDuration - window.startSeconds;
+  } catch (e) {
+    regionError = (e as Error).message;
+  }
   const names = musicalTracks.map(
     (part, index) => String(index + 1).padStart(2, '0') + '-' + fileStem(part.name) + '.wav',
   );
@@ -92,11 +113,13 @@ export function StudioExports({
   const reason =
     !beats || !(format === 'midi' ? sceneTracks.length : musicalTracks.length)
       ? 'Add a scene containing a clip to Arrange to enable song export.'
-      : format !== 'midi' && duration > MAX_BOUNCE_SECONDS
-        ? bounceDurationLimit
-        : format === 'stems' && stemBytes > MAX_STEM_ZIP_BYTES
-          ? stemZipLimit
-          : '';
+      : regionError
+        ? regionError
+        : format !== 'midi' && clockDuration > MAX_BOUNCE_SECONDS
+          ? bounceDurationLimit
+          : format === 'stems' && stemBytes > MAX_STEM_ZIP_BYTES
+            ? stemZipLimit
+            : '';
   const studioSource =
     format === 'track' && selected && 'trackId' in selected.selection
       ? selected.selection.trackId
@@ -114,7 +137,9 @@ export function StudioExports({
     setProgress(0);
     setReceipt(null);
     setMessage('');
-    const prefix = fileStem(name);
+    const prefix =
+      fileStem(name) +
+      (!toTimeline && range ? '-beats-' + range.start + '-' + Number(range.end.toFixed(3)) : '');
     const current = () => {
       if (task.signal.aborted) throw new DOMException('Export cancelled.', 'AbortError');
     };
@@ -157,6 +182,7 @@ export function StudioExports({
           const wav = await player.renderArrangement({
             ...part.selection,
             includeMutedPrints: true,
+            range,
             tailSeconds: tail,
             signal: task.signal,
             onProgress: (f) => begin((index + f * 0.96) / musicalTracks.length),
@@ -174,6 +200,7 @@ export function StudioExports({
         const single = format === 'track';
         const wav = await player.renderArrangement({
           ...(single ? { ...selected.selection, includeMutedPrints: true } : {}),
+          range,
           tailSeconds: tail,
           signal: task.signal,
           onProgress: begin,
@@ -181,6 +208,7 @@ export function StudioExports({
         current();
         onWavReady(wav, prefix + '-' + (single ? fileStem(selected.name) : 'mix') + '.wav');
         reportLearnAction('song-exported');
+        reportLearnAction(single ? 'studio-stem-exported' : 'studio-mix-exported');
         return;
       }
       const text = format === 'midi' ? 'Arrangement MIDI exported.' : 'Aligned WAV stems exported.';
@@ -200,14 +228,14 @@ export function StudioExports({
     }
   }
   return (
-    <details className="rack studio-exports" id="learn-song-export">
+    <details className="rack studio-exports" id="learn-song-export" onToggle={e=>{if(!e.currentTarget.open)player.rangeAudition.stop();}}>
       <summary>
         <Download size={17} />
         <h3>Export song</h3>
         <ChevronDown size={16} />
       </summary>
       <div className="export-body">
-        <p>Render arranged scenes and audio timeline comps together from bar one.</p>
+        <p>Export your arranged scenes and audio Timeline together.</p>
         <div className="export-fields">
           <label>
             File to export
@@ -225,6 +253,49 @@ export function StudioExports({
               <option value="midi">Arrangement notes · MIDI</option>
             </select>
           </label>
+          {format !== 'midi' && (
+            <label>
+              Render range
+              <select
+                aria-label="Render range"
+                disabled={progress !== null}
+                value={selectionOn ? 'selection' : 'song'}
+                onChange={(e) => setSelectionOn(e.target.value === 'selection')}
+              >
+                <option value="song">Entire song</option>
+                <option value="selection">Selected beats</option>
+              </select>
+            </label>
+          )}
+          {range && (
+            <>
+              <label>
+                Start beat (from zero)
+                <input
+                  aria-label="Render start beat"
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={rangeStart}
+                  disabled={progress !== null}
+                  onChange={(e) => setRangeStart(e.target.value)}
+                />
+              </label>
+              <label>
+                End beat (exclusive)
+                <input
+                  aria-label="Render end beat"
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={rangeEnd}
+                  placeholder={String(Number(songBeats.toFixed(3)))}
+                  disabled={progress !== null}
+                  onChange={(e) => setRangeEnd(e.target.value)}
+                />
+              </label>
+            </>
+          )}
           {format === 'track' && (
             <label>
               Stem track
@@ -265,6 +336,7 @@ export function StudioExports({
               ? 'The stereo mix includes mixer settings, effects and master protection.'
               : 'Stems share the same start time and duration. Each includes its track effects, level and pan. Mute and solo are ignored for isolated stems.'}
         </p>
+        {range && <RangeAuditionPanel player={player} studio={studio} timeline={timeline} bpm={bpm} range={range} busy={progress!==null}/>}
         {format !== 'midi' && !reason && (
           <small>
             44.1 kHz stereo · {format === 'master' ? '16-bit PCM' : '32-bit float'} ·{' '}
@@ -276,22 +348,28 @@ export function StudioExports({
             MiB estimated
           </small>
         )}
-        {studioSource && (
+        {studioSource && !range && (
           <p>
             Bounce {Number((studioSeconds + tail).toFixed(2))} seconds onto a new muted Timeline
             track, including the selected effects tail.
           </p>
         )}
+        {range && !reason && (
+          <p>
+            {duration.toFixed(2)} seconds including the effects tail. Beat zero is the beginning of
+            the song.
+          </p>
+        )}
         {reason && <p>{reason}</p>}
         <div className="export-run">
-          <button disabled={!!reason || progress !== null} onClick={() => void render()}>
+          <button disabled={!!reason || progress !== null || auditionRendering} onClick={() => void render()}>
             {format === 'midi'
               ? 'Export arrangement MIDI'
               : format === 'stems'
                 ? 'Render stems'
                 : 'Render WAV'}
           </button>
-          {studioSource && (
+          {studioSource && !range && (
             <button
               disabled={!!bounceReason || progress !== null}
               title={

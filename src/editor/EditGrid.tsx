@@ -16,6 +16,8 @@ type Values = { beat: number; value: number };
 type GridProps = {
   beats: number;
   tail: boolean;
+  viewStart: number;
+  viewSpan: number;
   base: number;
   grid: number;
   disabled: boolean;
@@ -51,7 +53,9 @@ export function EditGrid(p: GridProps) {
   const canvas = useRef<HTMLCanvasElement>(null),
     gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<Gesture | null>(null);
-  const span = p.beats * (p.tail ? 2 : 1),
+  const span = p.viewSpan,
+    start = p.viewStart,
+    end = start + span,
     min = p.bipolar ? -1 : 0;
   useEffect(() => {
     const c = canvas.current;
@@ -95,8 +99,8 @@ export function EditGrid(p: GridProps) {
         }
       }
       const sub = ((w - LEFT) * p.grid) / span >= 9 && p.grid ? p.grid : 1;
-      for (let b = 0; b < span; b += sub) {
-        const x = xFor(b, w, span);
+      for (let b = Math.ceil(start / sub) * sub; b < end; b += sub) {
+        const x = xFor(b - start, w, span);
         ctx.fillStyle = b % 4 === 0 ? '#606076' : b % 1 === 0 ? '#3b3e4f' : '#2b2d3b';
         ctx.fillRect(x, TOP, 1, h - TOP);
         if (b % 4 === 0) {
@@ -105,7 +109,7 @@ export function EditGrid(p: GridProps) {
         }
       }
       if (p.tail) {
-        const x = xFor(p.beats, w, span);
+        const x = Math.max(LEFT, xFor(p.beats - start, w, span));
         ctx.fillStyle = '#6a54731c';
         ctx.fillRect(x, TOP, w - x, h - TOP);
         ctx.fillStyle = '#cb9cf1';
@@ -118,8 +122,14 @@ export function EditGrid(p: GridProps) {
       ctx.clip();
       if (p.mode === 'notes') {
         const paint = (n: NoteValues, active: boolean, marked = false) => {
-          if (n.pitch < p.base || n.pitch >= p.base + ROWS || n.start >= span) return;
-          const x = xFor(n.start, w, span),
+          if (
+            n.pitch < p.base ||
+            n.pitch >= p.base + ROWS ||
+            n.start >= end ||
+            n.start + n.length < start
+          )
+            return;
+          const x = xFor(n.start - start, w, span),
             y = yFor(n.pitch, h, p.base) + 1,
             width = Math.max(5, (n.length / span) * (w - LEFT));
           ctx.globalAlpha = active ? 1 : 0.55 + 0.4 * n.velocity;
@@ -148,8 +158,14 @@ export function EditGrid(p: GridProps) {
           ctx.lineWidth = 1.5;
           ctx.setLineDash([3, 2]);
           for (const n of p.previewNotes.values()) {
-            if (n.pitch < p.base || n.pitch >= p.base + ROWS || n.start >= span) continue;
-            const x = xFor(n.start, w, span) + 1,
+            if (
+              n.pitch < p.base ||
+              n.pitch >= p.base + ROWS ||
+              n.start >= end ||
+              n.start + n.length < start
+            )
+              continue;
+            const x = xFor(n.start - start, w, span) + 1,
               y = yFor(n.pitch, h, p.base) + 2,
               width = Math.max(4, (n.length / span) * (w - LEFT) - 2);
             ctx.strokeRect(x, y, width, rowHeight - 4);
@@ -168,7 +184,7 @@ export function EditGrid(p: GridProps) {
             preview?.point?.index === point.index && preview.preview
               ? (preview.preview as Values)
               : point;
-          const x = xFor(cur.beat, w, span),
+          const x = xFor(cur.beat - start, w, span),
             yy = y(cur.value);
           if (lastY === undefined) ctx.moveTo(x, yy);
           else {
@@ -187,7 +203,7 @@ export function EditGrid(p: GridProps) {
           ctx.fillStyle = point.index === p.pointIndex ? '#dfbaff' : '#78dcc9';
           ctx.beginPath();
           ctx.arc(
-            xFor(cur.beat, w, span),
+            xFor(cur.beat - start, w, span),
             y(cur.value),
             point.index === p.pointIndex ? 5 : 3.5,
             0,
@@ -217,24 +233,28 @@ export function EditGrid(p: GridProps) {
     p.points,
     preview,
     span,
+    start,
+    end,
     min,
   ]);
   function coords(e: PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect(),
-      x = e.clientX - r.left,
-      y = e.clientY - r.top;
+      w = e.currentTarget.clientWidth,
+      h = e.currentTarget.clientHeight,
+      x = ((e.clientX - r.left) * w) / r.width,
+      y = ((e.clientY - r.top) * h) / r.height;
     return {
       x,
       y,
-      w: r.width,
-      h: r.height,
-      beat: bounded(((x - LEFT) / (r.width - LEFT)) * span, 0, span),
+      w,
+      h,
+      beat: bounded(start + ((x - LEFT) / (w - LEFT)) * span, start, end),
       pitch: bounded(
-        p.base + ROWS - 1 - Math.floor(((y - TOP) / (r.height - TOP)) * ROWS),
+        p.base + ROWS - 1 - Math.floor(((y - TOP) / (h - TOP)) * ROWS),
         p.base,
         p.base + ROWS - 1,
       ),
-      value: bounded(1 - ((y - TOP - 4) / (r.height - TOP - 8)) * (1 - min), min, 1),
+      value: bounded(1 - ((y - TOP - 4) / (h - TOP - 8)) * (1 - min), min, 1),
     };
   }
   function down(e: PointerEvent<HTMLCanvasElement>) {
@@ -246,7 +266,7 @@ export function EditGrid(p: GridProps) {
     if (p.mode === 'notes') {
       for (let i = p.notes.length - 1; i >= 0; i--) {
         const n = p.notes[i],
-          x = xFor(n.start, c.w, span),
+          x = xFor(n.start - start, c.w, span),
           width = Math.max(5, (n.length / span) * (c.w - LEFT));
         if (n.pitch === c.pitch && c.x >= x && c.x <= x + width) {
           g.note = n;
@@ -260,7 +280,7 @@ export function EditGrid(p: GridProps) {
       let nearest = 12;
       for (const point of p.points) {
         const y = TOP + 4 + ((1 - point.value) / (1 - min)) * (c.h - TOP - 8);
-        const dist = Math.hypot(xFor(point.beat, c.w, span) - c.x, y - c.y);
+        const dist = Math.hypot(xFor(point.beat - start, c.w, span) - c.x, y - c.y);
         if (dist < nearest) {
           nearest = dist;
           g.point = point;
@@ -325,7 +345,14 @@ export function EditGrid(p: GridProps) {
     else if (!g.note && !g.point && !g.hasMoved) {
       if (p.mode === 'notes') {
         if (c.beat < p.beats)
-          p.addNote(bounded(snapped(c.beat, p.grid), 0, p.beats - (p.grid || MIN_LENGTH)), c.pitch);
+          p.addNote(
+            bounded(
+              snapped(c.beat, p.grid),
+              start,
+              Math.min(end, p.beats) - (p.grid || MIN_LENGTH),
+            ),
+            c.pitch,
+          );
       } else
         p.changePoint(null, {
           beat: bounded(snapped(c.beat, p.grid), 0, 2 * p.beats),

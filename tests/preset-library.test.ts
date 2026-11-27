@@ -1,19 +1,39 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FACTORY_PRESETS, getPresetInfo, PRESET_LIBRARY_INFO } from '../src/model';
+import { createHash } from 'node:crypto';
+import {
+  FACTORY_PRESETS,
+  getPresetInfo,
+  PRESET_LIBRARY_INFO,
+  parsePatch,
+  LEGACY_PROGRAMS,
+} from '../src/model';
 import {
   FACTORY_ENTRIES,
   readFavorites,
   searchLibrary,
   writeFavorite,
 } from '../src/model/banks/search';
-import { referenceLevel } from './preset-levels';
+import { referenceLevel, registerPeak } from './preset-levels';
 
-test('the eight expansion packs provide eight instrument families in eight distinct articulations each', () => {
-  assert.equal(PRESET_LIBRARY_INFO.total, 520);
-  assert.equal(PRESET_LIBRARY_INFO.families, 64);
+test('3,080 programs preserve the complete 520-sound legacy library byte for byte, including order', () => {
+  assert.equal(LEGACY_PROGRAMS, 520);
+  assert.equal(
+    createHash('sha256')
+      .update(JSON.stringify(FACTORY_PRESETS.slice(0, 520)))
+      .digest('hex'),
+    '0c9fd3063c2f1ccd0302248e3f6a8a44ed45948943be672988f080afbe6f7f1e',
+  );
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 3080);
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.name)).size, 3080);
+  for (const p of FACTORY_PRESETS) assert.deepEqual(parsePatch(p), p, p.name);
+});
+
+test('the library exposes eight legacy series and 160 newly voiced families in sixteen playing styles', () => {
+  assert.equal(PRESET_LIBRARY_INFO.total, 3080);
+  assert.equal(PRESET_LIBRARY_INFO.families, 224);
   const families = new Map<string, Set<string>>();
-  for (const p of FACTORY_PRESETS.slice(8)) {
+  for (const p of FACTORY_PRESETS.slice(8, 520)) {
     const m = getPresetInfo(p.id)!;
     const family = families.get(m.family) ?? new Set();
     family.add(m.articulation);
@@ -21,9 +41,25 @@ test('the eight expansion packs provide eight instrument families in eight disti
   }
   assert.equal(families.size, 64);
   assert.ok([...families.values()].every((variants) => variants.size === 8));
-  for (const pack of PRESET_LIBRARY_INFO.packs.slice(1)) {
+  for (const pack of PRESET_LIBRARY_INFO.packs.slice(1, 9)) {
     assert.equal(searchLibrary(FACTORY_ENTRIES, '', pack, '').length, 64);
   }
+  const newer = FACTORY_PRESETS.slice(520);
+  const newFamilies = new Map<string, Set<string>>();
+  for (const p of newer) {
+    const m = getPresetInfo(p.id)!;
+    const variants = newFamilies.get(m.family) ?? new Set();
+    variants.add(m.articulation);
+    newFamilies.set(m.family, variants);
+    assert.ok(m.description.length > 32);
+  }
+  assert.equal(newFamilies.size, 160);
+  assert.ok([...newFamilies.values()].every((s) => s.size === 16));
+  for (const pack of PRESET_LIBRARY_INFO.packs.slice(9))
+    assert.equal(searchLibrary(FACTORY_ENTRIES, '', pack, '').length, 160);
+  assert.ok(searchLibrary(FACTORY_ENTRIES, 'vocal', 'Human Air', 'Pad').length >= 48);
+  assert.ok(newer.filter((p) => p.osc1 === 'fm' || p.osc2 === 'fm').length > 900);
+  assert.ok(newer.filter((p) => p.osc1 === 'wavetable' || p.osc2 === 'wavetable').length > 200);
   const leads = searchLibrary(FACTORY_ENTRIES, 'FESTIVAL flare', 'Mainstage', 'Lead');
   assert.ok(leads.length >= 2);
   assert.ok(leads.every((e) => e.info?.articulation === 'Unison flare'));
@@ -46,11 +82,13 @@ test('stars persist per browser and sequential changes preserve other saved favo
   assert.deepEqual(readFavorites(disk), new Set([b.id]));
 });
 
-test('all 520 programs produce distinct finite render signatures and bounded pre-limiter peaks', () => {
+test('all 3,080 programs produce distinct finite render signatures and bounded pre-limiter peaks', () => {
   const signatures = new Map<number, string>();
   const levels: number[] = [];
   for (const p of FACTORY_PRESETS) {
     const { db, peak, signature } = referenceLevel(p);
+    if (p.id.startsWith('factory-atelier-'))
+      assert.ok(registerPeak(p) < 0.721, p.name + ' peak across registers');
     assert.ok(Number.isFinite(db) && db > -34 && db < -14, p.name + ' RMS ' + db);
     assert.ok(Number.isFinite(peak) && peak > 0.012 && peak < 0.7, p.name + ' peak ' + peak);
     assert.ok(

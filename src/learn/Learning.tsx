@@ -1,5 +1,13 @@
 import { createPortal } from 'react-dom';
-import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -27,6 +35,9 @@ import {
 import type { LearnCommand, LearnDestination, LearnState, Lesson, LessonRun } from './model';
 import { DESTINATION_LABELS, LESSONS } from './lessons';
 import { useLessonPanelHost } from './panelHost';
+import { LEARNING_PATHS } from './paths';
+import { helpResults, LESSON_TERMS } from './search';
+import { navigateResults } from './resultKeys';
 import './learn.css';
 
 export interface LearningProps {
@@ -36,7 +47,8 @@ export interface LearningProps {
   audioRunning: boolean;
   hidden?: boolean;
   panelHost?: HTMLElement | null;
-  onHandbook?: () => void;
+  onHandbook?: (query?: string) => void;
+  initialQuery?: string;
 }
 
 const GROUPS = ['Play', 'Create', 'Studio', 'Timeline', 'Connect & share'] as const;
@@ -69,14 +81,31 @@ function mastered(run?: LessonRun) {
 
 interface LibraryProps {
   state: LearnState;
-  onBegin: (lesson: Lesson, replay: boolean) => void;
+  onBegin: (lesson: Lesson, replay: boolean, path?: string) => void;
   close: () => void;
   dismiss: () => void;
-  onHandbook?: () => void;
+  onHandbook?: (query?: string) => void;
+  initialQuery?: string;
 }
-function Library({ state, onBegin, close, dismiss, onHandbook }: LibraryProps) {
+function Library({ state, onBegin, close, dismiss, onHandbook, initialQuery = '' }: LibraryProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [group, setGroup] = useState<Lesson['group'] | 'All'>('All');
+  const [query, setQuery] = useState(initialQuery);
+  const [pathId, setPath] = useState(initialQuery ? '' : (state.path ?? ''));
+  const path = LEARNING_PATHS.find((p) => p.id === pathId);
+  const cards = useRef<HTMLDivElement>(null);
+  const results = useMemo(() => {
+    const course = path ? path.lessons.map((id) => LESSONS.find((l) => l.id === id)!) : LESSONS;
+    return helpResults(
+      course.filter((l) => group === 'All' || l.group === group),
+      query,
+      (l) => ({
+        title: l.title,
+        terms: LESSON_TERMS[l.id],
+        text: [l.intro, l.group, ...l.steps.map((s) => s.instruction)].join(' '),
+      }),
+    );
+  }, [path, group, query]);
   useLayoutEffect(() => {
     const element = dialog.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -116,6 +145,43 @@ function Library({ state, onBegin, close, dismiss, onHandbook }: LibraryProps) {
           </span>
           <progress aria-label="Lessons practiced" max={LESSONS.length} value={complete} />
         </div>
+        <div className="cf-learn-discovery">
+          <label>
+            Find a lesson
+            <input
+              type="search"
+              aria-label="Search lessons"
+              placeholder="Try “phone WAV” or “mixdown”"
+              value={query}
+              maxLength={180}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown' && results.length) {
+                  e.preventDefault();
+                  cards.current?.querySelector('button')?.focus();
+                }
+              }}
+            />
+          </label>
+          <label>
+            Learning path
+            <select
+              value={pathId}
+              onChange={(e) => {
+                setPath(e.target.value);
+                setGroup('All');
+              }}
+            >
+              <option value="">All lessons</option>
+              {LEARNING_PATHS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title} · {p.level}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {path && <p className="cf-learn-path-goal">{path.goal}</p>}
         <div className="cf-learn-filters" aria-label="Lesson topics" role="group">
           {(['All', ...GROUPS] as const).map((name) => (
             <button
@@ -128,8 +194,28 @@ function Library({ state, onBegin, close, dismiss, onHandbook }: LibraryProps) {
             </button>
           ))}
         </div>
-        <div className="cf-learn-grid">
-          {LESSONS.filter((l) => group === 'All' || l.group === group).map((lesson) => {
+        {(query || path || group !== 'All') && (
+          <div className="cf-learn-results">
+            <span role="status">
+              {results.length} {results.length === 1 ? 'lesson' : 'lessons'} found
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setGroup('All');
+                setPath('');
+                setQuery('');
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+        {!results.length && (
+          <p>Try a control name such as “filter”, or look for instructions in the handbook.</p>
+        )}
+        <div className="cf-learn-grid" ref={cards} onKeyDown={navigateResults}>
+          {results.map((lesson) => {
             const Icon = icons[lesson.group],
               run = state.runs[lesson.id];
             const ended = !!run && run.position >= lesson.steps.length,
@@ -146,11 +232,16 @@ function Library({ state, onBegin, close, dismiss, onHandbook }: LibraryProps) {
                 key={lesson.id}
                 className="cf-learn-card"
                 aria-label={action + ' lesson: ' + lesson.title}
-                onClick={() => onBegin(lesson, ended)}
+                onClick={() => onBegin(lesson, ended, path?.id)}
               >
                 <div className="cf-learn-card-meta">
                   <Icon size={16} aria-hidden="true" />
-                  <span>{lesson.group}</span>
+                  <span>
+                    {path
+                      ? path.lessons.indexOf(lesson.id) + 1 + ' / ' + path.lessons.length + ' · '
+                      : ''}
+                    {lesson.group}
+                  </span>
                   <span>{status}</span>
                 </div>
                 <strong>{lesson.title}</strong>
@@ -166,8 +257,9 @@ function Library({ state, onBegin, close, dismiss, onHandbook }: LibraryProps) {
       </div>
       <footer>
         {onHandbook ? (
-          <button type="button" onClick={onHandbook}>
-            <BookOpen size={14} aria-hidden="true" /> Handbook
+          <button type="button" onClick={() => onHandbook(query.trim())}>
+            <BookOpen size={14} aria-hidden="true" />{' '}
+            {query.trim() ? 'Search handbook' : 'Handbook'}
           </button>
         ) : (
           <span>You can pause, skip, or replay every lesson.</span>
@@ -187,6 +279,7 @@ export function Learning({
   audioRunning,
   hidden = false,
   panelHost,
+  initialQuery,
   onHandbook,
 }: LearningProps) {
   const activePanelHost = useLessonPanelHost() ?? panelHost;
@@ -196,6 +289,9 @@ export function Learning({
   const coachTitle = useRef<HTMLHeadingElement>(null);
   const requestFocus = useRef<'coach' | 'entry' | null>(null);
   const active = LESSONS.find((lesson) => lesson.id === state.active);
+  const path = LEARNING_PATHS.find((p) => p.id === state.path);
+  const nextId = active && path && path.lessons[path.lessons.indexOf(active.id) + 1];
+  const nextLesson = nextId && LESSONS.find((l) => l.id === nextId);
   const run = active && state.runs[active.id];
   const step = active && run ? active.steps[run.position] : undefined;
   useEffect(() => {
@@ -229,12 +325,12 @@ export function Learning({
       requestFocus.current = null;
       target.focus({ preventScroll: true });
     }
-  }, [libraryOpen, active, state.dismissed]);
+  }, [libraryOpen, active, state.dismissed, run?.position]);
   const begin = useCallback(
-    (lesson: Lesson, replay = false) => {
+    (lesson: Lesson, replay = false, path?: string) => {
       requestFocus.current = 'coach';
       setMessage('');
-      dispatch({ type: 'begin', id: lesson.id, replay });
+      dispatch({ type: 'begin', id: lesson.id, replay, path });
       onLibraryChange(false);
     },
     [onLibraryChange],
@@ -280,6 +376,7 @@ export function Learning({
           <div className="cf-learn-topline">
             <span>
               <BookOpen size={14} aria-hidden="true" />
+              {path ? path.title + ' · ' : ''}
               {active.title}
             </span>
             <div>
@@ -356,7 +453,12 @@ export function Learning({
                 </p>
               </div>
               <div className="cf-learn-buttons">
-                <button type="button" onClick={() => begin(active, true)}>
+                {nextLesson && (
+                  <button type="button" onClick={() => begin(nextLesson, false, path?.id)}>
+                    Next lesson · {nextLesson.title} <ArrowRight size={14} />
+                  </button>
+                )}
+                <button type="button" onClick={() => begin(active, true, path?.id)}>
                   <CirclePlay size={14} /> Replay lesson
                 </button>
                 <button type="button" className="cf-learn-primary" onClick={pause}>
@@ -404,13 +506,14 @@ export function Learning({
         <Library
           state={state}
           onBegin={begin}
+          initialQuery={initialQuery}
           close={() => onLibraryChange(false)}
           dismiss={dismiss}
           onHandbook={
             onHandbook &&
-            (() => {
+            ((query) => {
               onLibraryChange(false);
-              onHandbook();
+              onHandbook(query);
             })
           }
         />

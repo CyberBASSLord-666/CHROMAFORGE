@@ -1,6 +1,8 @@
 import type { ControlTarget, PerformanceEvent } from '../model/types';
+import { reportLearnAction } from '../learn/model';
 import { decodeMidi, type ChannelMessage } from './protocol';
 import { LocalMidiOutput } from './output';
+import { MidiClockInput } from './clock';
 import {
   defaultMidiSettings,
   parseMidiSettings,
@@ -81,6 +83,15 @@ const EMBED_HELP =
 /** Owns one selected input. Hooks run synchronously, directly in the MIDI callback. */
 export class MidiManager {
   readonly output = new LocalMidiOutput();
+  readonly inputClock = new MidiClockInput();
+  setSendClock(enabled: boolean) {
+    if (enabled) this.inputClock.follow(false);
+    this.output.setClockEnabled(enabled);
+  }
+  setRemoteTransport(enabled: boolean) {
+    if (enabled) this.output.setClockEnabled(false);
+    this.inputClock.follow(Boolean(enabled && this.input));
+  }
   private readonly hooks: Hooks;
   private readonly env: Environment;
   private settings = defaultMidiSettings();
@@ -339,6 +350,7 @@ export class MidiManager {
     this.pickup.clear();
     this.patch({ learning: null, waitingForPickup: target });
     this.save();
+    reportLearnAction('midi-bound');
   }
   updateBinding(
     target: ControlTarget,
@@ -374,6 +386,19 @@ export class MidiManager {
   }
   private onMessage = (event: MIDIMessageEvent) => {
     if (event.currentTarget !== this.input || !event.data) return;
+    if (this.inputClock.receive(event.data, event.timeStamp)) {
+      this.latestActivity = Date.now();
+      if (!this.activityTimer) {
+        this.patch({
+          activity: true,
+          received: true,
+          lastActivity: this.latestActivity,
+          message: 'Receiving MIDI timing or transport.',
+        });
+        this.activityTimer = setTimeout(this.refreshActivity, 130);
+      }
+      return;
+    }
     const msg = decodeMidi(event.data);
     if (!msg) return;
     this.latestActivity = Date.now();
@@ -406,6 +431,26 @@ export class MidiManager {
   private source(channel: number) {
     return 'midi:' + (this.input?.id ?? '') + ':' + channel;
   }
+  private padRoute?: { trigger: (note: number, velocity: number) => boolean; stop: () => void };
+  private routedNotes = new Set<string>();
+  routeSamplePads(trigger: (note: number, velocity: number) => boolean, stop: () => void) {
+    this.padRoute?.stop();
+    const route = { trigger, stop };
+    this.padRoute = route;
+    return () => {
+      if (this.padRoute !== route) return;
+      this.padRoute = undefined;
+      stop();
+    };
+  }
+  private emitNote = (event: Extract<PerformanceEvent, { type: 'noteOn' | 'noteOff' }>) => {
+    if (event.type === 'noteOn' && this.padRoute?.trigger(event.note, event.velocity)) {
+      this.routedNotes.add(event.id);
+      return;
+    }
+    if (event.type === 'noteOff' && this.routedNotes.delete(event.id)) return;
+    this.hooks.emit(event);
+  };
   private route(msg: ChannelMessage) {
     const source = this.source(msg.channel);
     const emit = this.hooks.emit;
@@ -415,17 +460,17 @@ export class MidiManager {
       if (msg.kind === 'on') {
         const id = source + '/' + ++this.noteId;
         if (held.ids.length === 32) {
-          emit({ type: 'noteOff', source, note: msg.note, id: held.ids.shift()! });
+          this.emitNote({ type: 'noteOff', source, note: msg.note, id: held.ids.shift()! });
           held.skipped++;
         }
         held.ids.push(id);
         this.held.set(key, held);
-        emit({ type: 'noteOn', id, source, note: msg.note, velocity: msg.value });
+        this.emitNote({ type: 'noteOn', id, source, note: msg.note, velocity: msg.value });
       } else if (held.skipped) {
         held.skipped--;
       } else {
         const id = held.ids.shift();
-        if (id) emit({ type: 'noteOff', id, source, note: msg.note });
+        if (id) this.emitNote({ type: 'noteOff', id, source, note: msg.note });
         if (!held.ids.length) this.held.delete(key);
       }
     } else if (msg.kind === 'cc') {
@@ -476,6 +521,7 @@ export class MidiManager {
       return;
     }
     this.hooks.emit({ type: 'automation', source, target: b.target, value: physical });
+    if (physical !== current) reportLearnAction('midi-control-applied');
     this.pickup.set(b.target, { physical, output: physical });
     if (this.snapshot.waitingForPickup === b.target) this.patch({ waitingForPickup: null });
   }
@@ -483,11 +529,12 @@ export class MidiManager {
     const source = this.source(channel);
     for (const [key, { ids }] of this.held)
       if (key >> 7 === channel) {
-        for (const id of ids) this.hooks.emit({ type: 'noteOff', id, source, note: key & 127 });
+        for (const id of ids) this.emitNote({ type: 'noteOff', id, source, note: key & 127 });
         this.held.delete(key);
       }
   }
   private flush(channel: number) {
+    this.padRoute?.stop();
     this.releaseKeys(channel);
     const source = this.source(channel);
     for (const type of ['sustain', 'bend', 'mod', 'pressure'] as const)
@@ -500,6 +547,7 @@ export class MidiManager {
     this.resetPickup();
   }
   private detach(close = true) {
+    this.inputClock.reset();
     this.resetPerformance();
     ++this.portEpoch;
     const port = this.input;
@@ -526,6 +574,7 @@ export class MidiManager {
     this.access = undefined;
     this.output.dispose();
     this.detach();
+    this.inputClock.dispose();
     this.listeners.clear();
   }
 }

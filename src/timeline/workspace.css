@@ -68,3 +68,29 @@
 .media-inspector > button {
   margin-top: 10px;
 }
+
+.linear-workspace{container: timeline / inline-size}
+.linear-workspace :is(.linear-buttons,.linear-transport>div,.linear-export>div,.take-source>label) {min-width:0;flex-wrap:wrap}
+.linear-workspace select {min-width:0;max-width:100%}
+@container timeline (max-width:42rem){
+  .tl-main,.tl-controls,.tl-form,.tl-inline{max-width:100%;min-width:0}
+  .tl-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9.5rem,100%),1fr))}
+  .tl-controls label,.tl-controls select {width:100%;max-width:100%}
+  .tl-main>label{max-width:100%}
+  .tl-main>label select{min-width:0}
+  .tl-navigate {gap:.5rem}
+}
+@media(pointer:coarse){
+ .linear-workspace :is(button,summary,select,input:not([type='checkbox'])){min-height:44px}
+ .linear-workspace :is(.tl-zoom button,.linear-buttons button){min-width:44px}
+ .linear-workspace .tl-check{min-height:44px}
+ .linear-workspace :is(select,input:not([type='checkbox'])){font-size:1rem}
+ .linear-workspace .tl-strip canvas{height:42px}
+}
+@container timeline (min-width:76rem){
+ .tl-editor {grid-template-columns:minmax(0,1.8fr) minmax(20rem,1fr);align-items:start}
+ .tl-editor>header,.tl-editor>.tl-main,.tl-editor>.tl-details{grid-column:1 / -1}
+ .tl-editor>.tl-overview{grid-column:1}
+ .tl-editor>.tl-comp{grid-column:2}
+ .tl-scroll {max-height:min(65dvh,720px)}
+}

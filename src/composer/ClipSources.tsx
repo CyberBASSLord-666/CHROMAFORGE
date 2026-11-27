@@ -1,4 +1,5 @@
 import { lazy, Suspense, useId, useRef, useState } from 'react';
+import { reportLearnAction } from '../learn/model';
 import { ChevronDown, Music2 } from 'lucide-react';
 import type { Phrase, Bars } from '../loop/phrase';
 import type { TimelineAsset } from '../timeline/model';
@@ -93,6 +94,7 @@ export function ClipSources({
     if (!preview || blocked) return;
     try {
       onApply(preview.phrase);
+      if (tab === 'compose') reportLearnAction('pattern-loaded');
       notify(preview.name + ' loaded into Phrase looper.');
       setPreview(null);
     } catch (e) {

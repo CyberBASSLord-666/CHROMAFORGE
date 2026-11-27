@@ -1,3 +1,4 @@
+import type { Groove } from './loop/groove';
 import {
   lazy,
   Suspense,
@@ -58,6 +59,7 @@ import {
   initialDraftSessionId,
   useDraftRecovery,
 } from './ui/DraftRecovery';
+import { PerformanceNav } from './ui/PerformanceNav';
 import { QuickActions, type WorkspaceAction } from './ui/QuickActions';
 import { projectJSONFile } from './ui/projectTransfer';
 import { StudioExports } from './studio/Exports';
@@ -99,7 +101,7 @@ const MidiSongImport = lazy(() =>
 );
 const Studio = lazy(() => import('./studio/Studio').then((m) => ({ default: m.Studio })));
 const PresetManager = lazy(() =>
-  import('./design/Editor').then((m) => ({ default: m.PresetManager })),
+  import('./design/PresetBrowser').then((m) => ({ default: m.PresetManager })),
 );
 const SoundDesigner = lazy(() =>
   import('./design/Editor').then((m) => ({ default: m.SoundDesigner })),
@@ -195,6 +197,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   const [controller, setController] = useState<KeyboardSettings>(
     () => i.initialSession?.project.controller ?? defaultControllerSettings(),
   );
+  const [grooves, setGrooves] = useState<Groove[]>(() => i.initialSession?.project.grooves ?? []);
   const [shelf, setShelf] = useState<Patch[]>(() => {
     try {
       return loadUserPresets();
@@ -205,6 +208,18 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   });
   const [notice, setNotice] = useState(i.startupMessage);
   const [learnOpen, setLearnOpen] = useState(false);
+  const [handbookQuery, setHandbookQuery] = useState('');
+  const [lessonQuery, setLessonQuery] = useState('');
+  function openHelp(query = '') {
+    setLearnOpen(false);
+    setHandbookQuery(query);
+    setPanel('handbook');
+  }
+  function openLessons(query = '') {
+    setPanel(null);
+    setLessonQuery(query);
+    setLearnOpen(true);
+  }
   const handbookTrigger = useRef<HTMLButtonElement | null>(null);
   const learnButton = useRef<HTMLButtonElement>(null);
   const [learnHost, setLearnHost] = useState<HTMLDivElement | null>(null);
@@ -225,7 +240,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     sceneId: string;
     original: Phrase;
   } | null>(null);
-  const [player] = useState(() => new StudioPlayback(i.audio));
+  const [player] = useState(() => new StudioPlayback(i.audio, false, i.midi.output.clock));
   useEffect(() => {
     player.setSession(studio);
   }, [player, studio]);
@@ -284,6 +299,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       studio,
       { order: arp.order, division: arp.division, octaves: arp.octaves, gate: arp.gate },
       timeline,
+      grooves,
     );
   const [baseline, setBaseline] = useState(() => JSON.stringify(pack()));
   const draftKey = useMemo(
@@ -294,6 +310,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       controller,
       studio,
       timeline,
+      grooves,
       loop.phrase,
       loop.pending,
       midi.bindings,
@@ -482,7 +499,11 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       setStudioSection(destination);
     } else setView(destination === 'design' ? 'design' : 'perform');
     requestAnimationFrame(() => {
-      const region = document.getElementById('learn-' + destination);
+      const region = document.getElementById(destination === 'pattern' ? 'clip-sources' : 'learn-' + destination);
+      if (destination === 'pattern' && region instanceof HTMLDetailsElement) {
+        region.open = true;
+        region.querySelector('summary')?.focus({ preventScroll: true });
+      }
       if (destination === 'song-export' && region instanceof HTMLDetailsElement) region.open = true;
       if (destination === 'piano-roll') {
         const details = region?.querySelector('details');
@@ -515,10 +536,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     setResetKey((v) => v + 1);
   }
   const library = useMemo(() => [...FACTORY_PRESETS, ...shelf], [shelf]),
-    cursor = Math.max(
-      0,
-      library.findIndex((p) => p.id === patch.id),
-    );
+    cursor = useMemo(() => Math.max(0, library.findIndex((p) => p.id === patch.id)), [library, patch.id]);
   async function capture() {
     if (encoding || starting) return;
     try {
@@ -585,6 +603,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
         await checkProjectAssets(project.timeline.assets);
       }
       await storeSessionAsync(project, id, () => generation === sessionGeneration.current);
+      if (project.timeline.tracks.some(track => track.takes.some(take => take.id.startsWith('input-take-')))) {
+        void import('./timeline/recordingReceipts')
+          .then(module => module.acknowledgeSavedInputGroups(project.timeline)).catch(() => {});
+      }
       if (generation !== sessionGeneration.current) {
         refresh();
         return true;
@@ -633,6 +655,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
     setResetKey((v) => v + 1);
     setName(p.name);
     setController(p.controller);
+    setGrooves(p.grooves ?? []);
     restoreStudio(p.studio);
     resetTimeline(p.timeline);
     timelineControls.current?.stop();
@@ -693,6 +716,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
   }
   const studioMode = useSyncExternalStore(player.subscribe, () => player.getSnapshot().mode);
   const [songImportRequest, setSongImportRequest] = useState(0);
+  const [exampleRequestId, setExampleRequestId] = useState<string>();
   const [importReport, setImportReport] = useState<{ tracks: Set<string>; notes: string[] } | null>(
     null,
   );
@@ -730,7 +754,14 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       i.loop.setTempo(tempo);
     }
   }
-  function openSongImport() {
+  function openSongImport(exampleId?: string) {
+    if (takeBusy) {
+      notify('Finish or cancel the Timeline take before browsing songs.');
+      return;
+    }
+    setFocused(false);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setExampleRequestId(typeof exampleId === 'string' ? exampleId : undefined);
     setView('studio');
     setStudioSection('session');
     setSongImportRequest((n) => n + 1);
@@ -929,6 +960,12 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
         ? 'Stop phrase recording first.'
         : undefined;
+  const clockLock = useRef(locked);
+  clockLock.current = locked ?? (panel === 'projects' ? 'Close the project desk before starting external transport.' : undefined);
+  useEffect(() => i.midi.inputClock.bind(command => {
+    if (clockLock.current && command.kind !== 'stop') throw Error(clockLock.current);
+    return player.receiveMidiTransport(command);
+  }), [i, player]);
   const operations = useRef({ save, locked, takeBusy, panel, learnOpen, wavOpen });
   operations.current = { save, locked, takeBusy, panel, learnOpen, wavOpen };
   useEffect(() => {
@@ -971,6 +1008,18 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       scope: 'Sound design',
       keywords: 'envelope oscillator filter lfo macro',
       run: () => setView('design'),
+    },
+    {
+      label: 'Browse demo songs',
+      scope: 'Studio',
+      keywords: 'original tracks examples styles demo library explore',
+      run: () => openSongImport('browse'),
+    },
+    {
+      label: 'Explore Cathedral Relay',
+      scope: 'Demo',
+      keywords: 'example electronic strings choir bass song',
+      run: () => openSongImport('cathedral-relay'),
     },
     {
       label: 'Import MIDI song',
@@ -1028,13 +1077,13 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       label: 'Open interactive lessons',
       scope: 'Learn',
       keywords: 'tutorial help learn replay',
-      run: () => setLearnOpen(true),
+      run: () => openLessons(),
     },
     {
       label: 'Read the handbook',
       scope: 'Learn',
       keywords: 'guide search manual help',
-      run: () => setPanel('handbook'),
+      run: () => openHelp(),
     },
   ].map((a) => ({
     ...a,
@@ -1043,7 +1092,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
       a.run();
     },
   }));
-  const presetDefault = library.find((p) => p.id === patch.id) || FACTORY_PRESETS[0];
+  const presetDefault = library[cursor];
   const performanceKeys = (
     <Keyboard
       emit={i.live}
@@ -1121,7 +1170,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             className="help learn-entry"
             aria-label="Learn"
             title="Open tutorials and guides"
-            onClick={() => setLearnOpen(true)}
+            onClick={() => openLessons()}
           >
             <BookOpen size={16} /> Learn
           </button>
@@ -1142,6 +1191,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </h2>
           </div>
           <div className="view-actions">
+            {!focused && <button type="button" className="text-button demo-launcher" title="Browse original demo songs"
+              aria-label="Browse demo songs" disabled={takeBusy} onClick={() => openSongImport('browse')}>
+              <PanelsTopLeft size={16} /> Demos
+            </button>}
             <button
               className="text-button command-open"
               aria-label="Find a command"
@@ -1166,20 +1219,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </button>
           </div>
         </div>
-        <Learning
-          libraryOpen={learnOpen}
-          onLibraryChange={setLearnOpen}
-          onNavigate={navigateLearn}
-          audioRunning={ready}
-          hidden={focused}
-          panelHost={learnHost}
-          onHandbook={() => {
-            handbookTrigger.current = learnButton.current;
-            setLearnOpen(false);
-            setPanel('handbook');
-          }}
-        />
-        <section className="command-bar" id="learn-performance" aria-label="Instrument controls">
+        <section className="command-bar" id="learn-performance" tabIndex={-1} aria-label="Instrument controls">
           <div className="patch-module">
             <button
               className="preset-open"
@@ -1307,6 +1347,19 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             </button>
           </div>
         </section>
+        <Learning
+          libraryOpen={learnOpen}
+          initialQuery={lessonQuery}
+          onLibraryChange={setLearnOpen}
+          onNavigate={navigateLearn}
+          audioRunning={ready}
+          hidden={focused}
+          panelHost={learnHost}
+          onHandbook={(query) => {
+            handbookTrigger.current = learnButton.current;
+            openHelp(query);
+          }}
+        />
         {view === 'timeline' && !focused ? (
           <Suspense fallback={loadingPanel}>
             <TimelineWorkspace
@@ -1334,6 +1387,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           <div id={'learn-' + studioSection}>
             <Suspense fallback={loadingPanel}>
               <Studio
+                midi={i.midi}
                 importNotes={
                   importReport && studio.tracks.some((t) => importReport.tracks.has(t.id))
                     ? importReport.notes
@@ -1344,6 +1398,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                     key={sessionId}
                     currentBpm={loop.phrase.bpm}
                     openRequest={songImportRequest}
+                    exampleRequestId={exampleRequestId}
                     onRequestOpened={songRequestOpened}
                     replacingSong={
                       studio.tracks.length > 0 ||
@@ -1411,8 +1466,10 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 </Suspense>
               </section>
             ) : null}
-            <div className="performance-grid">
+            <div className="performance-grid" id="performance-field" tabIndex={-1}>
               <Stage
+                readAnalysis={i.audio.readMasterAnalysis}
+                releaseAnalysis={i.audio.releaseMasterAnalysis}
                 patch={patch}
                 getVisuals={readVisuals}
                 onControl={i.control}
@@ -1451,7 +1508,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                     }))
                   }
                 />
-                <div id="learn-loop">
+                <div id="learn-loop" tabIndex={-1}>
                   <LoopPanel
                     looper={i.loop}
                     startAudio={start}
@@ -1494,7 +1551,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                   </div>
                 )}
                 <div id="learn-piano-roll">
-                  <PhraseEditor looper={i.loop} notify={notify} />
+                  <PhraseEditor looper={i.loop} notify={notify} grooves={grooves} onGroovesChange={setGrooves} audio={i.audio} patch={patch} />
                 </div>
                 <ClipSources
                   onImportSong={openSongImport}
@@ -1530,7 +1587,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
             <button
               onClick={(e) => {
                 handbookTrigger.current = e.currentTarget;
-                setPanel('handbook');
+                openHelp();
               }}
             >
               Musician’s handbook
@@ -1538,6 +1595,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           </div>
         )}
       </main>
+      {view === 'perform' && !focused && !panel && !learnOpen && !wavOpen && <PerformanceNav />}
       {panel && (
         <Dialog
           title={titles[panel]}
@@ -1552,13 +1610,11 @@ export function App({ instrument: i }: { instrument: Instrument }) {
           <Suspense fallback={loadingPanel}>
             {panel === 'handbook' && (
               <Handbook
-                onLearn={() => {
-                  setPanel(null);
-                  setLearnOpen(true);
-                }}
+                initialQuery={handbookQuery}
+                onLearn={openLessons}
               />
             )}
-            {panel === 'commands' && <QuickActions actions={shortcuts} />}
+            {panel === 'commands' && <QuickActions actions={shortcuts} onHelp={openHelp} />}
             {panel === 'midi' && <MidiPanel manager={i.midi} />}
             {panel === 'presets' && (
               <PresetManager
@@ -1603,7 +1659,7 @@ export function App({ instrument: i }: { instrument: Instrument }) {
                 <p>Plug in your controller, or start with the computer keyboard.</p>
                 <ol>
                   <li>
-                    <strong>Start audio.</strong> Choose a preset. Play the white keys with A, S, D,
+                    <strong>Start audio.</strong> Choose a preset. By default, play the white keys with A, S, D,
                     F, G, H, and J. W, E, T, Y, and U play the black keys. Hold 1–8 for chords.
                     Choose Pads to change their root and scale.
                   </li>

@@ -1,3 +1,5 @@
+import { MAX_INPUT_CHANNELS } from './inputRouting';
+
 const processorURL = new URL('./take-processor.js', import.meta.url).href;
 export type RecordingSource = 'mic' | 'print';
 type CaptureHandlers = {
@@ -7,9 +9,16 @@ type CaptureHandlers = {
 };
 export interface InputTap {
   channels: 1 | 2;
+  availableChannels: number;
+  routingNotice?: string;
   sampleRate: number;
   label: string;
-  record: (handlers: CaptureHandlers) => void;
+  record: (
+    handlers: CaptureHandlers,
+    channelIndices?: readonly number[],
+    maxLaneWidth?: number,
+    frameBudget?: number,
+  ) => void;
   ack: () => void;
   stop: (reason?: string) => void;
   close: () => void;
@@ -67,6 +76,19 @@ export async function openTakeInput(options: {
     fallback: ReturnType<typeof setTimeout> | undefined,
     starting: ReturnType<typeof setTimeout> | undefined;
   let handlers: CaptureHandlers | null = null;
+  let rawWorker: Worker | undefined;
+  let captureRate = ctx.sampleRate;
+  const send = (data: object) => {
+    if (rawWorker) rawWorker.postMessage(data);
+    else node?.port.postMessage(data);
+  };
+  function releaseRaw() {
+    if (rawWorker) {
+      rawWorker.postMessage({ type: 'close' });
+      rawWorker.terminate();
+      rawWorker = undefined;
+    }
+  }
   const listeners = new AbortController();
   function release(stream: MediaStream) {
     stream.getTracks().forEach((track) => track.stop());
@@ -80,6 +102,7 @@ export async function openTakeInput(options: {
     signal.removeEventListener('abort', close);
     listeners.abort();
     ctx.onstatechange = null;
+    releaseRaw();
     input?.disconnect();
     if (node) {
       node.onprocessorerror = null;
@@ -100,7 +123,7 @@ export async function openTakeInput(options: {
   function stop(reason = '') {
     if (!handlers || closed) return;
     if (reason) interrupted = reason;
-    node?.port.postMessage({ type: 'stop', reason });
+    send({ type: 'stop', reason });
     // An interrupted rendering thread might never acknowledge a final flush.
     clearTimeout(fallback);
     fallback = setTimeout(
@@ -124,7 +147,7 @@ export async function openTakeInput(options: {
             video: false,
             audio: {
               deviceId: options.deviceId ? { exact: options.deviceId } : undefined,
-              channelCount: { ideal: 2 },
+              channelCount: { ideal: MAX_INPUT_CHANNELS },
               echoCancellation: false,
               noiseSuppression: false,
               autoGainControl: false,
@@ -148,28 +171,129 @@ export async function openTakeInput(options: {
     const track = s.getAudioTracks()[0];
     if (!track || track.readyState !== 'live')
       throw Error('The input stopped before it could be armed.');
-    const channels = source === 'print' || (track.getSettings().channelCount ?? 1) >= 2 ? 2 : 1;
-    node = new AudioWorkletNode(ctx, 'chromaforge-timeline-input', {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [1],
-      channelCount: channels,
-      channelCountMode: 'explicit',
-      processorOptions: { channels },
-    });
-    input = ctx.createMediaStreamSource(s);
-    node.port.onmessage = ({ data }) => {
+    const settings = track.getSettings().channelCount;
+    const negotiated = Number.isInteger(settings) && settings! > 0 ? settings! : MAX_INPUT_CHANNELS;
+    let observed = 0,
+      observedRate = 0,
+      ready: (() => void) | undefined;
+    const probeAborted = () => ready?.();
+    async function measure(connect: () => void) {
+      const promise = new Promise<void>((resolve) => {
+        ready = resolve;
+      });
+      const timeout = setTimeout(probeAborted, 1800);
+      signal.addEventListener('abort', probeAborted, { once: true });
+      try {
+        connect();
+        await promise;
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener('abort', probeAborted);
+        ready = undefined;
+      }
+      signal.throwIfAborted();
+      if (closed) throw Error('Input closed before its channels could be checked.');
+    }
+    const onPacket = ({ data }: MessageEvent) => {
       if (closed) return;
-      if (data.type === 'meter') options.meter(data.peak, data.frames / ctx.sampleRate);
+      if (data.type === 'channels') {
+        observed = data.count;
+        observedRate = data.rate || ctx.sampleRate;
+        ready?.();
+      }
+      if (data.type === 'meter') options.meter(data.peak, data.frames / captureRate);
       if (data.type === 'first') {
         clearTimeout(starting);
-        handlers?.first(Math.max(0, ctx.currentTime - data.at));
+        const delay =
+          data.absolute === undefined
+            ? ctx.currentTime - data.at
+            : (performance.timeOrigin + performance.now() - data.absolute) / 1000;
+        handlers?.first(Math.max(0, delay));
       }
       if (data.type === 'chunk') handlers?.chunk(data.pcm);
       if (data.type === 'finished') done(data.reason);
+      if (data.type === 'ended') {
+        if (ready) ready();
+        else interrupt('The input disconnected. Captured audio was retained.');
+      }
     };
-    node.onprocessorerror = () =>
-      interrupt('The recorder was interrupted. Complete audio blocks were retained.');
+    const globals = window as typeof window & {
+      MediaStreamTrackProcessor?: new (options: {
+        track: MediaStreamTrack;
+        maxBufferSize?: number;
+      }) => { readable: ReadableStream };
+    };
+    if (
+      source === 'mic' &&
+      negotiated > 2 &&
+      globals.MediaStreamTrackProcessor &&
+      typeof Worker === 'function'
+    ) {
+      try {
+        const processor = new globals.MediaStreamTrackProcessor({ track, maxBufferSize: 64 });
+        const worker = new Worker(new URL('./channelCapture.worker.ts', import.meta.url), {
+          type: 'module',
+        });
+        rawWorker = worker;
+        worker.onmessage = onPacket;
+        worker.onerror = () => {
+          if (ready) ready();
+          else interrupt('Direct multichannel input was interrupted.');
+        };
+        try {
+          await measure(() =>
+            worker.postMessage({ type: 'open', stream: processor.readable }, [processor.readable]),
+          );
+        } catch (error) {
+          if (!processor.readable.locked) void processor.readable.cancel().catch(() => {});
+          throw error;
+        }
+        if (!observed) releaseRaw();
+      } catch (error) {
+        releaseRaw();
+        signal.throwIfAborted();
+        observed = 0;
+      }
+    }
+    if (!rawWorker) {
+      node = new AudioWorkletNode(ctx, 'chromaforge-timeline-input', {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [1],
+        channelCountMode: 'max',
+        channelInterpretation: 'discrete',
+        processorOptions: { channels: 1 },
+      });
+      input = ctx.createMediaStreamSource(s);
+      node.port.onmessage = onPacket;
+      node.onprocessorerror = () => {
+        if (ready) ready();
+        else interrupt('The recorder was interrupted. Complete audio blocks were retained.');
+      };
+      await measure(() => {
+        input!.connect(node!);
+        node!.connect(ctx.destination);
+      });
+    }
+    if (track.readyState !== 'live')
+      throw Error('The input disconnected before it could be armed.');
+    if (!observed)
+      throw Error('No audio channel data arrived. Reconnect the input or choose another device.');
+    captureRate = observedRate;
+    const availableChannels = Math.max(1, Math.min(MAX_INPUT_CHANNELS, observed, negotiated));
+    const channels: 1 | 2 = availableChannels > 1 ? 2 : 1;
+    const unverifiedMix =
+      source === 'mic' &&
+      ((settings && Math.min(settings, MAX_INPUT_CHANNELS) > observed) ||
+        (!rawWorker && !settings && observed > 1));
+    const routingNotice = unverifiedMix
+      ? (settings
+          ? 'The device reports ' + settings + ' channels. '
+          : 'The device did not report its channel count. ') +
+        'This browser supplies a ' +
+        (channels === 2 ? 'stereo mix' : 'mono signal') +
+        '. Separate device lanes are unavailable.'
+      : undefined;
     track.addEventListener(
       'ended',
       () => interrupt('The input disconnected. Captured audio was retained.'),
@@ -187,13 +311,31 @@ export async function openTakeInput(options: {
       if (ctx.state !== 'running')
         interrupt('Audio processing was interrupted. Complete audio blocks were retained.');
     };
-    input.connect(node);
-    node.connect(ctx.destination);
     return {
       channels,
-      sampleRate: ctx.sampleRate,
+      availableChannels,
+      routingNotice,
+      sampleRate: captureRate,
       label: source === 'print' ? 'Instrument output' : track.label || 'Audio input',
-      record(h) {
+      record(
+        h,
+        channelIndices = Array.from({ length: channels }, (_, i) => i),
+        maxLaneWidth: number = channels,
+        frameBudget = Number.MAX_SAFE_INTEGER,
+      ) {
+        if (
+          !channelIndices.length ||
+          channelIndices.length > MAX_INPUT_CHANNELS ||
+          channelIndices.some(
+            (i) => !Number.isInteger(i) || i < 0 || i >= availableChannels || i >= observed,
+          ) ||
+          new Set(channelIndices).size !== channelIndices.length
+        )
+          throw Error(
+            'The available input channels changed. Release the input and enable it again.',
+          );
+        if (maxLaneWidth !== 1 && maxLaneWidth !== 2)
+          throw Error('Choose mono or stereo destination tracks.');
         if (closed || handlers) throw Error('The input is no longer ready. Enable it again.');
         interrupted = '';
         handlers = h;
@@ -202,16 +344,18 @@ export async function openTakeInput(options: {
           5000,
         );
         // Disk writer encodes interleaved 16-bit WAV.
-        node!.port.postMessage({
+        send({
           type: 'record',
+          indices: [...channelIndices],
           maxFrames: Math.min(
-            7200 * ctx.sampleRate,
-            Math.floor((512 * 1024 * 1024 - 44) / (channels * 2)),
+            Math.max(1, frameBudget),
+            7200 * captureRate,
+            Math.floor((512 * 1024 * 1024 - 44) / (maxLaneWidth * 2)),
           ),
         });
       },
       ack: () => {
-        if (!closed) node?.port.postMessage({ type: 'ack' });
+        if (!closed) send({ type: 'ack' });
       },
       stop,
       close,

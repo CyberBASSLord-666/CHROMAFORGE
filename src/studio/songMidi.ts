@@ -24,6 +24,7 @@ import {
 } from '../loop/smf';
 import {
   parseStudio,
+  stepBeats,
   type StudioClip,
   type StudioScene,
   type StudioState,
@@ -36,6 +37,7 @@ const EVENT_LIMIT = 250_000,
 const text = (value: string) => Array.from(new TextEncoder().encode(value));
 
 interface SceneVisit {
+  launch?:'restart'|'continue';
   scene: StudioScene;
   start: number;
   end: number;
@@ -43,6 +45,7 @@ interface SceneVisit {
   repeats: number;
 }
 interface Run {
+  captured?:boolean;
   scene: string;
   start: number;
   end: number;
@@ -69,8 +72,8 @@ function visitsOf(s: StudioState): SceneVisit[] {
     const scene = s.scenes.find((x) => x.id === step.sceneId)!;
     for (let repeat = 1; repeat <= step.repeats; repeat++) {
       if (cursor >= endBeat) return visits;
-      const end = Math.min(endBeat, cursor + scene.bars * 4);
-      visits.push({ scene, start: cursor, end, repeat, repeats: step.repeats });
+      const end = Math.min(endBeat, cursor + stepBeats(step,scene.bars));
+      visits.push({ scene, start: cursor, end, repeat, repeats: step.repeats,launch:step.launch });
       cursor = end;
     }
   }
@@ -92,7 +95,8 @@ function runsOf(track: StudioTrack, visits: SceneVisit[]): Run[] {
     const prior = runs.at(-1);
     if (
       prior &&
-      !(clip.kind === 'synth' && clip.continuity) &&
+      !(v.launch==='restart' && v.repeat===1) &&
+      (v.launch || !(clip.kind === 'synth' && clip.continuity)) &&
       prior.end === v.start &&
       prior.scene === v.scene.id &&
       (v.start - prior.start) % period === 0
@@ -100,6 +104,7 @@ function runsOf(track: StudioTrack, visits: SceneVisit[]): Run[] {
       prior.end = v.end;
     else
       runs.push({
+        captured:!!v.launch,
         scene: v.scene.id,
         start: v.start,
         end: v.end,
@@ -130,6 +135,7 @@ function* stitchedRuns(runs: Run[]): Generator<Run> {
       head = runs[begin];
     while (
       i < runs.length &&
+      !runs[i].captured && !runs[i-1].captured &&
       runs[i].period === runs[i].sceneBeats &&
       runs[i - 1].end === runs[i].start &&
       canContinue(runs[i - 1].clip, runs[i].clip, runs[i - 1].end - runs[i - 1].start)
@@ -179,7 +185,7 @@ function synthParts(runs: Run[], budget: Budget, ticks: (beat: number) => number
         const states = new Map<string, SourceState>();
         for (const { beat, event } of layer.events) {
           if (base + beat >= r.end - 1e-7) break;
-          const t = Math.min(end - 1, ticks(base + beat));
+          const t = Math.max(ticks(r.start), Math.min(end - 1, ticks(base + beat)));
           if (event.type === 'automation') {
             append(global, t, event);
             continue;
@@ -245,8 +251,13 @@ export function encodeArrangementMidi(
   const state = parseStudio(input),
     visits = visitsOf(state);
   if (!visits.length) throw Error('Add a scene to the arrangement before exporting MIDI.');
-  const division = state.conductor?.sourcePpq ?? PPQ,
-    ticks = (beat: number) => Math.round(beat * division);
+  // Preserve every original source tick, while giving captured stop times
+  // normal workstation precision even when the imported file had a coarse grid.
+  const sourceDivision = state.conductor?.sourcePpq ?? PPQ;
+  const division = state.arrangement.some(step=>step.beats!==undefined)
+    ? sourceDivision * Math.max(1,Math.ceil(PPQ/sourceDivision))
+    : sourceDivision;
+  const ticks = (beat: number) => Math.round(beat * division);
   const tempos = studioTempoMap(state, bpm),
     meters = studioMeterMap(state);
   const end = ticks(visits.at(-1)!.end),
@@ -318,7 +329,7 @@ export function encodeArrangementMidi(
                       ) - t,
                     );
               const off = {
-                t: hit.duration !== undefined || last ? natural : Math.min(natural, until),
+                t: !r.captured && (hit.duration !== undefined || last) ? natural : Math.min(natural, until),
                 note,
                 on: false,
                 velocity: 0,

@@ -1,6 +1,6 @@
 # Live 12 Suite device and content inventory
 
-This inventory compares CHROMAFORGE 1.5 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Checked November 27, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
+This inventory compares CHROMAFORGE 1.6 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Checked November 27, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
 
 The tables account for all **13 instrument entries, four Rack types, 42 native audio effects, eight native MIDI effects and 18 core Max devices** in the relevant manual chapters. The remaining sections cover clip tools and named downloadable factory content. Similarities describe a musical task musicians can perform in CHROMAFORGE. Device code, preset formats and Pack sound libraries remain specific to their hosts.
 
@@ -11,9 +11,9 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Analog, Drift | Play a two-oscillator subtractive synth with poly/mono/legato, glide, sub, noise, filter, envelopes, modulation and expressive input. Their oscillator models, modulation architecture and presets are specific to Live. |
 | Operator | Design and play two-operator FM with carrier/modulator ratios and FM depth. Live’s four-operator algorithms and Operator presets have no loader here. |
 | Meld | Layer oscillators and map macros. Meld’s macro oscillator models and modulation matrices have no counterpart. |
-| Wavetable | Choose and tune waveform or FM oscillators. Wavetable scanning, importing wavetables and its modulation matrix remain gaps. |
+| Wavetable | Both oscillators support band-limited wavetable playback. Scan original or imported periodic WAV frames using the position knob, LFO or recorded automation. Live’s tables, modulation matrix and preset format remain separate acceptance targets. |
 | Drum Sampler, Impulse | Program a synthesized General MIDI percussion kit or place, record, trim, transpose and reverse a short sample clip. Independently loading samples per pad, Drum Sampler’s playback effects and Impulse’s eight sample slots remain gaps. |
-| Simpler, Sampler | Audition and edit a short sample with gain, crop, reverse and transposition. Chromatic multisampling, key/velocity zones, round robins, slicing to keyboard and Sampler modulation remain gaps. |
+| Simpler, Sampler | Audition and edit a short sample with gain, crop, reverse and transposition. Build a two-to-eight-pad slice instrument, edit transient boundaries, play it from MIDI and sequence its cuts. Chromatic multisampling, velocity zones, round robins and instrument-wide modulation remain gaps. |
 | Collision, Electric, Tension | Percussive synthesis and keyboard/string-flavoured patches cover some playing roles. There is no dedicated mallet/resonator model, tine/reed electric-piano model or physical string model. |
 | External Instrument | Select a named MIDI output and channel for local keys and pads, receive an external controller, and record a separate audio input. Playing an entire MIDI track through external hardware with a compensated audio return remains a gap. |
 
@@ -36,8 +36,8 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Auto Pan-Tremolo | Track pan and stereo width are adjustable. Tempo-modulated pan/tremolo with Live’s selectable curves is absent. |
 | Channel EQ, EQ Three, EQ Eight | Studio’s three-band channel strip offers low/high shelving and a sweepable mid band. EQ Three’s band kills/crossover design and EQ Eight’s eight independent bands and display remain gaps. |
 | Compressor, Glue Compressor, Limiter | The Studio channel compressor has threshold, ratio, attack, release and makeup, and the output chain provides peak protection. External sidechain selection, Glue’s bus-circuit model and the full Limiter controls remain gaps. |
-| Chorus-Ensemble, Delay, Echo, Filter Delay | Shape a synth with chorus and tempo-synced delay. Echo’s character/modulation, Filter Delay’s independently filtered delay paths and user-insertable devices remain gaps. |
-| Reverb, Hybrid Reverb | Add reverb to a patch or capture its wet output. Hybrid Reverb’s selectable IRs, combination modes and extensive algorithm controls are absent. |
+| Chorus-Ensemble, Delay, Echo, Filter Delay | Shape a synth with chorus and tempo-synced delay. Studio also has a post-fader, tempo-synced echo return shared across tracks. Echo’s character/modulation, Filter Delay’s independently filtered delay paths and user-insertable devices remain gaps. |
+| Reverb, Hybrid Reverb | Add reverb to a patch or send several Studio tracks through a shared stereo convolution room. Hybrid Reverb’s selectable IRs, combination modes and extensive algorithm controls are absent. |
 | Saturator, Overdrive, Dynamic Tube, Pedal, Amp, Cabinet, Roar | The synth’s drive adds nonlinear coloration. It provides no selectable guitar amps, cabinets or pedals, dedicated tube model, or Roar’s multistage modulation and feedback routing. |
 | Utility | Track gain, pan, stereo width and mono width settings cover routine level and image adjustments. Utility’s full channel modes, bass-mono section and phase controls are absent. |
 | Looper | Record MIDI phrases with overdub and capture/comp audio on the Timeline. Continuous sound-on-sound audio looping with Looper’s transport and feedback remains a gap. |
@@ -46,7 +46,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Auto Shift, Grain Delay, Shifter, Vocoder | Clips support timing edits and samples support transposition. Real-time pitch correction/harmonization, grain delay, a frequency/ring shifter and carrier/modulator vocoding are absent. |
 | Phaser-Flanger, Redux, Erosion, Vinyl Distortion | Dedicated modulation, sample-rate/bit reduction, erosion and vinyl models are absent. |
 | External Audio Effect | Local input capture is available. A compensated external hardware send/return insert is absent. |
-| Spectrum, Tuner | Output and channel meters measure playback, and audio analysis drives the visual stage. A calibrated spectrum display and live instrument tuner are absent. |
+| Spectrum, Tuner | The master spectrum displays measured stereo levels on a log-frequency axis. The monophonic chromatic tuner reports pitch and cents with a configurable 400–480 Hz A4 reference. Live device-specific modes, presets and metering behavior need independent comparison. |
 
 The index uses the Live 12 names. Old Sets can contain legacy devices with other names, including Auto Pan, Chorus, Phaser, Flanger, Simple Delay, Ping Pong Delay and Frequency Shifter. Their replacements or revised versions appear above. [Live 12 audio effect reference](https://www.ableton.com/en/live-manual/12/live-audio-effect-reference/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/)
 
@@ -104,7 +104,7 @@ These downloads extend a Live 12 installation. The local synth, sampler, phrase 
 
 ## Stock sounds and licensed content
 
-**Core Library** is installed with Live. It includes device presets, Instrument and Drum Racks, samples, MIDI and audio clips, and templates or examples. Optional factory Packs supply further recordings, multisamples, kits and Sets. CHROMAFORGE includes original synth programs, an original synthesized GM percussion kit, Circuit Bloom and the downloadable Midnight Switchboard and Glass Voltage arrangements. Its sample pool, mic recorder and project bundle let musicians bring their own original recordings. Ableton’s recordings, Rack presets, Sets and `.alp` installer remain outside that library. [Core Library](https://help.ableton.com/hc/en-us/articles/360000776490-The-Core-Library) · [Using Packs](https://help.ableton.com/hc/en-us/articles/209072029-Ableton-Live-Pack-FAQ)
+**Core Library** is installed with Live. It includes device presets, Instrument and Drum Racks, samples, MIDI and audio clips, and templates or examples. Optional factory Packs supply further recordings, multisamples, kits and Sets. CHROMAFORGE includes original synth programs, an original synthesized GM percussion kit, Circuit Bloom and 12 original downloadable multitrack MIDI arrangements. The 3,080-program collection preserves the first 520 programs and adds 160 sound families voiced in 16 articulations. Its sample pool, mic recorder and project bundle let musicians bring their own original recordings. Ableton’s recordings, Rack presets, Sets and `.alp` installer remain outside that library. [Core Library](https://help.ableton.com/hc/en-us/articles/360000776490-The-Core-Library) · [Using Packs](https://help.ableton.com/hc/en-us/articles/209072029-Ableton-Live-Pack-FAQ)
 
 | Factory-content family | Named Live 12 Packs |
 | --- | --- |

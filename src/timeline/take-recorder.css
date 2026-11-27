@@ -131,3 +131,47 @@
     min-height: 40px;
   }
 }
+.take-routing {
+  min-width: 0;
+  margin: 12px 0;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 6px;
+}
+.take-routing legend {
+  padding: 0 5px;
+  color: var(--ink);
+}
+.take-routing p {
+  margin: 0 0 8px;
+}
+.take-routing label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+.take-routes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.take-routes > div {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  display: grid;
+  gap: 4px;
+}
+.take-routing select {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 600px) {
+  .take-routing select,
+  .take-routes label {
+    min-height: 44px;
+  }
+}

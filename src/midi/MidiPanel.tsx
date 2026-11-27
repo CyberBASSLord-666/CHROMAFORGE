@@ -21,6 +21,7 @@ const STATUS: Record<MidiStatus, string> = {
 export function MidiPanel({ manager }: { manager: MidiManager }) {
   const s = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
   const out = useSyncExternalStore(manager.output.subscribe, manager.output.snapshot);
+  const timing = useSyncExternalStore(manager.inputClock.subscribe, manager.inputClock.snapshot);
   const [target, setTarget] = useState<ControlTarget>('heat');
   const blocked =
     s.status === 'blocked' ||
@@ -152,6 +153,50 @@ export function MidiPanel({ manager }: { manager: MidiManager }) {
               : 'Connect MIDI to list available system outputs.'
             : out.message}
         </p>
+        <label className="clock-checkbox">
+          <input
+            type="checkbox"
+            disabled={!out.selected || out.opening}
+            checked={out.sendClock}
+            onChange={(e) => manager.setSendClock(e.target.checked)}
+          />
+          Send Studio arrangement clock
+        </label>
+        <p>
+          Send 24 timing pulses per quarter note with Start, section-position Continue and Stop.
+          Clock follows the arrangement tempo map. Audio renders, scene launches and incoming clocks
+          stay local.
+        </p>
+      </details>
+      <details className="midi-output">
+        <summary>Incoming clock and remote transport</summary>
+        <p>
+          {timing.active ? 'Timing pulses arriving' : 'Waiting for timing pulses'} ·{' '}
+          {timing.bpm === null ? 'Tempo unmeasured' : timing.bpm.toFixed(2) + ' BPM'} ·{' '}
+          {timing.jitterMs === null
+            ? 'Jitter unmeasured'
+            : timing.jitterMs.toFixed(2) + ' ms RMS jitter'}{' '}
+          · {timing.rejected} rejected interval{timing.rejected === 1 ? '' : 's'}.
+        </p>
+        <p>
+          {timing.running ? 'External transport running' : 'External transport stopped'} · beat{' '}
+          {Number(timing.beat.toFixed(2))}
+        </p>
+        <label className="clock-checkbox">
+          <input
+            type="checkbox"
+            disabled={s.status !== 'connected'}
+            checked={timing.follow}
+            onChange={(e) => manager.setRemoteTransport(e.target.checked)}
+          />
+          Remote-control Studio transport
+        </label>
+        <p>
+          Start audio first. Accept Start, Stop and Continue at an arrangement section start from
+          the selected input. Studio keeps its own tempo map. Enabling remote control turns off
+          outgoing clock.
+        </p>
+        {timing.notice && <p role="status">{timing.notice}</p>}
       </details>
       <section className="midi-learn">
         <h3>MIDI Learn</h3>

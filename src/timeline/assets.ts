@@ -472,7 +472,7 @@ async function lease(id: string): Promise<() => Promise<void>> {
     throw e;
   }
 }
-function header(d: Draft) {
+function header(d: Pick<Draft, 'frames' | 'channels' | 'sampleRate'>) {
   const bytes = new Uint8Array(44),
     v = new DataView(bytes.buffer),
     len = d.frames * d.channels * 2;
@@ -496,7 +496,8 @@ function deleteDraft(tx: IDBTransaction, id: string) {
   tx.objectStore(DRAFTS).delete(id);
 }
 async function finish(id: string) {
-  const draft = await get<Draft>(DRAFTS, id);
+  const draft = await get<Draft | GroupDraft>(DRAFTS, id);
+  if (draft && 'kind' in draft) throw Error('Recover this multichannel recording as a group.');
   if (!draft?.frames) throw Error('There are no saved frames in this take.');
   const parts = await transact<Blob[]>([PARTS], 'readonly', (tx, done) => {
     const q = tx.objectStore(PARTS).getAll(partRange(id));
@@ -529,8 +530,8 @@ async function finish(id: string) {
   });
   return prepared.ref;
 }
-export async function recoverAudioDrafts(): Promise<AudioDraftInfo[]> {
-  const all = await transact<Draft[]>([DRAFTS], 'readonly', (tx, done) => {
+async function inactiveDrafts() {
+  const all = await transact<(Draft | GroupDraft)[]>([DRAFTS], 'readonly', (tx, done) => {
     const q = tx.objectStore(DRAFTS).getAll();
     q.onsuccess = () => done(q.result);
   });
@@ -541,7 +542,12 @@ export async function recoverAudioDrafts(): Promise<AudioDraftInfo[]> {
       if (item.name?.startsWith('chromaforge.audio-draft.'))
         active.add(item.name.slice('chromaforge.audio-draft.'.length));
   }
-  return all.filter((d) => !active.has(d.id)).map(({ parts: _, ...d }) => d);
+  return all.filter((d) => !active.has(d.id));
+}
+export async function recoverAudioDrafts(): Promise<AudioDraftInfo[]> {
+  return (await inactiveDrafts())
+    .filter((d): d is Draft => !('kind' in d))
+    .map(({ parts: _, ...d }) => d);
 }
 export async function finishAudioDraft(id: string) {
   const unlock = await lease(id);
@@ -554,12 +560,33 @@ export async function finishAudioDraft(id: string) {
 export async function discardAudioDraft(id: string) {
   const unlock = await lease(id);
   try {
-    await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) =>
-      deleteDraft(tx, id),
-    );
+    await transact<void>([DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+      const req = tx.objectStore(DRAFTS).get(id);
+      req.onsuccess = () => {
+        if (req.result?.kind === 'group') {
+          fail(Error('Discard this multichannel recording as a group.'));
+          return;
+        }
+        deleteDraft(tx, id);
+      };
+    });
   } finally {
     await unlock();
   }
+}
+function encodePcmBlock(planar: Float32Array[]): Blob {
+  const channels = planar.length;
+  const frames = planar[0].length;
+  const bytes = new Uint8Array(frames * channels * 2);
+  const view = new DataView(bytes.buffer);
+  for (let frame = 0; frame < frames; frame++) {
+    for (let ch = 0; ch < channels; ch++) {
+      const sample = Math.min(1, Math.max(-1, planar[ch][frame]));
+      const value = Math.round(sample * (sample < 0 ? 32768 : 32767));
+      view.setInt16((frame * channels + ch) * 2, value, true);
+    }
+  }
+  return new Blob([bytes]);
 }
 export interface AudioAssetWriter {
   id: string;
@@ -599,8 +626,7 @@ export async function beginAudioAsset(input: {
     acceptedFrames = 0,
     failureEpoch = 0;
   const append = (planar: Float32Array[]) => {
-    if (closed)
-      return Promise.reject(Error('The recording is already closed.'));
+    if (closed) return Promise.reject(Error('The recording is already closed.'));
     const count = planar[0]?.length ?? 0,
       size = count * channels * 2;
     if (
@@ -614,26 +640,13 @@ export async function beginAudioAsset(input: {
       (acceptedFrames + count) * channels * 2 + 44 > MAX_AUDIO_BYTES
     )
       return Promise.reject(
-        Error(
-          'Take reached the audio asset limit. Finish the saved recording.',
-        ),
+        Error('Take reached the audio asset limit. Finish the saved recording.'),
       );
     if (pendingBytes + size > 16 * 1024 * 1024)
       return Promise.reject(
         Error('Disk cannot keep up with capture. Finish the partial take.'),
       );
-    const bytes = new Uint8Array(size),
-      v = new DataView(bytes.buffer);
-    for (let i = 0; i < count; i++)
-      for (let ch = 0; ch < channels; ch++) {
-        const n = Math.min(1, Math.max(-1, planar[ch][i]));
-        v.setInt16(
-          (i * channels + ch) * 2,
-          Math.round(n * (n < 0 ? 32768 : 32767)),
-          true,
-        );
-      }
-    const part = new Blob([bytes]);
+    const part = encodePcmBlock(planar);
     acceptedFrames += count;
     pendingBytes += size;
     const admittedEpoch = failureEpoch;
@@ -718,6 +731,313 @@ export async function beginAudioAsset(input: {
         await tail.catch(() => {});
       } finally {
         await unlock();
+      }
+    },
+  };
+}
+
+export interface TakeGroupLane {
+  name: string;
+  channels: 1 | 2;
+  target: string | null;
+  label: string;
+}
+export interface GroupedTake {
+  asset: TimelineAsset;
+  target: string | null;
+  label: string;
+}
+export interface GroupDraftInfo {
+  id: string;
+  name: string;
+  frames: number;
+  sampleRate: number;
+  lanes: number;
+}
+interface GroupDraft extends Omit<GroupDraftInfo, 'lanes'> {
+  kind: 'group';
+  lanes: TakeGroupLane[];
+  parts: number;
+  receipt?: GroupedTake[];
+}
+export interface AudioGroupWriter {
+  id: string;
+  append(planar: Float32Array[]): Promise<void>;
+  finalize(): Promise<GroupedTake[]>;
+  preserve(): Promise<void>;
+  abort(): Promise<void>;
+}
+const maxGroupBytes = 1792 * 1024 * 1024;
+async function readGroup(id: string) {
+  const row = await get<GroupDraft>(DRAFTS, id);
+  if (row?.kind !== 'group') throw Error('The grouped recording is unavailable.');
+  return row;
+}
+export async function recoverAudioTakeGroups(): Promise<GroupDraftInfo[]> {
+  return (await inactiveDrafts())
+    .filter((r): r is GroupDraft => 'kind' in r && r.kind === 'group')
+    .map(({ id, name, frames, sampleRate, lanes }) => ({
+      id,
+      name,
+      frames,
+      sampleRate,
+      lanes: lanes.length,
+    }));
+}
+async function finishGroup(id: string): Promise<GroupedTake[]> {
+  const draft = await readGroup(id);
+  if (draft.receipt) return draft.receipt;
+  if (!draft.frames) throw Error('There are no saved frames in this group.');
+  const prepared: PreparedAudio[] = [];
+  for (const [i, lane] of draft.lanes.entries()) {
+    const parts = await transact<Blob[]>([PARTS], 'readonly', (tx, done) => {
+      const req = tx
+        .objectStore(PARTS)
+        .getAll(IDBKeyRange.bound([id, i, 0], [id, i, Number.MAX_SAFE_INTEGER]));
+      req.onsuccess = () => done(req.result);
+    });
+    assert(
+      parts.length === draft.parts &&
+        parts.every((p) => p instanceof Blob) &&
+        parts.reduce((n, p) => n + p.size, 0) === draft.frames * lane.channels * 2,
+      'A recorded channel block is missing. The group was preserved.',
+    );
+    // Blob concatenation retains immutable backing storage. Inspection reads
+    // bounded windows, and each lane finishes hashing before the next starts.
+    const blob = new Blob(
+      [
+        header({
+          frames: draft.frames,
+          channels: lane.channels,
+          sampleRate: draft.sampleRate,
+        }),
+        ...parts,
+      ],
+      { type: 'audio/wav' },
+    );
+    prepared.push(await inspectTimelineAudio(blob, lane.name));
+  }
+  const takes = prepared.map(({ ref }, i) => ({
+    asset: ref,
+    target: draft.lanes[i].target,
+    label: draft.lanes[i].label,
+  }));
+  await transact<void>([AUDIO, DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+    const store = tx.objectStore(DRAFTS),
+      req = store.get(id);
+    req.onsuccess = () => {
+      if (
+        req.result?.kind !== 'group' ||
+        req.result.parts !== draft.parts ||
+        req.result.frames !== draft.frames ||
+        req.result.receipt
+      ) {
+        fail(Error('The recording group changed. Retry recovery.'));
+        return;
+      }
+      putBatch(tx, prepared, fail);
+      tx.objectStore(PARTS).delete(partRange(id));
+      store.put({ ...draft, receipt: takes }, id);
+    };
+  });
+  return takes;
+}
+export async function finishAudioTakeGroup(id: string): Promise<GroupedTake[]> {
+  const release = await lease(id);
+  try {
+    return await finishGroup(id);
+  } finally {
+    await release();
+  }
+}
+async function removeGroup(id: string, requireReceipt = false) {
+  const release = await lease(id);
+  try {
+    await transact<void>([DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+      const req = tx.objectStore(DRAFTS).get(id);
+      req.onsuccess = () => {
+        if (!req.result) return;
+        if (req.result.kind !== 'group' || (requireReceipt && !req.result.receipt)) {
+          fail(Error('Finish this group before acknowledging it.'));
+          return;
+        }
+        deleteDraft(tx, id);
+      };
+    });
+  } finally {
+    await release();
+  }
+}
+/** Acknowledge only after project placement was saved. Published content
+ * hashes may already be referenced by another project and remain intact. */
+export const ackAudioTakeGroup = (id: string) => removeGroup(id, true);
+export const discardAudioTakeGroup = (id: string) => removeGroup(id);
+
+export async function beginAudioTakeGroup({
+  sampleRate,
+  lanes,
+}: {
+  sampleRate: number;
+  lanes: TakeGroupLane[];
+}): Promise<AudioGroupWriter> {
+  if (!Array.isArray(lanes) || lanes.length < 1 || lanes.length > 16)
+    throw Error('Choose between one and sixteen recording lanes.');
+  const routes = lanes.map((lane, i) => {
+    rateChannels(sampleRate, lane.channels);
+    if (
+      typeof lane.name !== 'string' ||
+      typeof lane.label !== 'string' ||
+      (lane.target !== null &&
+        (typeof lane.target !== 'string' || !lane.target || lane.target.length > 128))
+    )
+      throw Error('Invalid recording route.');
+    return {
+      ...lane,
+      name: lane.name.trim().slice(0, 96) || 'Take ' + (i + 1),
+      label: lane.label.trim().slice(0, 96) || 'Input ' + (i + 1),
+    };
+  });
+  const channels = routes.reduce((n, l) => n + l.channels, 0);
+  const draft: GroupDraft = {
+    id: newId(),
+    kind: 'group',
+    sampleRate,
+    frames: 0,
+    parts: 0,
+    lanes: routes,
+    name: routes
+      .map((l) => l.name)
+      .join(' + ')
+      .slice(0, 128),
+  };
+  const release = await lease(draft.id);
+  try {
+    await transact<void>([DRAFTS], 'readwrite', (tx) => {
+      tx.objectStore(DRAFTS).add(draft, draft.id);
+    });
+  } catch (e) {
+    await release();
+    throw e;
+  }
+  let closed = false,
+    reserved = 0,
+    buffered = 0,
+    epoch = 0,
+    tail = Promise.resolve(),
+    finalizing: Promise<GroupedTake[]> | undefined;
+  const append = (planar: Float32Array[]): Promise<void> => {
+    if (closed) return Promise.reject(Error('The recording group is closed.'));
+    const count = planar[0]?.length ?? 0,
+      bytes = count * channels * 2;
+    if (
+      !count ||
+      planar.length !== channels ||
+      planar.some((a) => !(a instanceof Float32Array) || a.length !== count)
+    )
+      return Promise.reject(Error('Invalid multichannel audio block.'));
+    const total = reserved + count;
+    if (
+      total / sampleRate > MAX_AUDIO_SECONDS ||
+      total * channels * 2 + 44 * routes.length > maxGroupBytes ||
+      routes.some((l) => total * l.channels * 2 + 44 > MAX_AUDIO_BYTES)
+    )
+      return Promise.reject(
+        Error('Group reached its audio limit. Finish the saved take.'),
+      );
+    if (buffered + bytes > 16 * 1024 * 1024)
+      return Promise.reject(
+        Error('Disk cannot keep up with capture. Finish the partial take.'),
+      );
+    let index = 0;
+    const blobs = routes.map((r) => {
+      const start = index;
+      index += r.channels;
+      return encodePcmBlock(planar.slice(start, index));
+    });
+    const admitted = epoch;
+    buffered += bytes;
+    reserved += count;
+    tail = tail
+      .catch(() => {})
+      .then(async () => {
+        if (epoch !== admitted)
+          throw Error('An earlier block failed. Retry the group blocks in order.');
+        assert(
+          draft.parts < 200000,
+          'Too many recording blocks. Finish the current group.',
+        );
+        const next = { ...draft, frames: draft.frames + count, parts: draft.parts + 1 };
+        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx, _, fail) => {
+          const meta = tx.objectStore(DRAFTS),
+            req = meta.get(draft.id);
+          req.onsuccess = () => {
+            if (
+              req.result?.parts !== draft.parts ||
+              req.result?.kind !== 'group' ||
+              req.result.receipt
+            ) {
+              fail(Error('The recording group changed in another tab.'));
+              return;
+            }
+            const parts = tx.objectStore(PARTS);
+            blobs.forEach((b, lane) => parts.add(b, [draft.id, lane, draft.parts]));
+            meta.put(next, draft.id);
+          };
+        });
+        draft.frames = next.frames;
+        draft.parts = next.parts;
+      })
+      .catch((e) => {
+        reserved -= count;
+        if (admitted === epoch) epoch++;
+        throw e;
+      })
+      .finally(() => {
+        buffered -= bytes;
+      });
+    return tail;
+  };
+  return {
+    id: draft.id,
+    append,
+    finalize() {
+      if (finalizing) return finalizing;
+      if (closed) return Promise.reject(Error('The recording group is closed.'));
+      closed = true;
+      finalizing = tail
+        .then(() => finishGroup(draft.id))
+        .then(
+          async (result) => {
+            await release();
+            return result;
+          },
+          (e) => {
+            closed = false;
+            finalizing = undefined;
+            throw e;
+          },
+        );
+      return finalizing;
+    },
+    async preserve() {
+      if (closed) return;
+      closed = true;
+      try {
+        await tail.catch(() => {});
+      } finally {
+        await release();
+      }
+    },
+    async abort() {
+      if (closed) return;
+      closed = true;
+      try {
+        await tail.catch(() => {});
+        await transact<void>([DRAFTS, PARTS], 'readwrite', (tx) =>
+          deleteDraft(tx, draft.id),
+        );
+      } finally {
+        await release();
       }
     },
   };

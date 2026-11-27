@@ -1,10 +1,8 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Check, Copy, Headphones, Plus, Save, Search, Star, Trash2 } from 'lucide-react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import {
   CONTROL_LABELS,
   CONTROL_TARGETS,
   FACTORY_PRESETS,
-  PRESET_LIBRARY_INFO,
   MACROS,
   PARAM_RANGES,
   SOUND_TARGETS,
@@ -12,23 +10,14 @@ import {
   OSCILLATOR_WAVES,
   getControl,
   isControlTarget,
-  newId,
-  saveUserPresets,
   setControl,
 } from '../model';
 import type { ControlTarget, Macro, MacroMapping, Patch, VisualConfig } from '../model/types';
 import { reportLearnAction } from '../learn/model';
-import {
-  FACTORY_ENTRIES,
-  FAVORITES_KEY,
-  libraryEntry,
-  readFavorites,
-  writeFavorite,
-  searchLibrary,
-} from '../model/banks/search';
-import { similarSounds } from '../model/banks/similar';
 import { applyFmVoicing, FM_VOICINGS } from './fm';
+import { WavetablePanel } from './WavetablePanel';
 import { TuningEditor } from './TuningEditor';
+import { ParameterValue } from './ParameterValue';
 import './design.css';
 
 const DESIGN_SECTIONS = [
@@ -42,7 +31,7 @@ const DESIGN_SECTIONS = [
 ] as const;
 type Section = (typeof DESIGN_SECTIONS)[number];
 type NumericKey = keyof typeof PARAM_RANGES;
-type NumberUnit = 's' | 'Hz' | '%' | 'st' | 'ct' | 'Q' | 'beats' | '×' | 'rad';
+type NumberUnit = 's' | 'Hz' | '%' | 'st' | 'ct' | 'Q' | 'beats' | '×' | 'rad' | 'dB';
 const NOTE_NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const divisions: [string, number][] = [
   ['1/32', 0.125],
@@ -149,21 +138,34 @@ export function SoundDesigner({
     } else {
       onChange(next);
     }
+    if (v !== p[k] && ['attack', 'decay', 'sustain', 'release'].includes(k))
+      reportLearnAction('envelope-edited');
   };
   const visual = <K extends keyof VisualConfig>(k: K, v: VisualConfig[K]) =>
     change('visual', { ...p.visual, [k]: v });
   const field = (key: NumericKey, label: string, unit: NumberUnit = '%', log = false) => {
     const [min, max] = PARAM_RANGES[key],
       id = uid + '-' + key,
-      val = p[key],
-      def = (defaults ?? FACTORY_PRESETS.find((f) => f.id === p.id) ?? FACTORY_PRESETS[0])[key];
+      val = p[key] ?? (key === 'trimDb' ? 0 : 0.5),
+      def =
+        (defaults ?? FACTORY_PRESETS.find((f) => f.id === p.id) ?? FACTORY_PRESETS[0])[key] ??
+        (key === 'trimDb' ? 0 : 0.5);
     const toRaw = (x: number) => (log ? min * (max / min) ** x : x);
     const step = log || max <= 1.5 ? 0.001 : unit === 'st' ? 1 : max <= 50 ? 0.01 : 1;
     return (
       <div className="cd-field" key={key}>
         <div>
           <label htmlFor={id}>{label}</label>
-          <output htmlFor={id}>{readable(val, unit)}</output>
+          <ParameterValue
+            label={label}
+            unit={unit}
+            value={val}
+            min={min}
+            max={max}
+            text={readable(val, unit)}
+            reset={def}
+            change={(v) => change(key, v)}
+          />
         </div>
         <input
           id={id}
@@ -228,7 +230,7 @@ export function SoundDesigner({
               <Pick
                 label="Wave shape"
                 options={OSCILLATOR_WAVES}
-                names={{ fm: 'Two-operator FM' }}
+                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable' }}
                 value={p.osc1}
                 onChange={(v) => change('osc1', v)}
               />
@@ -238,13 +240,21 @@ export function SoundDesigner({
               <Pick
                 label="Wave shape"
                 options={OSCILLATOR_WAVES}
-                names={{ fm: 'Two-operator FM' }}
+                names={{ fm: 'Two-operator FM', wavetable: 'Wavetable' }}
                 value={p.osc2}
                 onChange={(v) => change('osc2', v)}
               />
               {field('tune2', 'Tuning', 'st')}
               {field('detune', 'Fine detune', 'ct')}
             </Group>
+            {(p.osc1 === 'wavetable' || p.osc2 === 'wavetable') && (
+              <WavetablePanel
+                key={p.id}
+                patch={p}
+                onChange={onChange}
+                position={field('wavePosition', 'Position')}
+              />
+            )}
             {(p.osc1 === 'fm' || p.osc2 === 'fm') && (
               <Group title="Two-operator FM">
                 {field('fmRatio', 'Modulator / carrier', '×')}
@@ -263,7 +273,10 @@ export function SoundDesigner({
                         ([k, v]) => p[k as keyof Patch] === v,
                       )}
                       title={'Apply the ' + name + ' oscillators, envelope, filter and effects'}
-                      onClick={() => onChange(applyFmVoicing(p, values))}
+                      onClick={() => {
+                        onChange(applyFmVoicing(p, values));
+                        reportLearnAction('fm-voiced');
+                      }}
                     >
                       {name}
                     </button>
@@ -336,9 +349,14 @@ export function SoundDesigner({
               />
               <Pick
                 label="Destination"
-                options={['pitch', 'cutoff', 'amp']}
+                options={['pitch', 'cutoff', 'amp', 'wavePosition']}
                 value={p.lfoTarget}
-                names={{ pitch: 'Oscillator pitch', cutoff: 'Filter cutoff', amp: 'Amplitude' }}
+                names={{
+                  pitch: 'Oscillator pitch',
+                  cutoff: 'Filter cutoff',
+                  amp: 'Amplitude',
+                  wavePosition: 'Wavetable position',
+                }}
                 onChange={(v) => change('lfoTarget', v)}
               />
               {field('lfoDepth', 'Modulation depth')}
@@ -372,6 +390,7 @@ export function SoundDesigner({
             <Group title="Space & output">
               {field('reverb', 'Reverb send')}
               {field('volume', 'Synth level')}
+              {field('trimDb', 'Patch trim', 'dB')}
             </Group>
           </>
         )}
@@ -501,397 +520,4 @@ export function SoundDesigner({
   );
 }
 
-export interface PresetManagerProps {
-  patch: Patch;
-  userPresets: Patch[];
-  onChange: (p: Patch) => void;
-  onUserPresetsChange: (p: Patch[]) => void;
-  onAudition?: (p: Patch) => void | Promise<void>;
-  onStopAudition?: () => void;
-  onClose?: () => void;
-}
-export function PresetManager({
-  patch,
-  userPresets,
-  onChange,
-  onUserPresetsChange,
-  onAudition,
-  onStopAudition,
-  onClose,
-}: PresetManagerProps) {
-  const stopPreview = useRef(onStopAudition);
-  const previewGeneration = useRef(0);
-  stopPreview.current = onStopAudition;
-  useEffect(
-    () => () => {
-      previewGeneration.current++;
-      stopPreview.current?.();
-    },
-    [],
-  );
-  type Shelf = 'all' | 'user' | 'favorites';
-  const [scope, setScope] = useState<Shelf>('all');
-  const [query, setQuery] = useState('');
-  const [pack, setPack] = useState('');
-  const [role, setRole] = useState('');
-  const [limit, setLimit] = useState(24);
-  const [reference, setReference] = useState<Patch | null>(null);
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    list.current?.scrollTo({ top: 0 });
-  }, [scope, query, pack, role, reference]);
-  function showMore() {
-    const firstNewIndex = limit;
-    setLimit(limit + 24);
-    requestAnimationFrame(() =>
-      list.current?.querySelectorAll<HTMLButtonElement>('.cd-preset')[firstNewIndex]?.focus(),
-    );
-  }
-  const [favorites, setFavorites] = useState<Set<string>>(() => {
-    try {
-      return readFavorites();
-    } catch {
-      return new Set();
-    }
-  });
-  const [name, setName] = useState(patch.name),
-    [message, setMessage] = useState(''),
-    [confirm, setConfirm] = useState(false);
-  const user = userPresets.some((p) => p.id === patch.id);
-  useEffect(() => {
-    setName(patch.name);
-    setConfirm(false);
-  }, [patch.id, patch.name]);
-  useEffect(() => {
-    function sync(e: StorageEvent) {
-      if (e.key === null || e.key === FAVORITES_KEY) {
-        try {
-          setFavorites(readFavorites());
-        } catch {
-          setMessage('Could not read favorites on this device.');
-        }
-      }
-    }
-    window.addEventListener('storage', sync);
-    return () => window.removeEventListener('storage', sync);
-  }, []);
-  const combined = useMemo(
-    () => [...FACTORY_ENTRIES, ...userPresets.map(libraryEntry)],
-    [userPresets],
-  );
-  const shelf = useMemo(
-    () =>
-      combined.filter(
-        (e) =>
-          scope === 'all' ||
-          (scope === 'favorites' ? favorites.has(e.patch.id) : e.pack === 'User'),
-      ),
-    [combined, scope, favorites],
-  );
-  const roles = useMemo(
-    () => [...new Set(shelf.filter((e) => !pack || e.pack === pack).map((e) => e.role))].sort(),
-    [shelf, pack],
-  );
-  const packs = useMemo(() => [...new Set(shelf.map((e) => e.pack))], [shelf]);
-  const results = useMemo(() => {
-    const matches = searchLibrary(shelf, query, pack, role);
-    return reference ? similarSounds(matches, reference) : matches;
-  }, [shelf, query, pack, role, reference]);
-  function show(next: Shelf) {
-    setScope(next);
-    setQuery('');
-    setPack('');
-    setRole('');
-    setLimit(24);
-  }
-  function favorite(p: Patch) {
-    const add = !favorites.has(p.id);
-    try {
-      setFavorites(writeFavorite(p.id, add));
-      setMessage((add ? 'Favorited ' : 'Removed favorite ') + p.name + '.');
-      if (add) reportLearnAction('preset-favorited');
-    } catch (e) {
-      setMessage(
-        'Could not save favorites. ' + (e instanceof Error ? e.message : 'Storage unavailable.'),
-      );
-    }
-  }
-  async function audition(p: Patch) {
-    if (!onAudition) return;
-    const generation = ++previewGeneration.current;
-    try {
-      await onAudition(p);
-      if (generation === previewGeneration.current) setMessage('Auditioned ' + p.name + '.');
-    } catch (e) {
-      if (generation === previewGeneration.current)
-        setMessage(
-          'Audition failed. ' + (e instanceof Error ? e.message : 'Check audio settings.'),
-        );
-    }
-  }
-  function commit(next: Patch[], selected: Patch, text: string) {
-    try {
-      saveUserPresets(next);
-      onUserPresetsChange(next);
-      onChange(selected);
-      setMessage(text);
-      setConfirm(false);
-    } catch (e) {
-      setMessage(
-        'Could not save presets. ' + (e instanceof Error ? e.message : 'Storage unavailable.'),
-      );
-    }
-  }
-  function save(asCopy: boolean) {
-    const clean = name.trim();
-    if (!clean || clean.length > 96) {
-      setMessage('Enter a preset name of 1–96 characters.');
-      return;
-    }
-    const create = asCopy || !user;
-    const userName = asCopy && clean === patch.name ? clean.slice(0, 89) + ' (copy)' : clean;
-    const saved = {
-      ...patch,
-      id: create ? 'user-' + newId() : patch.id,
-      name: userName,
-    };
-    commit(
-      create ? [...userPresets, saved] : userPresets.map((p) => (p.id === saved.id ? saved : p)),
-      saved,
-      'Saved ' + userName + '.',
-    );
-  }
-  return (
-    <div className="cd-library">
-      <div className="cd-library-nav">
-        <div className="cd-tabs">
-          {(
-            [
-              ['all', 'All sounds'],
-              ['favorites', 'Favorites'],
-              ['user', 'My presets'],
-            ] as const
-          ).map(([id, label]) => (
-            <button type="button" key={id} aria-pressed={scope === id} onClick={() => show(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <label className="cd-search">
-          <Search size={15} />
-          <input
-            type="search"
-            aria-label="Search presets"
-            value={query}
-            placeholder="Search sounds, tags…"
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setLimit(24);
-              if (e.target.value.trim()) reportLearnAction('library-filtered');
-            }}
-          />
-        </label>
-      </div>
-      <div className="cd-filters">
-        <label>
-          Pack
-          <select
-            aria-label="Sound pack"
-            value={pack}
-            onChange={(e) => {
-              setPack(e.target.value);
-              setRole('');
-              setLimit(24);
-              if (e.target.value) reportLearnAction('library-filtered');
-            }}
-          >
-            <option value="">All packs</option>
-            {packs.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Category
-          <select
-            aria-label="Sound category"
-            value={role}
-            onChange={(e) => {
-              setRole(e.target.value);
-              setLimit(24);
-              if (e.target.value) reportLearnAction('library-filtered');
-            }}
-          >
-            <option value="">All categories</option>
-            {roles.map((r) => (
-              <option key={r}>{r}</option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          aria-pressed={!!reference}
-          title="Rank these sounds by similarity to the current patch"
-          onClick={() => {
-            setReference(reference ? null : patch);
-            setLimit(24);
-          }}
-        >
-          Similar sounds
-        </button>
-        <span className="cd-count">
-          {results.length} {results.length === 1 ? 'sound' : 'sounds'}
-        </span>
-      </div>
-      {reference && (
-        <div className="cd-similar-info">
-          <span>
-            Closest to <strong>{reference.name}</strong> by oscillator tone, filter, envelopes and
-            effects.
-          </span>
-          {patch.id !== reference.id && (
-            <button
-              type="button"
-              onClick={() => {
-                setReference(patch);
-                setLimit(24);
-              }}
-            >
-              Compare with {patch.name}
-            </button>
-          )}
-        </div>
-      )}
-      {!reference && scope === 'all' && !query && !pack && !role && (
-        <p className="cd-bank-note">
-          {PRESET_LIBRARY_INFO.originals} originals + {PRESET_LIBRARY_INFO.families} instrument
-          families with {PRESET_LIBRARY_INFO.articulations} articulations each.
-        </p>
-      )}
-      <div className="cd-list" ref={list}>
-        {results.slice(0, limit).map(({ patch: p, info, role: kind, pack: bank }) => (
-          <div className={'cd-sound-row ' + (patch.id === p.id ? 'current' : '')} key={p.id}>
-            <button
-              type="button"
-              className="cd-preset"
-              aria-pressed={patch.id === p.id}
-              title={info?.description}
-              onClick={() => {
-                previewGeneration.current++;
-                stopPreview.current?.();
-                onChange(structuredClone(p));
-                setMessage('Loaded ' + p.name + '.');
-                setConfirm(false);
-              }}
-            >
-              <span>
-                <strong>{p.name}</strong>
-                <small>
-                  {kind} · {bank}
-                </small>
-              </span>
-              {patch.id === p.id && <Check size={15} />}
-            </button>
-            {onAudition && (
-              <button
-                type="button"
-                className="cd-aux"
-                aria-label={'Audition ' + p.name}
-                title={'Audition ' + p.name + ' without loading it'}
-                onClick={() => void audition(p)}
-              >
-                <Headphones size={16} />
-              </button>
-            )}
-            <button
-              type="button"
-              className="cd-aux"
-              aria-label={(favorites.has(p.id) ? 'Unfavorite ' : 'Favorite ') + p.name}
-              aria-pressed={favorites.has(p.id)}
-              title={favorites.has(p.id) ? 'Remove favorite' : 'Add favorite'}
-              onClick={() => favorite(p)}
-            >
-              <Star size={16} />
-            </button>
-          </div>
-        ))}
-        {!results.length && (
-          <p className="cd-empty">
-            {reference
-              ? 'No other sounds match these filters. Clear a filter or choose All sounds.'
-              : query || role || pack
-                ? 'No matching sounds. Try another search or filter.'
-                : scope === 'favorites'
-                  ? 'Use the star beside a sound to keep it here.'
-                  : 'Save a sound below to start your collection.'}
-          </p>
-        )}
-        {results.length > limit && (
-          <button type="button" className="cd-more" onClick={showMore}>
-            Show {Math.min(24, results.length - limit)} more
-          </button>
-        )}
-      </div>
-      <div className="cd-store">
-        <label>
-          Preset name
-          <input
-            aria-label="Preset name"
-            type="text"
-            maxLength={96}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <div className="cd-actions">
-          <button type="button" onClick={() => save(false)}>
-            {user ? <Save size={15} /> : <Plus size={15} />}{' '}
-            {user ? 'Save changes' : 'Save as user preset'}
-          </button>
-          {user && (
-            <>
-              <button type="button" onClick={() => save(true)}>
-                <Copy size={15} />
-                Duplicate
-              </button>
-              <button type="button" className="cd-danger" onClick={() => setConfirm(!confirm)}>
-                <Trash2 size={15} />
-                Delete
-              </button>
-            </>
-          )}
-        </div>
-        {confirm && (
-          <div className="cd-actions">
-            Delete “{patch.name}”?{' '}
-            <button
-              type="button"
-              onClick={() =>
-                commit(
-                  userPresets.filter((p) => p.id !== patch.id),
-                  structuredClone(FACTORY_PRESETS[0]),
-                  'Preset deleted.',
-                )
-              }
-            >
-              Delete preset
-            </button>
-            <button type="button" onClick={() => setConfirm(false)}>
-              Cancel
-            </button>
-          </div>
-        )}
-        {message && (
-          <div className="cd-message" role="status">
-            {message}
-          </div>
-        )}
-      </div>
-      {onClose && (
-        <button type="button" className="cd-done" onClick={onClose}>
-          Done
-        </button>
-      )}
-    </div>
-  );
-}
+export { PresetManager, type PresetManagerProps } from './PresetBrowser';

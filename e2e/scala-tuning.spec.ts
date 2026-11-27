@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { FACTORY_PRESETS, makeProject } from '../src/model';
+import { equalTemperament, readKeyboardMap } from '../src/model/tuning';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyPhrase } from '../src/loop/phrase';
 import { emptyStudio, newTrack } from '../src/studio/model';
@@ -206,3 +207,117 @@ for (const period of [2, 3])
       await expect(panel.getByRole('heading', { name })).toBeVisible();
     },
   );
+
+test('Scala keyboard map refines the physical key layout, silences gaps and preserves PCM pitch live and offline', async ({
+  page,
+}) => {
+  const p = {
+    ...FACTORY_PRESETS[0],
+    osc1: 'sine' as const,
+    osc2: 'sine' as const,
+    mix: 0,
+    sub: 0,
+    noise: 0,
+    tune1: 0,
+    tune2: 0,
+    detune: 0,
+    attack: 0.002,
+    sustain: 1,
+    release: 0.008,
+    drive: 0,
+    reverb: 0,
+    delay: 0,
+    chorus: 0,
+    cutoff: 15800,
+    resonance: 0.7,
+    filterAmount: 0,
+    lfoDepth: 0,
+  };
+  const bytes = '4\n48\n79\n48\n50\n300.0\n12\n0\nx\n7\n7\n';
+  const tuning = readKeyboardMap(
+    new TextEncoder().encode(bytes).buffer,
+    'Open fifths.kbm',
+    equalTemperament(),
+  );
+  const studio = emptyStudio(),
+    scene = studio.scenes[0],
+    track = newTrack('synth', 'Retuned lead', { ...p, tuning }),
+    phrase = emptyPhrase();
+  phrase.bars = 1;
+  const notes = [48, 49, 50, 51, 52];
+  phrase.layers = [
+    {
+      id: 'map',
+      events: notes.flatMap((note, i) => [
+        {
+          beat: i * 0.5,
+          event: { type: 'noteOn' as const, id: String(i), source: 'map', note, velocity: 0.85 },
+        },
+        {
+          beat: i * 0.5 + 0.31,
+          event: { type: 'noteOff' as const, id: String(i), source: 'map', note },
+        },
+      ]),
+    },
+  ];
+  track.clips[scene.id] = { kind: 'synth', phrase };
+  studio.tracks = [track];
+  studio.arrangement = [{ id: 'one', sceneId: scene.id, repeats: 1 }];
+  studio.conductor = { tempo: [{ beat: 0, bpm: 120 }], meter: [], endBeat: 2.5 };
+  const session = makeProject(
+    'Keyboard map',
+    p,
+    emptyPhrase(),
+    defaultMidiSettings(),
+    undefined,
+    studio,
+  );
+  await page.addInitScript((s) => {
+    localStorage.setItem('chromaforge.last-session', 'kbm');
+    localStorage.setItem(
+      'chromaforge.session.v1.kbm',
+      JSON.stringify({ time: Date.now(), project: s }),
+    );
+  }, session);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  await page.getByRole('button', { name: 'Sound design', exact: true }).click();
+  await page.getByRole('button', { name: 'Tuning', exact: true }).click();
+  const group = page.getByRole('group', { name: 'Keyboard tuning' });
+  await group
+    .getByLabel('Scala keyboard map file')
+    .setInputFiles({ name: 'Open fifths.kbm', mimeType: 'text/plain', buffer: Buffer.from(bytes) });
+  await expect(group.getByRole('status')).toHaveText('Loaded Open fifths keyboard map.');
+  await group.getByText('Inspect a mapped key', { exact: true }).click();
+  await group.getByLabel('Inspect MIDI note').fill('49');
+  await expect(group.getByLabel('Mapped pitch')).toHaveText('Unmapped · silent');
+  await group.getByLabel('Inspect MIDI note').fill('50');
+  await expect(group.getByLabel('Mapped pitch')).toHaveText('300 Hz');
+  await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
+  for (const k of ['a', 'w', 's', 'e', 'd']) {
+    await page.keyboard.down(k);
+    await page.waitForTimeout(180);
+    await page.keyboard.up(k);
+    await page.waitForTimeout(100);
+  }
+  const live = await readRecording(
+    page,
+    page.getByRole('button', { name: 'Finish WAV', exact: true }),
+  );
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  const region = page.getByRole('region', { name: 'Multitrack studio' });
+  await region.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const exports = page.locator('.studio-exports');
+  await exports.locator('summary').click();
+  await exports.getByLabel('File to export').selectOption('track');
+  await exports.getByLabel('Effects tail').selectOption('0');
+  const offline = await readRecording(
+    page,
+    exports.getByRole('button', { name: 'Render WAV', exact: true }),
+  );
+  const expected = [300 * 2 ** (-7 / 12), 300, 300, 300 * 2 ** (5 / 12)];
+  for (const tones of [live, offline]) {
+    expect(tones).toHaveLength(4);
+    tones.forEach((hz, i) => expect(Math.abs(hz - expected[i])).toBeLessThan(1));
+  }
+});

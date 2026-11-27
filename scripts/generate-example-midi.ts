@@ -1,5 +1,6 @@
 // Original score for Studio's downloadable multitrack example.
 // Regenerate from the repository root with node --import tsx scripts/generate-example-midi.ts.
+import { writeLibraryScores } from './library-scores';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { ascii, conductorTrack, finishMidi, tickAt, Track } from '../src/loop/smf';
 
@@ -298,3 +299,5 @@ const glass = finishMidi([
   part('Voltage Kit', 9, null, 92, 64, voltageKit, glassEnd),
 ]);
 await writeFile(new URL('glass-voltage.mid', directory), glass);
+
+await writeLibraryScores(directory);

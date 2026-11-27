@@ -1,3 +1,4 @@
+import { FactorySoundSelect } from '../design/FactorySoundSelect';
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, ChevronDown, FileMusic, Headphones, Music2, Upload } from 'lucide-react';
 import type { SongImportPart, SongPartChoice } from '../composer/songImport';
@@ -9,6 +10,7 @@ import { LessonPanelHost } from '../learn/panelHost';
 import { Dialog } from '../ui/Dialog';
 import { TRACK_LIMIT, type StudioState } from './model';
 import { studioBarCount, studioBeatToSeconds } from './conductor';
+import { demoSongs as examples, demoSongUrl, type DemoSong } from './demoCatalog';
 import { MAX_MIDI_FILE } from '../composer/midiImport';
 import './midi-song-import.css';
 
@@ -22,6 +24,7 @@ export interface MidiSongImportProps {
   currentBpm: number;
   replacingSong: boolean;
   openRequest?: number;
+  exampleRequestId?: string;
   onRequestOpened?: () => void;
   onImport: (result: MidiSongImportResult) => void | Promise<void>;
   onAudition?: (patch: Patch) => void | Promise<void>;
@@ -29,17 +32,8 @@ export interface MidiSongImportProps {
 }
 type Row = SongPartChoice & { included: boolean };
 type Song = { name: string; preview: SongPreviewDetails };
-const examples = [
-  { id: 'midnight-switchboard', title: 'Midnight Switchboard' },
-  { id: 'glass-voltage', title: 'Glass Voltage' },
-] as const;
 const pageSize = 8;
 const sounds = new Map(FACTORY_PRESETS.map((p) => [p.id, p]));
-const groups = new Map<string, Patch[]>();
-for (const p of FACTORY_PRESETS) {
-  if (!groups.has(p.category)) groups.set(p.category, []);
-  groups.get(p.category)!.push(p);
-}
 const secondsText = (s: number) =>
   Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 const labelFor = (p: SongImportPart) => p.name + ', channel ' + p.channel;
@@ -49,7 +43,15 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const [open, setOpen] = useState(false);
   const [exampleId, setExampleId] = useState<string>(examples[0].id);
   const example = examples.find((item) => item.id === exampleId) ?? examples[0];
-  const exampleUrl = import.meta.env.BASE_URL + 'examples/' + example.id + '.mid';
+  const exampleUrl = demoSongUrl(example);
+  const [browse, setBrowse] = useState(false);
+  const [search, setSearch] = useState('');
+  const matches = examples.filter((demo) =>
+    [demo.title, demo.style, demo.focus, demo.description]
+      .join(' ')
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   const [song, setSong] = useState<Song | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [tempo, setTempo] = useState<'source' | 'current'>('source');
@@ -70,6 +72,10 @@ export function MidiSongImport(props: MidiSongImportProps) {
     lastRequest = useRef<number | undefined>(undefined);
   const cancel = useRef<AbortController | null>(null),
     input = useRef<HTMLInputElement>(null);
+  const previewHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (open && song) previewHeading.current?.focus({ preventScroll: true });
+  }, [open, song]);
   const launcher = useRef<HTMLButtonElement>(null),
     focused = useRef<HTMLElement | null>(null);
   const latest = useRef(props);
@@ -104,18 +110,23 @@ export function MidiSongImport(props: MidiSongImportProps) {
     setBuilding(false);
     setHover(false);
   }
-  function launch() {
-    if (busy.current || open) return;
+  function launch(requested?: DemoSong, showLibrary = false) {
+    if (busy.current) return;
     focused.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cleanup();
     reset();
-    setExampleId(examples[0].id);
+    setBrowse(showLibrary);
+    setSearch('');
+    setExampleId(requested?.id ?? examples[0].id);
     setOpen(true);
+    if (requested) void load(undefined, requested);
   }
   useEffect(() => {
     if (props.openRequest !== lastRequest.current) {
       lastRequest.current = props.openRequest;
       if ((props.openRequest ?? 0) > 0) {
-        if (!open) launch();
+        const requested = examples.find((demo) => demo.id === props.exampleRequestId);
+        if (!open || requested || props.exampleRequestId === 'browse') launch(requested, props.exampleRequestId === 'browse');
         latest.current.onRequestOpened?.();
       }
     }
@@ -136,14 +147,15 @@ export function MidiSongImport(props: MidiSongImportProps) {
     });
   }
 
-  async function load(file?: File) {
+  async function load(file?: File, selectedDemo = example) {
     if (busy.current) return;
     cleanup();
     reset();
     const token = generation.current;
     const controller = new AbortController();
     cancel.current = controller;
-    const name = file?.name || example.title + '.mid';
+    const name = file?.name || selectedDemo.title + '.mid';
+    setBrowse(false);
     setReading(name);
     try {
       let bytes: ArrayBuffer;
@@ -151,7 +163,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
         if (file.size > MAX_MIDI_FILE) throw Error('Choose a Standard MIDI File up to 4 MiB.');
         bytes = await file.arrayBuffer();
       } else {
-        const response = await fetch(exampleUrl, { signal: controller.signal });
+        const response = await fetch(demoSongUrl(selectedDemo), { signal: controller.signal });
         if (!response.ok)
           throw Error(
             'The example file could not be opened. Try again or choose a local MIDI file.',
@@ -279,7 +291,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
     : (preview?.warnings ?? []);
   return (
     <>
-      <button ref={launcher} type="button" className="midi-song-launcher" onClick={launch}>
+      <button ref={launcher} type="button" className="midi-song-launcher" onClick={() => launch()}>
         <FileMusic size={16} aria-hidden="true" />
         Import MIDI song
       </button>
@@ -379,7 +391,17 @@ export function MidiSongImport(props: MidiSongImportProps) {
                       ))}
                     </select>
                   </label>
+                  <div className="demo-song-summary">
+                    <strong>
+                      {example.style} · {secondsText(example.seconds)} · {example.trackCount} tracks
+                    </strong>
+                    <p>{example.description}</p>
+                    <p>{example.focus}</p>
+                  </div>
                   <div className="midi-song-actions">
+                    <button type="button" aria-expanded={browse} onClick={() => setBrowse(!browse)}>
+                      Browse demo songs
+                    </button>
                     <button
                       type="button"
                       onClick={() => input.current?.click()}
@@ -393,6 +415,57 @@ export function MidiSongImport(props: MidiSongImportProps) {
                       Try example song
                     </button>
                   </div>
+                  {browse && (
+                    <section className="demo-song-browser" aria-label="Demo song library">
+                      <h4>Demo song library</h4>
+                      <label>
+                        Search demo songs
+                        <input
+                          type="search"
+                          value={search}
+                          onChange={(e) => setSearch(e.target.value)}
+                          placeholder="Title, style or instrument"
+                        />
+                      </label>
+                      <small role="status">
+                        {matches.length} of {examples.length} songs
+                      </small>
+                      <div className="demo-song-list">
+                        {matches.map((demo) => (
+                          <article key={demo.id}>
+                            <div>
+                              <h4>{demo.title}</h4>
+                              <small>
+                                {demo.style} · {secondsText(demo.seconds)} · {demo.trackCount}{' '}
+                                tracks
+                              </small>
+                            </div>
+                            <p>{demo.description}</p>
+                            <p>{demo.focus}</p>
+                            <div className="midi-song-actions">
+                              <button
+                                type="button"
+                                aria-label={'Preview ' + demo.title}
+                                onClick={() => {
+                                  setExampleId(demo.id);
+                                  void load(undefined, demo);
+                                }}
+                              >
+                                Preview tracks
+                              </button>
+                              <a
+                                href={demoSongUrl(demo)}
+                                download={demo.title + '.mid'}
+                                aria-label={'Download ' + demo.title + ' MIDI'}
+                              >
+                                Download MIDI
+                              </a>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                   <input
                     ref={input}
                     hidden
@@ -410,7 +483,9 @@ export function MidiSongImport(props: MidiSongImportProps) {
                 {song && preview && (
                   <>
                     <div className="midi-song-overview">
-                      <h3>{song.name}</h3>
+                      <h3 ref={previewHeading} tabIndex={-1}>
+                        {song.name}
+                      </h3>
                       <span>
                         {barCount} {barCount === 1 ? 'bar' : 'bars'} · {preview.scenes}{' '}
                         {preview.scenes === 1 ? 'scene' : 'scenes'} · {secondsText(duration)}
@@ -549,24 +624,12 @@ export function MidiSongImport(props: MidiSongImportProps) {
                                   </select>
                                 </label>
                                 {row.kind === 'synth' && (
-                                  <label>
-                                    Sound
-                                    <select
-                                      aria-label={'Sound for ' + label}
-                                      value={row.patchId}
-                                      onChange={(e) => change(row.id, { patchId: e.target.value })}
-                                    >
-                                      {[...groups].map(([category, patches]) => (
-                                        <optgroup key={category} label={category}>
-                                          {patches.map((p) => (
-                                            <option key={p.id} value={p.id}>
-                                              {p.name}
-                                            </option>
-                                          ))}
-                                        </optgroup>
-                                      ))}
-                                    </select>
-                                  </label>
+                                  <FactorySoundSelect
+                                    key={row.id}
+                                    label={'Sound for ' + label}
+                                    value={sound ?? FACTORY_PRESETS[0]}
+                                    onChange={(p) => change(row.id, { patchId: p.id })}
+                                  />
                                 )}
                                 {row.kind === 'drums' && part.unmappedDrums > 0 && (
                                   <p>

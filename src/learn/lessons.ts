@@ -1,3 +1,4 @@
+import { WORKSHOPS } from './workshops';
 import type { LearnAction, LearnDestination, Lesson, Step } from './model';
 
 const step = (
@@ -22,7 +23,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Play one note',
-        'Press A on your computer keyboard or touch a white piano key. Release it and listen to the sound fade.',
+        'Touch a white piano key or press its displayed computer key. The default first key is A. Release it and listen to the sound fade.',
         'note-played',
         'performance',
       ),
@@ -446,9 +447,11 @@ export const LESSONS: readonly Lesson[] = [
       ),
     ],
   },
+  ...WORKSHOPS,
 ];
 
 export const DESTINATION_LABELS: Record<LearnDestination, string> = {
+  pattern: 'Pattern maker',
   timeline: 'Timeline',
   performance: 'Performance',
   presets: 'Preset browser',

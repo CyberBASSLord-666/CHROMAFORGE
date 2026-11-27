@@ -1,3 +1,4 @@
+import { parseGrooves, type Groove } from '../loop/groove';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
 import { emptyTimeline, parseTimeline, type TimelineState } from '../timeline/model';
 import { emptyStudio, parseStudio, type StudioState } from '../studio/model';
@@ -16,7 +17,8 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6;
+  version: 4 | 5 | 6 | 7;
+  grooves?: Groove[];
   timeline: TimelineState;
   studio: StudioState;
   arp: ArpSettings;
@@ -52,7 +54,8 @@ export function parseProject(input: unknown): Project {
     p.version !== 3 &&
     p.version !== 4 &&
     p.version !== 5 &&
-    p.version !== 6
+    p.version !== 6 &&
+    p.version !== 7
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   const phrase = parsePhrase(p.phrase);
@@ -102,9 +105,53 @@ export function parseProject(input: unknown): Project {
           (clip) => clip.kind === 'synth' && (clip.continuity || fmAutomation(clip.phrase)),
         ),
     );
+  const grooves = parseGrooves(p.grooves);
+  const usesTable = (sound: Patch) =>
+    sound.visual.pitchReference !== undefined ||
+    !!sound.tuning?.keyboardMap ||
+    sound.osc1 === 'wavetable' ||
+    sound.osc2 === 'wavetable' ||
+    sound.trimDb !== undefined ||
+    sound.waveTable !== undefined ||
+    sound.waveFrames !== undefined ||
+    sound.wavePosition !== undefined ||
+    sound.lfoTarget === 'wavePosition' ||
+    sound.visual.xTarget === 'wavePosition' ||
+    sound.visual.yTarget === 'wavePosition' ||
+    Object.values(sound.mappings).some((mapping) => mapping.target === 'wavePosition');
+  const tableAutomation = (part: Phrase) =>
+    part.layers.some((layer) =>
+      layer.events.some(
+        ({ event }) => event.type === 'automation' && event.target === 'wavePosition',
+      ),
+    );
+  const needsV7 =
+    grooves.length > 0 ||
+    studio.routing !== undefined ||
+    !!patch.visual.stageView ||
+    usesTable(patch) ||
+    tableAutomation(phrase) ||
+    controller.keymap !== undefined ||
+    controller.faders.includes('wavePosition') ||
+    midi.profiles.some((profile) =>
+      profile.bindings.some((binding) => binding.target === 'wavePosition'),
+    ) ||
+    studio.arrangement.some((step) => step.beats !== undefined || step.launch !== undefined) ||
+    studio.tracks.some(
+      (track) =>
+        track.route ||
+        track.patch.visual.stageView ||
+        usesTable(track.patch) ||
+        Object.values(track.clips).some(
+          (clip) =>
+            (clip.kind === 'sample' && !!clip.slices) ||
+            (clip.kind === 'synth' && tableAutomation(clip.phrase)),
+        ),
+    );
   return {
     format: 'chromaforge.project',
-    version: needsV6 ? 6 : extended ? 5 : 4,
+    ...(grooves.length ? { grooves } : {}),
+    version: needsV7 ? 7 : needsV6 ? 6 : extended ? 5 : 4,
     timeline,
     arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
     studio,
@@ -124,10 +171,12 @@ export function makeProject(
   studio: StudioState = emptyStudio(),
   arp: ArpSettings = defaultArpSettings(),
   timeline: TimelineState = emptyTimeline(phrase.bpm),
+  grooves?: Groove[],
 ): Project {
   return parseProject({
     format: 'chromaforge.project',
     version: 4,
+    grooves,
     timeline,
     studio,
     arp,

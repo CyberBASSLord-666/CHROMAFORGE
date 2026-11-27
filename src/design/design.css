@@ -472,3 +472,25 @@
 .tuning-editor form label { display: grid; gap: 5px; font-size: 12px; }
 .tuning-editor form input { width: 100%; max-width: 140px; min-width: 0; }
 .tuning-editor [role='alert'] { color: #ffbcb4; margin-top: 8px; }
+
+.cd-designer {container:sound / inline-size}
+.cd-group legend,.cd-field label,.cd-pick span {overflow-wrap:anywhere}
+.cd-field>div {position:relative}
+.cd-field .cd-value-readout {min-height:30px;background:transparent;border:0;border-bottom:1px dotted #667c77;border-radius:0;padding:0 .2rem;color:#d9efe8;font: .77rem var(--mono);font-variant-numeric:tabular-nums}
+.cd-field:has(.cd-exact)>div {flex-wrap:wrap}
+.cd-value:has(.cd-exact) {flex:1 0 100%}
+.cd-exact {margin:.4rem 0;padding:.55rem;display:flex;flex-wrap:wrap;gap:5px;border:1px solid var(--cd-line);border-radius:5px;background:#182323}
+.cd-exact label {flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;gap:.4rem}
+.cd-exact input {min-width:0;width:7em;max-width:60%;padding:.35rem}
+.cd-exact button {min-height:32px}
+@container sound (max-width:34rem){
+ .cd-group {padding-inline:.65rem}
+ .cd-limits {flex-wrap:wrap}
+ .cd-tabs {gap:4px}
+ .cd-designer .cd-colors {grid-template-columns:repeat(auto-fit,minmax(min(6rem,100%),1fr))}
+}
+@media(pointer:coarse){
+ .cd-designer :is(button,select,input:not([type='checkbox'])),.cd-designer .cd-check{min-height:44px}
+ .cd-designer :is(.cd-exact input,select,input[type='number']){font-size:1rem}
+ .cd-designer .cd-field input[type='range']{touch-action:pan-y}
+}

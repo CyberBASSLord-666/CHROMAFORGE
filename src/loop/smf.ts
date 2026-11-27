@@ -22,6 +22,7 @@ export const EXPORT_CC: Record<ControlTarget, number> = {
   glide: 5,
   fmRatio: 25,
   fmIndex: 26,
+  wavePosition: 27,
 };
 
 export const ascii = (text: string) =>

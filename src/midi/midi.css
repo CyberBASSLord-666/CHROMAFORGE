@@ -166,3 +166,5 @@
 .midi-output { border-block: 1px solid #45454d; padding: 12px 0; }
 .midi-output summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
 .midi-output .midi-routing { margin-block: 12px; }
+.midi-panel label.clock-checkbox {display:flex;align-items:center;gap:8px;min-height:42px;color:#ececf0;}
+.midi-panel .clock-checkbox input {width:18px;height:18px;accent-color:var(--lime,#b5ef69);}

@@ -11,9 +11,14 @@ function tone(p: Patch): number[] {
   const one = 1 - p.mix,
     two = p.mix;
   const fmLevel = (p.osc1 === 'fm' ? one : 0) + (p.osc2 === 'fm' ? two : 0);
+  const tableLevel = (p.osc1 === 'wavetable' ? one : 0) + (p.osc2 === 'wavetable' ? two : 0);
   const modulation = (fmLevel * p.fmIndex) / 10;
   const vector = [
     ...OSCILLATOR_WAVES.map((w) => (p.osc1 === w ? one : 0) + (p.osc2 === w ? two : 0)),
+    ...(['prism', 'reed', 'fold', 'hollow', 'vowel', 'alloy', 'custom'] as const).map((name) =>
+      (p.waveTable ?? 'prism') === name ? 0.6 * tableLevel : 0,
+    ),
+    0.8 * tableLevel * (p.wavePosition ?? 0.5),
     modulation,
     modulation * logPosition(p.fmRatio, 0.25, 12),
     (modulation * Math.log1p(p.fmDecay)) / Math.log(9),
@@ -34,7 +39,9 @@ function tone(p: Patch): number[] {
     p.filterAmount * p.filterSustain,
     p.filterAmount * logPosition(p.filterDecay, 0.005, 8),
     p.filterAmount * logPosition(p.filterRelease, 0.005, 12),
-    ...(['pitch', 'cutoff', 'amp'] as const).map((t) => (p.lfoTarget === t ? 0.7 * p.lfoDepth : 0)),
+    ...(['pitch', 'cutoff', 'amp', 'wavePosition'] as const).map((t) =>
+      p.lfoTarget === t ? 0.7 * p.lfoDepth : 0,
+    ),
     p.lfoDepth *
       (p.lfoSync ? logPosition(p.lfoDivision, 0.125, 16) : logPosition(p.lfoRate, 0.025, 24)),
     p.drive,

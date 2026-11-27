@@ -1,3 +1,5 @@
+import { LEARNING_PATHS } from './paths';
+
 export type LearnAction =
   | 'audio-ready'
   | 'note-played'
@@ -40,7 +42,20 @@ export type LearnAction =
   | 'midi-message'
   | 'project-saved'
   | 'project-exported'
-  | 'midi-exported';
+  | 'midi-exported'
+  | 'wav-previewed'
+  | 'wav-requested'
+  | 'midi-bound'
+  | 'midi-control-applied'
+  | 'studio-drum-written'
+  | 'studio-mix-exported'
+  | 'studio-stem-exported'
+  | 'devices-edited'
+  | 'pattern-loaded'
+  | 'studio-clip-copied'
+  | 'automation-edited'
+  | 'fm-voiced'
+  | 'envelope-edited';
 
 export type LearnDestination =
   | 'performance'
@@ -51,6 +66,7 @@ export type LearnDestination =
   | 'projects'
   | 'song-export'
   | 'midi-song'
+  | 'pattern'
   | 'capture'
   | 'timeline'
   | 'piano-roll'
@@ -81,6 +97,7 @@ export interface LearnState {
   dismissed: boolean;
   active: string | null;
   runs: Record<string, LessonRun>;
+  path?: string;
 }
 export const LEARN_STORAGE = 'chromaforge.learning.v1';
 export const blankLearnState = (): LearnState => ({
@@ -116,6 +133,7 @@ export function parseLearnState(raw: string | null, catalog: readonly Lesson[]):
       return clean;
     const input = data as Partial<LearnState>;
     clean.dismissed = input.dismissed === true;
+    if (LEARNING_PATHS.some((p) => p.id === input.path)) clean.path = input.path;
     for (const lesson of catalog) {
       const saved = input.runs?.[lesson.id];
       if (!saved || !Array.isArray(saved.marks) || !Number.isInteger(saved.position)) continue;
@@ -142,7 +160,7 @@ export function parseLearnState(raw: string | null, catalog: readonly Lesson[]):
 }
 
 export type LearnCommand =
-  | { type: 'begin'; id: string; replay?: boolean }
+  | { type: 'begin'; id: string; replay?: boolean; path?: string }
   | { type: 'report'; action: LearnAction }
   | { type: 'back' | 'forward' | 'skip' | 'pause' | 'dismiss' };
 
@@ -162,8 +180,11 @@ export function advanceLearn(
         ? fresh(lesson)
         : current;
     if (current && run !== current) run.learned = [...current.learned];
+    const { path: previousPath, ...rest } = state;
+    const path = LEARNING_PATHS.find((p) => p.id === command.path && p.lessons.includes(lesson.id));
     return {
-      ...state,
+      ...rest,
+      ...(path ? { path: path.id } : {}),
       dismissed: true,
       active: lesson.id,
       runs: { ...state.runs, [lesson.id]: run },

@@ -8,7 +8,7 @@ export interface WorkspaceAction {
   run(): void;
   shortcut?: string;
 }
-export function QuickActions({ actions }: { actions: WorkspaceAction[] }) {
+export function QuickActions({ actions, onHelp }: { actions: WorkspaceAction[]; onHelp: (query: string) => void }) {
   const [query, setQuery] = useState('');
   const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -39,7 +39,8 @@ export function QuickActions({ actions }: { actions: WorkspaceAction[] }) {
           ]?.focus();
         } else if (e.key === 'Enter' && document.activeElement === field.current) {
           e.preventDefault();
-          results[0]?.run();
+          if (results[0]) results[0].run();
+          else if (query.trim()) onHelp(query.trim());
         }
       }}
     >
@@ -62,6 +63,9 @@ export function QuickActions({ actions }: { actions: WorkspaceAction[] }) {
           </button>
         ))}
         {!results.length && <p role="status">No matching commands.</p>}
+        {query.trim() && <button type="button" onClick={() => onHelp(query.trim())}>
+          <b>Search the handbook for “{query.trim()}”</b><small>Help</small>
+        </button>}
       </div>
     </div>
   );

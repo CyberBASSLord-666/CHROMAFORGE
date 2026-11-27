@@ -14,6 +14,12 @@ test('search the offline handbook and switch to replayable lessons', async ({ pa
   await expect(book.getByRole('article')).toContainText('Add warp marker');
   await book.getByRole('searchbox', { name: 'Search handbook' }).fill('Recover interrupted takes');
   await expect(book.getByRole('article')).toContainText('Place at cursor');
+  await book.getByRole('searchbox', { name: 'Search handbook' }).fill('intonation');
+  await expect(book.getByRole('article')).toContainText('A4 reference (Hz)');
+  await book.getByRole('searchbox', { name: 'Search handbook' }).fill('FFT');
+  await expect(book.getByRole('article')).toContainText('Spectrum');
+  await book.getByRole('searchbox', { name: 'Search handbook' }).fill('KBM');
+  await expect(book.getByRole('article')).toContainText('Inspect a mapped key');
   await book.getByRole('searchbox', { name: 'Search handbook' }).fill('xunmatchablex');
   await expect(book.getByRole('status')).toContainText('No matching chapter');
   await book.getByRole('button', { name: 'Interactive lessons' }).click();

@@ -1,5 +1,23 @@
 # CHROMAFORGE verification
 
+## Version 1.6.0
+
+The release workflow runs the complete model, storage, DSP, browser and build suites in independent Chrome and Edge jobs before publishing the ZIP. The workflow logs identify the exact binaries and test counts. [Release checks](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml)
+
+| Workflow | What was exercised |
+| --- | --- |
+| Play and save on different screens | At 320×568, 360×740, 390×844, 640×320, 768×1024, 1280×720 and 2560×1080, the browser reached the audio controls, played pads, made an audible WAV and recovered it, searched help and opened a demo. Measurements checked horizontal overflow, pointer hit locations and 44-pixel primary touch controls. Separate editor tests covered rotation, ultrawide layout and 200% CSS zoom. Testing used emulated viewports on desktop browser engines. |
+| Factory programs and sound design | All 3,080 patches produced distinct level-independent PCM signatures. The original 520 programs retained their serialized hash and order. The 2,560 new sounds were calibrated on a reference phrase and stressed across registers. A periodic stereo WAV became two wavetable frames, and measured partials followed recorded position changes in live and offline audio. Scala keyboard maps produced the expected four frequencies and an intentionally silent key in both paths. |
+| Twelve demo songs | Every bundled file was downloaded, imported and rendered. The imported part counts matched the source; every named section contained measurable audio. Section RMS ranged from 0.0221 to 0.0943 and the highest measured peak was 0.6165 of full scale. Render durations were within 1 ms of their stored conductor durations without effects tails. |
+| Groove pool and sample kit | A/B preview measured second attacks at 250 and 312.5 ms before and after a groove. Apply/undo/redo, gate preservation, pedal events, recovery drafts and project transfer were checked. The sampler split a known four-tone source into four pads; hits, exported pattern pitch, silent gaps, one-shot extraction, undo and reopening were verified. |
+| Scene capture and range output | A two-scene take retained its quarter-note positions, fractional stop, tempo and MIDI pitches. The WAV length matched the conductor within one frame. Selected-range export preserved a held note across the left locator and excluded later attacks from its tail. A rendered selection with linked Timeline and Studio content repeated and sought on the monitor output without entering a live master recording. |
+| Groups, returns and crossfader | A short pulse produced a dotted-eighth echo at 375 ms and a measurable room tail. Muting its assigned group produced digital silence. A/B assignments gave the full selected side at each end and the expected equal-power midpoint. Routing and assignments survived project serialization. |
+| Multichannel capture and recovery | Four generated media channels were routed into two stereo takes. Exported PCM had the expected channel frequencies and sample-aligned impulses. One undo/redo covered both tracks. Portable reimport in a fresh profile retained byte-identical audio. Cancellation, quota failure, grouped recovery and durable named-save acknowledgment were exercised. |
+| Live analysis and transport | The tuner followed a phase-opposed stereo tone, a different reference A4 and a recorded 329.63 Hz Studio sample. Spectrum levels and sweep frequencies were measured on the master. External MIDI output tests checked 24-PPQN timing, transport bytes, seek and cancellation. Incoming simulated MIDI tested clock diagnostics, port changes and permission-denied fallback. |
+| Learning and recovery | Lesson and handbook search, alias results, examples, five course paths, keyboard navigation, skip and replay were exercised. The preset explorer exercised user-bank transfer, duplicate imports, conflicts and malformed file rejection. |
+
+These comparisons use generated or imported audio and simulated MIDI ports. Physical Korg controllers, multichannel USB interfaces, phone speakers and headphone latency require device testing. The framework records the remaining functional and hardware comparisons against the Live 12 reference. [Workflow inventory](docs/SUITE-WORKFLOWS.md) · [Device inventory](docs/SUITE-DEVICES.md)
+
 ## Version 1.5.0
 
 The integrated test suite passed 172 automated model, scheduling, storage, DSP and file-format checks on Node 24. The release workflow runs the production application independently in desktop Chrome and Edge. [Browser run logs](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml)

@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { Headphones, Pause, Play, Rewind, Download } from 'lucide-react';
 import { TimelinePlayer, exportTimeline } from './render';
+import { placeInputGroup } from './inputRouting';
 import { ProjectAudio } from './ProjectAudio';
 import { TakeRecorder } from './TakeRecorder';
 import { TimelineEditor } from './TimelineEditor';
@@ -262,6 +263,16 @@ export function TimelineWorkspace({
         }
         playing={active}
         onTake={attach}
+        timeline={timeline}
+        onTakeGroup={(items, at, groupId) => {
+          const next = placeInputGroup(timeline, items, at, groupId);
+          onChange(next);
+          const first = next.tracks.find((t) =>
+            t.takes.some((k) => k.id === 'input-take-' + groupId + '-0'),
+          );
+          if (first) setTrack(first.id);
+          setCursor(at);
+        }}
         onBusyChange={onBusy}
         notify={notify}
         getPrintStream={() => engine.openPrintStream()}

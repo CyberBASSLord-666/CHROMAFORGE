@@ -1,6 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import handbook from '../../docs/HANDBOOK.md?raw';
 import { BookOpen, Search } from 'lucide-react';
+import { CHAPTER_TERMS, helpResults } from '../learn/search';
+import { navigateResults } from '../learn/resultKeys';
 import './handbook.css';
 
 function inline(text: string): ReactNode[] {
@@ -117,21 +119,31 @@ const sections = handbook
       search: (title + ' ' + lines.join(' ')).toLowerCase(),
     };
   });
-export function Handbook({ onLearn }: { onLearn: () => void }) {
-  const [query, setQuery] = useState(''),
-    [chosen, setChosen] = useState(0);
+export function Handbook({
+  onLearn,
+  initialQuery = '',
+}: {
+  onLearn: (query?: string) => void;
+  initialQuery?: string;
+}) {
+  const nav = useRef<HTMLElement>(null);
+  const article = useRef<HTMLHeadingElement>(null);
+  const [query, setQuery] = useState(initialQuery),
+    [chosen, setChosen] = useState(initialQuery.trim() ? -1 : 0);
   const matches = useMemo(
     () =>
-      sections.filter((s) =>
-        query
-          .toLowerCase()
-          .trim()
-          .split(/\s+/)
-          .every((w) => s.search.includes(w)),
-      ),
+      helpResults(sections, query, (s) => ({
+        title: s.title,
+        text: s.search,
+        terms: CHAPTER_TERMS[s.title],
+      })),
     [query],
   );
   const current = matches.find((s) => s.index === chosen) ?? matches[0];
+  function readChapter(index: number) {
+    setChosen(index);
+    requestAnimationFrame(() => article.current?.focus());
+  }
   return (
     <div className="hb-reader">
       <div className="hb-tools">
@@ -142,21 +154,40 @@ export function Handbook({ onLearn }: { onLearn: () => void }) {
             type="search"
             placeholder="Find a topic, control or shortcut"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            maxLength={180}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setChosen(-1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowDown' && matches.length) {
+                e.preventDefault();
+                nav.current?.querySelector('button')?.focus();
+              }
+              if (e.key === 'Enter' && current) {
+                e.preventDefault();
+                readChapter(current.index);
+              }
+            }}
           />
         </label>
-        <button onClick={onLearn}>
+        <button onClick={() => onLearn(query.trim())}>
           <BookOpen size={16} />
           Interactive lessons
         </button>
       </div>
+      {query.trim() && !!matches.length && (
+        <p aria-live="polite" className="hb-match-count">
+          {matches.length} matching {matches.length === 1 ? 'chapter' : 'chapters'}
+        </p>
+      )}
       <div className="hb-layout">
-        <nav aria-label="Handbook chapters">
+        <nav aria-label="Handbook chapters" ref={nav} onKeyDown={navigateResults}>
           {matches.map((s) => (
             <button
               key={s.index}
               aria-current={s === current ? 'page' : undefined}
-              onClick={() => setChosen(s.index)}
+              onClick={() => readChapter(s.index)}
             >
               {s.title}
             </button>
@@ -164,7 +195,9 @@ export function Handbook({ onLearn }: { onLearn: () => void }) {
         </nav>
         {current ? (
           <article key={current.index}>
-            <h3>{current.title}</h3>
+            <h3 ref={article} tabIndex={-1}>
+              {current.title}
+            </h3>
             {body(current.lines)}
           </article>
         ) : (

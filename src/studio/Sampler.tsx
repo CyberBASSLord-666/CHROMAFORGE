@@ -1,3 +1,5 @@
+import type { MidiManager } from '../midi/manager';
+import { SlicePads } from './SlicePads';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Mic, Square, X } from 'lucide-react';
 import { reportLearnAction } from '../learn/model';
@@ -164,11 +166,15 @@ function NumberEdit({
   );
 }
 export function SampleEditor({
+  midi,
+  trackId,
   clip,
   asset,
   playback,
   change,
 }: {
+  midi?: MidiManager;
+  trackId: string;
   clip: SampleClip;
   asset: StudioAsset;
   playback: StudioPlayback;
@@ -230,6 +236,17 @@ export function SampleEditor({
         />
         <path d="M0 25h180" stroke="#71667e" strokeWidth=".3" />
         <path d={wavePath} stroke="#cdb6ed" strokeWidth=".85" />
+        {clip.slices?.starts.slice(1).map((pos, i) => {
+          const x = (start + (end - start) * pos) * 180;
+          return (
+            <g key={i}>
+              <path d={'M' + x + ' 0v50'} stroke="#eed38a" strokeWidth=".65" />
+              <text x={x + 1} y="8" fill="#f8ebcb" fontSize="6">
+                {i + 2}
+              </text>
+            </g>
+          );
+        })}
         {[start, end].map((p, i) => (
           <path
             key={i}
@@ -287,6 +304,14 @@ export function SampleEditor({
       <button aria-pressed={rev} onClick={() => edit({ reverse: !rev })}>
         Reverse sample
       </button>
+      <SlicePads
+        clip={clip}
+        asset={asset}
+        trackId={trackId}
+        change={change}
+        playback={playback}
+        midi={midi}
+      />
     </section>
   );
 }

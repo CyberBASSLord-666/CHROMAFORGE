@@ -1,3 +1,7 @@
+import type { Groove } from '../loop/groove';
+import type { SynthEngine } from '../audio';
+import type { Patch } from '../model/types';
+import { GroovePanel } from './GroovePanel';
 import { memo, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import {
   ChevronDown,
@@ -36,7 +40,14 @@ import {
 } from './sequence';
 import './editor.css';
 
-type Props = { looper: PhraseLooper; notify: (message: string) => void };
+type Props = {
+  looper: PhraseLooper;
+  notify: (message: string) => void;
+  grooves?: Groove[];
+  onGroovesChange?: (values: Groove[]) => void;
+  audio?: SynthEngine;
+  patch?: Patch;
+};
 const display = (v: number) => Number(v.toFixed(6));
 const newLayer = (): Layer => ({ id: 'layer-' + newId(), events: [] });
 function Exact({
@@ -89,7 +100,7 @@ export const PhraseEditor = memo(function PhraseEditor(props: Props) {
   );
 });
 
-function EditorBody({ looper, notify }: Props) {
+function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: Props) {
   const state = useSyncExternalStore(looper.subscribe, looper.getSnapshot),
     { phrase } = state;
   const beats = phrase.bars * 4,
@@ -103,6 +114,13 @@ function EditorBody({ looper, notify }: Props) {
   const [grid, setGrid] = useState(0.25),
     [base, setBase] = useState(54),
     [tail, setTail] = useState(false);
+  const [pageBars,setPageBars]=useState(0),[pageIndex,setPageIndex]=useState(0);
+  const totalBeats=beats*(tail?2:1);
+  const viewSpan=pageBars?Math.min(pageBars*4,totalBeats):totalBeats;
+  const pageCount=Math.ceil(totalBeats/viewSpan);
+  const currentPage=Math.min(pageIndex,pageCount-1);
+  const viewStart=currentPage*viewSpan;
+  const [groovePreview, setGroovePreview] = useState<Map<string, NoteValues> | null>(null);
   const [previewNotes, setPreviewNotes] = useState<Map<string, NoteValues> | null>(null);
   const [marks, setMarks] = useState<Set<string>>(() => new Set());
   const [scope, setScope] = useState('selected'),
@@ -147,10 +165,10 @@ function EditorBody({ looper, notify }: Props) {
     setMarks(next);
     setScope('marked');
   }
-  function applySelection(changes: Map<string, NoteValues>) {
+  function applySelection(changes: Map<string, NoteValues>, targets = selection) {
     let changed = false;
     change(() => {
-      const updated = updateNotes(layer, selection, (n) => changes.get(n.key) ?? n, beats);
+      const updated = updateNotes(layer, targets, (n) => changes.get(n.key) ?? n, beats);
       if (!apply(updated)) return;
       const positions = new Set(selection.map((n) => n.on));
       if (n) positions.add(n.on);
@@ -254,7 +272,8 @@ function EditorBody({ looper, notify }: Props) {
   }
   function setPoint(selected: Point | null, values: { beat: number; value: number } | null) {
     change(() => {
-      apply(changePoint(layer, lane, source, polyPitch, beats, selected?.index ?? null, values));
+      const updated = changePoint(layer, lane, source, polyPitch, beats, selected?.index ?? null, values);
+      if (apply(updated) && values) reportLearnAction('automation-edited');
       setPointHint(values ? { ...values, index: selected?.index ?? -1 } : null);
       if (values && values.beat > beats) setTail(true);
     });
@@ -271,9 +290,10 @@ function EditorBody({ looper, notify }: Props) {
   const index = mode === 'notes' ? notes.indexOf(n) : points.indexOf(point),
     count = mode === 'notes' ? notes.length : points.length;
   function choose(i: number) {
-    if (mode === 'notes') setNoteKey(notes[i].key);
+    if (mode === 'notes') {setNoteKey(notes[i].key);if(pageBars)setPageIndex(Math.floor(notes[i].start/(pageBars*4)));}
     else {
       setPointHint(points[i]);
+      if(pageBars)setPageIndex(Math.floor(points[i].beat/(pageBars*4)));
       if (points[i].beat > beats) setTail(true);
     }
   }
@@ -424,9 +444,51 @@ function EditorBody({ looper, notify }: Props) {
           </small>
         </div>
       )}
+      <div className="pe-page" role="group" aria-label="Piano roll time window">
+        <label>
+          Time window
+          <select
+            aria-label="Piano roll time window"
+            value={pageBars}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              setPageBars(next);
+              setPageIndex(
+                next
+                  ? Math.floor(
+                      (mode === 'notes' ? (n?.start ?? 0) : (point?.beat ?? 0)) / (next * 4),
+                    )
+                  : 0,
+              );
+            }}
+          >
+            <option value={0}>Fit phrase</option>
+            <option value={1}>1 bar</option>
+            {(totalBeats > 4 || pageBars === 2) && <option value={2}>2 bars</option>}
+            {(totalBeats > 8 || pageBars === 4) && <option value={4}>4 bars</option>}
+          </select>
+        </label>
+        <button
+          aria-label="Previous piano roll page"
+          disabled={!currentPage}
+          onClick={() => setPageIndex(currentPage - 1)}
+        >
+          ‹
+        </button>
+        <output aria-live="polite">{'Beats ' + viewStart + '–' + (viewStart + viewSpan)}</output>
+        <button
+          aria-label="Next piano roll page"
+          disabled={currentPage + 1 >= pageCount}
+          onClick={() => setPageIndex(currentPage + 1)}
+        >
+          ›
+        </button>
+      </div>
       <EditGrid
         beats={beats}
         tail={tail}
+        viewStart={viewStart}
+        viewSpan={viewSpan}
         base={base}
         grid={grid}
         disabled={locked}
@@ -438,7 +500,7 @@ function EditorBody({ looper, notify }: Props) {
         noteKey={n?.key ?? ''}
         pointIndex={point?.index ?? -1}
         marked={drawnMarks}
-        previewNotes={previewNotes}
+        previewNotes={groovePreview ?? previewNotes}
         selectNote={(note, additive) => {
           if (additive) toggleMark(note, true);
           setNoteKey(note.key);
@@ -625,6 +687,21 @@ function EditorBody({ looper, notify }: Props) {
             commit={applySelection}
           />
         </>
+      )}
+      {mode === 'notes' && onGroovesChange && (
+        <GroovePanel
+          pool={grooves ?? []}
+          change={onGroovesChange}
+          notes={notes}
+          selected={selection}
+          beats={beats}
+          bpm={phrase.bpm}
+          locked={locked}
+          audio={audio}
+          patch={patch}
+          show={setGroovePreview}
+          commit={applySelection}
+        />
       )}
       {mode === 'automation' && point && (
         <form

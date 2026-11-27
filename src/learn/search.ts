@@ -1,0 +1,129 @@
+export interface HelpEntry {
+  title: string;
+  text: string;
+  terms?: string;
+}
+const stop = new Set(
+  'a an and are as at by can do does for from how i in is it my of on or the to use using what where with'.split(
+    ' ',
+  ),
+);
+const fold = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+function words(s: string) {
+  return fold(s)
+    .split(' ')
+    .filter((w) => w && !stop.has(w));
+}
+const groups = [
+  ['phone', 'mobile', 'touchscreen', 'touch', 'tablet', 'iphone', 'ipad', 'android'],
+  ['controller', 'hardware', 'korg', 'usb'],
+  ['knob', 'fader', 'cc', 'binding', 'assignment'],
+  ['download', 'export', 'deliver', 'render', 'bounce'],
+  ['stem', 'stems', 'multitrack'],
+  ['wave', 'wav', 'waveform'],
+  ['silent', 'silence', 'mute', 'muted'],
+  ['backup', 'backups', 'bundle', 'portable'],
+  ['sequencer', 'arrangement', 'arrange'],
+  ['preset', 'patch', 'presets', 'sounds'],
+  ['gesture', 'automation', 'envelope'],
+  ['rhythm', 'drums', 'beat'],
+  ['timing', 'warp', 'align'],
+  ['meter', 'signature'],
+  ['receipt', 'reopen', 'retrieve', 'recover'],
+  ['frequency', 'fm', 'modulator'],
+  ['aftertouch', 'pressure'],
+  ['polyphony', 'polyphonic', 'voices'],
+  ['keyboard', 'keys', 'piano'],
+];
+const aliases = new Map<string, string[]>();
+for (const group of groups) for (const term of group) aliases.set(term, group);
+const singular = (term: string) =>
+  term.length > 4 && term.endsWith('s') ? term.slice(0, -1) : term;
+
+export function helpResults<T>(
+  values: readonly T[],
+  query: string,
+  entry: (value: T) => HelpEntry,
+): T[] {
+  const tokens = [...new Set(words(query))].slice(0, 16);
+  if (!tokens.length) return [...values];
+  const phrase = ' ' + fold(query) + ' ';
+  const result: { item: T; score: number }[] = [];
+  for (const item of values) {
+    const { title, text, terms = '' } = entry(item);
+    const fields = [title, terms, text].map((value) => {
+      const folded = ' ' + fold(value) + ' ';
+      return { phrase: folded, vocabulary: new Set(words(value).map(singular)) };
+    });
+    let score = 0;
+    for (const word of tokens) {
+      const variants = aliases.get(word) ?? [];
+      let match = 0;
+      for (const [index, field] of fields.entries()) {
+        const weight = [12, 8, 3][index];
+        if (field.vocabulary.has(singular(word))) match = Math.max(match, weight);
+        else if (variants.some((v) => field.vocabulary.has(singular(v))))
+          match = Math.max(match, weight / 3);
+        else if (word.length >= 3 && [...field.vocabulary].some((w) => w.startsWith(word)))
+          match = Math.max(match, weight / 2);
+      }
+      if (!match) {
+        score = 0;
+        break;
+      }
+      score += match;
+    }
+    if (score) {
+      for (const [index, field] of fields.entries())
+        if (field.phrase.includes(phrase)) score += [64, 36, 9][index];
+      result.push({ item, score });
+    }
+  }
+  return result.sort((a, b) => b.score - a.score).map((x) => x.item);
+}
+
+export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
+  'Make a first song': 'getting started beginner compose first song desktop',
+  'Play and save a take on a phone':
+    'phone mobile iphone ipad android touch one finger download audio share wav',
+  'Find a missing recording or silent output':
+    'troubleshooting no sound silent cannot hear output headphones mute blank waveform zero missing lost download where is my wav recording blocked denied disconnected stuck frozen',
+  'Read the tuner and spectrum': 'tuner chromatic cents intonation flat sharp reference A4 frequency hertz harmonics spectral analyzer analyser FFT frequency spectrum tune pitch detection',
+  'Choose a field view while playing':
+    'ribbons pitch map oscilloscope waveform energy pitch color velocity visual stage',
+  'Connect a keyboard or Korg controller':
+    'midi learn usb din Korg hardware assign bind knob cc pickup inversion permission denied no device',
+  'Record a phrase or recover the last take':
+    'forgot to record retrospective recover last take overdub loop',
+  'Import a multitrack MIDI song': 'SMF .mid import example demo song DAW General MIDI',
+  'Build a Studio arrangement':
+    'session clip launcher levels channel strip compressor eq mixer soundcheck',
+  'Choose an export and back up the session':
+    'file backup bundle separate tracks stems mixdown bounce render wav mp3 download recover project',
+  'Assemble a comp and align its timing':
+    'comping take lanes punch timing time stretch warp markers',
+  'Tune the keyboard with Scala': 'microtonal scl kbm key map keyboard mapping temperament tuning reference cents unmapped silent degree',
+  'Mix a drum track against a melody': 'gain pan mono stereo width equalizer eq stem mixdown level',
+};
+export const LESSON_TERMS: Readonly<Record<string, string>> = {
+  'phone-first-wav':
+    'phone mobile touch iphone ipad android one finger share download audio clip save wav',
+  'controller-expression': 'midi learn korg usb knob cc pickup physical binding assignment fader',
+  'hardware-midi': 'Korg USB connect keyboard permission no device',
+  'pattern-to-song': 'blank song songwriting make beats drums arpeggio arrangement from scratch',
+  'mix-and-deliver': 'stem mixdown equalizer EQ compression pan gain print isolated track',
+  'automate-phrase': 'draw controller lane control changes mod wheel automation',
+  'fm-articulation': 'FM frequency modulation ratio timbre bell mallet release decay sound design',
+  'recall-take': 'forgot to record lost melody retrospective capture',
+  'timeline-comp': 'comping takes lanes punch edit vocal performance',
+  'timeline-warp': 'stretch audio tempo warp markers',
+  'studio-midi-song': 'SMF file .mid demo songs multitrack import',
+  'save-project': 'backup portable project recovery bundle JSON',
+  'record-wav': 'audio export recording recorder WAV',
+};

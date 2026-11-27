@@ -5,6 +5,7 @@ export interface LibraryEntry {
   patch: Patch;
   info?: PresetInfo;
   text: string;
+  name: string;
   role: string;
   pack: string;
 }
@@ -12,13 +13,16 @@ const folded = (s: string) =>
   s
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 export function libraryEntry(patch: Patch): LibraryEntry {
   const info = getPresetInfo(patch.id);
   const role = info?.role ?? patch.category,
     pack = info?.pack ?? 'User';
   return {
     patch,
+    name: folded(patch.name),
     info,
     role,
     pack,
@@ -29,6 +33,7 @@ export function libraryEntry(patch: Patch): LibraryEntry {
         role,
         pack,
         info?.tags,
+        info?.family,
         info?.description,
         info?.articulation,
       ].join(' '),
@@ -37,13 +42,25 @@ export function libraryEntry(patch: Patch): LibraryEntry {
 }
 export const FACTORY_ENTRIES = FACTORY_PRESETS.map(libraryEntry);
 export function searchLibrary(entries: LibraryEntry[], query: string, pack: string, role: string) {
-  const tokens = folded(query.trim()).split(/\s+/).filter(Boolean);
-  return entries.filter(
-    (e) =>
-      (!role || e.role === role) &&
-      (!pack || e.pack === pack) &&
-      tokens.every((t) => e.text.includes(t)),
-  );
+  const text = folded(query);
+  const tokens = text.split(/\s+/).filter(Boolean);
+  const exact: LibraryEntry[] = [],
+    prefix: LibraryEntry[] = [],
+    named: LibraryEntry[] = [],
+    tagged: LibraryEntry[] = [];
+  for (const entry of entries) {
+    if ((role && entry.role !== role) || (pack && entry.pack !== pack)) continue;
+    if (!text) {
+      tagged.push(entry);
+      continue;
+    }
+    if (!tokens.every((token) => entry.text.includes(token))) continue;
+    if (entry.name === text) exact.push(entry);
+    else if (entry.name.startsWith(text)) prefix.push(entry);
+    else if (tokens.every((token) => entry.name.includes(token))) named.push(entry);
+    else tagged.push(entry);
+  }
+  return text ? [...exact, ...prefix, ...named, ...tagged] : tagged;
 }
 
 export const FAVORITES_KEY = 'chromaforge.preset-favorites.v1';

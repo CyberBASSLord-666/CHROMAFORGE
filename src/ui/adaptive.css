@@ -1,0 +1,376 @@
+/* Performance controls keep an operable hit area in compact windows, with
+   dedicated stops for the instrument, transport and phrase editor. */
+body {
+  min-width: 0;
+}
+.instrument {
+  min-height: 100svh;
+}
+.instrument > main {
+  min-inline-size: 0;
+}
+.performance-nav {
+  display: none;
+}
+.demo-launcher {
+  color: var(--lime);
+}
+.workspace-top .title-group {
+  min-width: 0;
+}
+.workspace-top .view-actions {
+  flex-wrap: wrap;
+}
+.toast {
+  pointer-events: none;
+}
+.toast button {
+  pointer-events: auto;
+}
+dialog {
+  max-block-size: calc(100dvh - 1.5rem);
+  overscroll-behavior: contain;
+}
+dialog .dialog-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+}
+.cf-field-title,
+.cf-field-tools {
+  flex-wrap: wrap;
+}
+.cf-field .cf-field-view select {
+  min-inline-size: 0;
+}
+.cf-field-gear {
+  flex: none;
+}
+.cf-field:focus-within {
+  border-color: #666777;
+}
+#performance-field,
+#performance-keys,
+#learn-loop,
+#learn-performance {
+  scroll-margin-block: 0.5rem 4.5rem;
+}
+:where(#performance-field, #performance-keys, #learn-loop, #learn-performance):focus:not(
+    :focus-visible
+  ) {
+  outline: none;
+}
+@media (min-width: 1850px) {
+  .instrument > main {
+    max-width: clamp(1780px, 82vw, 2520px);
+  }
+  .performance-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 22%);
+  }
+  .performance-grid .cf-field {
+    min-height: clamp(410px, 34vh, 640px);
+  }
+  .keyboard-body .piano {
+    height: clamp(110px, 11vh, 165px);
+  }
+  .mast {
+    padding-inline: max(3.3vw, calc((100vw - 2520px) / 2 + 70px));
+  }
+}
+@media (max-width: 900px) {
+  .workspace-top {
+    flex-wrap: wrap;
+  }
+  .workspace-top .view-actions {
+    margin-inline-start: auto;
+  }
+}
+@media (pointer: coarse), (max-width: 720px) {
+  .command-bar .transport-module button,
+  .connection button,
+  .stepper button,
+  .panic-top,
+  .view-actions button,
+  .mast-actions button,
+  .keyboard-mode button,
+  .octave button,
+  .cf-field .cf-field-palette,
+  .cf-field .cf-field-gear,
+  dialog .dialog-head button {
+    min-height: 44px;
+  }
+  .command-bar .transport-module button.icon,
+  .stepper button,
+  .octave button,
+  .cf-field .cf-field-gear,
+  dialog .dialog-head button {
+    min-width: 44px;
+  }
+  .keyboard-mode button {
+    min-width: 48px;
+    padding-inline: 0.65rem;
+    font-size: 0.8rem;
+  }
+  .keyboard-rack .rack-head {
+    flex-wrap: wrap;
+    padding-block: 4px;
+  }
+  .cf-field .cf-field-palette select {
+    height: 100%;
+  }
+  .navtabs {
+    min-height: 44px;
+  }
+  .navtabs button {
+    min-width: 0;
+  }
+}
+@media (max-width: 720px), (max-height: 500px) and (max-width: 1100px) {
+  .instrument:has(.performance-nav) {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  .performance-nav {
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    z-index: 4;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 3px max(8px, env(safe-area-inset-right)) max(3px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    border-top: 1px solid #4b5351;
+    background: #171b1c;
+    box-shadow: 0 -0.25rem 1.25rem #0004;
+  }
+  .performance-nav button {
+    background: transparent;
+    border: 1px solid transparent;
+    min-height: 44px;
+    color: #c3c9c8;
+  }
+  .performance-nav button[aria-current] {
+    background: #262e24;
+    border-color: #49583d;
+    color: var(--lime);
+  }
+  .instrument:has(.performance-nav) .toast {
+    bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+  html:has(.performance-nav) {
+    scroll-padding-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+  .keyboard-rack {
+    display: flex;
+    flex-direction: column;
+  }
+  .keyboard-rack .keyboard-body {
+    order: 1;
+  }
+  .keyboard-rack .cf-expression {
+    order: 2;
+    border-top: 1px solid var(--line);
+  }
+  .keyboard-rack .cf-padbar {
+    order: 0;
+  }
+  .mast,
+  .instrument > main {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  .workspace-top {
+    align-items: center;
+    min-height: 44px;
+  }
+  .workspace-top .view-actions {
+    gap: 3px;
+  }
+  .workspace-top .title-group h2 {
+    font-size: clamp(1.25rem, 3.2vw, 1.7rem);
+  }
+  .demo-launcher {
+    padding-inline: 7px;
+  }
+  .keyboard-rack .piano {
+    min-height: 84px;
+  }
+}
+@media (max-width: 540px) {
+  .instrument > main {
+    padding-top: 0.55rem;
+  }
+  .workspace-top {
+    margin-bottom: 6px;
+  }
+  .workspace-top .view-actions {
+    justify-content: flex-end;
+  }
+  .performance-grid .cf-field-head {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    padding: 6px 9px;
+  }
+  .performance-grid .cf-field-tools {
+    gap: 4px;
+  }
+  .performance-grid .cf-field {
+    min-height: 255px;
+  }
+  .cf-field .cf-field-palette {
+    padding: 0 5px;
+  }
+  .cf-field .cf-field-head .cf-field-title h2 {
+    font-size: 0.94rem;
+  }
+  .command-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    padding: 7px;
+  }
+  .patch-module {
+    grid-column: 1;
+  }
+  .command-bar .clock-module {
+    grid-column: 2;
+    width: auto;
+  }
+  .command-bar .connection {
+    grid-column: 1/-1;
+    grid-row: 1;
+    width: 100%;
+    margin: 0;
+  }
+  .connection .audio-button,
+  .connection .midi-button {
+    flex: 1;
+    min-width: 0;
+  }
+  .connection .audio-button {
+    order: -1;
+  }
+  .command-bar .transport-module {
+    grid-column: 1/-1;
+    grid-row: 3;
+    justify-content: flex-start;
+  }
+  .command-bar .wave-record {
+    min-width: max-content;
+    padding-inline: 0.8rem;
+    font-size: 0.82rem !important;
+  }
+  .stepper {
+    gap: 0;
+  }
+  .stepper button {
+    border-inline: none;
+  }
+  .preset-open {
+    min-width: 0;
+    padding: 0;
+    gap: 6px;
+  }
+  .preset-open > span:not(.patch-icon) {
+    min-width: 0;
+  }
+  .preset-open strong {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .preset-open .patch-icon {
+    display: none;
+  }
+  .clock-module small {
+    display: none;
+  }
+  .keyboard-rack .rack-head {
+    gap: 4px;
+  }
+  .cf-field-footer {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 4px 9px;
+  }
+}
+@media (max-width: 380px) {
+  .command-bar .connection button,
+  .command-bar .stepper button {
+    font-size: 0.8rem;
+  }
+  .cf-field-head .cf-field-title {
+    width: 100%;
+  }
+  .keyboard-rack .rack-head h2 {
+    flex: 1 0 100%;
+  }
+  .octave {
+    margin-left: auto;
+  }
+  .performance-nav button {
+    flex-direction: column;
+    gap: 1px;
+    font-size: 0.75rem;
+  }
+}
+@media (max-height: 500px) and (min-width: 541px) and (max-width: 1100px) {
+  .mast {
+    min-height: 44px;
+    padding-top: 2px;
+  }
+  .mast .navtabs {
+    height: 40px;
+  }
+  .instrument > main {
+    padding-top: 3px;
+  }
+  .workspace-top {
+    margin-bottom: 2px;
+  }
+  .command-bar {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 4px 8px;
+    margin-bottom: 5px;
+  }
+  .command-bar .patch-module {
+    flex: 1;
+    min-width: 155px;
+  }
+  .command-bar .connection {
+    margin-left: auto;
+  }
+  .focus-mode .cf-field {
+    min-height: 150px;
+  }
+  .focus-mode .cf-field-surface {
+    min-height: 94px;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 541px) and (max-width: 720px) {
+  .command-bar .preset-open {
+    flex: 1;
+    justify-content: flex-start;
+    gap: 3px;
+  }
+  .command-bar .preset-open .patch-icon {
+    display: none;
+  }
+  .command-bar .preset-open > span {
+    min-width: 0;
+  }
+  .command-bar .preset-open strong {
+    display: -webkit-box;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.15;
+  }
+  .command-bar .preset-open > svg {
+    flex-shrink: 0;
+  }
+}

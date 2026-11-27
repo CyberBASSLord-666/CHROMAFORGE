@@ -1,3 +1,11 @@
+import { RangeAudition } from './rangeAudition';
+import { renderWindow, type RenderRange } from './renderRange';
+import { SceneCapture } from './sceneCapture';
+import { stepBeats } from './arrangementStep';
+import { outputWallTime, type ArrangementMidiClock, type RemoteTransport } from '../midi/clock';
+import { ReturnBus } from '../audio/returnBus';
+import { crossfadeGain, directRoute, defaultRouting } from './routing';
+import { sliceBounds } from './sampleSlices';
 import { StudioStageFrames } from './stageFrames';
 import { canContinue, clipEvents, phraseFingerprint } from './continuity';
 import { linkedTimelineSeconds } from '../timeline/dsp';
@@ -18,6 +26,7 @@ import {
   type StudioAsset,
   type StudioClip,
   type StudioState,
+  type SampleClip,
   type StudioTrack,
 } from './model';
 
@@ -37,6 +46,7 @@ export interface RenderOptions {
   timelineTrackId?: string;
   trackId?: string;
   tailSeconds?: number;
+  range?: RenderRange;
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
 }
@@ -77,7 +87,7 @@ type Action =
 type Item =
   | { beat: number; event: PerformanceEvent | 'forget'; source: string }
   | { beat: number; drum: number; level: number; timed: boolean }
-  | { beat: number; asset: string };
+  | { beat: number; asset: string; pad?: number; velocity?: number };
 type Pattern = { length: number; items: Item[]; span: number };
 type Slot = {
   trackId: string;
@@ -150,6 +160,17 @@ function makePattern(
           );
       }
     }
+  } else if (clip.slices) {
+    length = 4;
+    clip.slices.steps.forEach((hit, step) => {
+      if (hit)
+        items.push({
+          beat: step / 4,
+          asset: clip.assetId,
+          pad: hit.pad,
+          velocity: hit.velocity / 127,
+        });
+    });
   } else items.push({ beat: 0, asset: clip.assetId });
   items.sort((a, b) => a.beat - b.beat);
   // Three adjacent loops can contribute at an identical wrapped boundary.
@@ -290,10 +311,39 @@ export class StudioPlayback {
   private token = 0;
   private request = 0;
   private rendering = false;
+  readonly rangeAudition = new RangeAudition(
+    async () => {
+      await this.engine.start();
+      return this.engine.mixContext;
+    },
+    (range, signal, onProgress) =>
+      this.renderArrangement({ range, signal, onProgress, tailSeconds: 0 }),
+  );
+  async auditionRange(range: RenderRange) {
+    if (this.sceneCapture.active || (this.planned && this.planned.mode !== 'stopped'))
+      throw Error('Finish capture and stop Studio before auditioning an export range.');
+    const songSeconds = Math.max(
+      arrangementSeconds(this.session, this.tempo),
+      linkedTimelineSeconds(this.timeline),
+    );
+    const window = renderWindow(this.session, this.tempo, songSeconds, range);
+    this.stop();
+    await this.rangeAudition.play(range, window.endSeconds - window.startSeconds);
+  }
+  readonly sceneCapture = new SceneCapture();
+  armSceneCapture() {
+    if (this.snapshot.mode !== 'stopped' || this.preparingLinear)
+      throw Error('Stop Studio before arming a scene capture.');
+    if (!this.session.tracks.some((t) => Object.keys(t.clips).length))
+      throw Error('Create a scene with a clip first.');
+    this.rangeAudition.stop();
+    this.sceneCapture.arm();
+  }
   private timeline?: TimelineState;
   private linearPlayer?: TimelinePlayer;
   private preparingLinear?: TimelinePlayer;
   setTimeline(next: TimelineState) {
+    if (this.timeline !== next) this.rangeAudition.stop();
     if (this.timeline !== next && (this.linearPlayer || this.preparingLinear)) this.stop();
     this.timeline = next;
   }
@@ -327,6 +377,7 @@ export class StudioPlayback {
   constructor(
     private engine: StudioAudio,
     private manualClock = false,
+    private deviceClock?: ArrangementMidiClock,
   ) {
     this.unsubscribe = engine.onPanic(() => this.stop());
   }
@@ -352,6 +403,7 @@ export class StudioPlayback {
     if (!Number.isFinite(value)) return;
     const bpm = Math.max(30, Math.min(300, value));
     if (bpm === this.tempo) return;
+    this.rangeAudition.stop();
     this.tempo = bpm;
     if (this.arranged && this.session.conductor?.tempo.length) return;
     if (!this.planned) {
@@ -360,9 +412,19 @@ export class StudioPlayback {
     }
     const at = this.timeAt(this.cursor);
     this.clock.constantFrom(this.cursor, bpm, this.beatAt(this.engine.now));
+    this.sceneCapture.tempo(this.cursor, bpm);
+    this.returns?.setTempo(bpm, at);
     for (const stem of this.stems.values()) stem.setTempo(bpm, at);
   }
   setSession(state: StudioState) {
+    if (state !== this.session) this.rangeAudition.stop();
+    if (
+      state !== this.session &&
+      (this.sceneCapture.active ||
+        (this.sceneCapture.getSnapshot().mode === 'review' &&
+          (state.tracks !== this.session.tracks || state.scenes !== this.session.scenes)))
+    )
+      this.sceneCapture.discard('Studio changed. Arm again after editing the scene or mix.');
     if (
       (this.arranged || this.preparingLinear) &&
       this.session.conductor !== state.conductor &&
@@ -377,7 +439,14 @@ export class StudioPlayback {
         this.phaseEnd = Math.min(this.phaseEnd, end);
       }
     }
+    const routingChanged = this.session.routing !== state.routing;
     this.session = state;
+    if (routingChanged && this.returns)
+      this.returns.configure(
+        state.routing ?? defaultRouting,
+        false,
+        this.clock.bpmAt(Math.max(0, this.beatAt(this.engine.now))),
+      );
     this.linearPlayer?.setLevel(state.masterGain ?? 1);
     for (const [id, entry] of this.cached)
       if (!state.assets.some((a) => a.id === id && a.data === entry.data)) this.cached.delete(id);
@@ -392,8 +461,11 @@ export class StudioPlayback {
         this.slots.delete(id);
         continue;
       }
+      this.routeStem(stem, track);
       stem.mix(
-        track.mute || (solo && !track.solo) ? 0 : track.gain * (state.masterGain ?? 1),
+        track.mute || (solo && !track.solo)
+          ? 0
+          : track.gain * crossfadeGain(track.route, state.routing) * (state.masterGain ?? 1),
         track.pan,
         undefined,
         track.devices,
@@ -453,6 +525,71 @@ export class StudioPlayback {
       entry.reversed = output;
     }
     return entry.reversed;
+  }
+  private auditionStem?: MixStem;
+  private auditionEpoch = 0;
+  stopSampleAudition() {
+    this.auditionEpoch++;
+    this.auditionStem?.dispose();
+    this.auditionStem = undefined;
+  }
+  async prepareSamplePads(asset: StudioAsset) {
+    await this.engine.start();
+    await this.getAsset(asset);
+  }
+  async auditionSamplePad(
+    trackId: string,
+    clip: SampleClip,
+    asset: StudioAsset,
+    pad: number,
+    velocity: number,
+    hardware = false,
+  ) {
+    const epoch = this.auditionEpoch;
+    if (this.engine.state !== 'running') {
+      if (hardware) throw Error('Resume audio in the top bar before playing MIDI slice pads.');
+      await this.engine.start();
+    }
+    if (epoch !== this.auditionEpoch) return;
+    await this.getAsset(asset);
+    if (
+      epoch !== this.auditionEpoch ||
+      !clip.slices ||
+      !Number.isInteger(pad) ||
+      pad < 0 ||
+      pad >= clip.slices.starts.length
+    )
+      return;
+    const track = this.session.tracks.find((t) => t.id === trackId);
+    if (!track || !this.session.assets.some((a) => a.id === asset.id && a.data === asset.data))
+      return;
+    const stem = (this.auditionStem ??= this.engine.createMixStem((message) => {
+      this.stopSampleAudition();
+      this.fail(message);
+    }));
+    const solo = this.session.tracks.some((t) => t.solo);
+    this.routeStem(stem, track);
+    stem.mix(
+      track.mute || (solo && !track.solo)
+        ? 0
+        : track.gain *
+            crossfadeGain(track.route, this.session.routing) *
+            (this.session.masterGain ?? 1),
+      track.pan,
+      undefined,
+      track.devices,
+    );
+    const buffer = this.sourceBuffer(asset.id, clip.reverse);
+    const [lo, hi] = sliceBounds(clip, clip.slices, pad);
+    stem.sample(
+      buffer,
+      this.engine.now,
+      (clip.gain ?? 1) * velocity,
+      Infinity,
+      (clip.reverse ? 1 - hi : lo) * buffer.duration,
+      (hi - lo) * buffer.duration,
+      2 ** ((clip.transpose ?? 0) / 12),
+    );
   }
   async samplePeaks(asset: StudioAsset, bins = 96) {
     const buffer = await this.getAsset(asset),
@@ -528,17 +665,35 @@ export class StudioPlayback {
     }
     return this.kit;
   }
+  private returns?: ReturnBus;
+  private routeStem(stem: MixStem, track: StudioTrack) {
+    if (
+      !this.returns &&
+      track.route &&
+      (track.route.group || track.route.echo || track.route.room)
+    ) {
+      const destination = this.engine.masterMixInput;
+      if (!destination) return;
+      this.returns = new ReturnBus(this.engine.mixContext, destination);
+      this.returns.configure(this.session.routing ?? defaultRouting, true);
+      this.returns.setTempo(this.clock.bpmAt(Math.max(0, this.cursor)), this.engine.now, true);
+    }
+    this.returns && stem.setRouting(this.returns, track.route ?? directRoute);
+  }
   private strip(track: StudioTrack, at: number) {
     let stem = this.stems.get(track.id);
     if (stem) return stem;
     stem = this.engine.createMixStem((msg) => this.fail(msg));
     this.stems.set(track.id, stem);
+    this.routeStem(stem, track);
     if (this.stage) this.attachStage(track.id, stem);
     stem.setTempo(this.clock.bpmAt(at));
     stem.mix(
       track.mute || (this.session.tracks.some((t) => t.solo) && !track.solo)
         ? 0
-        : track.gain * (this.session.masterGain ?? 1),
+        : track.gain *
+            crossfadeGain(track.route, this.session.routing) *
+            (this.session.masterGain ?? 1),
       track.pan,
       undefined,
       track.devices,
@@ -565,6 +720,7 @@ export class StudioPlayback {
     await this.launch({ kind: 'scene', sceneId: id });
   }
   async launchClip(trackId: string, id: string) {
+    if (this.sceneCapture.active) throw Error('Launch a whole scene while scene capture is armed.');
     this.scene(id);
     if (!this.session.tracks.find((t) => t.id === trackId)?.clips[id])
       throw Error('Choose a populated clip.');
@@ -591,7 +747,36 @@ export class StudioPlayback {
     }
     this.refresh();
   }
+  async receiveMidiTransport(command: RemoteTransport) {
+    if (command.kind === 'stop') {
+      this.stop();
+      return;
+    }
+    if (this.engine.state !== 'running') {
+      throw Error('Start audio before enabling remote transport.');
+    }
+    if (command.kind === 'start') {
+      await this.playArrangement();
+      return;
+    }
+    let beat = 0;
+    const index = this.session.arrangement.findIndex((step) => {
+      if (Math.abs(beat - command.beat) < EPS) return true;
+      beat += stepBeats(step, this.scene(step.sceneId).bars) * step.repeats;
+      return false;
+    });
+    if (index < 0) {
+      throw Error(
+        'Incoming Continue is at beat ' +
+          Number(command.beat.toFixed(3)) +
+          '. Set Song Position to a Studio arrangement section start.',
+      );
+    }
+    await this.playArrangement(index);
+  }
   async playArrangement(startStep = 0) {
+    if (this.sceneCapture.active)
+      throw Error('Finish or cancel scene capture before playing the arrangement.');
     if (!Number.isInteger(startStep) || startStep < 0)
       throw Error('Choose a section in the arrangement.');
     const first = this.session.arrangement[startStep];
@@ -603,7 +788,10 @@ export class StudioPlayback {
       throw Error('The arrangement changed. Choose a section again.');
     const startBeat = this.session.arrangement
       .slice(0, startStep)
-      .reduce((beats, step) => beats + this.scene(step.sceneId).bars * 4 * step.repeats, 0);
+      .reduce(
+        (beats, step) => beats + stepBeats(step, this.scene(step.sceneId).bars) * step.repeats,
+        0,
+      );
     if (startBeat >= arrangementEndBeat(this.session))
       throw Error('This section is beyond the song end.');
     const elapsed = new ArrangementClock(studioTempoMap(this.session, this.tempo)).secondsAt(
@@ -651,6 +839,7 @@ export class StudioPlayback {
     this.cursor = startBeat;
     this.originSeconds = this.clock.secondsAt(this.originBeat);
     try {
+      if (mode === 'arrangement') this.deviceClock?.begin();
       this.enter(sceneId, mode, startBeat, mode === 'arrangement' ? startStep : -1, 1, onlyTrack);
       if (!this.manualClock) this.timer = setInterval(() => this.tick(), 20);
       this.tick();
@@ -729,26 +918,36 @@ export class StudioPlayback {
     continueSame = false,
   ) {
     const scene = this.scene(sceneId);
+    const section = mode === 'arrangement' ? this.session.arrangement[step] : undefined;
+    const keepSlot = continueSame && !(repeat === 1 && section?.launch === 'restart');
     for (const t of this.session.tracks)
       if (!onlyTrack || t.id === onlyTrack)
-        this.assign(t, sceneId, at, continueSame, mode === 'arrangement');
+        this.assign(t, sceneId, at, keepSlot, mode === 'arrangement' && !section?.launch);
     this.planned = { sceneId, at, start: at, mode, step, repeat, clips: {} };
-    this.phaseEnd = Math.min(at + scene.bars * 4, this.songEnd);
+    this.phaseEnd = Math.min(
+      at + (section ? stepBeats(section, scene.bars) : scene.bars * 4),
+      this.songEnd,
+    );
+    if (mode === 'scene' && !onlyTrack)
+      this.sceneCapture.launched(sceneId, at, this.clock.bpmAt(at));
     this.mark(at);
   }
   private command(action: Action, beat: number) {
     if (action.kind === 'scene') {
       if (this.arranged) {
         const at = this.timeAt(beat);
+        if (this.deviceClock) this.deviceClock.finish(outputWallTime(this.engine.mixContext, at));
         // A launch can replace a bar already in look-ahead. Supersede any old
         // conductor changes queued after the launch on the same audio frame.
         this.clock.changes(beat, this.cursor + EPS, (p) => {
+          this.returns?.setTempo(this.tempo, this.timeAt(p.beat));
           for (const stem of this.stems.values()) stem.setTempo(this.tempo, this.timeAt(p.beat));
         });
         this.clock.constantFrom(beat, this.tempo, this.beatAt(this.engine.now));
         this.songEnd = Infinity;
         this.arranged = false;
         this.checkBpm = 300;
+        this.returns?.setTempo(this.tempo, at);
         for (const stem of this.stems.values()) stem.setTempo(this.tempo, at);
       }
       this.linearPlayer?.dispose(this.timeAt(beat));
@@ -780,7 +979,11 @@ export class StudioPlayback {
             step.sceneId === p.sceneId,
           );
         else {
-          for (const stem of this.stems.values()) stem.cut(this.timeAt(beat), true);
+          // A recorded Stop retires the playing voices at the captured instant.
+          for (const stem of this.stems.values()) stem.cut(this.timeAt(beat), !current?.launch);
+          if (this.deviceClock) {
+            this.deviceClock.finish(outputWallTime(this.engine.mixContext, this.timeAt(beat)));
+          }
           this.planned = { ...p, mode: 'stopped' };
           this.mark(beat);
           this.phaseEnd = Infinity;
@@ -805,9 +1008,15 @@ export class StudioPlayback {
   }
   private scheduleWindow(from: number, to: number, onlyTrack?: string) {
     if (to <= from || this.planned?.mode === 'stopped') return;
+    if (this.deviceClock && this.arranged && !onlyTrack) {
+      this.deviceClock.window(from, to, (beat) =>
+        outputWallTime(this.engine.mixContext, this.timeAt(beat)),
+      );
+    }
     if (this.arranged && !onlyTrack)
       this.clock.changes(from, to, (mark) => {
         const at = this.timeAt(mark.beat);
+        this.returns?.setTempo(mark.bpm, at);
         for (const stem of this.stems.values()) stem.setTempo(mark.bpm, at);
       });
     for (const slot of this.slots.values()) {
@@ -841,13 +1050,15 @@ export class StudioPlayback {
             const clip = slot.clip;
             if (clip.kind !== 'sample') continue;
             const buffer = this.sourceBuffer(item.asset, clip.reverse);
-            const lo = clip.trimStart ?? 0,
-              hi = clip.trimEnd ?? 1,
-              speed = 2 ** ((clip.transpose ?? 0) / 12);
+            const [lo, hi] =
+              clip.slices && item.pad !== undefined
+                ? sliceBounds(clip, clip.slices, item.pad)
+                : [clip.trimStart ?? 0, clip.trimEnd ?? 1];
+            const speed = 2 ** ((clip.transpose ?? 0) / 12);
             stem.sample(
               buffer,
               time,
-              clip.gain ?? 1,
+              (clip.gain ?? 1) * (item.velocity ?? 1),
               this.timeAt(start + length) - time,
               (clip.reverse ? 1 - hi : lo) * buffer.duration,
               (hi - lo) * buffer.duration,
@@ -957,7 +1168,13 @@ export class StudioPlayback {
       throw Error('Choose an existing audio track.');
     if (options.timelineTrackId && options.trackId) throw Error('Choose one track per stem.');
     const single = !!(options.trackId || options.timelineTrackId);
-    const duration = Math.max(arrangementSeconds(state, bpm), linearDuration) + tail;
+    const window = renderWindow(
+      state,
+      bpm,
+      Math.max(arrangementSeconds(state, bpm), linearDuration),
+      options.range,
+    );
+    const duration = window.endSeconds + tail;
     options.signal?.throwIfAborted();
     const frames = bounceFrames(duration);
     let offline: OfflineAudioContext;
@@ -980,9 +1197,18 @@ export class StudioPlayback {
       ? {
           ...state,
           masterGain: 1,
+          routing: state.routing && {
+            ...state.routing,
+            groups: state.routing.groups.map((group) => ({ ...group, mute: false })),
+          },
           tracks: state.tracks
             .filter((t) => t.id === options.trackId)
-            .map((t) => ({ ...t, solo: false, mute: false })),
+            .map((t) => ({
+              ...t,
+              solo: false,
+              mute: false,
+              route: t.route && { ...t.route, side: undefined },
+            })),
         }
       : state;
     let fault = '';
@@ -992,6 +1218,7 @@ export class StudioPlayback {
       },
       state: 'running',
       mixContext: offline,
+      masterMixInput: limiter,
       start: async () => {},
       onPanic: () => () => {},
       createMixStem: () =>
@@ -1000,7 +1227,22 @@ export class StudioPlayback {
         }),
     };
     const player = new StudioPlayback(virtual, true);
-    player.setSession(scoped);
+    // Preserve synth envelopes, controller state and ringing effects from before the selection.
+    // Trim at the right locator so later notes never bleed into the requested effects tail.
+    const selection = options.range;
+    player.setSession(
+      selection
+        ? {
+            ...scoped,
+            conductor: {
+              tempo: [],
+              meter: [],
+              ...scoped.conductor,
+              endBeat: Math.min(selection.end, arrangementEndBeat(scoped)),
+            },
+          }
+        : scoped,
+    );
     player.setTempo(bpm);
     player.cached = new Map(this.cached);
     const abort = () => {
@@ -1015,8 +1257,9 @@ export class StudioPlayback {
     let takeFrame = 0;
     const queueTakes = async () => {
       if (!linear) return;
-      while (takeFrame < linear.total && takeFrame / rate < offline.currentTime + 0.25) {
-        const pcm = await linear.read(takeFrame, Math.min(16384, linear.total - takeFrame));
+      const last = Math.min(linear.total, Math.ceil(window.endSeconds * rate));
+      while (takeFrame < last && takeFrame / rate < offline.currentTime + 0.25) {
+        const pcm = await linear.read(takeFrame, Math.min(16384, last - takeFrame));
         abort();
         queuePCM(offline, takeBus, pcm, takeFrame / rate);
         takeFrame += pcm[0].length;
@@ -1045,7 +1288,7 @@ export class StudioPlayback {
         offline.audioWorklet.addModule(bounceModule),
       ]);
       abort();
-      capture = new BounceCapture(offline, frames, single);
+      capture = new BounceCapture(offline, frames, single, Math.round(window.startSeconds * rate));
       (single ? limiter : ceiling).connect(capture.node);
       abort();
       await player.playArrangement();
@@ -1107,9 +1350,16 @@ export class StudioPlayback {
   private releaseStrips() {
     for (const stem of this.stems.values()) stem.dispose();
     this.stems.clear();
+    this.returns?.dispose();
+    this.returns = undefined;
     this.patches.clear();
   }
   stop(invalidate = true) {
+    this.rangeAudition.stop();
+    if (invalidate && this.sceneCapture.active)
+      this.sceneCapture.stop(this.planned ? this.beatAt(this.engine.now) : 0);
+    this.deviceClock?.stop();
+    this.stopSampleAudition();
     this.stage?.clear();
     this.arranged = false;
     if (invalidate) ++this.request;

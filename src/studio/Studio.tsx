@@ -1,3 +1,7 @@
+import {SceneCapturePanel} from './SceneCapturePanel';
+import { RoutingPanel, TrackRouting } from './RoutingPanel';
+import type { MidiManager } from '../midi/manager';
+import { FactorySoundSelect } from '../design/FactorySoundSelect';
 import {
   useEffect,
   useMemo,
@@ -27,6 +31,7 @@ import { FACTORY_PRESETS } from '../model/presets';
 import type { StudioPlayback } from './playback';
 import {
   ARRANGEMENT_LIMIT,
+  stepBeats,
   ASSET_LIMIT,
   ASSET_POOL_CHARS,
   DRUM_ROWS,
@@ -55,6 +60,7 @@ import './studio.css';
 
 export type StudioSection = 'session' | 'arrange' | 'mixer';
 interface Props {
+  midi?: MidiManager;
   importSong?: ReactNode;
   importNotes?: string[];
   studio: StudioState;
@@ -134,6 +140,7 @@ function NameField({
   );
 }
 export function Studio({
+  midi,
   importSong,
   importNotes,
   studio,
@@ -171,15 +178,6 @@ export function Studio({
     };
   }, [playback]);
   const transport = useSyncExternalStore(playback.subscribe, visibleTransport);
-  const presetOptions = useMemo(
-    () =>
-      FACTORY_PRESETS.map((p) => (
-        <option value={p.id} key={p.id}>
-          {p.name}
-        </option>
-      )),
-    [],
-  );
   const [internal, setInternal] = useState<StudioSection>('session'),
     view = section ?? internal;
   const [trackId, setTrackId] = useState(''),
@@ -199,6 +197,8 @@ export function Studio({
   const track = studio.tracks.find((t) => t.id === trackId) ?? studio.tracks[0],
     scene = studio.scenes.find((s) => s.id === sceneId) ?? studio.scenes[0];
   const clip = track?.clips[scene.id];
+  const sceneIndex = studio.scenes.indexOf(scene);
+  const [drumBeat, setDrumBeat] = useState(0);
   const swapView = (next: StudioSection) => {
     setInternal(next);
     onSectionChange?.(next);
@@ -333,6 +333,7 @@ export function Studio({
         }),
       );
       notify('Copied the instrument sound and phrase to ' + track.name + '.');
+      reportLearnAction('studio-clip-copied');
       onAction?.('studio-capture');
     } catch (e) {
       notify(errorMessage(e));
@@ -401,7 +402,8 @@ export function Studio({
     let cursor = 0;
     const sections = studio.arrangement.map((item) => {
       const start = Math.min(cursor, end);
-      cursor += (studio.scenes.find((s) => s.id === item.sceneId)?.bars ?? 0) * 4 * item.repeats;
+      cursor +=
+        stepBeats(item, studio.scenes.find((s) => s.id === item.sceneId)?.bars ?? 0) * item.repeats;
       return { start, end: Math.min(cursor, end) };
     });
     return { bars: studioBarCount(studio, end), sections };
@@ -410,7 +412,8 @@ export function Studio({
   const queued = studio.scenes.find((s) => s.id === transport.queuedSceneId);
   function editMixer(t: StudioTrack, edits: Partial<StudioTrack>) {
     changeTrack(t.id, edits);
-    reportLearnAction('mix-changed');
+    if ('devices' in edits) reportLearnAction('devices-edited');
+    else reportLearnAction('mix-changed');
     onAction?.('studio-mix');
   }
   return (
@@ -485,6 +488,7 @@ export function Studio({
           </button>
         </div>
       </div>
+      <SceneCapturePanel studio={studio} player={playback} bpm={phrase.bpm} commit={onChange} />
       {!!importNotes?.length && (
         <details className="studio-import-notes">
           <summary>MIDI import notes ({importNotes.length})</summary>
@@ -534,6 +538,36 @@ export function Studio({
               </button>
             </div>
           </div>
+          <div className="studio-scene-page">
+            <button
+              aria-label="Previous session scene"
+              disabled={sceneIndex === 0}
+              onClick={() => setSceneId(studio.scenes[sceneIndex - 1].id)}
+            >
+              ‹
+            </button>
+            <label>
+              Session scene
+              <select
+                aria-label="Session scene"
+                value={scene.id}
+                onChange={(e) => setSceneId(e.target.value)}
+              >
+                {studio.scenes.map((s, i) => (
+                  <option key={s.id} value={s.id}>
+                    {i + 1} / {studio.scenes.length} · {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              aria-label="Next session scene"
+              disabled={sceneIndex === studio.scenes.length - 1}
+              onClick={() => setSceneId(studio.scenes[sceneIndex + 1].id)}
+            >
+              ›
+            </button>
+          </div>
           <div className="studio-grid-scroll">
             <table className="studio-grid">
               <thead>
@@ -553,7 +587,7 @@ export function Studio({
                       );
                     });
                     return (
-                      <th scope="col" key={s.id}>
+                      <th scope="col" key={s.id} data-current={scene.id === s.id}>
                         <div className="studio-slot">
                           <button
                             className={selectedStyle(scene.id === s.id)}
@@ -596,7 +630,7 @@ export function Studio({
                             transport.activeClips[t.id] === s.id &&
                             transport.mode !== 'stopped';
                         return (
-                          <td key={s.id}>
+                          <td key={s.id} data-current={scene.id === s.id}>
                             <div
                               className={
                                 'studio-slot ' + (active ? 'is-playing' : '')
@@ -723,31 +757,12 @@ export function Studio({
                     commit={(name) => changeTrack(track.id, { name })}
                   />
                   {track.kind === 'synth' && (
-                    <label>
-                      Track sound
-                      <select
-                        aria-label="Track sound"
-                        value={track.patch.id}
-                        onChange={(e) => {
-                          const chosen = FACTORY_PRESETS.find(
-                            (p) => p.id === e.target.value,
-                          );
-                          if (chosen)
-                            changeTrack(track.id, {
-                              patch: structuredClone(chosen),
-                            });
-                        }}
-                      >
-                        {!FACTORY_PRESETS.some(
-                          (p) => p.id === track.patch.id,
-                        ) && (
-                          <option value={track.patch.id}>
-                            {track.patch.name}
-                          </option>
-                        )}
-                        {presetOptions}
-                      </select>
-                    </label>
+                    <FactorySoundSelect
+                      key={track.id}
+                      label="Track sound"
+                      value={track.patch}
+                      onChange={(chosen) => changeTrack(track.id, { patch: structuredClone(chosen) })}
+                    />
                   )}
                 </div>
                 {track.kind === 'synth' && (
@@ -791,6 +806,18 @@ export function Studio({
                     className="studio-steps"
                     aria-label="16-step drum sequencer"
                   >
+                    <div className="studio-beat-pages" role="group" aria-label="Drum beat to edit">
+                      {[0, 1, 2, 3].map((beat) => (
+                        <button
+                          key={beat}
+                          aria-label={'Edit drum beat ' + (beat + 1)}
+                          aria-pressed={drumBeat === beat}
+                          onClick={() => setDrumBeat(beat)}
+                        >
+                          Beat {beat + 1}
+                        </button>
+                      ))}
+                    </div>
                     {DRUM_ROWS.map((row, r) => (
                       <div className="studio-step-row" key={row}>
                         <span>{row}</span>
@@ -800,6 +827,7 @@ export function Studio({
                           return (
                             <button
                               key={step}
+                              data-current={Math.floor(step / 4) === drumBeat}
                               className={
                                 (step % 4 === 0 ? 'beat-start ' : '') +
                                 (steps[r][step] ? 'step-on' : '')
@@ -813,6 +841,7 @@ export function Studio({
                                     : lane,
                                 );
                                 changeClip({ kind: 'drums', steps: next });
+                                if (next[r][step]) reportLearnAction('studio-drum-written');
                                 onAction?.('studio-drums');
                               }}
                             >
@@ -856,6 +885,9 @@ export function Studio({
                     />
                     {clip?.kind === 'sample' && (
                       <SampleEditor
+                        key={[track.id, scene.id, clip.assetId].join('/')}
+                        trackId={track.id}
+                        midi={midi}
                         clip={clip}
                         asset={
                           studio.assets.find((a) => a.id === clip.assetId)!
@@ -968,6 +1000,7 @@ export function Studio({
               top to bottom.
             </p>
           )}
+          <div className="studio-arrange-body">
           <StudioConductor
             studio={studio}
             projectBpm={phrase.bpm}
@@ -993,6 +1026,38 @@ export function Studio({
                   </span>
                   <strong>{s.name}</strong>
                   <small>{songPositionText(studio, arrangementTiming.sections[index].start)} → {songPositionText(studio, arrangementTiming.sections[index].end)}</small>
+                    {a.launch || a.beats !== undefined ? (
+                      <label>
+                        Pass length · beats
+                        <input
+                          aria-label={'Pass length for section ' + (index + 1)}
+                          key={a.beats}
+                          type="number"
+                          min={0.000001}
+                          max={s.bars * 4}
+                          step="any"
+                          defaultValue={stepBeats(a, s.bars)}
+                          onBlur={(e) => {
+                            const value = e.currentTarget.valueAsNumber;
+                            if (!e.currentTarget.value || !e.currentTarget.checkValidity()) {
+                              e.currentTarget.value = String(stepBeats(a, s.bars));
+                              notify('Enter a positive pass length within the scene.');
+                              return;
+                            }
+                            if (value !== stepBeats(a, s.bars))
+                              onChange({
+                                ...studio,
+                                arrangement: studio.arrangement.map((item) =>
+                                  item.id === a.id ? { ...item, beats: value } : item,
+                                ),
+                              });
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur();
+                          }}
+                        />
+                      </label>
+                    ) : null}
                   <label>
                     Repeats
                     <select
@@ -1066,6 +1131,7 @@ export function Studio({
               );
             })}
           </ol>
+          </div>
         </>
       )}
       {view === 'mixer' && (
@@ -1101,6 +1167,7 @@ export function Studio({
               Add tracks in Session to use the mixer.
             </p>
           )}
+          <RoutingPanel studio={studio} change={onChange} />
           <div className="studio-strips">
             {studio.tracks.map((t) => {
               const Icon = icons[t.kind];
@@ -1161,6 +1228,7 @@ export function Studio({
                     </button>
                   </div>
                   <ChannelStrip name={t.name} value={t.devices} change={devices=>editMixer(t,{devices})} />
+                  <TrackRouting name={t.name} value={t.route} routing={studio.routing} change={route=>editMixer(t,{route})} />
                 </article>
               );
             })}

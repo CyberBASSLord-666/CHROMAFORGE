@@ -249,3 +249,55 @@
     flex-wrap: wrap;
   }
 }
+.demo-song-summary,
+.demo-song-browser,
+.demo-song-browser label,
+.demo-song-list,
+.demo-song-list article {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.demo-song-summary strong,
+.demo-song-browser small {
+  font: 12px/1.4 var(--mono, monospace);
+  color: #b8cbb9;
+}
+.demo-song-summary p:last-child,
+.demo-song-list article p:last-of-type {
+  color: #abbcad;
+}
+.demo-song-browser {
+  border-top: 1px solid #556257;
+  padding-top: 12px;
+  gap: 8px;
+}
+.demo-song-browser label {
+  font-size: 13px;
+}
+.demo-song-browser input {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid #526557;
+  border-radius: 5px;
+  background: #171c19;
+  color: var(--ink);
+  padding: 8px;
+}
+.demo-song-list {
+  max-height: min(46vh, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+}
+.demo-song-list article {
+  border: 1px solid #465047;
+  border-radius: 6px;
+  padding: 9px;
+  background: #1b211d;
+}
+.demo-song-list a {
+  min-height: 40px;
+  color: var(--lime);
+  font-size: 13px;
+}
