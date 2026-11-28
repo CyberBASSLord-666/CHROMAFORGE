@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 import pedalboard
 
-from companion import ApiError, ClientGone, Companion, run_worker
+from companion import ApiError, Companion, run_worker
 from render_worker import InvalidInput, performance, read_wave
 from test_fixtures import fetch_fixtures
 

@@ -105,9 +105,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def send_json(self, status, value):
         payload = json.dumps(value, allow_nan=False).encode()
-        self.headers_for(status, "application/json; charset=utf-8", len(payload))
-        if self.command != "HEAD":
-            self.wfile.write(payload)
+        try:
+            self.headers_for(status, "application/json; charset=utf-8", len(payload))
+            if self.command != "HEAD":
+                self.wfile.write(payload)
+        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+            self.close_connection = True
 
     def send_file(self, path, content_type):
         with path.open("rb") as stream:
