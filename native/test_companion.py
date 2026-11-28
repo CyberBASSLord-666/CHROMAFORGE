@@ -104,12 +104,22 @@ def instrument_tests(host, evidence):
     return metrics
 
 
+def output_gain_key(controls, prefix=""):
+    # The older Windows build labels this engineering control "Output Gain [dB]".
+    for p in controls:
+        if p["id"] in (prefix + "output_gain", prefix + "output_gain_db"):
+            return p["id"]
+        if p["id"].startswith(prefix) and p["name"].split(" · ")[-1].lower().startswith("output gain"):
+            return p["id"]
+    raise AssertionError(f"Missing output gain. Plug-in controls: {[(p['id'], p['name']) for p in controls]}")
+
+
 def effect_tests(host, evidence, label="native-effect"):
     status, _, raw = request(host, "GET", "/native/v1/plugin")
     info = json.loads(raw)
     check(status == 200 and info["kind"] == "effect", "Expected a real effect.")
     keys = [p["id"] for p in info["parameters"]]
-    check("output_gain" in keys, "Native effect control was unavailable.")
+    gain_id = output_gain_key(info["parameters"])
     t = np.arange(22050) / 44100
     left = (np.sin(2 * math.pi * 330 * t) * .16 * np.minimum(t * 80, 1.0)).astype(np.float32)
     dry = np.stack((left, left * .7))
@@ -120,7 +130,7 @@ def effect_tests(host, evidence, label="native-effect"):
     source = data.getvalue()
     def render(gain, name):
         return output(request(host, "POST", "/native/v1/render", source, {
-            "Content-Type": "audio/wav", "X-Chromaforge-Parameters": json.dumps({"output_gain": gain}),
+            "Content-Type": "audio/wav", "X-Chromaforge-Parameters": json.dumps({gain_id: gain}),
             "X-Chromaforge-Tail": ".1"}), evidence, name)
     wrong_headers = {"Content-Type": "audio/wav", "X-Chromaforge-Parameters": '{"unknown_control":0.5}'}
     check(request(host, "POST", "/native/v1/render", source, wrong_headers)[0] == 422, "Accepted unknown control.")
@@ -131,7 +141,7 @@ def effect_tests(host, evidence, label="native-effect"):
     delta = float(np.sqrt(np.mean((loud[:, :dry.shape[1]] - dry) ** 2)))
     check(delta > .01, "Effect render is indistinguishable from source.")
     loud_metrics.update({"effect": info["name"], "parameters": len(keys), "dryDifferenceRms": delta,
-                         "control": "output_gain", "quiet": soft_metrics,
+                         "control": gain_id, "quiet": soft_metrics,
                          "loudToQuietRms": loud_metrics["rms"] / soft_metrics["rms"]})
     return loud_metrics
 
@@ -139,13 +149,13 @@ def effect_tests(host, evidence, label="native-effect"):
 def chain_test(host, evidence):
     info = host.manifest
     check(info["chain"] == ["Dexed", "CHOWTapeModel"], "Native inserts changed order.")
-    check("2/output_gain" in {p["id"] for p in info["parameters"]}, "Native insert control is missing.")
+    gain_id = output_gain_key(info["parameters"], "2/")
     headers = {"Content-Type": "application/json"}
     score = {"sampleRate": 44100, "duration": .75,
              "midi": [{"time": .1, "bytes": [0x90, 60, 110]}, {"time": .46, "bytes": [0x80, 60, 64]}]}
     metrics = {}
     for name, gain in (("quiet", .37), ("loud", .63)):
-        data = json.dumps({**score, "parameters": {"2/output_gain": gain}})
+        data = json.dumps({**score, "parameters": {gain_id: gain}})
         _, metrics[name] = output(request(host, "POST", "/native/v1/render", data, headers), evidence,
                                   f"native-insert-{name}.wav")
     ratio = metrics["loud"]["rms"] / metrics["quiet"]["rms"]
@@ -227,7 +237,9 @@ def installed_audio_unit(bundle):
 def program_test(work, effect, instrument):
     file = work / "native-restore.cfprogram"
     processor = open_plugin(str(effect))
-    processor.parameters["output_gain"].raw_value = .37
+    params = processor.parameters
+    gain_id = output_gain_key([{"id": key, "name": control.name} for key, control in params.items()])
+    params[gain_id].raw_value = .37
     save_program([processor], [str(effect)], file)
     del processor
     selection = {"path": str(effect), "program": str(file)}
@@ -235,7 +247,7 @@ def program_test(work, effect, instrument):
         restored = run_worker(Path(folder), selection, "prepare")
         captured = Path(folder) / "session.cfprogram"
         controls = {p["id"]: p for p in restored["parameters"]}
-        check(abs(controls["output_gain"]["value"] - .37) < .0001,
+        check(abs(controls[gain_id]["value"] - .37) < .0001,
               "A vendor program did not restore its actual processor value.")
         check(captured.is_file() and json.loads(captured.read_text())["slots"], "Configured state was not captured.")
     with tempfile.TemporaryDirectory() as folder:
@@ -245,7 +257,7 @@ def program_test(work, effect, instrument):
             check(error.status == 422, "Mismatched native state returned the wrong error.")
         else:
             raise AssertionError("A native program was applied to a different plug-in.")
-    return {"effect": restored["name"], "outputGain": controls["output_gain"]["value"],
+    return {"effect": restored["name"], "outputGain": controls[gain_id]["value"],
             "programBytes": file.stat().st_size, "mismatchedInstrumentRejected": True}
 
 

@@ -115,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             self.headers_for(status, "application/json; charset=utf-8", len(payload))
             if self.command != "HEAD":
                 self.wfile.write(payload)
-        except (BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
             self.close_connection = True
 
     def send_file(self, path, content_type):
@@ -167,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_file(local, mime or mimetypes.guess_type(local.name)[0] or "application/octet-stream")
         except ApiError as exc:
             self.send_json(exc.status, {"error": exc.message})
-        except (ClientGone, BrokenPipeError, ConnectionResetError, TimeoutError):
+        except (ClientGone, BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
             self.close_connection = True
         except (OSError, ValueError):
             self.send_json(400, {"error": "Unable to read the requested local file or message."})
