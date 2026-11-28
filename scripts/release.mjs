@@ -29,7 +29,7 @@ const paths = [
 ];
 function include(file) {
   const local = relative(root, file).split(sep).join('/');
-  if (local.endsWith('.zip')) return;
+  if (local.endsWith('.zip') || local.split('/').includes('__pycache__') || /\.py[co]$/i.test(local)) return;
   // Python creates local bytecode even on a clean first launch. Stay independent of the
   // developer's interpreter, installed plug-ins, local venv and platform build products.
   if (
@@ -39,7 +39,7 @@ function include(file) {
       .some(
         (part) =>
           part.startsWith('.') ||
-          ['__pycache__', 'build', 'dist', 'venv', 'node_modules'].includes(part),
+          ['build', 'dist', 'venv', 'node_modules'].includes(part),
       )
   )
     return;
@@ -47,11 +47,15 @@ function include(file) {
     for (const child of readdirSync(file).sort()) include(join(file, child));
     return;
   }
-  if (local.startsWith('native/') && !/\.(py|md|txt|json)$/i.test(local)) return;
+  const macLauncher = local === 'native/Open Studio.command';
+  const windowsLauncher = local === 'native/Open Studio.cmd';
+  if (local.startsWith('native/') && !/\.(py|md|txt|json)$/i.test(local) && !macLauncher && !windowsLauncher) return;
   const bytes = readFileSync(file);
   // The distributed build cannot contain a second copy of its own archive.
-  entries[name + '/' + local] =
-    local === 'dist/index.html'
+  // Unix ZIP metadata lets Finder and unzip restore the double-click launcher.
+  entries[name + '/' + local] = macLauncher
+    ? [bytes, { os: 3, attrs: 0o100755 * 65536 }]
+    : local === 'dist/index.html'
       ? Buffer.from(
           bytes
             .toString('utf8')

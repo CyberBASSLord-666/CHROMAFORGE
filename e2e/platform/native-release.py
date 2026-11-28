@@ -9,6 +9,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import venv
 from zipfile import ZipFile
 
 
@@ -39,13 +40,25 @@ def verify(fixtures):
                     raise ValueError(f"Unexpected release entry {name!r}")
             if len(set(paths)) != len(paths) or bundle.testzip():
                 raise ValueError("Invalid release ZIP.")
+            launcher = bundle.getinfo(prefix + "/native/Open Studio.command")
+            if (launcher.external_attr >> 16) & 0o755 != 0o755:
+                raise ValueError("The desktop shell launcher lacks executable mode in the ZIP.")
             bundle.extractall(directory)
         native = root / "native"
         requirements = native / "requirements.txt"
         script = native / "test_companion.py"
-        for expected in [requirements, script, native / "companion.py", native / "render_worker.py"]:
+        for expected in [requirements, script, native / "companion.py", native / "render_worker.py",
+                         native / "plugin_picker.py", native / "Open Studio.cmd"]:
             if not expected.is_file():
                 raise ValueError("Missing companion source: " + expected.name)
+        # Run the platform's actual launcher, including its environment selection and a path with spaces.
+        venv.EnvBuilder(with_pip=False).create(root / ".chroma-native")
+        wrapper = (r'cmd.exe /d /c call "native\Open Studio.cmd" --help' if os.name == "nt"
+                   else ["sh", "native/Open Studio.command", "--help"])
+        help_text = subprocess.run(wrapper, cwd=root, check=True, text=True, capture_output=True).stdout
+        if "--plugin" not in help_text or "--insert" not in help_text:
+            raise ValueError("Desktop launcher did not open the shipped companion.")
+        subprocess.run([sys.executable, str(native / "test_picker.py")], check=True, cwd=root)
         subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
                         "-r", str(requirements)], check=True, cwd=root)
         fixture_args = ["--fixtures", str(fixtures.resolve())] if fixtures else ["--fetch-fixtures"]

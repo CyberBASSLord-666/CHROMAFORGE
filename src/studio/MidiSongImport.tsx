@@ -265,12 +265,27 @@ export function MidiSongImport(props: MidiSongImportProps) {
     if (busy.current || buildInFlight.current) return;
     cleanup();
     reset();
+    const token = generation.current;
+    const controller = new AbortController();
+    cancel.current = controller;
+    buildInFlight.current = true;
+    setBuilding(true);
+    setReading(demo.title);
     try {
-      const result = { studio: demo.build(), bpm: demo.bpm, name: demo.title, warnings: [] };
+      const studio = await demo.build(controller.signal);
+      if (token !== generation.current) return;
+      const result = { studio, bpm: demo.bpm, name: demo.title, warnings: [] };
       if (latest.current.replacingSong) setProposal(result);
       else await apply(result, true);
     } catch (e) {
-      setError(errorText(e));
+      if (token === generation.current) setError(errorText(e));
+    } finally {
+      if (token === generation.current) {
+        buildInFlight.current = false;
+        cancel.current = null;
+        setReading('');
+        setBuilding(false);
+      }
     }
   }
   const selected = rows.filter((r) => r.included),

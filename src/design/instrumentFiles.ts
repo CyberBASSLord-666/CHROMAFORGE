@@ -27,6 +27,14 @@ export async function readInstrumentFile(file: Blob) {
   return parseUserInstrument(value.instrument);
 }
 
+export const kilnBellsUrl = (import.meta.env?.BASE_URL ?? './') + 'instruments/kiln-bells.chromainstrument.json';
+export async function loadKilnBells(signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(20000);
+  const response = await fetch(kilnBellsUrl, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout });
+  if (!response.ok) throw Error('Could not open the Kiln Bells recordings. Try again.');
+  return readInstrumentFile(await response.blob());
+}
+
 export function zoneFromFilename(sample: UserSample): UserZone {
   const stem = sample.name.replace(/\.[^.]+$/, '');
   const note = /(?:^|[^a-z\d])([A-G])([#♯b♭]?)(-1|[0-9])(?=$|[^a-z\d])/i.exec(stem);

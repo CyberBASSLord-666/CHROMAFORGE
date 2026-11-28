@@ -19,6 +19,7 @@ import tempfile
 import threading
 import wave
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 import pedalboard
@@ -102,6 +103,34 @@ def instrument_tests(host, evidence):
     metrics.update({"instrument": info["name"], "parameters": len(info["parameters"]),
                     "preNotePeak": float(early), "noteRms": float(played)})
     return metrics
+
+
+def consecutive_render_test(host):
+    # Hold back the cleanup of a fully transmitted response while the client submits its next job.
+    # Without a separate worker/response lifetime the second request reliably returns HTTP 409.
+    handler = host.RequestHandlerClass
+    send_file = handler.send_file
+    first_sent = threading.Event()
+    release = threading.Event()
+    def hold_first_response(self, path, content_type):
+        send_file(self, path, content_type)
+        if not first_sent.is_set():
+            first_sent.set()
+            release.wait(30)
+    score = json.dumps({"sampleRate": 8000, "duration": .125,
+                        "midi": [{"time": 0, "bytes": [0x90, 64, 100]}]})
+    def print_note():
+        return request(host, "POST", "/native/v1/render", score, {"Content-Type": "application/json"})
+    with patch.object(handler, "send_file", hold_first_response):
+        try:
+            first = print_note()
+            check(first[0] == 200 and first[2][:4] == b"RIFF", "First sequential render failed.")
+            check(first_sent.wait(5), "First response did not reach the cleanup barrier.")
+            second = print_note()
+            check(second[0] == 200 and second[2][:4] == b"RIFF",
+                  f"A completed download kept the worker occupied (HTTP {second[0]}).")
+        finally:
+            release.set()
 
 
 def output_gain_key(controls, prefix=""):
@@ -254,6 +283,7 @@ def program_test(work, effect, instrument):
     subprocess.run([sys.executable, "-c", """
 import sys
 from pathlib import Path
+from unittest.mock import patch
 from render_worker import open_plugin, save_program
 path, control, destination = sys.argv[1:]
 processor = open_plugin(path)
@@ -318,6 +348,7 @@ def main():
         with session(work, fixtures / "Dexed.vst3") as host:
             interrupted_requests(host)
             instrument = instrument_tests(host, evidence)
+            consecutive_render_test(host)
         with session(work, fixtures / "CHOWTapeModel.vst3") as host:
             effect = effect_tests(host, evidence)
         with session(work, fixtures / "Dexed.vst3", [fixtures / "CHOWTapeModel.vst3"]) as host:

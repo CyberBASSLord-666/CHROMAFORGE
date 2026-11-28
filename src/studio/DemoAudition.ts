@@ -83,7 +83,8 @@ export class DemoAudition {
       ctx.addEventListener('statechange', audioState);
       let studio: StudioState, bpm: number, startStep = 0;
       if ('build' in song) {
-        studio = song.build();
+        studio = await song.build(signal);
+        signal.throwIfAborted();
         bpm = song.bpm;
         startStep = song.previewStep ?? 0;
       } else {

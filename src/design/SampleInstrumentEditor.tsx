@@ -20,8 +20,12 @@ import {
   instrumentFile,
   pruneRecordings,
   readInstrumentFile,
+  kilnBellsUrl,
+  loadKilnBells,
   zoneFromFilename,
 } from './instrumentFiles';
+import { SampleCollection } from './SampleCollectionBrowser';
+import { replaceMappedSample } from './sampleCollection';
 import { SfzExchange } from './SfzExchange';
 import { ZonePlayback } from './ZonePlayback';
 import './sample-instrument.css';
@@ -218,6 +222,14 @@ function InstrumentDialog({
       reportLearnAction('user-samples-added');
     });
   }
+  function replaceSample(file: File, id: string) {
+    void run(async () => {
+      const sample = await importUserSample(file);
+      if (!alive.current) return;
+      update(replaceMappedSample(bank, id, sample));
+      setNotice('Replaced the mapped recording with ' + sample.name + '. Choose Use instrument to apply.');
+    });
+  }
   function restore(file: File) {
     void run(async () => {
       const restored = await readInstrumentFile(file);
@@ -228,13 +240,9 @@ function InstrumentDialog({
       setNotice('Opened ' + restored.name + '. Choose Use instrument to play it on the keyboard.');
     });
   }
-  const exampleUrl = import.meta.env.BASE_URL + 'instruments/kiln-bells.chromainstrument.json';
   function openExample() {
     void run(async () => {
-      const response = await fetch(exampleUrl, { signal: AbortSignal.timeout(15000) });
-      if (!response.ok)
-        throw Error('Could not open the Kiln Bells example. Try again or add your own WAVs.');
-      const restored = await readInstrumentFile(await response.blob());
+      const restored = await loadKilnBells();
       if (!alive.current) return;
       update(restored);
       const center = restored.zones.reduce(
@@ -351,10 +359,11 @@ function InstrumentDialog({
             <button type="button" onClick={openExample}>
               Open Kiln Bells example
             </button>
-            <a href={exampleUrl} download="kiln-bells.chromainstrument.json">
+            <a href={kilnBellsUrl} download="kiln-bells.chromainstrument.json">
               Download example instrument
             </a>
           </div>
+          <SampleCollection bank={bank} zone={zone} add={readWavs} replace={replaceSample} />
           <SfzExchange
             instrument={bank}
             run={run}

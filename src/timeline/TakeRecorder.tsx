@@ -24,7 +24,7 @@ import {
   type TakePlacement,
 } from './inputRouting';
 import { groupAlreadyPlaced } from './recordingReceipts';
-import { InputRouting } from './InputRouting';
+import { InputRouting } from './InputRoutingPanel';
 import { openTakeInput, takeError, type InputTap, type RecordingSource } from './takeInput';
 import { TakeQueue, takeStartBeat } from './takeQueue';
 import { importAudioTake } from './importTake';

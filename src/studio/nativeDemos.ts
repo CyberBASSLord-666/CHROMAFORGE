@@ -14,7 +14,7 @@ export interface NativeStudioDemo {
   trackCount: number;
   previewStep?: number;
   loadHint: string;
-  build: () => StudioState;
+  build: (signal?: AbortSignal) => StudioState | Promise<StudioState>;
 }
 
 export const nativeDemos: readonly NativeStudioDemo[] = [
@@ -57,5 +57,17 @@ export const nativeDemos: readonly NativeStudioDemo[] = [
     previewStep: 2,
     loadHint: 'Choose Arrange and Play arrangement to hear all seven sections.',
     build: borrowedDaylight,
+  },
+  {
+    id: 'glasshouse-at-dusk',
+    title: 'Glasshouse at Dusk',
+    style: 'Melodic electronica',
+    description: 'Recorded mallets answer a pulsing bass and broken drums across four two-bar scenes.',
+    focus: 'Solo Kiln Bells and listen for the soft and hard strikes. Open its clip to edit the melody.',
+    bpm: 132,
+    seconds: (32 * 60) / 132,
+    trackCount: 4,
+    loadHint: 'Choose Arrange and Play arrangement to hear all four scenes.',
+    build: async (signal) => (await import('./glasshouse')).loadGlasshouse(signal),
   },
 ];
