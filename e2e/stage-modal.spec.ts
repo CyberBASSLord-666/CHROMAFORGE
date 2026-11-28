@@ -17,16 +17,51 @@ async function paused(page: Page) {
   await page.waitForTimeout(400);
   expect(await frames(page)).toBe(before);
 }
+async function fieldState(page: Page) {
+  return page.locator('.cf-field-surface').evaluate((field) => {
+    const bounds = field.getBoundingClientRect();
+    return {
+      paints: window.fieldPaints,
+      visibility: document.visibilityState,
+      dialogs: document.querySelectorAll('dialog[open]').length,
+      inView:
+        bounds.width > 0 &&
+        bounds.height > 0 &&
+        bounds.bottom > 0 &&
+        bounds.top < innerHeight &&
+        bounds.right > 0 &&
+        bounds.left < innerWidth,
+      top: Math.round(bounds.top),
+      bottom: Math.round(bounds.bottom),
+      viewportHeight: innerHeight,
+      scrollTop: Math.round(scrollY),
+      focused:
+        document.activeElement?.getAttribute('aria-label') ??
+        document.activeElement?.textContent?.slice(0, 45),
+    };
+  });
+}
 async function resumed(page: Page) {
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  const restored = await fieldState(page);
+  test.info().annotations.push({
+    type: 'Field after focus restoration',
+    description: JSON.stringify(restored),
+  });
+  if (restored.visibility !== 'visible') await page.bringToFront();
+  if (!restored.inView) await page.locator('.cf-field-surface').scrollIntoViewIfNeeded();
+  await expect(page.locator('.cf-field-surface')).toBeInViewport();
   const before = await frames(page);
-  await expect.poll(() => frames(page)).toBeGreaterThan(before + 2);
+  await expect
+    .poll(async () => {
+      const state = await fieldState(page);
+      return { ...state, resumed: state.paints > before + 2 };
+    })
+    .toMatchObject({ visibility: 'visible', dialogs: 0, inView: true, resumed: true });
 }
 
-test('visible field freezes through nested dialogs while MIDI, WAV recording and level analysis stay active', async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await installSimulatedInput(page);
   await page.addInitScript(() => {
     window.fieldPaints = 0;
     const clear = CanvasRenderingContext2D.prototype.clearRect;
@@ -35,6 +70,12 @@ test('visible field freezes through nested dialogs while MIDI, WAV recording and
       return clear.apply(this, args);
     };
   });
+});
+
+test('visible field freezes through nested dialogs while MIDI, WAV recording and level analysis stay active', async ({
+  page,
+}) => {
+  await installSimulatedInput(page);
   await page.goto('/');
   await button(page, 'Start audio').click();
   await button(page, 'Connect MIDI').click();
@@ -97,5 +138,28 @@ test('visible field freezes through nested dialogs while MIDI, WAV recording and
   await button(page, 'Learn').click();
   await paused(page);
   await button(page, 'Close lessons').click();
+  await resumed(page);
+});
+
+test('scrolling back to the field on a small display resumes real canvas painting', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 540 });
+  await page.goto('/');
+  await resumed(page);
+  const field = page.locator('.cf-field-surface');
+  await page.evaluate(() =>
+    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }),
+  );
+  await expect(field).not.toBeInViewport();
+  // Let IntersectionObserver deliver the viewport change before sampling the offscreen interval.
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  await paused(page);
+  await field.scrollIntoViewIfNeeded();
   await resumed(page);
 });
