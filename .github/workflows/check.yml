@@ -43,7 +43,7 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS "$APP_URL/" > /dev/null
-          command -v Xvfb xwininfo xdpyinfo xvfb-run
+          for program in Xvfb xdpyinfo xvfb-run; do command -v "$program"; done
           "$BROWSER_EXE" --version
           xvfb-run --auto-servernum --server-args='-screen 0 2560x1440x24 -nolisten tcp' bash -c 'xdpyinfo > "$EVIDENCE_DIR/display.txt"; node e2e/platform/qa-headed.cjs'
       - uses: actions/upload-artifact@v4

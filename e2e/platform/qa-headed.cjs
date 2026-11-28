@@ -58,13 +58,47 @@ async function main(){
  const cd=await c.newCDPSession(page);
  const target=(await cd.send('Target.getTargetInfo')).targetInfo.targetId;
  const box=await br.send('Browser.getWindowForTarget',{targetId:target});
- const tree=execFileSync('xwininfo',['-root','-tree'],{encoding:'utf8'});
+ // Query the display's real X11 window hierarchy through libX11. Hosted images
+ // may have Xvfb and the shared library but omit the optional xwininfo client.
+ const tree=execFileSync('python3',['-c',`import ctypes as c
+from ctypes.util import find_library
+x=c.CDLL(find_library('X11'))
+win=c.c_ulong
+ptr=c.c_void_p
+def api(name,result,args):
+    f=getattr(x,name); f.restype=result; f.argtypes=args; return f
+display=api('XOpenDisplay',ptr,[c.c_char_p])(None)
+if not display: raise RuntimeError('Cannot open X display')
+root=api('XDefaultRootWindow',win,[ptr])(display)
+query=api('XQueryTree',c.c_int,[ptr,win,c.POINTER(win),c.POINTER(win),c.POINTER(c.POINTER(win)),c.POINTER(c.c_uint)])
+fetch=api('XFetchName',c.c_int,[ptr,win,c.POINTER(ptr)])
+release=api('XFree',c.c_int,[ptr])
+class ClassHint(c.Structure):
+    _fields_=[('name',ptr),('className',ptr)]
+classHint=api('XGetClassHint',c.c_int,[ptr,win,c.POINTER(ClassHint)])
+def inspect(w):
+    hint=ClassHint()
+    if classHint(display,w,c.byref(hint)):
+        parts=[c.string_at(f).decode('utf-8','replace') for f in (hint.name,hint.className) if f]
+        print(hex(w),'WM_CLASS',*parts,flush=True)
+        for f in (hint.name,hint.className):
+            if f: release(f)
+    name=ptr()
+    if fetch(display,w,c.byref(name)) and name:
+        print(hex(w),c.string_at(name).decode('utf-8','replace'),flush=True)
+        release(name)
+    rootRet=win(); parent=win(); children=c.POINTER(win)(); n=c.c_uint()
+    if query(display,w,c.byref(rootRet),c.byref(parent),c.byref(children),c.byref(n)) and children:
+        ids=list(children[:n.value]); release(c.cast(children,ptr))
+        for child in ids: inspect(child)
+inspect(root)
+api('XCloseDisplay',c.c_int,[ptr])(display)`],{encoding:'utf8'});
  const xAddress=process.env.DISPLAY;
  const gl=await page.evaluate(()=>{const canvas=document.createElement('canvas'),gl=canvas.getContext('webgl');if(!gl)return {contextAvailable:false};const ext=gl.getExtension('WEBGL_debug_renderer_info');return {contextAvailable:true,version:gl.getParameter(gl.VERSION),vendor:gl.getParameter(gl.VENDOR),renderer:gl.getParameter(gl.RENDERER),unmaskedVendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):null,unmaskedRenderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null};});
  const sys=(await br.send('SystemInfo.getInfo')).gpu;
  out.browser={executablePath,version,headless:false,explicitArgs:args,windowManagerSystem:'X11'};
  out.display={server:'Xvfb',display:xAddress,window:box,windowTree:tree.split('\n').filter(l=>/chrome|chromaforge|Microsoft Edge/i.test(l)).slice(0,8),gl,gpuDevices:sys.devices,featureStatus:sys.featureStatus};
- if(!out.display.windowTree.length) throw Error('Could not confirm an X11 browser window');
+ if(!out.display.windowTree.length) throw Error('Could not confirm an X11 browser window. X11 titles: '+tree.slice(0,450));
  save();
  const browse=page.getByRole('button',{name:/Browse presets/});
  const rack=page.getByRole('dialog',{name:'Preset browser'}), rows=rack.locator('.cd-preset');
