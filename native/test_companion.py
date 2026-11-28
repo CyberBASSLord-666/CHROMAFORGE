@@ -23,8 +23,8 @@ from pathlib import Path
 import numpy as np
 import pedalboard
 
-from companion import ApiError, Companion, run_worker
-from render_worker import InvalidInput, open_plugin, performance, read_wave, save_program
+from companion import ApiError, Companion, FRAMED_EFFECT, MAX_SETTINGS, run_worker
+from render_worker import InvalidInput, performance, read_wave
 from test_fixtures import fetch_fixtures
 
 
@@ -132,16 +132,27 @@ def effect_tests(host, evidence, label="native-effect"):
         return output(request(host, "POST", "/native/v1/render", source, {
             "Content-Type": "audio/wav", "X-Chromaforge-Parameters": json.dumps({gain_id: gain}),
             "X-Chromaforge-Tail": ".1"}), evidence, name)
+    framed_headers = {"Content-Type": FRAMED_EFFECT}
+    check(request(host, "POST", "/native/v1/render", b"\0", framed_headers)[0] == 400,
+          "Truncated framed settings length was accepted.")
+    check(request(host, "POST", "/native/v1/render", struct.pack(">I", MAX_SETTINGS + 1) + b"{}", framed_headers)[0] == 413,
+          "Oversized framed settings were accepted.")
+    raw_settings = json.dumps({"parameters": {gain_id: .63}, "tail": .1}).encode() + b" " * 20000
+    body = struct.pack(">I", len(raw_settings)) + raw_settings + source
+    _, packed_metrics = output(request(host, "POST", "/native/v1/render", body, framed_headers),
+                               evidence, label + "-framed.wav")
     wrong_headers = {"Content-Type": "audio/wav", "X-Chromaforge-Parameters": '{"unknown_control":0.5}'}
     check(request(host, "POST", "/native/v1/render", source, wrong_headers)[0] == 422, "Accepted unknown control.")
     soft, soft_metrics = render(.37, label + "-quiet.wav")
     loud, loud_metrics = render(.63, label + ".wav")
+    check(abs(loud_metrics["rms"] - packed_metrics["rms"]) < max(.005, loud_metrics["rms"] * .1)
+          and packed_metrics["frames"] == loud_metrics["frames"], "Body-carried effect settings changed the print.")
     check(soft.shape == loud.shape == (2, 26460), "Unexpected effect frame count including tail.")
     check(loud_metrics["rms"] > soft_metrics["rms"] * 1.35, "Native parameter did not change output level.")
     delta = float(np.sqrt(np.mean((loud[:, :dry.shape[1]] - dry) ** 2)))
     check(delta > .01, "Effect render is indistinguishable from source.")
     loud_metrics.update({"effect": info["name"], "parameters": len(keys), "dryDifferenceRms": delta,
-                         "control": gain_id, "quiet": soft_metrics,
+                         "control": gain_id, "quiet": soft_metrics, "framedEffect": packed_metrics,
                          "loudToQuietRms": loud_metrics["rms"] / soft_metrics["rms"]})
     return loud_metrics
 
@@ -236,12 +247,19 @@ def installed_audio_unit(bundle):
 
 def program_test(work, effect, instrument):
     file = work / "native-restore.cfprogram"
-    processor = open_plugin(str(effect))
-    params = processor.parameters
-    gain_id = output_gain_key([{"id": key, "name": control.name} for key, control in params.items()])
-    params[gain_id].raw_value = .37
-    save_program([processor], [str(effect)], file)
-    del processor
+    with tempfile.TemporaryDirectory() as scratch:
+        metadata = run_worker(Path(scratch), {"path": str(effect)}, "describe")
+    gain_id = output_gain_key(metadata["parameters"])
+    # A host loader may keep the native library mapped until process exit, particularly on Windows.
+    subprocess.run([sys.executable, "-c", """
+import sys
+from pathlib import Path
+from render_worker import open_plugin, save_program
+path, control, destination = sys.argv[1:]
+processor = open_plugin(path)
+processor.parameters[control].raw_value = .37
+save_program([processor], [path], Path(destination))
+""", str(effect), gain_id, str(file)], cwd=Path(__file__).resolve().parent, check=True)
     selection = {"path": str(effect), "program": str(file)}
     with tempfile.TemporaryDirectory() as folder:
         restored = run_worker(Path(folder), selection, "prepare")

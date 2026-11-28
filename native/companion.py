@@ -8,6 +8,7 @@ import os
 import secrets
 import select
 import socket
+import struct
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,8 @@ from urllib.parse import unquote, urlsplit
 ROOT = Path(__file__).resolve().parent
 MAX_WAVE = 64 * 1024 * 1024
 MAX_SCORE = 4 * 1024 * 1024
+MAX_SETTINGS = 256 * 1024
+FRAMED_EFFECT = "application/x-chromaforge-effect"
 
 
 class ApiError(Exception):
@@ -192,13 +195,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def render(self):
         kind = self.headers.get_content_type()
-        if kind not in ("application/json", "audio/wav"):
+        if kind not in ("application/json", "audio/wav", FRAMED_EFFECT):
             raise ApiError(415, "Choose a MIDI performance or an uncompressed WAV file.")
         sizes = self.headers.get_all("Content-Length") or []
         if self.headers.get("Transfer-Encoding") or len(sizes) != 1 or not sizes[0].isdecimal():
             raise ApiError(411, "A known request length is required.")
         size = int(sizes[0])
-        if not 0 < size <= (MAX_SCORE if kind == "application/json" else MAX_WAVE):
+        maximum = {"application/json": MAX_SCORE, "audio/wav": MAX_WAVE,
+                   FRAMED_EFFECT: 4 + MAX_SETTINGS + MAX_WAVE}[kind]
+        if not 0 < size <= maximum:
             raise ApiError(413, "Use a WAV up to 64 MiB or a MIDI performance up to 4 MiB.")
         with tempfile.TemporaryDirectory(prefix="chromaforge-native-") as work:
             folder = Path(work)
@@ -208,6 +213,36 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(400, "The MIDI transfer was interrupted.")
                 run_worker(folder, self.server.selection, "instrument", cancelled=self.disconnected, input=parse_json(data))
             else:
+                if kind == FRAMED_EFFECT:
+                    if size < 6:
+                        raise ApiError(400, "The framed effect request is incomplete.")
+                    raw_length = self.rfile.read(4)
+                    if len(raw_length) != 4:
+                        raise ApiError(400, "The framed settings length is incomplete.")
+                    count = struct.unpack(">I", raw_length)[0]
+                    if not 0 < count <= MAX_SETTINGS:
+                        raise ApiError(413, "Use up to 256 KiB of effect settings.")
+                    size -= 4 + count
+                    if size <= 0:
+                        raise ApiError(400, "The framed effect request is missing settings or audio.")
+                    if size > MAX_WAVE:
+                        raise ApiError(413, "Use a WAV up to 64 MiB.")
+                    raw_settings = self.rfile.read(count)
+                    if len(raw_settings) != count:
+                        raise ApiError(400, "The effect settings transfer was interrupted.")
+                    settings = parse_json(raw_settings)
+                    if not isinstance(settings, dict):
+                        raise ApiError(400, "The framed effect settings must be an object.")
+                    parameters, tail = settings.get("parameters", {}), settings.get("tail", 0)
+                else:
+                    raw_parameters = self.headers.get("X-Chromaforge-Parameters", "{}")
+                    if len(raw_parameters) > 16384:
+                        raise ApiError(413, "The effect control header exceeds 16 KiB. Use a framed effect request.")
+                    parameters = parse_json(raw_parameters)
+                    try:
+                        tail = float(self.headers.get("X-Chromaforge-Tail", "0"))
+                    except ValueError as exc:
+                        raise ApiError(422, "Choose a tail between zero and fifteen seconds.") from exc
                 with (folder / "input.wav").open("wb") as target:
                     remaining = size
                     while remaining:
@@ -216,15 +251,8 @@ class Handler(BaseHTTPRequestHandler):
                             raise ApiError(400, "The WAV transfer was interrupted.")
                         target.write(part)
                         remaining -= len(part)
-                raw_parameters = self.headers.get("X-Chromaforge-Parameters", "{}")
-                if len(raw_parameters) > 16384:
-                    raise ApiError(413, "The effect control settings exceed 16 KiB.")
-                try:
-                    tail = float(self.headers.get("X-Chromaforge-Tail", "0"))
-                except ValueError as exc:
-                    raise ApiError(422, "Choose a tail between zero and fifteen seconds.") from exc
                 run_worker(folder, self.server.selection, "effect",
-                           parameters=parse_json(raw_parameters), tail=tail, cancelled=self.disconnected)
+                           parameters=parameters, tail=tail, cancelled=self.disconnected)
             self.send_file(folder / "output.wav", "audio/wav")
 
 
