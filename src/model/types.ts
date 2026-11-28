@@ -1,3 +1,4 @@
+import type { UserInstrument } from './userInstrument';
 import type { TableName, WaveFrames } from './wavetable';
 import type { ScaleTuning } from './tuning';
 export const MACROS = ['heat', 'motion', 'space', 'edge'] as const;
@@ -95,6 +96,7 @@ export interface VisualConfig {
 }
 export interface Patch {
   recordedBank?: string;
+  userInstrument?: UserInstrument;
   tuning?: ScaleTuning;
   trimDb?: number;
   stringExciter?: (typeof STRING_EXCITERS)[number];

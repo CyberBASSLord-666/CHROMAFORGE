@@ -14,6 +14,7 @@ const paths = [
   'tests',
   'e2e',
   'public',
+  'native',
   'dist',
   '.github',
   '.gitignore',
@@ -29,10 +30,24 @@ const paths = [
 function include(file) {
   const local = relative(root, file).split(sep).join('/');
   if (local.endsWith('.zip')) return;
+  // Python creates local bytecode even on a clean first launch. Stay independent of the
+  // developer's interpreter, installed plug-ins, local venv and platform build products.
+  if (
+    local.startsWith('native/') &&
+    local
+      .split('/')
+      .some(
+        (part) =>
+          part.startsWith('.') ||
+          ['__pycache__', 'build', 'dist', 'venv', 'node_modules'].includes(part),
+      )
+  )
+    return;
   if (statSync(file).isDirectory()) {
     for (const child of readdirSync(file).sort()) include(join(file, child));
     return;
   }
+  if (local.startsWith('native/') && !/\.(py|md|txt|json)$/i.test(local)) return;
   const bytes = readFileSync(file);
   // The distributed build cannot contain a second copy of its own archive.
   entries[name + '/' + local] =

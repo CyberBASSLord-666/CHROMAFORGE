@@ -1,3 +1,4 @@
+import { parseLinearRegions, regionsForTrack } from './linearRegions';
 import { newId } from '../model/types';
 import {
   arrangementEndBeat,
@@ -5,7 +6,13 @@ import {
   CONDUCTOR_LIMITS,
   type TempoMarker,
 } from './conductor';
-import { ARRANGEMENT_LIMIT, stepBeats, type ArrangementStep, type StudioState } from './model';
+import {
+  ARRANGEMENT_LIMIT,
+  SCENE_LIMIT,
+  stepBeats,
+  type ArrangementStep,
+  type StudioState,
+} from './model';
 
 export interface SceneTake {
   launches: { sceneId: string; beat: number }[];
@@ -177,6 +184,20 @@ export function appendSceneTake(
     else segment(prior, start - before, pass, true);
     before += length;
   }
+  // Independent placements can extend beyond the last scene. Preserve this
+  // intervening silence in the chain for every lane still following scenes.
+  let sceneBank = studio.scenes;
+  if (before < start - EPS) {
+    let rest = sceneBank.find((scene) => studio.tracks.every((track) => !track.clips[scene.id]));
+    if (!rest) {
+      if (sceneBank.length >= SCENE_LIMIT)
+        throw Error('Free one scene to preserve the empty bars before this capture.');
+      rest = { id: newId(), name: 'Arrangement rest', bars: 8 };
+      sceneBank = [...sceneBank, rest];
+    }
+    segment({ id: newId(), sceneId: rest.id, repeats: 1 }, start - before, rest.bars * 4, true);
+  }
+  const captureIndex = arrangement.length;
   for (const [i, mark] of take.launches.entries()) {
     const scene = scenes.get(mark.sceneId);
     if (!scene) throw Error('A captured scene no longer exists.');
@@ -189,6 +210,27 @@ export function appendSceneTake(
       false,
     );
   }
+  const captured = {
+    ...studio,
+    scenes: sceneBank,
+    conductor: undefined,
+    arrangement: arrangement.slice(captureIndex),
+  };
+  const tracks = studio.tracks.some((track) => track.regions)
+    ? studio.tracks.map((track) => {
+        if (!track.regions) return track;
+        const appended = regionsForTrack(captured, { ...track, regions: undefined }).map((r) => ({
+          ...r,
+          id: newId(),
+          startBeat: r.startBeat + start,
+        }));
+        return {
+          ...track,
+          regions: parseLinearRegions([...track.regions, ...appended], track.clips, captured),
+        };
+      })
+    : studio.tracks;
+  const next = { ...studio, scenes: sceneBank, tracks, arrangement };
   const prior = studio.conductor;
   const needsMap =
     !!prior?.tempo.length || take.tempo.length > 1 || take.tempo[0].bpm !== projectBpm;
@@ -201,7 +243,7 @@ export function appendSceneTake(
     for (const p of prior?.tempo ?? [])
       if (p.beat >= start && p.beat > 0) tempo.push({ ...p, beat: p.beat + take.end });
   }
-  if (!prior && !needsMap) return { ...studio, arrangement };
+  if (!prior && !needsMap) return next;
   const { endBeat: _trim, ...old } = prior ?? {};
   // Session's launcher counts four quarter notes per bar. Keep that meter
   // in the captured passage when the earlier arrangement used a different one.
@@ -213,5 +255,5 @@ export function appendSceneTake(
   for (const p of prior?.meter ?? [])
     if (p.beat >= start && p.beat > 0) meter.push({ ...p, beat: p.beat + take.end });
   const conductor = parseConductor({ ...old, tempo, meter });
-  return { ...studio, arrangement, conductor };
+  return { ...next, conductor };
 }

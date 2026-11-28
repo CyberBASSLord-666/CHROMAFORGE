@@ -10,7 +10,7 @@
 6. Choose **Add to arrangement**. In **Arrange**, set the repeat count to two. Use **Mixer** to lower the drum level until the pluck remains clear. Return to **Arrange**, select **Record WAV** in the top bar, then choose **Play arrangement**. After the last reverb tail, select **Finish WAV**. In **Your WAV recording**, press Play to hear the take or **Download WAV** to save another copy. Choose **Close dialog** to return to the instrument.
 7. Open **Project**, name your session, then choose **Save project** and **Export JSON**. The JSON is your editable backup. The WAV plays in a media player.
 
-The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 28 lessons contain 77 activity-checked steps. Use **Learning path** to follow a sequence for a first recording, controller performance, songwriting, sound design or audio comping. Search Learn by an instrument term or a musical task such as “mixdown”. Each completed lesson in a path offers the next one. Learning progress belongs to this browser profile.
+The first-run invitation offers **Start first lesson** and **Skip all tutorials**. To choose a lesson later, open **Learn** in the top bar and select **Play your first note** or another lesson. Reopen Learn to resume or replay it. The coach can take you to the control a step uses. **Skip step** advances without marking that skill as practiced. The 29 lessons contain 80 activity-checked steps. Use **Learning path** to follow a sequence for a first recording, controller performance, songwriting, sound design or audio comping. Search Learn by an instrument term or a musical task such as “mixdown”. Each completed lesson in a path offers the next one. Learning progress belongs to this browser profile.
 
 **Commands** opens a searchable list of workspaces and actions. Press **Ctrl+K** or **⌘K**, enter words such as “record” or “comping”, then use Up, Down and Enter. Choose **Record and edit long takes** for Timeline. **Ctrl+S** or **⌘S** saves the current project.
 
@@ -32,6 +32,26 @@ Session Steel uses 48 recordings of ten pitches from E2 to C6. In between record
 If loading fails, keep the instrument selected and choose **Retry instrument** when the app files are accessible again. For a guided version, open **Learn** and search for **Play a recorded steel-string guitar**.
 
 
+
+## Build a sample instrument
+
+1. Record one short note per WAV. **Bell_C4.wav** sets the root to middle C. **Bell_C4_v1-63.wav** and **Bell_C4_v64-127.wav** set up two velocity layers for gentle and firm strikes. Each filename can include a sharp or flat. You can also enter the pitch and ranges manually.
+2. Open **Sound design → Oscillators → Build a sample instrument**. For a first experiment, **Open Kiln Bells example** loads an original mallet instrument. Play around middle C softly, then firmly. If the current preset uses recordings, the tab reads **Sound source**. Choose **Add WAVs as zones**, select your files, then give the instrument a name.
+3. Under **Editing zone**, choose a recording. **Root key** is its original pitch. **Lowest key** and **Highest key** define its playable range. **Lowest velocity** and **Highest velocity** define how hard you must strike the key. If several zones match, playback uses the nearest root, then the lower root for a pitch tie. Zones with identical root and overlapping ranges are tried in display order. A key outside all matching zones plays silence.
+4. For a different performance each time you repeat a note, select the zone and **Add alternate takes**. Those recordings cycle in order. Adjust **Trim start**, **Trim end** and **Level** under **Zone playback**. Turn on **Loop while held** to repeat the trimmed region until key release. The same percentages and level apply to each alternate. **Duplicate zone** reuses the same audio in another key or velocity range. **Remove zone** removes its mapping and recordings used only there. **Undo edit** restores them while the editor is open.
+5. Set **Test key** and **Test velocity**, check the displayed zone and choose **Listen to mapped note**. To play on your keyboard, choose **Use instrument**, close the editor, and select **Start audio** if necessary. Shape it with the patch’s filter, envelopes and effects.
+6. Use **Project → Save project** to keep the song and recordings together. **Export JSON** includes the recordings in the project file. **Download instrument** saves just the named sample map and its audio to a portable instrument file. In another session, choose **Open instrument file**, review it and choose **Use instrument**.
+
+### Exchange a map with an SFZ player
+
+Expand **SFZ instrument exchange**. Select **Choose SFZ map**, then **Choose SFZ recordings**. If the map uses differently nested files with the same name, select **Choose recordings folder** and point it at the instrument folder. The editor reads the selected local files. After reviewing the zones, choose **Use instrument**. **Download SFZ package** writes a ZIP with a playable SFZ and its WAV files. Extract the entire ZIP and keep the SFZ beside its samples folder.
+
+Supported maps use global, group and region settings, a relative default sample path, MIDI key and velocity bounds, root pitch, volume, frame offsets and inclusive endpoints, full-region sustain loops, and complete ordered round robins. Each key and velocity triggers one region or alternate take. Maps requiring simultaneous layers, envelopes, filters, modulation, path macros, includes, separate loop tails or continuous loops report an import error. Sound design effects and visual mappings travel with the CHROMAFORGE project. SFZ exchange transfers the sampler mappings and mono recordings. [SFZ format reference](https://sfzformat.com/tutorials/basic_sfz_file/)
+
+The editor accepts mono and stereo WAV at 8–192 kHz, in 8/16/24/32-bit integer PCM or 32-bit float. It folds stereo into mono and stores 16-bit PCM at the original sample rate. An instrument can use 32 recordings, 64 zones and 4 MiB of audio, with up to 2 MiB per recording. Use a short, trimmed source when a WAV exceeds these limits.
+
+SFZ players can advance alternate recordings differently when soft and hard notes alternate. In tests, sfizz 1.2.3 advanced each zone sharing the key range, while CHROMAFORGE advanced the chosen velocity zone. Use a rendered WAV to transfer the exact take order.
+
 ## Play and save a take on a phone
 
 1. Open the instrument in its own browser tab. Turn up media volume and tap **Start audio**. On the **Performance** screen, find the keyboard, tap **Pads** and hold the first pad. One finger voices an entire chord. Lift your finger and listen for the decay.
@@ -49,6 +69,13 @@ In **Learn**, choose the **First recording** learning path for a guided version.
 4. To compare two mixes, open each recording and choose **Analyze recording levels**. **Integrated loudness** summarizes the recording in LUFS. **Sample peak** measures its highest sample, and **True peak** estimates the highest level between samples. Compare that information while listening to each file.
 
 Keep a downloaded copy of takes you want to keep. Browser storage is limited, and clearing site data removes locally stored recordings.
+
+## Return to a saved search
+
+1. In **Browse presets**, try **Sound pack → Mainstage** and **Sound category → Lead**. You can also type a search or switch on **Similar sounds**. In **Project → Recordings**, try searching for a project name.
+2. Expand **Saved searches**, enter a **Search name** such as *Festival leads* or *Friday takes*, and choose **Save current search**.
+3. The next time you open that browser library, expand **Saved searches**, choose the name and select **Apply search**. The results reflect the current contents of your library. Saved preset searches recall the collection, filters and comparison sound. Each library keeps its own list on this device.
+4. To tidy the list, choose a saved search and select **Remove search**. Choose **Undo removal** to put it back.
 
 ## Find a missing recording or silent output
 
@@ -335,7 +362,7 @@ Linked comping cuts each member at the same session position and keeps its origi
 | **Record WAV / Finish WAV** | Record the live stereo master, including effects. Let the last delay or reverb finish before ending the take. The default is 16-bit PCM at the active device rate. Under **Project → Live WAV recording settings**, choose 24-bit PCM for mixing or 32-bit float for further processing. Each take retains up to eight minutes or 112 MiB, whichever comes first. The settings show the limit for the selected precision. The recording window reads the file header and displays its channels, sample rate, bit depth and duration. The metronome and preset preview stay in the monitor. Press Play in the recording window to hear the file. Choose **Download WAV** to save a copy or **Share WAV** on a supported device. **Project → Last WAV** reopens the latest WAV produced in this browser when storage is available. |
 | **Export MIDI** | Move the instrument phrase into a DAW. The file holds one pass, notes, expression, automation and releases beyond the loop marker. Assign instruments in the receiving application. |
 | **Export timeline WAV** | Under **Export timeline audio**, choose **Stereo timeline mix**, or select a track and choose **Selected audio track** for its aligned stem. Repeat for the other tracks and place the WAVs at the same start in the receiving DAW. |
-| **Project / Export project bundle** | Back up the editable session and all its audio in one portable `.chromaforge` file. **Export JSON** also carries audio within its 16 MiB file limit. |
+| **Project / Export project bundle** | Back up the editable session and all its audio in one portable `.chromaforge` file. **Export JSON** also carries small Timeline recordings in files up to 16 MiB. For projects with sample instruments and no Timeline recordings, the JSON can hold up to 64 MiB including their audio. |
 
 Timeline WAVs are stereo at 44.1 kHz. Timeline stereo pan folds an input toward the selected side. For a center-unity balance, use **Constant-power balance** on a track to adjust left and right independently. The stereo mix defaults to 16-bit PCM. Choose 24-bit PCM for delivery to a mixing engineer, or 32-bit float to preserve the raw sum, including values above full scale for later gain adjustment. Integer mixes use a protective soft knee near full scale. An individual track stem uses 32-bit float and follows its track gain and pan. It includes the track even when muted or excluded by another solo. Exports cover the timeline length, including silence between sections. Set **Session length in beats** and choose **Set length** if you want the file to end shortly after the last section. You can cancel a render before downloading.
 
@@ -351,7 +378,7 @@ Choose 0, 2, 4, 8 or 12 seconds of effects tail. Studio renders up to 20 minutes
 
 **Save project** writes a named session to the current browser profile and origin. Edits also create a recovery draft after about one second idle or at intervals of about six seconds while editing continuously. An abrupt shutdown can lose changes since the last completed checkpoint. If IndexedDB is unavailable, a smaller backup of up to 1 MiB may fit in local storage. If work is interrupted, open **Project** and choose **Restore draft**. Save the project when you want those changes in the named session. Choose **Discard draft** to remove a recovery copy you no longer need.
 
-To carry a session to another device, choose **Export project bundle**. Keep the resulting `.chromaforge` file, then choose **Import project bundle** in the destination browser. The bundle holds the editable project and its audio, up to 2 GiB per package. **Export JSON** also includes the audio for sessions under the 16 MiB file limit. Use the bundle for larger projects. Export a portable copy before clearing site data, changing the localhost port or switching browser profiles. Earlier project versions open with defaults for newer features. Live output WAV downloads and learning progress are separate from the session.
+To carry a session to another device, choose **Export project bundle**. Keep the resulting `.chromaforge` file, then choose **Import project bundle** in the destination browser. The bundle holds the editable project and its audio, up to 2 GiB per package. **Export JSON** also includes small Timeline recordings when the complete transfer fits 16 MiB. A project with sample instruments and no Timeline recordings can fill up to 64 MiB. Use the bundle for larger transfers. Export a portable copy before clearing site data, changing the localhost port or switching browser profiles. Earlier project versions open with defaults for newer features. Live output WAV downloads and learning progress are separate from the session.
 
 MIDI export uses SMF 1 at 960 ticks per quarter. Its conductor track marks the nominal loop start and end. Notes, bend range, CC1 modulation, CC64 sustain and channel/polyphonic pressure use independent channels per layer and source. Overlapping unisons can need extra channels. The exporter allocates 14 melodic channels per port, leaving channel 10 available for percussion and channel 16 for automation. Multi-port files need a DAW that respects port metadata or manual routing.
 
@@ -366,8 +393,56 @@ Global automation is on channel 16, port 0. Map the following CC numbers to the 
 
 ## Working alongside a desktop DAW
 
-Use CHROMAFORGE for synthesis, phrase editing, clip launching, multitrack recording, comping, and warp or tempo-map edits. Move the stereo mix, aligned stems and MIDI into your desktop DAW to continue with native plug-ins, Max for Live devices or a native Ableton project. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)
+Use CHROMAFORGE for synthesis, phrase editing, clip launching, multitrack recording, comping, and warp or tempo-map edits. Use the desktop companion to print an installed VST3 instrument or effect, or an Audio Unit on macOS. Move the stereo mix, aligned stems and MIDI to Live to continue in a native Live Set or with Max for Live devices. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)
 
 ## Keep music made in a private window
 
 **Project → Last WAV** retrieves the most recently stored export after a reload in the same browser session. In a private window, choose **Download WAV** and **Export project bundle** before closing the private session. When storage is denied or full, the WAV receipt still offers the file, and **Diagnostics → Last WAV recovery** describes the storage error.
+
+## Arrange MIDI clips and audio on one ruler
+
+In **Studio → Arrange**, open the **Song clip editor**. Each lane is an instrument, drum part, sample, or audio track. The horizontal ruler counts quarter-note beats from zero. The white playhead follows what you hear. Press **Fit song** to see all placed material.
+
+1. Set **Song cursor beat** to **0** and press Enter. Choose **New blank MIDI clip** and **Place clip at cursor**. Under **Source notes**, enter **60** for middle C, **0** for the note start, **1** for duration and **100** for velocity. Press **Add source note**. Choose **New note** to add another pitch.
+2. Set the cursor to **4**. Choose **Import audio at cursor** and pick a WAV. Its waveform appears below the note lane. Press **Play from cursor** to hear the recording. Set the cursor to **0** and play again to hear both parts in sequence.
+3. Click a region on its lane or choose it in **Selected song region**. Drag it to move, or enter an exact **Region start beat** and **Region length** and choose **Apply region edit**. The placement grid controls pointer snapping. MIDI sources loop if you extend them past their source length. Audio moves keep the timing of the underlying recording across tempo changes.
+4. Use **Duplicate after region** for a second pass. To split a region, place the cursor between its ends and choose **Split region at cursor**. **Source offset** lets a MIDI region begin partway into its clip. Edits under **Source notes** affect every region using that source. To give a duplicate its own melody or drum fill, select it and choose **Make source independent** before editing. Changing placement gives one instrument lane its own arrangement. **Follow scene chain again** reconnects it to the original scene order.
+5. To cue a chorus or a drop, put the cursor on its first beat and open **Song locators**. Enter a name and choose **Add locator**. Later, choose the saved name, **Go to locator**, and **Play from cursor**. Locators travel with the project and the exported arrangement MIDI file.
+6. Choose **Stop studio**, open **Export song**, choose **Stereo mix · WAV**, and press **Render WAV**. **Download WAV** keeps the mix. Use **Project → Export project bundle** to reopen the editable song and source recordings on another device.
+
+Use **Undo Studio edit** for MIDI placement and source edits. **Undo audio edit** restores a recorded region’s previous position, trim or split. Overlapping regions on a single lane are rejected. Put simultaneous audio on separate tracks. For additional takes, warp markers and microphone recording, open **Timeline**. For a replayable version of this walkthrough, search Learn for **Arrange MIDI and audio together**.
+
+## Print a desktop plug-in to a WAV
+
+1. Open **Timeline → Native plug-in print** to download the desktop package. Extract it. Follow the commands for your operating system in **docs/NATIVE-PLUGINS.md** in the package.
+2. Launch the companion with an installed instrument or effect and open its local session link. To use a project from the hosted studio, export its project bundle and import that bundle in the local studio.
+3. For an instrument, select a working phrase or a MIDI file. For an effect, select a project recording or a WAV from disk. Expand **Plug-in parameters** to find a control. Set **Tail** to leave room for the instrument or reverb to decay.
+4. Choose **Render plug-in WAV**. Choose **Open printed WAV** to hear the rendered file and **Download WAV** to keep it. **Place print at cursor** puts the audio on a new track. The printed track and its exposed parameter settings travel with the project bundle.
+5. To revisit your settings, launch the same plug-in, open the project and choose **Recall settings from a print**. The printed WAV plays on other devices even when the plug-in is unavailable.
+
+## Borrow the timing of a drum recording
+
+1. In Perform, open **Phrase editor → Groove pool → Extract a groove from a drum WAV**. Choose a short percussive loop. A recording with distinct kicks, snares or handclaps works well.
+2. Enter its original BPM. Use **First detected attack** for a file with silence before the downbeat, or **Beginning of file** for a loop already trimmed to the bar. Choose eighths or sixteenths and a cycle of one, two or four beats in the fields above.
+3. Choose **Extract audio groove**. Each filled step represents the average timing and relative accent of the attacks at that position. Missing steps leave notes unchanged.
+4. Select the target notes, preview the timing and velocity amounts, and audition the groove. **Apply groove** makes an undoable edit. Save the project to keep the extracted groove.
+
+## Score a reference video
+
+1. Open **Timeline → Reference video** and choose a local movie your browser can play. The picture starts at beat one. Set its frame rate to the rate used in the edit. On a variable-frame-rate source, navigation uses the selected time grid.
+2. Import or record an audio take. **Play timeline** plays the score with the picture muted. Use **Go to frame** or **Previous frame** and **Next frame** to cue a hit. Beat positions follow the timeline tempo map.
+3. Save the project and keep the movie beside it. Reopen **Reference video** and choose the original movie to relink. The project stores a reference to the picture. Audio takes travel inside the project bundle.
+4. To deliver a movie, export your WAV from the start of the project. In the downloaded desktop package, install Python 3 and FFmpeg, then run the command below with your filenames. The new Matroska movie keeps the original encoded video and replaces its soundtrack with your score. Short scores are padded with silence.
+
+```
+python scripts/score-picture.py "Reference.webm" "My score.wav" "Finished movie.mkv"
+```
+
+### Freeze an arrangement track
+
+1. Open **Studio → Arrange** and select a region on the instrument, drum or sample lane. Expand **Track freeze** and choose **Freeze track**. After rendering, the panel shows **Frozen**.
+2. Play the arrangement. The cached stereo audio runs through the original channel’s fader, pan, inserts and master. You can still mute or solo the track. Session clip launches use the editable instrument.
+3. After changing its notes, timing or sound, the arrangement plays the updated source. Choose **Refresh freeze** to cache that version. **Unfreeze track** removes the cache reference. Undo and redo work for both operations.
+4. Use **Project → Export project bundle** to preserve the source instrument, regions and cached WAV on another computer.
+
+Freezing accepts direct-output tracks up to 108 seconds plus a 12-second effects tail. A project can hold 96 MiB of cached audio. For tracks with hardware MIDI, groups, crossfader assignments, sends, or a tail still ringing at the end of the render window, the panel explains the required change. Longer tracks can use **Bounce to Timeline**. Selected-range exports render from the source to preserve the exact release at the right locator.

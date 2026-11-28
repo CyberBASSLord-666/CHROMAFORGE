@@ -11,6 +11,7 @@ import {
 import type { EditorNote, NoteValues } from './sequence';
 import type { Patch } from '../model/types';
 import type { SynthEngine } from '../audio';
+import { AudioGroove } from './AudioGroove';
 import './groove.css';
 
 type Props = {
@@ -198,6 +199,14 @@ function GrooveBody({
           Extract groove
         </button>
       </fieldset>
+      <AudioGroove bpm={bpm} disabled={locked || pool.length >= GROOVE_LIMIT} extract={(fallback, hits) => {
+        const next = extractGroove(name.trim() || fallback, hits, division, period);
+        change([...pool, next]);
+        setId(next.id);
+        setName('');
+        setPreview(false);
+        notify('Added ' + next.name + ' to the project groove pool.');
+      }}/>
       {groove && (
         <fieldset disabled={locked}>
           <legend>Apply to notes</legend>

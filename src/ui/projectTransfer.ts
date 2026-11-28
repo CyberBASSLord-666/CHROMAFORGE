@@ -1,4 +1,11 @@
-import { exportProject, parseProject, MAX_PROJECT_BYTES, type Project } from '../model/project';
+import { collectProjectAudio } from '../studio/freeze';
+import {
+  exportProject,
+  parseProject,
+  MAX_PROJECT_BYTES,
+  MAX_SAMPLED_PROJECT_BYTES,
+  type Project,
+} from '../model/project';
 
 const JSON_TRANSFER = 'chromaforge.portable-json';
 function base64(blob: Blob): Promise<string> {
@@ -11,10 +18,11 @@ function base64(blob: Blob): Promise<string> {
 }
 
 export async function projectJSONFile(project: Project): Promise<Blob> {
-  if (!project.timeline.assets.length) {
+  const assets = collectProjectAudio(project);
+  if (!assets.length) {
     return new Blob([exportProject(project)], { type: 'application/json' });
   }
-  const bytes = project.timeline.assets.reduce((total, file) => total + file.bytes, 0);
+  const bytes = assets.reduce((total, file) => total + file.bytes, 0);
   if ((bytes * 4) / 3 >= MAX_PROJECT_BYTES) {
     throw Error(
       'This audio exceeds the 16 MiB JSON limit. Choose Export project bundle to include every take.',
@@ -31,9 +39,12 @@ export async function projectJSONFile(project: Project): Promise<Blob> {
 }
 
 export async function readProjectJSON(file: File): Promise<Project> {
-  if (file.size > MAX_PROJECT_BYTES) throw Error('The JSON import limit is 16 MiB.');
+  if (file.size > MAX_SAMPLED_PROJECT_BYTES)
+    throw Error('This JSON exceeds the 64 MiB sampled project limit.');
   const value: unknown = JSON.parse(await file.text());
   if (value && typeof value === 'object' && 'format' in value && value.format === JSON_TRANSFER) {
+    if (file.size > MAX_PROJECT_BYTES)
+      throw Error('Choose a project bundle for timeline audio over the 16 MiB JSON limit.');
     if (
       !('version' in value) ||
       value.version !== 1 ||
@@ -45,10 +56,11 @@ export async function readProjectJSON(file: File): Promise<Project> {
     const { importProjectPackage } = await import('../timeline/package');
     return importProjectPackage(new Blob([data]));
   }
-  const project = parseProject(value);
-  if (project.timeline.assets.length) {
+  const project = parseProject(value, file.size);
+  const assets = collectProjectAudio(project);
+  if (assets.length) {
     const { checkProjectAssets } = await import('../timeline/assets');
-    await checkProjectAssets(project.timeline.assets);
+    await checkProjectAssets(assets);
   }
   return project;
 }

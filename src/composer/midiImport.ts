@@ -1,3 +1,4 @@
+import { LOCATOR_LIMIT, LOCATOR_MIDI_TAG } from '../studio/locators';
 import type { MeterMarker } from '../studio/conductor';
 import type { SceneBoundary } from '../studio/continuity';
 // Read Standard MIDI File type 0/1 into an editable, bounded 4/4 phrase.
@@ -42,6 +43,8 @@ export interface MidiSong {
   loopEnd: number | null;
   varyingMeter: boolean;
   ignoredSysex?: number;
+  locators?: { name: string; beat: number }[];
+  locatorOverflow?: boolean;
 }
 class Reader {
   pos = 0;
@@ -102,6 +105,7 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
     if (decoder.decode(r.take(4)) !== 'MTrk') throw Error('Missing MIDI track header.');
     const t = new Reader(r.take(r.int(4)));
     const part: MidiPart = { index: i, name: 'Track ' + (i + 1), messages: [] };
+    let locatorTagTick = -1;
     let ticks = 0,
       running = 0;
     while (t.remaining) {
@@ -123,6 +127,7 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
         if (type === 0x21 && data.length === 1) part.port = data[0];
         if (type === 1 && data.length <= 1024) {
           const labels = decoder.decode(data);
+          if (labels === LOCATOR_MIDI_TAG) locatorTagTick = ticks;
           if (labels.startsWith('CC'))
             part.automationCCs = Array.from(labels.matchAll(/CC(\d+)=([a-zA-Z]+)/g))
               .filter(
@@ -133,8 +138,22 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
               .map(([, cc]) => Number(cc));
         }
         if (type === 3) part.name = decoder.decode(data.subarray(0, 96));
-        if (type === 6 && data.length < 20 && decoder.decode(data) === 'Loop end' && beat > 0)
-          song.loopEnd = beat;
+        if (type === 6) {
+          const label = decoder
+            .decode(data.subarray(0, 320))
+            .replace(/[\u0000-\u001f\u007f]/g, ' ')
+            .trim()
+            .slice(0, 80);
+          if (label === 'Loop end' && beat > 0) song.loopEnd = beat;
+          // A conductor printed by Studio includes generated scene labels.
+          // Only authored locators return as editable bookmarks on a round trip.
+          if (label && (part.name !== 'CHROMAFORGE arrangement' || locatorTagTick === ticks)) {
+            const locators = (song.locators ??= []);
+            if (locators.length < LOCATOR_LIMIT) locators.push({ name: label, beat });
+            else song.locatorOverflow = true;
+          }
+          locatorTagTick = -1;
+        }
         if (type === 0x51) {
           const us = data.length === 3 ? data[0] * 65536 + data[1] * 256 + data[2] : 0;
           if (us) song.tempos.push({ beat, bpm: 60000000 / us });

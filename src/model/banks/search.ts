@@ -21,7 +21,7 @@ export function libraryEntry(patch: Patch): LibraryEntry {
   const info = getPresetInfo(patch.id);
   const role = info?.role ?? patch.category,
     pack = info?.pack ?? 'User';
-  const bank = recordedBankInfo(patch.recordedBank);
+  const bank = recordedBankInfo(patch.recordedBank, patch.userInstrument);
   return {
     patch,
     name: folded(patch.name),

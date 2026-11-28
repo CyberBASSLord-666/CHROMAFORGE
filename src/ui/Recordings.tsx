@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FileAudio2, Pencil, Trash2 } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { WavReceipt } from './WavReceipt';
+import { SavedSearches } from './SavedSearches';
 import {
   deleteRecording,
   listRecordings,
@@ -147,6 +148,10 @@ export function Recordings({ onClose }: { onClose: () => void }) {
               }}
             />
           </label>
+          <SavedSearches library="recordings" filters={{ query }} onApply={(saved) => {
+            setQuery(saved.query);
+            setEdit(null);
+          }} />
           {!loading && (
             <small>
               {rows.length} of {RECORDING_LIMIT} recordings ·{' '}

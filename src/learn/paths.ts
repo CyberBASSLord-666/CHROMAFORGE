@@ -33,7 +33,7 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     title: 'From pattern to song',
     level: 'Intermediate',
     goal: 'Build a two-track arrangement, edit its dynamics and deliver a mix.',
-    lessons: ['pattern-to-song', 'automate-phrase', 'mix-and-deliver'],
+    lessons: ['pattern-to-song', 'arrange-notes-and-audio', 'automate-phrase', 'mix-and-deliver'],
   },
   {
     id: 'production',
@@ -42,6 +42,7 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     goal: 'Shape an FM patch, revise a score, conduct meter changes and export stems.',
     lessons: [
       'fm-articulation',
+      'build-user-instrument',
       'studio-midi-song',
       'studio-conductor',
       'mix-and-deliver',

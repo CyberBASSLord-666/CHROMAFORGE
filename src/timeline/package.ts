@@ -1,8 +1,9 @@
+import { collectProjectAudio } from '../studio/freeze';
 import {storedZip} from '../audio/storedZip';
 import {
   exportProject,
   parseProject,
-  MAX_PROJECT_BYTES,
+  MAX_SAMPLED_PROJECT_BYTES,
   type Project,
 } from '../model/project';
 import {
@@ -31,7 +32,8 @@ function byteProgress(total: number, options: PackageTransferOptions) {
 export const MAX_PACKAGE_BYTES = 2 * 1024 ** 3;
 const MANIFEST = 'manifest.json',
   DOCUMENT = 'project.json',
-  LIMIT_ENTRIES = 130,
+  MAX_AUDIO_MEMBERS = 128 + 8, // Timeline sources plus one freeze print per Studio track.
+  LIMIT_ENTRIES = MAX_AUDIO_MEMBERS + 2,
   VERSION = 1;
 const encoder = new TextEncoder(),
   decoder = new TextDecoder('utf-8', { fatal: true });
@@ -203,13 +205,14 @@ export async function exportProjectPackage(
   options.onProgress?.(0);
   options.signal?.throwIfAborted();
   const document = new Blob([exportProject(project)]);
+  const assets = collectProjectAudio(project);
   const progress = byteProgress(
-    document.size + project.timeline.assets.reduce((n, a) => n + a.bytes, 0),
+    document.size + assets.reduce((n, a) => n + a.bytes, 0),
     options,
   );
   const docSum = await scanMember(document, options.signal, progress);
   const files: Entry[] = [];
-  for (const asset of project.timeline.assets) {
+  for (const asset of assets) {
     options.signal?.throwIfAborted();
     const local = await storedAudio(asset.id);
     sig(
@@ -231,7 +234,7 @@ export async function exportProjectPackage(
     format: 'chromaforge.package',
     version: VERSION,
     projectSha256: docSum.digest,
-    audio: project.timeline.assets.map((a) => a.id),
+    audio: assets.map((a) => a.id),
   };
   options.signal?.throwIfAborted();
   const result = buildZip([
@@ -264,12 +267,12 @@ export async function importProjectPackage(
     m?.format === 'chromaforge.package' &&
       m.version === VERSION &&
       Array.isArray(m.audio) &&
-      m.audio.length <= 128,
+      m.audio.length <= MAX_AUDIO_MEMBERS,
     'Unsupported portable project manifest.',
   );
   const docEntry = entries.get(DOCUMENT)!;
   sig(
-    docEntry.data.size > 0 && docEntry.data.size <= MAX_PROJECT_BYTES,
+    docEntry.data.size > 0 && docEntry.data.size <= MAX_SAMPLED_PROJECT_BYTES,
     'Oversized project metadata.',
   );
   const progress = byteProgress(
@@ -286,7 +289,7 @@ export async function importProjectPackage(
     'Project document integrity check failed.',
   );
   const project = parseProject(decoder.decode(doc)),
-    refs = project.timeline.assets;
+    refs = collectProjectAudio(project);
   sig(
     entries.size === refs.length + 2 &&
       JSON.stringify(refs.map((a) => a.id)) === JSON.stringify(m.audio),

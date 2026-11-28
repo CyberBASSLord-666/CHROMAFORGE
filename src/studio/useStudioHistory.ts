@@ -46,6 +46,7 @@ function sliderKey(a: StudioState, b: StudioState) {
   if (
     x.id !== y.id ||
     x.clips !== y.clips ||
+    x.regions !== y.regions ||
     x.name !== y.name ||
     x.patch !== y.patch ||
     x.mute !== y.mute ||

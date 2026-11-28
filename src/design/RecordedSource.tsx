@@ -17,15 +17,32 @@ export function RecordedSourceInfo({ bank }: { bank: Bank }) {
       </p>
       <details>
         <summary>Notes and velocity layers</summary>
-        <p>Each key uses the nearest recorded pitch. How hard you play selects the attack.</p>
-        <ul aria-label="MIDI velocity layers">
-          {layers.map((z, index) => (
-            <li key={z.lowVelocity}>
-              {layers.length === 3 ? ['Soft', 'Medium', 'Hard'][index] : 'Layer ' + (index + 1)} ·{' '}
-              {z.lowVelocity}–{z.highVelocity}
-            </li>
-          ))}
-        </ul>
+        <p>
+          {bank.category === 'User'
+            ? 'A key and velocity must fall inside a zone. When zones overlap the nearest root pitch wins.'
+            : 'Each key uses the nearest recorded pitch. How hard you play selects the attack.'}
+        </p>
+        {bank.category === 'User' ? (
+          <ul aria-label="User instrument zones">
+            {bank.zones.map((z, i) => (
+              <li key={i}>
+                Zone {i + 1} · root {noteName(z.root)} · keys {noteName(z.lowKey ?? 0)}–
+                {noteName(z.highKey ?? 127)} · velocity {z.lowVelocity}–{z.highVelocity}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul aria-label="MIDI velocity layers">
+            {layers.map((z, index) => (
+              <li key={z.lowVelocity}>
+                {bank.category !== 'User' && layers.length === 3
+                  ? ['Soft', 'Medium', 'Hard'][index]
+                  : 'Layer ' + (index + 1)}{' '}
+                · {z.lowVelocity}–{z.highVelocity}
+              </li>
+            ))}
+          </ul>
+        )}
         {bank.zones.some((z) => z.files.length > 1) && (
           <p>Repeated notes cycle through different takes where available.</p>
         )}

@@ -1,0 +1,70 @@
+"""Run the shipped companion and genuine plug-in fixtures from the checksum-pinned ZIP."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+import tempfile
+from zipfile import ZipFile
+
+
+def sha256(path):
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def verify(fixtures):
+    version = json.loads(Path("package.json").read_text(encoding="utf-8"))["version"]
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+        raise ValueError("Expected a numeric release version.")
+    prefix = f"CHROMAFORGE-{version}"
+    archive = Path(os.environ["DISTRIBUTION_DIR"]) / (prefix + ".zip")
+    digest = sha256(archive)
+    if digest != os.environ["EXPECTED_ARCHIVE_SHA256"]:
+        raise ValueError("The companion must come from the exact release candidate.")
+    evidence = Path(os.environ["EVIDENCE_DIR"]).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="chromaforge-host-check-") as directory:
+        root = Path(directory) / prefix
+        with ZipFile(archive) as bundle:
+            paths = bundle.namelist()
+            for name in paths:
+                parts = name.split("/")
+                if (parts[0] != prefix or "\\" in name or ":" in name or
+                    any(part in ("", ".", "..") for part in parts[1:])):
+                    raise ValueError(f"Unexpected release entry {name!r}")
+            if len(set(paths)) != len(paths) or bundle.testzip():
+                raise ValueError("Invalid release ZIP.")
+            bundle.extractall(directory)
+        native = root / "native"
+        requirements = native / "requirements.txt"
+        script = native / "test_companion.py"
+        for expected in [requirements, script, native / "companion.py", native / "render_worker.py"]:
+            if not expected.is_file():
+                raise ValueError("Missing companion source: " + expected.name)
+        subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
+                        "-r", str(requirements)], check=True, cwd=root)
+        fixture_args = ["--fixtures", str(fixtures.resolve())] if fixtures else ["--fetch-fixtures"]
+        subprocess.run([sys.executable, str(script), *fixture_args], check=True, cwd=root,
+                       env={**os.environ, "CHROMAFORGE_NATIVE_EVIDENCE": str(evidence)})
+    report = {
+        "version": version,
+        "sha256": digest,
+        "bytes": archive.stat().st_size,
+        "commit": os.environ.get("GITHUB_SHA", "local"),
+        "os": platform.platform(),
+        "machine": platform.machine(),
+        "python": platform.python_version(),
+        "status": "passed",
+    }
+    (evidence / "packaged-companion.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fixtures", type=Path, help="Use previously downloaded test plug-ins from this directory")
+    verify(parser.parse_args().fixtures)

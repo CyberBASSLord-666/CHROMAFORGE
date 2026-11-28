@@ -84,7 +84,7 @@ export function StudioExports({
     setMessage('');
   }, [studio, timeline, bpm]);
   const sceneTracks = studio.tracks.filter((t) =>
-    studio.arrangement.some((step) => t.clips[step.sceneId]),
+    t.regions ? t.regions.length > 0 : studio.arrangement.some((step) => t.clips[step.sceneId]),
   );
   const musicalTracks = [
     ...sceneTracks.map((t) => ({
@@ -135,11 +135,15 @@ export function StudioExports({
   const stemBytes = stemZipBytes(frames, names);
   const filePrecision = format === 'master' ? precision : 'float32';
   const wavBytes = frames * wavFrameBytes(filePrecision) + (filePrecision === 'float32' ? 58 : 44);
+  const exportable = format === 'midi' ? beats > 0 && sceneTracks.length > 0 : liveSeconds > 0 && musicalTracks.length > 0;
+  const emptyMessage = format === 'midi'
+    ? 'Place a Studio clip in the arrangement to export MIDI.'
+    : 'Place a clip or audio file in the arrangement to export the song.';
   const reason =
     format === 'group' && !selectedGroup
       ? 'Assign an arranged track to a mixer group first.'
-      : !beats || !(format === 'midi' ? sceneTracks.length : musicalTracks.length)
-        ? 'Add a scene containing a clip to Arrange to enable song export.'
+      : !exportable
+        ? emptyMessage
         : regionError
           ? regionError
           : format !== 'midi' && clockDuration > MAX_BOUNCE_SECONDS
@@ -283,7 +287,7 @@ export function StudioExports({
         <ChevronDown size={16} />
       </summary>
       <div className="export-body">
-        <p>Export your arranged scenes and audio Timeline together.</p>
+        <p>Export the arrangement with its MIDI clips, samples, and audio takes.</p>
         <div className="export-fields">
           <label>
             File to export
@@ -487,7 +491,7 @@ export function StudioExports({
               <button onClick={() => pending.current?.abort()}>Cancel export</button>
             </>
           ) : (
-            beats > 0 && (
+            liveSeconds > 0 && (
               <span>
                 {Math.round(liveSeconds)}s arrangement ·{' '}
                 {studio.conductor?.tempo.length

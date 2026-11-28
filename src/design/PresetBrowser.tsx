@@ -1,3 +1,4 @@
+import { clonePatch } from '../model/userInstrument';
 import {
   useEffect,
   useMemo,
@@ -19,7 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { FACTORY_PRESETS, newId, loadUserPresets, PRESETS_KEY } from '../model';
+import { FACTORY_PRESETS, newId, PRESETS_KEY } from '../model';
 import type { Patch } from '../model/types';
 import { reportLearnAction } from '../learn/model';
 import {
@@ -33,9 +34,10 @@ import {
 } from '../model/banks/search';
 import { similarSounds } from '../model/banks/similar';
 import { rememberSound, recentSounds, RECENT_KEY } from './recentSounds';
-import { writeUserShelf } from './presetBank';
+import { readUserShelf, writeUserShelf } from './presetBank';
 import { PresetBankBackup } from './PresetBankBackup';
 import { SoundProfile } from './SoundProfile';
+import { SavedSearches, type SoundShelf } from '../ui/SavedSearches';
 import './design.css';
 import './preset-browser.css';
 export interface PresetManagerProps {
@@ -66,8 +68,7 @@ export function PresetManager({
     },
     [],
   );
-  type Shelf = 'all' | 'user' | 'favorites' | 'recent';
-  const [scope, setScope] = useState<Shelf>('all');
+  const [scope, setScope] = useState<SoundShelf>('all');
   const [query, setQuery] = useState('');
   const [pack, setPack] = useState('');
   const [role, setRole] = useState('');
@@ -111,11 +112,9 @@ export function PresetManager({
   useEffect(() => {
     function sync(e: StorageEvent) {
       if (e.key === null || e.key === PRESETS_KEY) {
-        try {
-          onUserPresetsChange(loadUserPresets());
-        } catch {
+        void readUserShelf().then(onUserPresetsChange, () => {
           setMessage('Could not read saved user presets on this device.');
-        }
+        });
       }
       if (e.key === null || e.key === RECENT_KEY) {
         try {
@@ -180,7 +179,7 @@ export function PresetManager({
     setFamily('');
     resetPage();
   }
-  function show(next: Shelf) {
+  function show(next: SoundShelf) {
     setScope(next);
     clearFilters();
   }
@@ -237,7 +236,7 @@ export function PresetManager({
   function load(p: Patch) {
     previewGeneration.current++;
     stopPreview.current?.();
-    onChange(structuredClone(p));
+    onChange(clonePatch(p));
     inspect(p.id);
     setRecent(rememberSound(p.id, recent));
     setMessage('Loaded ' + p.name + '.');
@@ -401,6 +400,7 @@ export function PresetManager({
             }}
           >
             <option value="">All packs</option>
+            {pack && !packs.includes(pack) && <option value={pack}>{pack} (unavailable)</option>}
             {packs.map((b) => (
               <option key={b}>{b}</option>
             ))}
@@ -419,6 +419,7 @@ export function PresetManager({
             }}
           >
             <option value="">All categories</option>
+            {role && !roles.includes(role) && <option value={role}>{role} (unavailable)</option>}
             {roles.map((r) => (
               <option key={r}>{r}</option>
             ))}
@@ -436,6 +437,7 @@ export function PresetManager({
             }}
           >
             <option value="">All families</option>
+            {family && !families.includes(family) && <option value={family}>{family} (unavailable)</option>}
             {families.map((f) => (
               <option key={f}>{f}</option>
             ))}
@@ -448,6 +450,18 @@ export function PresetManager({
           </button>
         )}
       </div>
+      <SavedSearches library="sounds" filters={{ query, scope, pack, role, family, referenceId: reference?.id }}
+        onApply={(saved) => {
+          setScope(saved.scope ?? 'all');
+          setQuery(saved.query);
+          setPack(saved.pack ?? '');
+          setRole(saved.role ?? '');
+          setFamily(saved.family ?? '');
+          const comparison = saved.referenceId === patch.id ? patch : entriesById.get(saved.referenceId ?? '')?.patch;
+          setReference(comparison ?? null);
+          if (saved.referenceId && !comparison) setMessage('The saved comparison sound was removed. Showing matching sounds in library order.');
+          resetPage();
+        }} />
       {reference && (
         <div className="cd-similar-info">
           Closest to <strong>{reference.name}</strong> by tone, envelopes and effects.

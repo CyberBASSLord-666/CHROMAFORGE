@@ -1,3 +1,4 @@
+import { parseUserInstrument, userInstrumentId, type UserInstrument } from './userInstrument';
 import { phraseUsesVariation } from '../loop/noteVariation';
 import { parseGrooves, type Groove } from '../loop/groove';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
@@ -18,7 +19,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
   grooves?: Groove[];
   timeline: TimelineState;
   studio: StudioState;
@@ -31,23 +32,81 @@ export interface Project {
 }
 export const PRESETS_KEY = 'chromaforge.presets.v1';
 export const MAX_PROJECT_BYTES = 16 * 1024 * 1024;
-function json(input: unknown): unknown {
+// Up to nine distinct playable banks (the performance patch and eight tracks),
+// each with 4 MiB of PCM. Only their validated base64 bytes use the extra allowance.
+export const MAX_SAMPLED_PROJECT_BYTES = 64 * 1024 * 1024;
+function checkDocumentSize(input: unknown, bytes: number) {
+  if (bytes <= MAX_PROJECT_BYTES) return;
+  if (bytes > MAX_SAMPLED_PROJECT_BYTES) throw Error('Sampled project exceeds 64 MiB.');
+  let pcmChars = 0;
+  const banks = (input as { sampleInstruments?: unknown } | null)?.sampleInstruments;
+  if (Array.isArray(banks) && banks.length <= 9)
+    for (const b of banks) {
+      if (!Array.isArray(b?.samples) || b.samples.length > 32) continue;
+      for (const sample of b.samples)
+        if (typeof sample?.pcm === 'string') pcmChars += sample.pcm.length;
+    }
+  if (bytes - pcmChars > MAX_PROJECT_BYTES)
+    throw Error('Project exceeds the 16 MiB metadata limit.');
+}
+function json(input: unknown, project = false): unknown {
   if (typeof input !== 'string') return input;
-  // UTF-8 may require more than one byte per JavaScript string code unit.
-  if (
-    input.length > MAX_PROJECT_BYTES ||
-    (input.length > MAX_PROJECT_BYTES / 3 && new Blob([input]).size > MAX_PROJECT_BYTES)
-  ) {
-    throw new Error('Project exceeds the 16 MiB import limit');
-  }
+  const limit = project ? MAX_SAMPLED_PROJECT_BYTES : MAX_PROJECT_BYTES;
+  if (input.length > limit)
+    throw Error(project ? 'Sampled project exceeds 64 MiB.' : 'Preset bank exceeds 16 MiB.');
+  // One UTF-16 code unit takes at most three UTF-8 bytes. Avoid rescanning small documents.
+  const bytes = input.length > MAX_PROJECT_BYTES / 3 ? new Blob([input]).size : input.length;
+  if (bytes > limit)
+    throw Error(project ? 'Sampled project exceeds 64 MiB.' : 'Preset bank exceeds 16 MiB.');
+  let value;
   try {
-    return JSON.parse(input);
+    value = JSON.parse(input);
   } catch {
     throw new Error('The file contains invalid JSON');
   }
+  if (project) checkDocumentSize(value, bytes);
+  return value;
 }
-export function parseProject(input: unknown): Project {
-  const p = record(json(input));
+/** Project documents and preset libraries both share immutable banks by their content ID. */
+function readSamplePool(input: unknown, maximum: number) {
+  if (!Array.isArray(input) || !input.length || input.length > maximum)
+    throw Error('Invalid sample instrument pool.');
+  const banks = new Map<string, UserInstrument>();
+  for (const definition of input) {
+    const bank = parseUserInstrument(definition);
+    const id = userInstrumentId(bank);
+    if (banks.has(id)) throw Error('Duplicate project sample instrument.');
+    banks.set(id, bank);
+  }
+  const used = new Set<string>();
+  return {
+    restore(input: unknown) {
+      const sound = record(input),
+        id = sound.recordedBank;
+      if (typeof id !== 'string' || !banks.has(id)) return sound;
+      if (sound.userInstrument !== undefined)
+        throw Error('Duplicate sample instrument definition.');
+      used.add(id);
+      return { ...sound, userInstrument: banks.get(id) };
+    },
+    finish() {
+      if (used.size !== banks.size) throw Error('Unreferenced sample instrument.');
+    },
+  };
+}
+function samplePoolWriter() {
+  const banks = new Map<string, UserInstrument>();
+  function reference(patch: Patch) {
+    if (!patch.userInstrument) return patch;
+    const { userInstrument, ...sound } = patch;
+    banks.set(patch.recordedBank!, userInstrument);
+    return sound;
+  }
+  return { banks, reference };
+}
+export function parseProject(input: unknown, documentBytes?: number): Project {
+  if (documentBytes !== undefined) checkDocumentSize(input, documentBytes);
+  const p = record(json(input, true));
   if (p.format !== 'chromaforge.project') throw new Error('Choose a CHROMAFORGE project file');
   if (
     p.version !== 1 &&
@@ -59,12 +118,31 @@ export function parseProject(input: unknown): Project {
     p.version !== 7 &&
     p.version !== 8 &&
     p.version !== 9 &&
-    p.version !== 10
+    p.version !== 10 &&
+    p.version !== 11
   )
     throw new Error('Unsupported CHROMAFORGE project version');
+  let rawPatch = p.patch,
+    rawStudio = p.studio;
+  if (p.sampleInstruments !== undefined) {
+    if (p.version !== 11) throw Error('Invalid project sample instrument pool.');
+    const pool = readSamplePool(p.sampleInstruments, 9);
+    rawPatch = pool.restore(rawPatch);
+    const song = record(rawStudio);
+    if (!Array.isArray(song.tracks) || song.tracks.length > 8)
+      throw Error('Invalid Studio tracks.');
+    rawStudio = {
+      ...song,
+      tracks: song.tracks.map((input) => {
+        const track = record(input);
+        return { ...track, patch: pool.restore(track.patch) };
+      }),
+    };
+    pool.finish();
+  }
   const phrase = parsePhrase(p.phrase);
   const timeline = p.version >= 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm);
-  const studio = p.version >= 3 ? parseStudio(p.studio) : emptyStudio();
+  const studio = p.version >= 3 ? parseStudio(rawStudio) : emptyStudio();
   // Older instruments can open ordinary Studio sessions but cannot interpret timed hits or GM programs.
   const extended =
     studio.scenes.length > 8 ||
@@ -73,7 +151,7 @@ export function parseProject(input: unknown): Project {
         !!track.midiProgram ||
         Object.values(track.clips).some((clip) => clip.kind === 'drums' && clip.hits !== undefined),
     );
-  const patch = parsePatch(p.patch);
+  const patch = parsePatch(rawPatch);
   const midi = parseMidiSettings(p.midi);
   const controller =
     p.version === 1 ? defaultControllerSettings() : parseControllerSettings(p.controller);
@@ -171,6 +249,14 @@ export function parseProject(input: unknown): Project {
     p.layers.some((layer) =>
       layer.events.some(({ event }) => event.type === 'automation' && stringTarget(event.target)),
     );
+  const needsV11 =
+    !!timeline.picture ||
+    !!patch.userInstrument ||
+    !!studio.locators?.length ||
+    studio.tracks.some(
+      (track) => !!track.patch.userInstrument || !!track.frozen || track.regions !== undefined,
+    ) ||
+    timeline.tracks.some((track) => track.takes.some((take) => take.nativePrint));
   const needsV10 =
     !!patch.recordedBank || studio.tracks.some((track) => !!track.patch.recordedBank);
   // Older apps must reject a balance law they would otherwise play differently.
@@ -192,19 +278,21 @@ export function parseProject(input: unknown): Project {
   return {
     format: 'chromaforge.project',
     ...(grooves.length ? { grooves } : {}),
-    version: needsV10
-      ? 10
-      : needsV9
-        ? 9
-        : needsV8
-          ? 8
-          : needsV7
-            ? 7
-            : needsV6
-              ? 6
-              : extended
-                ? 5
-                : 4,
+    version: needsV11
+      ? 11
+      : needsV10
+        ? 10
+        : needsV9
+          ? 9
+          : needsV8
+            ? 8
+            : needsV7
+              ? 7
+              : needsV6
+                ? 6
+                : extended
+                  ? 5
+                  : 4,
     timeline,
     arp: p.version >= 3 ? parseArpSettings(p.arp) : defaultArpSettings(),
     studio,
@@ -240,23 +328,81 @@ export function makeProject(
     controller,
   });
 }
+// The recording payload is immutable. Keep its wire representation across macro
+// edits so autosave does not re-encode several megabytes on the playing thread.
+const bankWire = new WeakMap<UserInstrument, { json: string; bytes: number; pcmChars: number }>();
+function sampleBankWire(source: UserInstrument) {
+  const bank = parseUserInstrument(source);
+  const known = bankWire.get(bank);
+  if (known) return known;
+  const json = JSON.stringify(bank);
+  const wire = {
+    json,
+    bytes: new Blob([json]).size,
+    pcmChars: bank.samples.reduce((n, s) => n + s.pcm.length, 0),
+  };
+  bankWire.set(bank, wire);
+  return wire;
+}
+/** Serialize a normalized project once per distinct sample bank, including autosave snapshots. */
+export function serializeProject(p: Project): string {
+  if (!p.patch.userInstrument && !p.studio.tracks.some((t) => t.patch.userInstrument))
+    return JSON.stringify(p);
+  const { banks, reference } = samplePoolWriter();
+  const patch = reference(p.patch);
+  const tracks = p.studio.tracks.map((t) => ({ ...t, patch: reference(t.patch) }));
+  const document = JSON.stringify({ ...p, patch, studio: { ...p.studio, tracks } });
+  const head = ',"sampleInstruments":[';
+  const entries = [...banks.values()].map(sampleBankWire);
+  const payload = entries.reduce((n, bank) => n + bank.bytes, 0);
+  const pcm = entries.reduce((n, bank) => n + bank.pcmChars, 0);
+  // Drop the document's closing brace, insert a field, and append the two closers.
+  const total = new Blob([document]).size + head.length + entries.length + payload;
+  if (total > MAX_SAMPLED_PROJECT_BYTES) throw Error('Sampled project exceeds 64 MiB.');
+  if (total - pcm > MAX_PROJECT_BYTES) throw Error('Project exceeds the 16 MiB metadata limit.');
+  return document.slice(0, -1) + head + entries.map((e) => e.json).join(',') + ']}';
+}
 export function exportProject(p: Project): string {
-  const result = JSON.stringify(parseProject(p));
-  if (new Blob([result]).size > MAX_PROJECT_BYTES)
-    throw new Error('Project exceeds the 16 MiB export limit');
+  const normalized = parseProject(p);
+  const result = serializeProject(normalized);
+  if (
+    !normalized.patch.userInstrument &&
+    !normalized.studio.tracks.some((t) => t.patch.userInstrument) &&
+    result.length > MAX_PROJECT_BYTES / 3
+  )
+    checkDocumentSize(normalized, new Blob([result]).size);
   return result;
 }
-function parseShelf(input: unknown): Patch[] {
+export function parseShelf(input: unknown): Patch[] {
   const shelf = record(input);
-  if (shelf.version !== 1 || !Array.isArray(shelf.patches) || shelf.patches.length > 256)
-    throw new Error('Invalid user preset collection');
-  const patches = shelf.patches.map(parsePatch);
+  if (
+    !Array.isArray(shelf.patches) ||
+    shelf.patches.length > 256 ||
+    (shelf.version !== 1 && shelf.version !== 2)
+  )
+    throw Error('Invalid user preset collection');
+  const pool = shelf.version === 2 ? readSamplePool(shelf.sampleInstruments, 256) : undefined;
+  const patches = shelf.patches.map((item) => parsePatch(pool ? pool.restore(item) : item));
+  pool?.finish();
   if (
     new Set(patches.map((p) => p.id)).size !== patches.length ||
     patches.some((p) => !p.id.startsWith('user-'))
   )
     throw new Error('Invalid user preset IDs');
   return patches;
+}
+export function packShelf(patches: Patch[]) {
+  const validated = parseShelf({ version: 1, patches });
+  if (!validated.some((p) => p.userInstrument)) return { version: 1, patches: validated };
+  const { banks, reference } = samplePoolWriter();
+  const entries = validated.map(reference);
+  const sampleInstruments = [...banks.values()];
+  const pcmChars = sampleInstruments.reduce(
+    (n, bank) => n + bank.samples.reduce((sum, sample) => sum + sample.pcm.length, 0),
+    0,
+  );
+  if (pcmChars > MAX_PROJECT_BYTES) throw Error('Preset banks must fit within 16 MiB.');
+  return { version: 2, patches: entries, sampleInstruments };
 }
 export function loadUserPresets(storage: Pick<Storage, 'getItem'> = localStorage): Patch[] {
   const raw = storage.getItem(PRESETS_KEY);
@@ -266,8 +412,5 @@ export function saveUserPresets(
   patches: Patch[],
   storage: Pick<Storage, 'setItem'> = localStorage,
 ): void {
-  storage.setItem(
-    PRESETS_KEY,
-    JSON.stringify({ version: 1, patches: parseShelf({ version: 1, patches }) }),
-  );
+  storage.setItem(PRESETS_KEY, JSON.stringify(packShelf(patches)));
 }

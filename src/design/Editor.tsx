@@ -22,6 +22,7 @@ import { TuningEditor } from './TuningEditor';
 import { ParameterValue } from './ParameterValue';
 import { recordedBankInfo, RECORDED_BANKS } from '../model/recorded';
 import { RecordedSourceInfo } from './RecordedSource';
+import { SampleInstrumentEditor, type AuditionSampleNote } from './SampleInstrumentEditor';
 import { changeInstrumentSource, recordedControl } from '../model/recordedPatch';
 import './design.css';
 
@@ -121,17 +122,21 @@ export interface SoundDesignerProps {
   onControl?: (target: ControlTarget, value: number) => void;
   defaults?: Patch;
   section?: Section;
+  auditionSample?: AuditionSampleNote;
+  stopSampleAudition?: () => void;
 }
 export function SoundDesigner({
   patch: p,
   defaults,
   onControl,
   onChange,
+  auditionSample,
+  stopSampleAudition,
   section,
 }: SoundDesignerProps) {
   const [tab, setTab] = useState<Section>(section ?? 'Oscillators');
   const uid = useId();
-  const bank = recordedBankInfo(p.recordedBank);
+  const bank = recordedBankInfo(p.recordedBank, p.userInstrument);
   useEffect(() => {
     if (section) setTab(section);
   }, [section]);
@@ -244,6 +249,7 @@ export function SoundDesigner({
                   }}
                 >
                   <option value="">Synth oscillators</option>
+                  {p.userInstrument && <option value={p.recordedBank}>{p.userInstrument.name}</option>}
                   {RECORDED_BANKS.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name}
@@ -252,6 +258,12 @@ export function SoundDesigner({
                 </select>
               </label>
               {bank && <RecordedSourceInfo bank={bank} />}
+              <SampleInstrumentEditor
+                patch={p}
+                apply={onChange}
+                audition={auditionSample}
+                stopAudition={stopSampleAudition}
+              />
             </Group>
             {!bank && (
               <>

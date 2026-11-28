@@ -94,3 +94,7 @@
  .tl-editor>.tl-comp{grid-column:2}
  .tl-scroll {max-height:min(65dvh,720px)}
 }
+
+.picture-reference>summary {display:flex;align-items:center;gap:.5rem;cursor:pointer;font-weight:650}
+.picture-reference video {display:block;width:100%;max-height:50vh;background:#101113;margin:.8rem 0;object-fit:contain}
+.picture-reference label,.picture-reference input {min-width:0;max-width:100%}

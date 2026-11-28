@@ -11,6 +11,9 @@ import {
 import { Headphones, Pause, Play, Rewind, Download } from 'lucide-react';
 import { TimelinePlayer, exportTimeline } from './render';
 import { placeInputGroup } from './inputRouting';
+import { PicturePanel } from './PicturePanel';
+import { NativePrintPanel } from '../native/NativePrintPanel';
+import type { Phrase } from '../loop/phrase';
 import { ProjectAudio } from './ProjectAudio';
 import { TakeRecorder } from './TakeRecorder';
 import { TimelineEditor } from './TimelineEditor';
@@ -46,6 +49,7 @@ interface Props {
   onWavReady: (blob: Blob, name: string) => void;
   name: string;
   keyboard: ReactNode;
+  phrase: Phrase;
   onBusyChange: (busy: boolean) => void;
   onPlayChange: (playing: boolean) => void;
   beforePlay: () => void;
@@ -69,6 +73,7 @@ export function TimelineWorkspace({
   onWavReady,
   name,
   keyboard,
+  phrase,
   onBusyChange,
   onPlayChange,
   beforePlay,
@@ -375,6 +380,13 @@ export function TimelineWorkspace({
         </p>
         <p role="status">{message}</p>
       </section>
+      <PicturePanel reference={timeline.picture} seconds={beatToSeconds(time,timeline.tempo)}
+        playing={status.state === 'playing'} locked={busy}
+        position={() => beatToSeconds(position(),timeline.tempo)} maxSeconds={beatToSeconds(timeline.lengthBeats,timeline.tempo)}
+        seek={(sec) => { if (active) stop(); const b=secondsToBeat(sec,timeline.tempo); setCursor(b); setBeat(b); }}
+        change={(picture) => { if(active)stop(); const next={...timeline}; if(picture)next.picture=picture;else delete next.picture; onChange(next); }}/>
+      <NativePrintPanel phrase={phrase} timeline={timeline} cursor={time} disabled={active || busy}
+        onWavReady={onWavReady} onPlace={(next, track) => { onChange(next); setTrack(track); }} />
       <ProjectAudio assets={timeline.assets} notify={notify} onWavReady={onWavReady} />
     </section>
   );

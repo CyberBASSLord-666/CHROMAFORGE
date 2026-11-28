@@ -108,7 +108,7 @@ export function SoundProfile({
   load: (p: Patch) => void;
 }) {
   const { patch, info, role, pack } = entry;
-  const bank = recordedBankInfo(patch.recordedBank);
+  const bank = recordedBankInfo(patch.recordedBank, patch.userInstrument);
   const description = bank?.description ?? info?.description;
   return (
     <aside className="cf-sound-profile" aria-label="Sound details">
@@ -138,7 +138,7 @@ export function SoundProfile({
             </div>
             <div>
               <dt>Articulation</dt>
-              <dd>{bank ? 'Velocity-layered' : info?.articulation}</dd>
+              <dd>{patch.userInstrument ? 'User-mapped recordings' : bank ? 'Velocity-layered' : info?.articulation}</dd>
             </div>
           </>
         )}
@@ -147,7 +147,7 @@ export function SoundProfile({
         {audition && (
           <button type="button" onClick={() => audition(patch)}>
             <Headphones size={14} />
-            {bank ? 'Compare velocity layers' : 'Audition sound'}
+            {patch.userInstrument ? 'Audition mapped notes' : bank ? 'Compare velocity layers' : 'Audition sound'}
           </button>
         )}
         <button type="button" disabled={loaded} onClick={() => load(patch)}>

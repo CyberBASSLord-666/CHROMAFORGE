@@ -60,7 +60,7 @@ export function RangeAuditionPanel({
       range,
     );
     startSeconds = times.startSeconds;
-    if (!studio.arrangement.length) reason = 'Add a scene to Arrange first.';
+    if (!arrangementSeconds(studio, bpm) && !linkedTimelineSeconds(timeline)) reason = 'Place a clip or an audio file in the arrangement first.';
     else if (times.endSeconds > MAX_BOUNCE_SECONDS) reason = bounceDurationLimit;
     else if (times.endSeconds - times.startSeconds > MAX_AUDITION_SECONDS + 1e-8)
       reason = 'Choose up to two minutes to audition.';

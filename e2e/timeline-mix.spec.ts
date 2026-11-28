@@ -134,3 +134,77 @@ test('a disk-backed timeline take reaches live Studio capture, the combined mast
     else expect(stem.strength).toBeLessThan(0.02);
   }
 });
+
+test('linear MIDI regions and disk-backed audio reach one downloaded WAV without a scene chain', async ({
+  page,
+}) => {
+  const studio = emptyStudio();
+  const source = studio.scenes[0].id;
+  const instrument = newTrack('synth', 'Late entrance', FACTORY_PRESETS[0]);
+  const phrase = emptyPhrase();
+  phrase.bars = 1;
+  const key = { source: 'keys', id: 'note', note: 60 };
+  phrase.layers = [
+    {
+      id: 'performance',
+      events: [
+        { beat: 0, event: { type: 'noteOn', ...key, velocity: 0.85 } },
+        { beat: 1.5, event: { type: 'noteOff', ...key } },
+      ],
+    },
+  ];
+  instrument.clips[source] = { kind: 'synth', phrase };
+  instrument.regions = [
+    { id: 'placed', sceneId: source, startBeat: 4, lengthBeats: 2, offsetBeats: 0.125 },
+  ];
+  studio.tracks = [instrument];
+  const timeline = emptyTimeline(120);
+  timeline.lengthBeats = 8;
+  const project = makeProject(
+    'Song-grid alignment',
+    FACTORY_PRESETS[0],
+    emptyPhrase(),
+    defaultMidiSettings(),
+    undefined,
+    studio,
+    undefined,
+    timeline,
+  );
+  await page.addInitScript((p) => {
+    localStorage.setItem('chromaforge.last-session', 'independent-grid');
+    localStorage.setItem(
+      'chromaforge.session.v1.independent-grid',
+      JSON.stringify({ time: Date.now(), project: p }),
+    );
+  }, project);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Timeline', exact: true }).click();
+  await page
+    .getByLabel('Import timeline audio file')
+    .setInputFiles({ name: 'Early tone.wav', mimeType: 'audio/wav', buffer: sourceTone() });
+  await expect(page.locator('.take-status')).toContainText('added at beat');
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Multitrack studio' })
+    .getByRole('button', { name: 'Arrange', exact: true })
+    .click();
+  const rack = page.locator('.studio-exports');
+  await rack.locator('summary').click();
+  await rack.getByLabel('Effects tail').selectOption('0');
+  const [file] = await Promise.all([
+    page.waitForEvent('download'),
+    rack.getByRole('button', { name: 'Render WAV', exact: true }).click(),
+  ]);
+  const wav = await readFile((await file.path())!);
+  const { count, strength } = measure(wav);
+  expect(count).toBe(4 * 44100);
+  expect(strength).toBeGreaterThan(0.05);
+  const peak = (start: number, end: number) => {
+    let amplitude = 0;
+    for (let n = Math.round(start * 44100); n < Math.round(end * 44100); n++)
+      amplitude = Math.max(amplitude, Math.abs(wav.readInt16LE(44 + n * 4)) / 32768);
+    return amplitude;
+  };
+  expect(peak(1.4, 1.6)).toBeLessThan(0.0001);
+  expect(peak(2.08, 2.45)).toBeGreaterThan(0.012);
+});

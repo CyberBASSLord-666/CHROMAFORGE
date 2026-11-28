@@ -11,3 +11,6 @@ measurement-output/
 .platform-evidence/
 platform-evidence/
 *.tsbuildinfo
+__pycache__/
+native/.venv/
+.chroma-native/

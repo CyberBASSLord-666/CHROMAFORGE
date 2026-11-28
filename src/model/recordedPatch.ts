@@ -1,3 +1,4 @@
+import { sampleAuditionPoints } from './sampleZone';
 import { recordedBankInfo } from './recorded';
 import { getControl, MACROS, type ControlTarget, type Patch, type SoundTarget } from './types';
 
@@ -18,6 +19,7 @@ export const recordedControl = (target: ControlTarget) => !synthOnly.has(target)
 
 export function changeInstrumentSource(patch: Patch, id: string): Patch {
   const next = { ...patch };
+  delete next.userInstrument;
   if (!id) {
     delete next.recordedBank;
     return next;
@@ -45,8 +47,19 @@ export function changeInstrumentSource(patch: Patch, id: string): Patch {
 }
 
 export function recordedAudition(patch: Patch) {
-  const bank = recordedBankInfo(patch.recordedBank);
+  const bank = recordedBankInfo(patch.recordedBank, patch.userInstrument);
   if (!bank?.zones.length) return;
+  if (patch.userInstrument) {
+    return {
+      bpm: 100,
+      notes: sampleAuditionPoints(patch.userInstrument).map((strike, i) => ({
+        note: strike.note,
+        velocity: strike.velocity / 127,
+        start: i,
+        length: 0.75,
+      })),
+    };
+  }
   const root = bank.zones.reduce(
     (best, zone) => (Math.abs(zone.root - 60) < Math.abs(best - 60) ? zone.root : best),
     bank.zones[0].root,

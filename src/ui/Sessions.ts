@@ -217,6 +217,9 @@ async function transact<T>(
     db.close();
   }
 }
+// Immutable revisions also hold larger preset shelves. The caller commits a
+// small local index only after the payload transaction succeeds.
+export { transact as transactRevision };
 const revKey = (id: string, revision: string) => JSON.stringify([id, revision]);
 function forget(id: string, revision: unknown) {
   if (typeof revision === 'string')

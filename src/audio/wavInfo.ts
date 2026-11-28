@@ -13,7 +13,7 @@ export async function readWavLayout(blob: Blob) {
     blockAlign = 0,
     dataSize = 0,
     dataOffset = 0;
-  let details: { rate: number; bits: number; channels: number; format: number } | undefined;
+  let details: { rate: number; bits: number; channels: number; format: number; subFormat?: number } | undefined;
   for (let chunks = 0; chunks < 128 && offset + 8 <= blob.size; chunks++) {
     const view = new DataView(await blob.slice(offset, offset + 24).arrayBuffer());
     const kind = view.getUint32(0),
@@ -38,6 +38,16 @@ export async function readWavLayout(blob: Blob) {
       )
         return null;
       details = { rate, bits, channels, format };
+      if (format === 0xfffe && size >= 40) {
+        const ext = new DataView(await blob.slice(payload + 16, payload + 40).arrayBuffer());
+        const cbSize = ext.getUint16(0, true), validBits = ext.getUint16(2, true);
+        const subFormat = ext.getUint32(8, true);
+        // RIFF encodes the GUID fields as little endian followed by its network-order suffix.
+        if (cbSize >= 22 && cbSize + 18 <= size && validBits > 0 && validBits <= bits &&
+            ext.getUint32(12, true) === 0x00100000 &&
+            ext.getUint32(16) === 0x800000aa && ext.getUint32(20) === 0x00389b71 &&
+            (subFormat === 1 || (subFormat === 3 && validBits === bits))) details.subFormat = subFormat;
+      }
     } else if (kind === 0x64617461) {
       dataOffset = payload;
       dataSize = size;

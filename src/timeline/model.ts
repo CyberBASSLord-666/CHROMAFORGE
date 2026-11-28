@@ -1,3 +1,5 @@
+import { parsePicture, type PictureReference } from './picture';
+import { parseNativePrint, type NativePrint } from '../native/print';
 import { newId } from '../model/types';
 import { parseCompGroups, pruneGroups, type CompGroup } from './linkedComp';
 
@@ -19,6 +21,7 @@ export interface WarpMarker {
   second: number;
 }
 export interface TimelineTake {
+  nativePrint?: NativePrint;
   id: string;
   name: string;
   assetId: string;
@@ -46,6 +49,7 @@ export interface TimelineTrack {
   sections: CompSection[];
 }
 export interface TimelineState {
+  picture?: PictureReference;
   compGroups?: CompGroup[];
   version: 1;
   lengthBeats: number;
@@ -224,6 +228,7 @@ export function parseTimeline(value: unknown): TimelineState {
         );
       return {
         id: name(k.id, 'take ID'),
+        ...(k.nativePrint === undefined ? {} : { nativePrint: parseNativePrint(k.nativePrint) }),
         name: name(k.name, 'take name'),
         assetId,
         startBeat,
@@ -291,6 +296,7 @@ export function parseTimeline(value: unknown): TimelineState {
     tempo,
     assets,
     tracks,
+    ...(s.picture === undefined ? {} : { picture: parsePicture(s.picture) }),
     ...(compGroups.length ? { compGroups } : {}),
   };
 }

@@ -1,3 +1,4 @@
+import type { SongLocator } from '../studio/locators';
 import { CONDUCTOR_LIMITS, parseConductor, type StudioConductor } from '../studio/conductor';
 import { phraseFingerprint } from '../studio/continuity';
 import { FACTORY_PRESETS } from '../model/presets';
@@ -145,6 +146,7 @@ interface ChannelInput {
   labelled: Set<number>;
 }
 export interface SongImportPreview {
+  locators?: SongLocator[];
   parts: SongImportPart[];
   bars: number;
   scenes: number;
@@ -440,7 +442,12 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
           .join(', ') +
         '.',
     );
+  if (song.locatorOverflow)
+    warnings.push('The first 512 named MIDI markers were imported as song locators.');
   return {
+    ...(song.locators?.length
+      ? { locators: song.locators.map((entry, i) => ({ ...entry, id: 'midi-marker-' + i })) }
+      : {}),
     parts,
     bars,
     scenes: sceneBars.length,
@@ -678,6 +685,7 @@ export function buildStudioSong(
   )
     throw Error('Select one to eight distinct parts.');
   const studio: StudioState = {
+    ...(preview.locators?.length ? { locators: preview.locators } : {}),
     masterGain: 1,
     conductor: {
       ...preview.conductor,

@@ -1,9 +1,12 @@
+import type { UserInstrument } from './userInstrument';
 import catalog from './recordedCatalog.json' with { type: 'json' };
 
 export interface RecordedZone {
   root: number;
   lowVelocity: number;
   highVelocity: number;
+  lowKey?: number;
+  highKey?: number;
   files: string[];
 }
 
@@ -17,6 +20,20 @@ export interface RecordedBank {
 
 export const RECORDED_BANKS: readonly RecordedBank[] = catalog;
 
-export function recordedBankInfo(id?: string): RecordedBank | undefined {
+const customInfo = new WeakMap<UserInstrument, RecordedBank>();
+export function recordedBankInfo(id?: string, custom?: UserInstrument): RecordedBank | undefined {
+  if (id && custom) {
+    const known = customInfo.get(custom);
+    if (known?.id === id) return known;
+    const info = {
+      id,
+      name: custom.name,
+      category: 'User',
+      description: 'A playable instrument built from your own recordings.',
+      zones: custom.zones.map(({ sampleIds, ...zone }) => ({ ...zone, files: sampleIds })),
+    };
+    if (Object.isFrozen(custom)) customInfo.set(custom, info);
+    return info;
+  }
   return RECORDED_BANKS.find((bank) => bank.id === id);
 }

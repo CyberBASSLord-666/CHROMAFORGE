@@ -1,0 +1,155 @@
+dialog[aria-label='Sample instrument editor'] {
+  width: min(650px, calc(100vw - 20px));
+  max-height: calc(100dvh - 20px);
+}
+.sample-instrument {
+  display: grid;
+  gap: 12px;
+  font-size: 0.9rem;
+  color: #e4e9ec;
+}
+.sample-instrument p {
+  margin: 0;
+  line-height: 1.5;
+}
+.sample-instrument button,
+.si-launch button {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-content: center;
+}
+.si-controls {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.sample-instrument label {
+  display: grid;
+  gap: 4px;
+  color: #bbc7ce;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+.sample-instrument input:not([type='file']),
+.sample-instrument select,
+.sample-instrument button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid #46505a;
+  color: #e5ebef;
+  background: #181c22;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font: inherit;
+}
+.sample-instrument select {
+  width: 100%;
+}
+.sample-instrument button:disabled {
+  opacity: 0.5;
+}
+.sample-instrument .si-primary {
+  background: #244136;
+  border-color: #537a67;
+  color: #d1f6e2;
+}
+.si-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.si-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr));
+}
+.si-guide summary {
+  cursor: pointer;
+  padding: 7px 0;
+  color: #c2e0ed;
+}
+.si-guide ol {
+  padding-left: 1.4rem;
+}
+.si-guide li + li {
+  margin-top: 0.5rem;
+}
+.si-guide p,
+.si-takes {
+  color: #b2bdc6;
+}
+.si-test,
+.si-discard {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  margin: 0;
+  min-width: 0;
+  border: 1px solid #444e58;
+  border-radius: 5px;
+}
+.si-test button {
+  justify-self: start;
+}
+.si-test legend {
+  padding: 0 5px;
+}
+.si-takes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-variant-numeric: tabular-nums;
+}
+.si-takes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.si-launch {
+  margin-top: 12px;
+}
+.sample-instrument [role='alert'] {
+  color: #ffb4ad;
+}
+
+.si-playback canvas {
+  display: block;
+  width: 100%;
+  height: 56px;
+  border-radius: 4px;
+}
+.sample-instrument .si-playback input[type='range'] {
+  width: 100%;
+  padding: 0;
+  accent-color: #a3dfcb;
+}
+.sample-instrument .si-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sample-instrument .si-toggle input {
+  accent-color: #a3dfcb;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+
+.si-example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.si-example a {
+  padding: 7px 0;
+  color: #a9e4d3;
+}

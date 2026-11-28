@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
-import { loadUserPresets } from '../model/project';
 import type { Patch } from '../model/types';
 import { download } from '../ui/Sessions';
-import { encodeBank, mergeBank, readBank, writeUserShelf } from './presetBank';
+import { encodeBank, mergeBank, readBank, readUserShelf, writeUserShelf } from './presetBank';
 
 export function PresetBankBackup({
   current,
@@ -23,7 +22,7 @@ export function PresetBankBackup({
     try {
       const list = await readBank(file);
       if (reading.current !== job) return;
-      const preview = mergeBank(loadUserPresets(), list);
+      const preview = mergeBank(await readUserShelf(), list);
       setIncoming(preview.added ? list : null);
       setMessage(preview.added + ' to add · ' + preview.duplicates + ' already on this device.');
     } catch (e) {
@@ -60,9 +59,9 @@ export function PresetBankBackup({
         <button
           type="button"
           disabled={!current.length || busy}
-          onClick={() => {
+          onClick={async () => {
             try {
-              download(encodeBank(loadUserPresets()), 'CHROMAFORGE-presets.json');
+              download(encodeBank(await readUserShelf()), 'CHROMAFORGE-presets.json');
               setMessage('Preset bank download requested.');
             } catch (e) {
               setMessage(e instanceof Error ? e.message : 'Could not export the bank.');

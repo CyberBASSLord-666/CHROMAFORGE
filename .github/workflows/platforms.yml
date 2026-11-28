@@ -8,6 +8,40 @@ on:
 permissions:
   contents: read
 jobs:
+  native-companion:
+    name: Native VST3 render on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    env:
+      DISTRIBUTION_DIR: .platform-input
+      EXPECTED_ARCHIVE_SHA256: ${{ inputs.archive_sha256 }}
+      EVIDENCE_DIR: native-evidence
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          path: .platform-input
+      - name: Load native plug-ins and inspect the audio rendered by the packaged companion
+        run: python e2e/platform/native-release.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-companion-${{ matrix.runner }}-${{ github.run_attempt }}
+          path: native-evidence
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
+          retention-days: 14
+
   desktop:
     name: Native ${{ matrix.name }} package smoke
     strategy:

@@ -89,8 +89,14 @@ export function helpResults<T>(
 }
 
 export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
+  'Print a desktop plug-in to a WAV': 'VST3 VST AU Audio Unit native plugin insert chain companion local offline print freeze render Dexed',
+  'Borrow the timing of a drum recording': 'groove extract swing timing humanize velocity attacks audio WAV breakbeat pocket drums accents',
+  'Score a reference video': 'movie film sync picture score soundtrack frame timecode video MP4 WebM MKV FFmpeg',
+
   'Find, rename and download recordings': 'recordings library older takes archive history locate saved files preview WAV download search rename recording recording levels loudness mastering meter integrated LUFS true peak dBTP sample peak',
+  'Build a sample instrument': 'multisample multisampler user instrument author sampling WAV key zones map root velocity layers alternate takes round robin portable',
   'Play recorded instruments': 'sampled multisample multilayer guitar steel string acoustic velocity dynamics round robin alternate take multisampling soft hard recordings Session Steel',
+  'Arrange MIDI clips and audio on one ruler': 'mixed arrangement shared ruler timeline region place audio MIDI clip move drag trim duplicate split source notes transport song locator cue marker jump',
   'Make a first song': 'getting started beginner compose first song desktop',
   'Play and save a take on a phone':
     'phone mobile iphone ipad android touch one finger download audio share wav',
@@ -116,6 +122,7 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
   'phone-first-wav':
     'phone mobile touch iphone ipad android one finger share download audio clip save wav',
+  'build-user-instrument': 'sampler sample instrument build author create recordings import WAV files keymap root keyboard zone mapping velocity layer round robin',
   'multisample-dynamics': 'recorded acoustic guitar steel string velocity layers multisample dynamics attacks round robin Session Steel',
   'controller-expression': 'midi learn korg usb knob cc pickup physical binding assignment fader',
   'hardware-midi': 'Korg USB connect keyboard permission no device',

@@ -427,7 +427,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Export a backup',
-        'In Project, choose Export project bundle to carry the session and all recorded audio into another browser. Export JSON also includes audio when the complete file fits the 16 MiB limit.',
+        'In Project, choose Export project bundle to carry the session and all recorded audio into another browser. Export JSON also carries small Timeline recordings. A bundle is the easiest way to move a whole session with long takes and sample instruments.',
         'project-exported',
         'projects',
       ),

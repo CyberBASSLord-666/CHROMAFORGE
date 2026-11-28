@@ -1,3 +1,6 @@
+import { clonePatch } from '../model/userInstrument';
+import { LinearArrangement, type ArrangementAudioProps } from './LinearArrangement';
+import { linkedTimelineSeconds } from '../timeline/dsp';
 import {MixAutomationEditor} from './MixAutomationEditor';
 import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
@@ -62,6 +65,8 @@ import './studio.css';
 
 export type StudioSection = 'session' | 'arrange' | 'mixer';
 interface Props {
+  userPresets?: Patch[];
+  arrangementAudio?: ArrangementAudioProps;
   midi?: MidiManager;
   importSong?: ReactNode;
   importNotes?: string[];
@@ -143,6 +148,8 @@ function NameField({
   );
 }
 export function Studio({
+  userPresets,
+  arrangementAudio,
   midi,
   importSong,
   importNotes,
@@ -322,7 +329,7 @@ export function Studio({
     try {
       const next = {
         ...track,
-        patch: structuredClone(patch),
+        patch: clonePatch(patch),
         clips: {
           ...track.clips,
           [scene.id]: {
@@ -413,6 +420,7 @@ export function Studio({
     });
     return { bars: studioBarCount(studio, end), sections };
   }, [studio]);
+  const hasSong = arrangementEndBeat(studio) > 0 || linkedTimelineSeconds(arrangementAudio?.timeline) > 0;
   const liveScene = studio.scenes.find((s) => s.id === transport.sceneId);
   const queued = studio.scenes.find((s) => s.id === transport.queuedSceneId);
   function editMixer(t: StudioTrack, edits: Partial<StudioTrack>) {
@@ -768,12 +776,17 @@ export function Studio({
                     commit={(name) => changeTrack(track.id, { name })}
                   />
                   {track.kind === 'synth' && (
-                    <FactorySoundSelect
+                    <><FactorySoundSelect
                       key={track.id}
                       label="Track sound"
                       value={track.patch}
-                      onChange={(chosen) => changeTrack(track.id, { patch: structuredClone(chosen) })}
+                      userPresets={userPresets}
+                      onChange={(chosen) => changeTrack(track.id, { patch: clonePatch(chosen) })}
                     />
+                    <button type="button" onClick={() => {
+                      changeTrack(track.id, { patch: clonePatch(patch) });
+                      notify('Applied the performance sound to ' + track.name + '.');
+                    }}>Use current performance sound</button></>
                   )}
                 </div>
                 {track.kind === 'synth' && (
@@ -789,7 +802,7 @@ export function Studio({
                       <button
                         onClick={() =>
                           onEditPhrase(
-                            structuredClone(track.patch),
+                            clonePatch(track.patch),
                             structuredClone(clip.phrase),
                             track.id,
                             scene.id,
@@ -999,7 +1012,7 @@ export function Studio({
               </button>
               <button
                 className="studio-launch"
-                disabled={!studio.arrangement.length || busy}
+                disabled={!hasSong || busy}
                 onClick={() => void play('arrange', '')}
               >
                 <Play size={14} />
@@ -1007,12 +1020,15 @@ export function Studio({
               </button>
             </div>
           </div>
-          {!studio.arrangement.length && (
+          {!hasSong && (
             <p className="studio-empty">
               Choose a scene and add it to the arrangement. Sections play from
               top to bottom.
             </p>
           )}
+          {arrangementAudio && <LinearArrangement {...arrangementAudio} studio={studio} phrase={phrase}
+            patch={patch} player={playback} onChange={onChange} startAudio={startAudio}
+            onEditSource={(track,scene)=>{setTrackId(track);setSceneId(scene);swapView('session');}}/>}
           <MixAutomationEditor studio={studio} player={playback} playing={transport.mode!=='stopped'} onChange={onChange}/>
           <div className="studio-arrange-body">
           <StudioConductor

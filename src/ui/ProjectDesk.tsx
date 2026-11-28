@@ -315,7 +315,7 @@ export function ProjectDesk(props: ProjectDeskProps) {
         <h3>Transfer</h3>
         <p>
           A project bundle includes your project edits and Timeline audio. Download finished WAVs
-          separately from Recordings. JSON backups support projects up to 16 MiB.
+          separately from Recordings. JSON allows 16 MiB for edits and small Timeline takes. Projects with sample instruments can use up to 64 MiB for edits and recordings. Choose a bundle for longer takes.
         </p>
         <div className="action-row">
           <button

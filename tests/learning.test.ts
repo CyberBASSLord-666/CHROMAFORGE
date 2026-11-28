@@ -84,10 +84,10 @@ test('completed engine actions reach current observers and cleanup detaches them
 });
 
 test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
-  assert.equal(LESSONS.length, 28);
+  assert.equal(LESSONS.length, 30);
   assert.equal(
     LESSONS.reduce((n, l) => n + l.steps.length, 0),
-    77,
+    85,
   );
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const lesson of LESSONS) {

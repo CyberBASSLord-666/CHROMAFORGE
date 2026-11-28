@@ -1,3 +1,4 @@
+import { clonePatch } from './model/userInstrument';
 import { SynthEngine } from './audio';
 import { PhraseLooper } from './loop/PhraseLooper';
 import { MidiManager } from './midi/manager';
@@ -279,7 +280,7 @@ export class Instrument {
   };
   select = (patch: Patch) => {
     this.clearPerformance();
-    this.edit(structuredClone(patch));
+    this.edit(clonePatch(patch));
   };
   restore = (p: Project) => {
     this.panic();

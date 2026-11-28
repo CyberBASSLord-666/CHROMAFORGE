@@ -1,3 +1,4 @@
+import { collectProjectAudio } from './studio/freeze';
 import { recordedAudition } from './model/recordedPatch';
 import type { WavPrecision } from './audio/wav';
 import type { Groove } from './loop/groove';
@@ -37,9 +38,11 @@ import {
 } from 'lucide-react';
 import { version } from '../package.json';
 import { Instrument } from './instrument';
+import { hasLargeUserShelf, readUserShelf } from './design/presetBank';
 import {
   FACTORY_PRESETS,
   exportProject,
+  serializeProject,
   loadUserPresets,
   makeProject,
   newId,
@@ -69,7 +72,8 @@ import type { BounceRequest } from './studio/bounceToTimeline';
 import { StudioPlayback } from './studio/playback';
 import type { MidiSongImportResult } from './studio/MidiSongImport';
 import { emptyStudio } from './studio/model';
-import { CONDUCTOR_LIMITS } from './studio/conductor';
+import { arrangementEndBeat, CONDUCTOR_LIMITS } from './studio/conductor';
+import { linkedTimelineSeconds } from './timeline/dsp';
 import { useStudioHistory } from './studio/useStudioHistory';
 import type { Phrase } from './loop/phrase';
 import { ArpPanel } from './arp/ArpPanel';
@@ -247,13 +251,23 @@ export function App({ instrument: i, takeStartupCommand }: {
   const [grooves, setGrooves] = useState<Groove[]>(() => i.initialSession?.project.grooves ?? []);
   const [shelf, setShelf] = useState<Patch[]>(() => {
     try {
-      return loadUserPresets();
+      return hasLargeUserShelf() ? [] : loadUserPresets();
     } catch (e) {
       i.startupMessage = errorText(e);
       return [];
     }
   });
   const [notice, setNotice] = useState(i.startupMessage);
+  useEffect(() => {
+    let live = true;
+    try {
+      if (hasLargeUserShelf()) void readUserShelf().then(
+        (items) => { if (live) setShelf(items); },
+        (e) => { if (live) setNotice(errorText(e)); },
+      );
+    } catch (e) { setNotice(errorText(e)); }
+    return () => { live = false; };
+  }, []);
   const [learnOpen, setLearnOpen] = useState(false);
   const [handbookQuery, setHandbookQuery] = useState('');
   const [lessonQuery, setLessonQuery] = useState('');
@@ -348,7 +362,7 @@ export function App({ instrument: i, takeStartupCommand }: {
       timeline,
       grooves,
     );
-  const [baseline, setBaseline] = useState(() => JSON.stringify(pack()));
+  const [baseline, setBaseline] = useState(() => serializeProject(pack()));
   const draftKey = useMemo(
     () => ({}),
     [
@@ -676,10 +690,11 @@ export function App({ instrument: i, takeStartupCommand }: {
     try {
       const id = copy ? newId() : sessionId;
       const project = pack();
-      const committedJSON = JSON.stringify(project);
-      if (project.timeline.assets.length) {
+      const committedJSON = serializeProject(project);
+      const assets = collectProjectAudio(project);
+      if (assets.length) {
         const { checkProjectAssets } = await import('./timeline/assets');
-        await checkProjectAssets(project.timeline.assets);
+        await checkProjectAssets(assets);
       }
       await storeSessionAsync(project, id, () => generation === sessionGeneration.current);
       if (project.timeline.tracks.some(track => track.takes.some(take => take.id.startsWith('input-take-')))) {
@@ -767,9 +782,10 @@ export function App({ instrument: i, takeStartupCommand }: {
     const p = await readSessionAsync(id, (message) => {
       recoveryMessage = message;
     });
-    if (p.timeline.assets.length) {
+    const assets = collectProjectAudio(p);
+    if (assets.length) {
       const { checkProjectAssets } = await import('./timeline/assets');
-      await checkProjectAssets(p.timeline.assets);
+      await checkProjectAssets(assets);
     }
     restore(p, id);
     try {
@@ -806,6 +822,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     null,
   );
   const songRequestOpened = useCallback(() => setSongImportRequest(0), []);
+  const samplePreviewOwner = useRef(Symbol('sample editor'));
   const startAudition = useCallback((p: Patch) => i.audio.audition(p, recordedAudition(p)), [i]);
   const endAudition = useCallback(() => i.audio.stopAudition(), [i]);
   const subscribeToPanic = useCallback((handler: () => void) => i.audio.onPanic(handler), [i]);
@@ -940,6 +957,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     ready = audio === 'running',
     mode = loop.mode as string,
     isPlaying = mode !== 'stopped' && mode !== 'idle';
+  const hasStudioArrangement = arrangementEndBeat(studio) > 0 || linkedTimelineSeconds(timeline) > 0;
   async function transport() {
     try {
       if (view === 'timeline' && !focused) {
@@ -948,9 +966,9 @@ export function App({ instrument: i, takeStartupCommand }: {
       }
       if (view === 'studio') {
         if (studioMode !== 'stopped') player.stop();
-        else if (studio.tracks.length) {
+        else if (studio.tracks.length || hasStudioArrangement) {
           await start();
-          if (studio.arrangement.length) await player.playArrangement();
+          if (hasStudioArrangement) await player.playArrangement();
           else await player.launchScene(studio.scenes[0].id);
         } else notify('Load a demo or add a Studio track first.');
         return;
@@ -1047,7 +1065,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     : studioTop
       ? playingTop
         ? 'Stop Studio playback'
-        : studio.arrangement.length
+        : hasStudioArrangement
           ? 'Play Studio arrangement'
           : 'Play Studio scene'
       : playingTop
@@ -1482,6 +1500,7 @@ export function App({ instrument: i, takeStartupCommand }: {
             <TimelineWorkspace
               key={sessionId}
               ref={timelineControls}
+              phrase={loop.phrase}
               onWavReady={(blob, filename) => presentWav(blob, filename, true, 'Timeline export')}
               focusRequest={timelineFocus}
               engine={i.audio}
@@ -1504,6 +1523,10 @@ export function App({ instrument: i, takeStartupCommand }: {
           <div id={'learn-' + studioSection}>
             <Suspense fallback={loadingPanel}>
               <Studio
+                userPresets={shelf}
+                arrangementAudio={{timeline, onTimelineChange:history.setTimeline,
+                  onTimelineUndo:history.canUndo?history.undo:undefined,
+                  onTimelineRedo:history.canRedo?history.redo:undefined}}
                 midi={i.midi}
                 importNotes={
                   importReport && studio.tracks.some((t) => importReport.tracks.has(t.id))
@@ -1578,6 +1601,13 @@ export function App({ instrument: i, takeStartupCommand }: {
                     key={designSection}
                     patch={patch}
                     defaults={presetDefault}
+                    auditionSample={(p, key, velocity) =>
+                      i.audio.audition(p, {
+                        bpm: 100,
+                        notes: [{ note: key, velocity: velocity / 127, start: 0, length: 1 }],
+                      }, samplePreviewOwner.current)
+                    }
+                    stopSampleAudition={() => i.audio.stopAudition(samplePreviewOwner.current)}
                     onControl={(t, v) => {
                       i.control(t, v);
                       reportLearnAction('patch-edited');
@@ -1762,7 +1792,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                   name={name}
                   onNameChange={setName}
                   sessions={sessions}
-                  isDirty={() => baseline !== JSON.stringify(pack())}
+                  isDirty={() => baseline !== serializeProject(pack())}
                   replaceBlocked={locked}
                   onSave={save}
                   onOpen={openSaved}

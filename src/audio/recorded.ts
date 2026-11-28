@@ -1,3 +1,10 @@
+import {
+  decodeUserSample,
+  parseUserInstrument,
+  userInstrumentId,
+  type UserInstrument,
+  type UserSample,
+} from '../model/userInstrument';
 import { recordedBankInfo, type RecordedBank } from '../model/recorded';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -108,10 +115,8 @@ export async function readRecordedBank(
   for (const result of workers) if (result.status === 'rejected') throw result.reason;
   return {
     id: bank.id,
-    zones: bank.zones.map(({ root, lowVelocity, highVelocity, files }) => ({
-      root,
-      lowVelocity,
-      highVelocity,
+    zones: bank.zones.map(({ files, ...zone }) => ({
+      ...zone,
       takes: files.map((path) => takes.get(path)!),
     })),
   };
@@ -120,7 +125,41 @@ export async function readRecordedBank(
 type LoadedBank = Awaited<ReturnType<typeof readRecordedBank>>;
 const downloads = new Map<string, Promise<LoadedBank>>();
 
-export function loadRecordedBank(id: string): Promise<LoadedBank> {
+const customDownloads = new WeakMap<UserInstrument, LoadedBank>();
+const decodedTakes = new WeakMap<UserSample, RecordedTake>();
+
+export function loadRecordedBank(id: string, source?: UserInstrument): Promise<LoadedBank> {
+  if (source) {
+    try {
+      const bank = parseUserInstrument(source);
+      if (userInstrumentId(bank) !== id)
+        throw Error('The recordings disagree with the instrument ID.');
+      let loaded = customDownloads.get(bank);
+      if (!loaded) {
+        const pcm = new Map(
+          bank.samples.map((s) => {
+            let take = decodedTakes.get(s);
+            if (!take) {
+              take = decodeUserSample(s);
+              decodedTakes.set(s, take);
+            }
+            return [s.id, take] as const;
+          }),
+        );
+        loaded = {
+          id,
+          zones: bank.zones.map(({ sampleIds, ...zone }) => ({
+            ...zone,
+            takes: sampleIds.map((key) => pcm.get(key)!),
+          })),
+        };
+        customDownloads.set(bank, loaded);
+      }
+      return Promise.resolve(loaded);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  }
   const pending = downloads.get(id);
   if (pending) return pending;
   const bank = recordedBankInfo(id);
@@ -139,12 +178,16 @@ export function recordedBankReady(ctx: BaseAudioContext, id: string) {
   return installed.get(ctx)?.has(id) ?? false;
 }
 
-export function prepareRecordedBank(ctx: BaseAudioContext, id: string): Promise<void> {
+export function prepareRecordedBank(
+  ctx: BaseAudioContext,
+  id: string,
+  source?: UserInstrument,
+): Promise<void> {
   let jobs = installing.get(ctx);
   if (!jobs) installing.set(ctx, (jobs = new Map()));
   const existing = jobs.get(id);
   if (existing) return existing;
-  const job = loadRecordedBank(id)
+  const job = loadRecordedBank(id, source)
     .then(async (bank) => {
       // Transfer a context-owned copy. All tracks in that worklet share the same
       // immutable PCM. Offline exports keep their own lifetime and sample rate.
@@ -162,17 +205,28 @@ export function prepareRecordedBank(ctx: BaseAudioContext, id: string): Promise<
           );
           node.onprocessorerror = () =>
             reject(new Error('Recorded instrument preparation failed.'));
-          node.port.onmessage = ({ data }) =>
-            data === id
-              ? resolve()
-              : reject(new Error('Recorded instrument could not be installed.'));
+          node.port.onmessage = ({ data }) => {
+            if (data === id) return resolve();
+            if (data?.id === id && Array.isArray(data.evicted)) {
+              for (const key of data.evicted) {
+                installed.get(ctx)?.delete(key);
+                jobs.delete(key);
+              }
+              resolve();
+            } else reject(new Error('Recorded instrument could not be installed.'));
+          };
           const buffers: ArrayBuffer[] = [];
+          const copies = new Map<RecordedTake, RecordedTake>();
           const zones = bank.zones.map((zone) => ({
             ...zone,
-            takes: zone.takes.map(({ rate, pcm }) => {
-              const copy = pcm.slice();
-              buffers.push(copy.buffer);
-              return { rate, pcm: copy };
+            takes: zone.takes.map((take) => {
+              let copy = copies.get(take);
+              if (!copy) {
+                copy = { rate: take.rate, pcm: take.pcm.slice() };
+                buffers.push(copy.pcm.buffer);
+                copies.set(take, copy);
+              }
+              return copy;
             }),
           }));
           node.port.postMessage({ id, zones }, buffers);

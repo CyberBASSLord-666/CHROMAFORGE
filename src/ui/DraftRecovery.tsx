@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, Check, CloudOff, History, RefreshCw } from 'lucide-react';
-import { newId, type Project } from '../model';
+import { newId, serializeProject, type Project } from '../model';
 import {
   DraftChanged,
   draftEntry,
@@ -118,7 +118,7 @@ export function useDraftRecovery(options: Options) {
         // pack() normalizes persisted fields and closes currently recorded note tails.
         // Capture them before yielding; instrument getters are live and may soon point to another session.
         const p = current.pack(),
-          json = JSON.stringify(p),
+          json = serializeProject(p),
           clean = json === (savedBaseline ?? current.baseline);
         const head = draftEntry(b.sessionId, b.writer, p.name);
         queued = clean || json === b.value ? null : { branch: b, head, json };
@@ -241,7 +241,7 @@ export function useDraftRecovery(options: Options) {
     if (
       committed !== undefined &&
       active.current === b &&
-      JSON.stringify(latest.current.pack()) !== committed
+      serializeProject(latest.current.pack()) !== committed
     ) {
       // A control can change while a named save waits for storage. Keep that newer
       // working edition even when the saved baseline did not change (e.g. a repeated Save).

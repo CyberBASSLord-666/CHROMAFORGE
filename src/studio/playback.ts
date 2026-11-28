@@ -1,3 +1,7 @@
+import { freezeCurrent } from './freeze';
+import { openTimelinePCM } from '../timeline/assets';
+import { regionAt, type LinearRegion } from './linearRegions';
+import { chaseLayer } from './chase';
 import { prepareRecordedBank, recordedBankReady } from '../audio/recorded';
 import type { WavPrecision } from '../audio/wav';
 import { HardwareTimebase } from '../midi/outputTime';
@@ -22,7 +26,12 @@ import { StudioStageFrames } from './stageFrames';
 import { canContinue, clipEvents, phraseFingerprint } from './continuity';
 import { linkedTimelineSeconds } from '../timeline/dsp';
 import { queuePCM, RenderStream, TimelinePlayer } from '../timeline/render';
-import { arrangementEndBeat, studioBarBeat, studioTempoMap } from './conductor';
+import {
+  arrangementEndBeat,
+  arrangementGridEndBeat,
+  studioBarBeat,
+  studioTempoMap,
+} from './conductor';
 import { ArrangementClock, arrangementSeconds } from './clock';
 import { secondsToBeat, type TimelineState } from '../timeline/model';
 import { BOUNCE_RATE, BounceCapture, bounceFrames, bounceModule } from './bounce';
@@ -52,6 +61,8 @@ interface StudioAudio {
   createMixStem(onError: (message: string) => void, destination?: AudioNode): MixStem;
 }
 export interface RenderOptions {
+  /** Cache instrument audio before track gain, pan, inserts and the master limiter. */
+  freezeSource?: boolean;
   /** Encoding for a post-limiter stereo mix. All isolated stems retain float headroom. */
   masterPrecision?: WavPrecision;
   /** A new Timeline take ends with its Studio arrangement and effects tail. */
@@ -105,6 +116,7 @@ type Item =
   | { beat: number; asset: string; pad?: number; velocity?: number };
 type Pattern = { length: number; items: Item[]; span: number };
 type Slot = {
+  region?: LinearRegion;
   trackId: string;
   sceneId: string;
   clip: StudioClip;
@@ -301,6 +313,32 @@ export class StudioPlayback {
   private arranged = false;
   private songEnd = Infinity;
   private checkBpm = 300;
+  private scoreEnd = Infinity;
+  /** An isolated freeze uses the same final cut as the whole song. */
+  private sourceScoreEnd?: number;
+  private sceneEnd = Infinity;
+  private regionEdges: number[] = [];
+  /** Only an offline stem/range can have a duration with no local source tracks. */
+  private offlineEndSeconds = 0;
+  private updateSongEnd() {
+    this.scoreEnd = this.sourceScoreEnd ?? arrangementEndBeat(this.session);
+    this.sceneEnd = Math.min(arrangementGridEndBeat(this.session), this.scoreEnd);
+    this.songEnd = Math.max(
+      this.scoreEnd,
+      this.clock.beatAt(Math.max(this.offlineEndSeconds, linkedTimelineSeconds(this.timeline))),
+    );
+  }
+  private nextRegionEdge(at: number) {
+    if (!this.arranged) return Infinity;
+    let low = 0,
+      high = this.regionEdges.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (this.regionEdges[mid] <= at + EPS) low = mid + 1;
+      else high = mid;
+    }
+    return this.regionEdges[low] ?? Infinity;
+  }
   private configureClock(mode: Mode) {
     this.arranged = mode === 'arrangement';
     const map = this.arranged
@@ -308,7 +346,21 @@ export class StudioPlayback {
       : [{ beat: 0, bpm: this.tempo }];
     this.clock = new ArrangementClock(map);
     this.checkBpm = map.reduce((peak, p) => Math.max(peak, p.bpm), 300);
-    this.songEnd = this.arranged ? arrangementEndBeat(this.session) : Infinity;
+    if (this.arranged) {
+      this.updateSongEnd();
+      this.regionEdges = [
+        ...new Set(
+          this.session.tracks
+            .flatMap((t) =>
+              (t.regions ?? []).flatMap((r) => [r.startBeat, r.startBeat + r.lengthBeats]),
+            )
+            .concat(this.scoreEnd),
+        ),
+      ].sort((a, b) => a - b);
+    } else {
+      this.regionEdges = [];
+      this.songEnd = Infinity;
+    }
   }
   private cursor = 0;
   private planned?: Marker;
@@ -429,6 +481,7 @@ export class StudioPlayback {
     const bpm = Math.max(30, Math.min(300, value));
     if (bpm === this.tempo) return;
     this.rangeAudition.stop();
+    if (this.activeFrozen.size && !this.session.conductor?.tempo.length) this.stop();
     this.tempo = bpm;
     if (this.arranged && this.session.conductor?.tempo.length) return;
     if (!this.planned) {
@@ -469,15 +522,46 @@ export class StudioPlayback {
       JSON.stringify(this.session.conductor) !== JSON.stringify(state.conductor)
     )
       this.stop();
-    if (this.arranged && this.session.automation !== state.automation) this.stop();
+    if (
+      this.arranged &&
+      (this.session.automation !== state.automation ||
+        this.session.tracks.some((t) => {
+          const next = state.tracks.find((other) => other.id === t.id);
+          return next?.regions !== t.regions || (!!t.regions && next?.clips !== t.clips);
+        }) ||
+        state.tracks.some((t) => t.regions && !this.session.tracks.some((old) => old.id === t.id)))
+    )
+      this.stop();
     if (this.planned?.mode === 'arrangement') {
-      const end = arrangementEndBeat(state);
+      const end = Math.max(
+        arrangementEndBeat(state),
+        this.clock.beatAt(linkedTimelineSeconds(this.timeline)),
+      );
+      this.scoreEnd = arrangementEndBeat(state);
+      this.sceneEnd = Math.min(arrangementGridEndBeat(state), this.scoreEnd);
       if (end < this.cursor - EPS) this.stop();
       else if (end !== this.songEnd) {
         this.songEnd = end;
         this.phaseEnd = Math.min(this.phaseEnd, end);
       }
     }
+    if (
+      this.activeFrozen.size &&
+      [...this.activeFrozen].some((id) => {
+        const t = state.tracks.find((t) => t.id === id),
+          old = this.session.tracks.find((t) => t.id === id);
+        return (
+          !t || t.frozen?.asset.id !== old?.frozen?.asset.id || !freezeCurrent(state, t, this.tempo)
+        );
+      })
+    )
+      this.stop();
+    const keep = new Set(state.tracks.flatMap((t) => (t.frozen ? [t.frozen.asset.id] : [])));
+    for (const id of this.frozenBuffers.keys())
+      if (!keep.has(id)) {
+        this.frozenBuffers.delete(id);
+        this.preparedFrozen.delete(id);
+      }
     const routingChanged = this.session.routing !== state.routing;
     this.session = state;
     if (routingChanged && this.returns)
@@ -519,7 +603,11 @@ export class StudioPlayback {
       // can unnecessarily enqueue thousands of Web Audio parameter events.
       if (!automated || sharedMixChanged || previous.tracks.find((t) => t.id === id) !== track)
         this.mixStrip(stem, track, mixBeat);
-      if (track.kind === 'synth' && this.patches.get(id) !== track.patch) {
+      if (
+        track.kind === 'synth' &&
+        !this.activeFrozen.has(id) &&
+        this.patches.get(id) !== track.patch
+      ) {
         const bank = track.patch.recordedBank;
         this.patches.set(id, track.patch);
         if (!bank || recordedBankReady(this.engine.mixContext, bank)) stem.setPatch(track.patch);
@@ -527,7 +615,7 @@ export class StudioPlayback {
           // Install once per context. An older download cannot replace a newer
           // selection, resurrect a stopped strip, or stop an unrelated song.
           const current = () => this.stems.get(id) === stem && this.patches.get(id) === track.patch;
-          void prepareRecordedBank(this.engine.mixContext, bank)
+          void prepareRecordedBank(this.engine.mixContext, bank, track.patch.userInstrument)
             .then(() => {
               if (current()) stem.setPatch(track.patch);
             })
@@ -701,21 +789,72 @@ export class StudioPlayback {
     await this.getAsset(asset);
     return asset;
   }
-  private async ready(scenes: string[], onlyTrack?: string) {
+  private allowFreeze = true;
+  private frozenBuffers = new Map<string, Promise<AudioBuffer>>();
+  private activeFrozen = new Set<string>();
+  private async loadFreeze(track: StudioTrack): Promise<AudioBuffer> {
+    const asset = track.frozen!.asset;
+    const previous = this.frozenBuffers.get(asset.id);
+    if (previous) return previous;
+    const load = (async () => {
+      const data = await openTimelinePCM(asset);
+      const buffer = this.engine.mixContext.createBuffer(2, asset.frames, asset.sampleRate);
+      for (let start = 0; start < asset.frames; start += 32768) {
+        const block = await data.readFrames(start, Math.min(32768, asset.frames - start));
+        buffer.copyToChannel(block[0] as Float32Array<ArrayBuffer>, 0, start);
+        buffer.copyToChannel(block[1] as Float32Array<ArrayBuffer>, 1, start);
+      }
+      return buffer;
+    })();
+    this.frozenBuffers.set(asset.id, load);
+    try {
+      return await load;
+    } catch (error) {
+      this.frozenBuffers.delete(asset.id);
+      throw Error(
+        'The frozen WAV for ' +
+          track.name +
+          ' could not be loaded. Unfreeze the track or restore its project bundle.',
+        { cause: error },
+      );
+    }
+  }
+  private preparedFrozen = new Map<string, AudioBuffer>();
+  private async ready(scenes: string[], onlyTrack?: string, fromBeat?: number) {
     await this.engine.start();
     const needed = new Set<string>();
-    const recorded = new Set<string>();
+    const recorded = new Map<string, StudioTrack['patch']['userInstrument']>();
     const drumNotes = new Set<number>();
-    for (const t of this.session.tracks)
-      if (!onlyTrack || t.id === onlyTrack)
-        for (const id of scenes) {
-          const c = t.clips[id];
-          if (c?.kind === 'synth' && t.patch.recordedBank) recorded.add(t.patch.recordedBank);
-          if (c?.kind === 'sample') needed.add(c.assetId);
-          if (c?.kind === 'drums' && c.hits) for (const hit of c.hits) drumNotes.add(hit.note);
-        }
+    for (const t of this.session.tracks) {
+      if (onlyTrack && t.id !== onlyTrack) continue;
+      if (
+        fromBeat !== undefined &&
+        this.allowFreeze &&
+        freezeCurrent(this.session, t, this.tempo)
+      ) {
+        const id = t.frozen!.asset.id,
+          buffer = await this.loadFreeze(t);
+        if (this.frozenBuffers.has(id)) this.preparedFrozen.set(id, buffer);
+        continue;
+      }
+      for (const id of fromBeat !== undefined && t.regions
+        ? new Set(
+            t.regions.filter((r) => r.startBeat + r.lengthBeats > fromBeat).map((r) => r.sceneId),
+          )
+        : scenes) {
+        const c = t.clips[id];
+        if (c?.kind === 'synth' && t.patch.recordedBank)
+          recorded.set(t.patch.recordedBank, t.patch.userInstrument);
+        if (c?.kind === 'sample') needed.add(c.assetId);
+        if (c?.kind === 'drums' && c.hits) for (const hit of c.hits) drumNotes.add(hit.note);
+      }
+    }
     if (recorded.size)
-      await Promise.all([...recorded].map((id) => prepareRecordedBank(this.engine.mixContext, id)));
+      await Promise.all(
+        [...recorded].map(([id, source]) =>
+          prepareRecordedBank(this.engine.mixContext, id, source),
+        ),
+      );
     if (drumNotes.size) {
       const bank = this.drumBank();
       for (const note of drumNotes) bank.sample(note);
@@ -820,7 +959,7 @@ export class StudioPlayback {
     if (this.stage) this.attachStage(track.id, stem);
     stem.setTempo(this.clock.bpmAt(at));
     this.mixStrip(stem, track, at);
-    if (track.kind === 'synth') {
+    if (track.kind === 'synth' && !this.activeFrozen.has(track.id)) {
       stem.setPatch(track.patch);
       this.patches.set(track.id, track.patch);
     }
@@ -897,30 +1036,62 @@ export class StudioPlayback {
     await this.playArrangement(index);
   }
   async playArrangement(startStep = 0) {
-    if (this.sceneCapture.active)
-      throw Error('Finish or cancel scene capture before playing the arrangement.');
-    if (!Number.isInteger(startStep) || startStep < 0)
-      throw Error('Choose a section in the arrangement.');
-    const first = this.session.arrangement[startStep];
-    if (!first) throw Error('Add or select a scene in the arrangement.');
-    const req = ++this.request;
-    await this.ready([...new Set(this.session.arrangement.slice(startStep).map((s) => s.sceneId))]);
-    if (req !== this.request) return;
-    if (this.session.arrangement[startStep] !== first)
-      throw Error('The arrangement changed. Choose a section again.');
-    const startBeat = this.session.arrangement
+    if (
+      !Number.isInteger(startStep) ||
+      startStep < 0 ||
+      (startStep !== 0 && !this.session.arrangement[startStep])
+    )
+      throw Error('Choose an existing arrangement section.');
+    const beat = this.session.arrangement
       .slice(0, startStep)
       .reduce(
-        (beats, step) => beats + stepBeats(step, this.scene(step.sceneId).bars) * step.repeats,
+        (sum, step) => sum + stepBeats(step, this.scene(step.sceneId).bars) * step.repeats,
         0,
       );
-    if (startBeat >= arrangementEndBeat(this.session))
-      throw Error('This section is beyond the song end.');
-    const elapsed = new ArrangementClock(studioTempoMap(this.session, this.tempo)).secondsAt(
-      startBeat,
+    await this.playFromBeat(beat);
+  }
+  async playFromBeat(startBeat: number) {
+    if (this.sceneCapture.active)
+      throw Error('Finish or cancel scene capture before playing the arrangement.');
+    const session = this.session;
+    const clock = new ArrangementClock(studioTempoMap(session, this.tempo));
+    const scoreEnd = arrangementEndBeat(session);
+    const audioEnd = Math.max(this.offlineEndSeconds, linkedTimelineSeconds(this.timeline));
+    if (
+      !Number.isFinite(startBeat) ||
+      startBeat < 0 ||
+      startBeat >= Math.max(scoreEnd, clock.beatAt(audioEnd))
+    )
+      throw Error('Choose a beat inside the arrangement. Add a scene, region or audio take first.');
+    let phaseStart = 0,
+      startStep = -1,
+      repeat = 1;
+    if (startBeat < scoreEnd)
+      for (const [index, step] of session.arrangement.entries()) {
+        const pass = stepBeats(step, this.scene(step.sceneId).bars),
+          end = phaseStart + pass * step.repeats;
+        if (startBeat < end - EPS) {
+          const before = Math.floor((startBeat - phaseStart + EPS) / pass);
+          phaseStart += before * pass;
+          repeat = before + 1;
+          startStep = index;
+          break;
+        }
+        phaseStart = end;
+      }
+    const sceneId = session.arrangement[startStep]?.sceneId ?? session.scenes[0].id;
+    const req = ++this.request;
+    const sources = new Set(
+      session.arrangement.slice(Math.max(0, startStep)).map((s) => s.sceneId),
     );
+    await this.ready([...sources], undefined, startBeat);
+    if (req !== this.request) return;
+    if (this.session !== session) throw Error('The arrangement changed. Start playback again.');
+    const elapsed = clock.secondsAt(startBeat);
+    const launch = (lead: number) =>
+      this.begin(sceneId, 'arrangement', undefined, lead, startBeat, startStep, repeat, phaseStart);
     if (!this.timeline || elapsed >= linkedTimelineSeconds(this.timeline)) {
-      this.begin(first.sceneId, 'arrangement', undefined, 0.04, startBeat, startStep);
+      launch(0.04);
       return;
     }
     if (!this.engine.masterMixInput) throw Error('The master audio output is unavailable.');
@@ -933,7 +1104,7 @@ export class StudioPlayback {
       await linear.prepare(this.timeline, secondsToBeat(elapsed, this.timeline.tempo));
       if (req !== this.request) return;
       this.preparingLinear = undefined;
-      this.begin(first.sceneId, 'arrangement', undefined, 0.12, startBeat, startStep);
+      launch(0.12);
       this.linearPlayer = linear;
       linear.setLevel(this.automationOutput ? 1 : (this.session.masterGain ?? 1));
       linear.startPrepared(this.originTime, this.automationOutput);
@@ -953,6 +1124,8 @@ export class StudioPlayback {
     lead = 0.04,
     startBeat = 0,
     startStep = 0,
+    repeat = 1,
+    phaseStart = startBeat,
   ) {
     this.stop(false);
     this.configureClock(mode);
@@ -967,7 +1140,29 @@ export class StudioPlayback {
         this.hardwareTime.reset();
         this.hardware?.begin();
       }
-      this.enter(sceneId, mode, startBeat, mode === 'arrangement' ? startStep : -1, 1, onlyTrack);
+      if (mode === 'arrangement' && this.allowFreeze)
+        for (const track of this.session.tracks) {
+          if (!track.frozen || !freezeCurrent(this.session, track, this.tempo)) continue;
+          const buffer = this.preparedFrozen.get(track.frozen.asset.id);
+          if (!buffer) continue;
+          this.activeFrozen.add(track.id);
+          this.strip(track, startBeat).playFrozen(
+            buffer,
+            this.originTime,
+            this.clock.secondsAt(startBeat),
+          );
+        }
+      this.enter(
+        sceneId,
+        mode,
+        startBeat,
+        mode === 'arrangement' ? startStep : -1,
+        repeat,
+        onlyTrack,
+        false,
+        phaseStart,
+      );
+      if (mode === 'arrangement') this.syncRegions(startBeat);
       if (!this.manualClock) this.timer = setInterval(() => this.tick(), 20);
       this.tick();
       if (this.snapshot.error) throw Error(this.snapshot.error);
@@ -1036,6 +1231,105 @@ export class StudioPlayback {
       pattern: makePattern(clip, this.scene(sceneId).bars, this.checkBpm, { arranged, linkedIn }),
     });
   }
+  private releaseSlot(id: string, beat: number, natural = false) {
+    const old = this.slots.get(id);
+    if (!old) return;
+    const time = this.timeAt(beat);
+    this.stems.get(id)?.cut(time,natural);
+    if (old.fromArrangement && this.hardware)
+      this.hardware.cutAt(id, this.hardwareTime.at(this.engine.mixContext, time));
+    this.slots.delete(id);
+  }
+  private sendSlotEvent(slot: Slot, event: PerformanceEvent, time: number) {
+    this.stems.get(slot.trackId)!.event(event, time);
+    if (slot.fromArrangement && this.hardware)
+      this.hardware.event(slot.trackId, event, this.hardwareTime.at(this.engine.mixContext, time));
+  }
+  private sampleItem(
+    slot: Slot,
+    item: Extract<Item, { asset: string }>,
+    base: number,
+    beat: number,
+  ) {
+    const clip = slot.clip;
+    if (clip.kind !== 'sample') return;
+    const buffer = this.sourceBuffer(item.asset, clip.reverse);
+    const [lo, hi] =
+      clip.slices && item.pad !== undefined
+        ? sliceBounds(clip, clip.slices, item.pad)
+        : [clip.trimStart ?? 0, clip.trimEnd ?? 1];
+    const speed = 2 ** ((clip.transpose ?? 0) / 12);
+    const time = this.timeAt(beat);
+    const slip = Math.max(0, time - this.timeAt(base + item.beat)) * speed;
+    const sourceDuration = (hi - lo) * buffer.duration - slip;
+    if (sourceDuration <= 0) return;
+    this.stems
+      .get(slot.trackId)!
+      .sample(
+        buffer,
+        time,
+        (clip.gain ?? 1) * (item.velocity ?? 1),
+        this.timeAt(base + slot.pattern.length) - time,
+        (clip.reverse ? 1 - hi : lo) * buffer.duration + slip,
+        sourceDuration,
+        speed,
+      );
+  }
+  private seekSlot(trackId: string, origin: number, beat: number) {
+    const slot = this.slots.get(trackId);
+    if (!slot) return;
+    slot.start = origin;
+    const { length, span, items } = slot.pattern;
+    const last = Math.floor((beat - origin + EPS) / length);
+    // Phrases can spill one cycle beyond the wrap. Sources have independent
+    // identities per cycle, including when the same key is still held.
+    const first = Math.max(0, last - 1);
+    let chased = 0;
+    for (let cycle = first; cycle <= last; cycle++) {
+      const base = origin + cycle * length,
+        offset = beat - base;
+      if (offset <= EPS) continue;
+      if (slot.clip.kind === 'synth' && (cycle === last || offset <= span + EPS))
+        for (const layer of slot.clip.phrase.layers) {
+          for (const event of chaseLayer(layer, offset, songCycle(base, length))) {
+            if (++chased > 2048)
+              throw Error('Too many held notes or controls at this source offset. Choose an earlier beat or thin the source.');
+            const source =
+              slot.token + '/' + cycle + '/' + JSON.stringify([layer.id, event.source]);
+            this.sendSlotEvent(slot, { ...event, source }, this.timeAt(beat));
+          }
+        }
+      if (slot.clip.kind === 'sample' && cycle === last)
+        for (const item of items)
+          if ('asset' in item && item.beat < offset - EPS) this.sampleItem(slot, item, base, beat);
+    }
+  }
+  private syncRegions(beat: number) {
+    let changed = false;
+    for (const track of this.session.tracks) {
+      if (!track.regions || this.activeFrozen.has(track.id)) continue;
+      const r = beat < this.scoreEnd - EPS ? regionAt(track.regions, beat) : undefined;
+      const old = this.slots.get(track.id);
+      if (!r) {
+        if (old) {
+          this.releaseSlot(track.id, beat, beat >= this.scoreEnd - EPS);
+          changed = true;
+        }
+        continue;
+      }
+      if (old?.region === r) continue;
+      const origin = r.startBeat - (r.offsetBeats ?? 0);
+      const fromHead = Math.abs(origin - beat) < EPS;
+      this.assign(track, r.sceneId, beat, fromHead && !r.restart, fromHead && !r.restart, true);
+      const slot = this.slots.get(track.id);
+      if (slot) {
+        slot.region = r;
+        if (!fromHead) this.seekSlot(track.id, origin, beat);
+      }
+      changed = true;
+    }
+    if (changed) this.mark(beat);
+  }
   private mark(at: number) {
     if (!this.planned) return;
     this.planned = {
@@ -1054,28 +1348,48 @@ export class StudioPlayback {
     repeat: number,
     onlyTrack?: string,
     continueSame = false,
+    phaseStart = at,
   ) {
     const scene = this.scene(sceneId);
     const section = mode === 'arrangement' ? this.session.arrangement[step] : undefined;
     const keepSlot = continueSame && !(repeat === 1 && section?.launch === 'restart');
-    for (const t of this.session.tracks)
-      if (!onlyTrack || t.id === onlyTrack)
-        this.assign(
-          t,
-          sceneId,
-          at,
-          keepSlot,
-          mode === 'arrangement' && !section?.launch,
-          mode === 'arrangement',
-        );
-    this.planned = { sceneId, at, start: at, mode, step, repeat, clips: {} };
-    this.phaseEnd = Math.min(
-      at + (section ? stepBeats(section, scene.bars) : scene.bars * 4),
-      this.songEnd,
-    );
+    for (const t of this.session.tracks) {
+      if (this.activeFrozen.has(t.id)) continue;
+      if ((onlyTrack && t.id !== onlyTrack) || (mode === 'arrangement' && t.regions)) continue;
+      if (mode === 'arrangement' && !section) {
+        this.releaseSlot(t.id, at, !this.session.arrangement[this.planned?.step ?? -1]?.launch);
+        continue;
+      }
+      this.assign(
+        t,
+        sceneId,
+        at,
+        keepSlot,
+        mode === 'arrangement' && !section?.launch,
+        mode === 'arrangement',
+      );
+      if (at > phaseStart + EPS) this.seekSlot(t.id, phaseStart, at);
+    }
+    this.planned = { sceneId, at, start: phaseStart, mode, step, repeat, clips: {} };
+    this.phaseEnd =
+      mode === 'arrangement'
+        ? section
+          ? Math.min(phaseStart + stepBeats(section, scene.bars), this.sceneEnd)
+          : this.songEnd
+        : phaseStart + scene.bars * 4;
     if (mode === 'scene' && !onlyTrack)
       this.sceneCapture.launched(sceneId, at, this.clock.bpmAt(at));
     this.mark(at);
+  }
+  private releaseFrozen(id: string, beat: number) {
+    if (!this.activeFrozen.delete(id)) return;
+    const stem = this.stems.get(id),
+      track = this.session.tracks.find((t) => t.id === id);
+    stem?.stopFrozen(this.timeAt(beat));
+    if (stem && track?.kind === 'synth') {
+      stem.setPatch(track.patch, this.timeAt(beat));
+      this.patches.set(id, track.patch);
+    }
   }
   private command(action: Action, beat: number) {
     if (action.kind === 'scene') {
@@ -1105,10 +1419,12 @@ export class StudioPlayback {
       }
       this.linearPlayer?.dispose(this.timeAt(beat));
       this.linearPlayer = undefined;
+      for (const id of this.activeFrozen) this.releaseFrozen(id, beat);
       this.enter(action.sceneId, 'scene', beat, -1, 1);
     } else {
       const track = this.session.tracks.find((t) => t.id === action.trackId);
       if (!track || !track.clips[action.sceneId]) return;
+      this.releaseFrozen(track.id, beat);
       this.assign(track, action.sceneId, beat);
       this.mark(beat);
     }
@@ -1121,7 +1437,7 @@ export class StudioPlayback {
         const again = current?.sceneId === p.sceneId && p.repeat < current.repeats;
         const idx = again ? p.step : p.step + 1,
           step = this.session.arrangement[idx];
-        if (step && beat < this.songEnd - EPS)
+        if (p.step >= 0 && step && beat < this.sceneEnd - EPS)
           this.enter(
             step.sceneId,
             'arrangement',
@@ -1131,7 +1447,9 @@ export class StudioPlayback {
             undefined,
             step.sceneId === p.sceneId,
           );
-        else {
+        else if (beat < this.songEnd - EPS) {
+          this.enter(p.sceneId, 'arrangement', beat, -1, 1);
+        } else {
           // A recorded Stop retires the playing voices at the captured instant.
           for (const stem of this.stems.values()) stem.cut(this.timeAt(beat), !current?.launch);
           if (this.deviceClock) {
@@ -1202,14 +1520,7 @@ export class StudioPlayback {
             } else {
               const event = variedEvent(item.event, item.rule, songCycle(start, length));
               if (!event) continue;
-              const routed = { ...event, source };
-              stem.event(routed, time);
-              if (slot.fromArrangement && this.hardware)
-                this.hardware.event(
-                  slot.trackId,
-                  routed,
-                  this.hardwareTime.at(this.engine.mixContext, time),
-                );
+              this.sendSlotEvent(slot, { ...event, source }, time);
             }
           } else if ('drum' in item)
             stem.percussion(
@@ -1219,25 +1530,7 @@ export class StudioPlayback {
               item.timed ? item.drum : undefined,
               item.drum,
             );
-          else {
-            const clip = slot.clip;
-            if (clip.kind !== 'sample') continue;
-            const buffer = this.sourceBuffer(item.asset, clip.reverse);
-            const [lo, hi] =
-              clip.slices && item.pad !== undefined
-                ? sliceBounds(clip, clip.slices, item.pad)
-                : [clip.trimStart ?? 0, clip.trimEnd ?? 1];
-            const speed = 2 ** ((clip.transpose ?? 0) / 12);
-            stem.sample(
-              buffer,
-              time,
-              (clip.gain ?? 1) * (item.velocity ?? 1),
-              this.timeAt(start + length) - time,
-              (clip.reverse ? 1 - hi : lo) * buffer.duration,
-              (hi - lo) * buffer.duration,
-              speed,
-            );
-          }
+          else this.sampleItem(slot, item, start, start + item.beat);
         }
       }
     }
@@ -1258,13 +1551,16 @@ export class StudioPlayback {
         return;
       }
       while (this.cursor < end - EPS && this.planned?.mode !== 'stopped') {
-        const next = Math.min(end, this.phaseEnd, this.queuedAt);
+        const edge = this.nextRegionEdge(this.cursor);
+        const next = Math.min(end, this.phaseEnd, this.queuedAt, edge);
         this.scheduleWindow(this.cursor, next);
         this.cursor = next;
         if (next >= this.phaseEnd - EPS || next >= this.queuedAt - EPS) {
           this.boundary(next);
           end = this.beatAt(horizon);
         }
+        if (this.arranged && this.planned?.mode === 'arrangement' && next >= edge - EPS)
+          this.syncRegions(next);
       }
       this.refresh();
       if (this.planned?.mode === 'stopped' && now >= this.planned.at - EPS) {
@@ -1303,7 +1599,7 @@ export class StudioPlayback {
         active.mode === 'stopped' && this.linearPlayer?.getSnapshot().state === 'playing'
           ? 'arrangement'
           : active.mode,
-      sceneId: active.sceneId,
+      sceneId: active.mode === 'arrangement' && active.step < 0 ? null : active.sceneId,
       queuedSceneId: this.queued.at(-1)?.sceneId ?? null,
       arrangementIndex: active.step,
       repetition: active.repeat,
@@ -1329,7 +1625,8 @@ export class StudioPlayback {
     const tail = options.tailSeconds ?? 4;
     if (!Number.isFinite(tail) || tail < 0 || tail > 12)
       throw Error('Choose a render tail between 0 and 12 seconds.');
-    if (!state.arrangement.length) throw Error('Add a scene to the arrangement first.');
+    if (!arrangementEndBeat(state) && !linkedTimelineSeconds(this.timeline, true))
+      throw Error('Add a scene, region or audio take to the arrangement first.');
     if (options.trackId && !state.tracks.some((t) => t.id === options.trackId))
       throw Error('Choose an existing stem.');
     const timeline = this.timeline;
@@ -1387,7 +1684,7 @@ export class StudioPlayback {
         )
         .map((t) => t.id),
     );
-    const scoped = single
+    let scoped = single
       ? {
           ...state,
           masterGain: 1,
@@ -1416,6 +1713,28 @@ export class StudioPlayback {
             }),
         }
       : state;
+    const raw = options.freezeSource ? offline.createGain() : undefined;
+    if (raw) {
+      if (!options.trackId || options.groupId || options.timelineTrackId || options.range)
+        throw Error('Choose one complete instrument track to freeze.');
+      scoped = {
+        ...scoped,
+        automation: undefined,
+        routing: undefined,
+        tracks: scoped.tracks
+          .filter((t) => t.id === options.trackId)
+          .map((t) => ({
+            ...t,
+            frozen: undefined,
+            devices: undefined,
+            route: undefined,
+            gain: 1,
+            pan: 0,
+            mute: false,
+            solo: false,
+          })),
+      };
+    }
     let fault = '';
     const virtual: StudioAudio = {
       get now() {
@@ -1423,16 +1742,19 @@ export class StudioPlayback {
       },
       state: 'running',
       mixContext: offline,
-      masterMixInput: limiter,
+      masterMixInput: raw ?? limiter,
       start: async () => {},
       onPanic: () => () => {},
       createMixStem: (_fault, destination) =>
-        new MixStem(offline, destination ?? limiter, (message) => {
+        new MixStem(offline, destination ?? raw ?? limiter, (message) => {
           fault = message;
         }),
     };
     const player = new StudioPlayback(virtual, true);
     player.detectorOnly = keyGroup;
+    if(raw)player.sourceScoreEnd=arrangementEndBeat(state);
+    player.allowFreeze = !raw && !options.range;
+    player.offlineEndSeconds = window.endSeconds;
     // Preserve synth envelopes, controller state and ringing effects from before the selection.
     // Trim at the right locator so later notes never bleed into the requested effects tail.
     const selection = options.range;
@@ -1446,7 +1768,7 @@ export class StudioPlayback {
               tempo: [],
               meter: [],
               ...scoped.conductor,
-              endBeat: Math.min(selection.end, arrangementEndBeat(scoped)),
+              endBeat: Math.min(selection.end, arrangementEndBeat(scoped)) || undefined,
             },
           }
         : scoped,
@@ -1505,7 +1827,7 @@ export class StudioPlayback {
         single ? 'float32' : (options.masterPrecision ?? 'pcm16'),
         Math.round(window.startSeconds * rate),
       );
-      (single ? limiter : ceiling).connect(capture.node);
+      (raw ?? (single ? limiter : ceiling)).connect(capture.node);
       abort();
       await player.playArrangement();
       if (player.automationOutput) {
@@ -1554,6 +1876,7 @@ export class StudioPlayback {
       options.signal?.removeEventListener('abort', cancelTakes);
       linear?.close();
       takeBus.disconnect();
+      raw?.disconnect();
       player.dispose();
       ceiling.disconnect();
       limiter.disconnect();
@@ -1586,6 +1909,7 @@ export class StudioPlayback {
     this.stopSampleAudition();
     this.stage?.clear();
     this.arranged = false;
+    this.activeFrozen.clear();
     if (invalidate) ++this.request;
     this.preparingLinear?.dispose();
     this.preparingLinear = undefined;
@@ -1607,6 +1931,8 @@ export class StudioPlayback {
     this.unsubscribe();
     this.listeners.clear();
     this.cached.clear();
+    this.frozenBuffers.clear();
+    this.preparedFrozen.clear();
     this.kit = undefined;
     this.kitContext = undefined;
   }

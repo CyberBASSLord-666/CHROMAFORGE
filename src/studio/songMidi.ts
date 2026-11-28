@@ -1,3 +1,6 @@
+import { LOCATOR_MIDI_TAG } from './locators';
+import { linearRegionLength } from './linearRegions';
+import { chaseLayer } from './chase';
 import {rulesForLayer,variedEvent,songCycle,phraseHasVariableNotes} from '../loop/noteVariation';
 import {
   arrangementEndBeat,
@@ -46,6 +49,7 @@ interface SceneVisit {
   repeats: number;
 }
 interface Run {
+  offset?: number;
   captured?:boolean;
   scene: string;
   start: number;
@@ -82,7 +86,44 @@ function visitsOf(s: StudioState): SceneVisit[] {
 }
 /** StudioPlayback continues a repeated scene only on an exact pattern boundary.
  * A longer synth phrase launched in a shorter scene restarts on that scene's downbeat. */
-function runsOf(track: StudioTrack, visits: SceneVisit[]): Run[] {
+function runsOf(studio: StudioState, track: StudioTrack, visits: SceneVisit[]): Run[] {
+  if (track.regions) {
+    const finish = arrangementEndBeat(studio);
+    const runs: Run[] = [];
+    for (const region of track.regions) {
+      if (region.startBeat >= finish) break;
+      const clip = track.clips[region.sceneId];
+      const period = linearRegionLength(studio, track, region.sceneId);
+      const end = Math.min(finish, region.startBeat + region.lengthBeats);
+      const previous = runs.at(-1);
+      const phase = previous
+        ? (region.startBeat - previous.start + (previous.offset ?? 0)) / period
+        : 0;
+      if (
+        previous &&
+        !region.restart &&
+        !region.offsetBeats &&
+        !(clip.kind === 'synth' && clip.continuity) &&
+        previous.clip === clip &&
+        Math.abs(previous.end - region.startBeat) < 1e-7 &&
+        Math.abs(phase - Math.round(phase)) < 1e-7
+      ) {
+        previous.end = end;
+      } else {
+        runs.push({
+          scene: region.sceneId,
+          start: region.startBeat,
+          end,
+          captured: region.restart || !!region.offsetBeats,
+          offset: region.offsetBeats,
+          clip,
+          period,
+          sceneBeats: studio.scenes.find((scene) => scene.id === region.sceneId)!.bars * 4,
+        });
+      }
+    }
+    return runs;
+  }
   const runs: Run[] = [];
   for (const v of visits) {
     const clip = track.clips[v.scene.id];
@@ -178,14 +219,25 @@ function synthParts(runs: Run[], budget: Budget, ticks: (beat: number) => number
       spillSources.set(r.clip, spill);
     }
     const end = ticks(r.end);
-    for (let base = r.start, cycle = 0; base < r.end; base += r.period, cycle++) {
+    for (let base = r.start - (r.offset ?? 0), cycle = 0; base < r.end; base += r.period, cycle++) {
       ++serial;
       // Independent source state per cycle matches the worklet routing. Two
       // alternating banks suffice: a validated phrase can spill by at most one cycle.
       for (const [layerIndex, layer] of layers.entries()) {
         const states = new Map<string, SourceState>();
-        const rules=rulesForLayer(layer);
-        for (const item of layer.events) {
+        const rules = rulesForLayer(layer);
+        const offset = Math.max(0, r.start - base);
+        const incoming =
+          offset > 0
+            ? [
+                ...chaseLayer(layer, offset, songCycle(base, r.period)).map((event) => ({
+                  beat: offset,
+                  event,
+                })),
+                ...layer.events.filter((row) => row.beat >= offset - 1e-7),
+              ]
+            : layer.events;
+        for (const item of incoming) {
           const beat=item.beat;
           if (base + beat >= r.end - 1e-7) break;
           const event=variedEvent(item.event,rules?.get(item),songCycle(base,r.period));
@@ -255,17 +307,20 @@ export function encodeArrangementMidi(
     throw Error('Set a tempo between 30 and 300 BPM.');
   const state = parseStudio(input),
     visits = visitsOf(state);
-  if (!visits.length) throw Error('Add a scene to the arrangement before exporting MIDI.');
+  if (!arrangementEndBeat(state))
+    throw Error('Add a scene or region to the arrangement before exporting MIDI.');
   // Preserve every original source tick, while giving captured stop times
   // normal workstation precision even when the imported file had a coarse grid.
   const sourceDivision = state.conductor?.sourcePpq ?? PPQ;
-  const division = state.arrangement.some(step=>step.beats!==undefined)
-    ? sourceDivision * Math.max(1,Math.ceil(PPQ/sourceDivision))
-    : sourceDivision;
+  const division =
+    state.arrangement.some((step) => step.beats !== undefined) ||
+    state.tracks.some((t) => t.regions?.length)
+      ? sourceDivision * Math.max(1, Math.ceil(PPQ / sourceDivision))
+      : sourceDivision;
   const ticks = (beat: number) => Math.round(beat * division);
   const tempos = studioTempoMap(state, bpm),
     meters = studioMeterMap(state);
-  const end = ticks(visits.at(-1)!.end),
+  const end = ticks(arrangementEndBeat(state)),
     solo = state.tracks.some((t) => t.solo),
     budget = { count: 0 };
   const chunks: Uint8Array<ArrayBuffer>[] = [];
@@ -283,7 +338,7 @@ export function encodeArrangementMidi(
   }
   for (const strip of state.tracks) {
     if (strip.mute || (solo && !strip.solo) || strip.gain === 0) continue;
-    const runs = runsOf(strip, visits);
+    const runs = runsOf(state, strip, visits);
     if (!runs.length) continue;
     if (strip.kind === 'sample') {
       const marker = new Track();
@@ -292,9 +347,9 @@ export function encodeArrangementMidi(
         if (r.clip.kind === 'sample') {
           const assetId = r.clip.assetId;
           const name = state.assets.find((a) => a.id === assetId)!.name;
-          for (let at = r.start; at < r.end; at += r.period) {
+          for (let at = r.start - (r.offset ?? 0); at < r.end; at += r.period) {
             cost(budget);
-            marker.meta(ticks(at), 7, text('Audio only: ' + name));
+            marker.meta(ticks(Math.max(r.start, at)), 7, text('Audio only: ' + name));
             hasSamples = true;
           }
         }
@@ -307,11 +362,12 @@ export function encodeArrangementMidi(
       for (const r of runs)
         if (r.clip.kind === 'drums') {
           const until = ticks(r.end),
-            last = r.end === visits.at(-1)!.end;
+            last = ticks(r.end) === end;
           const hits = drumHits(r.clip);
-          for (let cycle = r.start; cycle < r.end; cycle += r.period)
+          for (let cycle = r.start - (r.offset ?? 0); cycle < r.end; cycle += r.period)
             for (const hit of hits) {
               const beat = cycle + hit.beat;
+              if (beat < r.start - 1e-7) continue;
               if (beat >= r.end) break;
               const t = ticks(beat),
                 note = hit.note,
@@ -433,6 +489,11 @@ export function encodeArrangementMidi(
     );
   if (hasSamples)
     warnings.push('Audio samples are named cue markers. Use WAV stems for their audio.');
+  const afterEnd = state.locators?.filter((locator) => ticks(locator.beat) > end).length;
+  if (afterEnd)
+    warnings.push(
+      afterEnd + ' song locator(s) follow the last arranged beat. They remain in the project.',
+    );
   for (const warning of warnings) conductor.meta(0, 1, text(warning));
   const markers: { tick: number; type: number; data: number[] }[] = [];
   for (const p of tempos) {
@@ -460,6 +521,13 @@ export function encodeArrangementMidi(
       type: 6,
       data: text(v.scene.name + (v.repeats > 1 ? ' (' + v.repeat + '/' + v.repeats + ')' : '')),
     });
+  for (const locator of state.locators ?? []) {
+    const tick = ticks(locator.beat);
+    markers.push(
+      { tick, type: 1, data: text(LOCATOR_MIDI_TAG) },
+      { tick, type: 6, data: text(locator.name) },
+    );
+  }
   markers.sort((a, b) => a.tick - b.tick);
   for (const m of markers) if (m.tick <= end) conductor.meta(m.tick, m.type, m.data);
   conductor.meta(end, 6, text('Arrangement end'));

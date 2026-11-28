@@ -342,6 +342,15 @@ function envelopeStep(level, held, attack, decay, sustain, release, stage) {
 const recordedBanks = new Map();
 export function registerRecordedBank(bank) {
   recordedBanks.set(bank.id, bank.zones);
+  const evicted = [];
+  if (bank.id.startsWith('user-sample-')) {
+    const userBanks = [...recordedBanks.keys()].filter((id) => id.startsWith('user-sample-'));
+    for (const id of userBanks.slice(0, -16)) {
+      recordedBanks.delete(id);
+      evicted.push(id);
+    }
+  }
+  return evicted;
 }
 const initial = {
   recordedBank: null,
@@ -562,24 +571,38 @@ export class InstrumentDSP {
     v.key = key;
   }
 
-  recordedAttack(note, velocity) {
-    const zones = recordedBanks.get(this.p.recordedBank);
+  recordedZone(note, velocity) {
+    const zones = this.recordingZones ??= recordedBanks.get(this.p.recordedBank);
     if (!zones) return null;
     const strike = clamp(Math.round(velocity * 127), 1, 127);
     let selected,
       nearest = Infinity;
     for (const zone of zones) {
-      if (strike < zone.lowVelocity || strike > zone.highVelocity) continue;
+      if (strike < zone.lowVelocity || strike > zone.highVelocity ||
+          note < (zone.lowKey ?? 0) || note > (zone.highKey ?? 127)) continue;
       const distance = Math.abs(note - zone.root);
       if (distance < nearest || (distance === nearest && zone.root < selected.root)) {
         selected = zone;
         nearest = distance;
       }
     }
+    return selected;
+  }
+
+  recordedAttack(selected) {
     if (!selected || !selected.takes.length) return null;
     const index = this.nextTake.get(selected) || 0;
     this.nextTake.set(selected, (index + 1) % selected.takes.length);
-    return { take: selected.takes[index], rootHz: hz(selected.root), position: 0, step: 1 };
+    const take = selected.takes[index];
+    const last = take.pcm.length - 1;
+    const start = Math.min(last - 1, Math.floor((selected.start ?? 0) * take.pcm.length + 1e-9));
+    const end = clamp(Math.ceil((selected.end ?? 1) * take.pcm.length - 1e-9) - 1, start + 1, last);
+    // Overlap the last few milliseconds with the beginning to avoid a discontinuity
+    // at the loop boundary. Both reads stay inside the nondestructive trim.
+    const crossfade = selected.loop ? Math.min(take.rate * 0.005, (end - start) / 4) : 0;
+    return { take, rootHz: hz(selected.root), position: start, step: 1, start, end,
+      gain: 10 ** ((selected.gainDb ?? 0) / 20), crossfade };
+
   }
 
   noteOn(key) {
@@ -591,7 +614,7 @@ export class InstrumentDSP {
         return;
       }
     }
-    const recording = p.recordedBank ? this.recordedAttack(key.note, key.velocity) : null;
+    const recording = p.recordedBank ? this.recordedAttack(key.recordedZone) : null;
     if (p.recordedBank && !recording) return;
     const live = this.voices.filter((v) => !v.stolen);
     if (live.length >= this.voiceLimit) {
@@ -699,6 +722,7 @@ export class InstrumentDSP {
       if ('recordedBank' in e.values && (e.values.recordedBank ?? null) !== this.p.recordedBank) {
         this.reset();
         this.nextTake.clear();
+        this.recordingZones = recordedBanks.get(e.values.recordedBank);
       }
       const previousMode = this.p.mode;
       for (const [key, value] of Object.entries(e.values)) {
@@ -750,14 +774,15 @@ export class InstrumentDSP {
     }
     const controller = this.source(e.source);
     if (e.type === 'noteOn') {
-      if (this.p.recordedBank && !recordedBanks.has(this.p.recordedBank)) return;
+      const recordedZone = this.p.recordedBank ? this.recordedZone(e.note, e.velocity) : null;
+      if (this.p.recordedBank && !recordedZone) return;
       if (this.p.tuning?.keyboardMap && hz(e.note, this.p.tuning) === null) return;
       // Poly pressure is addressed by pitch rather than note ID. An overlapping
       // strike on the same still-held pitch inherits its current pressure.
       const pressed = this.keys.findLast(
         (key) => key.down && key.source === e.source && key.note === e.note,
       );
-      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0 };
+      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0, recordedZone };
       this.keys.push(key);
       if (this.keys.length > 512) this.keys.shift();
       this.noteOn(key);
@@ -902,16 +927,33 @@ export class InstrumentDSP {
   recordedSample(v) {
     const source = v.recording,
       pcm = source.take.pcm;
-    const i = Math.floor(source.position);
-    if (i >= pcm.length - 1) {
-      v.key.exhausted = true;
-      v.held = false;
-      v.amp = 0;
-      return 0;
+    // A pedal-up during a crossfade completes the current splice before the
+    // final one-shot pass, so release never jumps back to the unmixed tail.
+    const looping = source.crossfade > 0 && (v.held || source.crossing);
+    if (source.position >= source.end) {
+      if (looping) {
+        const back = source.start + source.crossfade;
+        source.position = back + ((source.position - source.end) % (source.end - back));
+        source.crossing = false;
+      } else {
+        v.key.exhausted = true;
+        v.held = false;
+        v.amp = 0;
+        return 0;
+      }
     }
-    const sample = pcm[i] + (pcm[i + 1] - pcm[i]) * (source.position - i);
+    const i = Math.floor(source.position);
+    let sample = pcm[i] + (pcm[i + 1] - pcm[i]) * (source.position - i);
+    const overlap = source.position - (source.end - source.crossfade);
+    if ((v.held || source.crossing) && source.crossfade > 0 && overlap >= 0) {
+      source.crossing = true;
+      const head = source.start + overlap;
+      const j = Math.floor(head);
+      const next = pcm[j] + (pcm[j + 1] - pcm[j]) * (head - j);
+      sample += (next - sample) * (overlap / source.crossfade);
+    }
     source.position += source.step;
-    return sample / 32768;
+    return sample * source.gain / 32768;
   }
 
   oscillatorSample(v) {
@@ -1158,8 +1200,8 @@ if (typeof AudioWorkletProcessor !== 'undefined') {
     constructor() {
       super();
       this.port.onmessage = ({ data }) => {
-        registerRecordedBank(data);
-        this.port.postMessage(data.id);
+        const evicted = registerRecordedBank(data);
+        this.port.postMessage(evicted.length ? { id: data.id, evicted } : data.id);
         this.port.close();
       };
     }

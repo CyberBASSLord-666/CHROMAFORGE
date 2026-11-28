@@ -37,7 +37,7 @@ interface Take {
   reject?: (reason: Error) => void;
   timer?: ReturnType<typeof setTimeout>;
 }
-const metadata = new Set(['id', 'name', 'category', 'visual', 'mappings', ...MACROS]);
+const metadata = new Set(['id', 'name', 'category', 'visual', 'mappings', 'userInstrument', ...MACROS]);
 // PCM stays bounded on unusually high-rate interfaces as well as on normal 44.1/48 kHz devices.
 const TAKE_BYTE_LIMIT = 112 * 1024 * 1024;
 const TAKE_SECOND_LIMIT = 8 * 60;
@@ -106,8 +106,8 @@ export class SynthEngine {
     }
     this.setRecordedStatus('loading', 'Preparing recordings…');
     try {
-      if (ctx) await prepareRecordedBank(ctx, id);
-      else await loadRecordedBank(id);
+      if (ctx) await prepareRecordedBank(ctx, id, this.patch.userInstrument);
+      else await loadRecordedBank(id, this.patch.userInstrument);
       if (request === this.soundRequest) this.setRecordedStatus('ready');
     } catch (error) {
       if (request === this.soundRequest)
@@ -318,7 +318,8 @@ export class SynthEngine {
       }
       this.onStateChange?.();
     };
-    this.send({ type: 'patch', values: this.patch, instant: true });
+    const { userInstrument: _recordings, ...sound } = this.patch;
+    this.send({ type: 'patch', values: sound, instant: true });
     this.send({ type: 'tempo', value: this.bpm });
     if (this.patch.recordedBank) await this.prepareLiveSound();
   }
@@ -463,7 +464,7 @@ export class SynthEngine {
     if (epoch !== this.auditionEpoch) return;
     const ctx = this.mixContext;
     if (patch.recordedBank) {
-      await prepareRecordedBank(ctx, patch.recordedBank);
+      await prepareRecordedBank(ctx, patch.recordedBank, patch.userInstrument);
       if (epoch !== this.auditionEpoch) return;
     }
     const ceiling = ctx.createWaveShaper();

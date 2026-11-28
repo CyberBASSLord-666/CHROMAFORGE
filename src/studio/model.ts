@@ -1,3 +1,7 @@
+import { parseFrozenTrack, FREEZE_POOL, type FrozenTrack } from './freeze';
+import { parseLocators, type SongLocator } from './locators';
+import { clonePatch } from '../model/userInstrument';
+import { parseLinearRegions, type LinearRegion } from './linearRegions';
 import {parseMidiDestination,type MidiDestination} from './midiDestination';
 import { parseMixLanes, type MixLane } from './mixAutomation';
 import { parseRoute, parseRouting, type StudioRouting, type TrackRoute } from './routing';
@@ -60,6 +64,8 @@ function parseMidiProgram(raw: unknown): MidiProgram {
   };
 }
 export interface StudioTrack {
+  frozen?: FrozenTrack;
+  regions?: LinearRegion[];
   midiOut?:MidiDestination;
   route?: TrackRoute;
   devices?: ChannelSettings;
@@ -87,6 +93,7 @@ export interface StudioAsset {
 }
 export { stepBeats, type ArrangementStep } from './arrangementStep';
 export interface StudioState {
+  locators?: SongLocator[];
   automation?: MixLane[];
   routing?: StudioRouting;
   conductor?: StudioConductor;
@@ -130,7 +137,7 @@ export function newTrack(kind: TrackKind, name: string, patch: Patch): StudioTra
     id: newId(),
     name,
     kind,
-    patch: structuredClone(patch),
+    patch: clonePatch(patch),
     gain: 0.72,
     pan: 0,
     mute: false,
@@ -261,7 +268,11 @@ export function parseStudio(value: unknown): StudioState {
     }
     if(t.midiOut!==undefined && kind!=='synth')throw Error('Only melodic phrase tracks can send hardware MIDI.');
     return {
-      ...(t.midiOut===undefined?{}:{midiOut:parseMidiDestination(t.midiOut)}),
+      ...(t.frozen === undefined ? {} : { frozen: parseFrozenTrack(t.frozen) }),
+      ...(t.regions === undefined
+        ? {}
+        : { regions: parseLinearRegions(t.regions, clips, { scenes }) }),
+      ...(t.midiOut === undefined ? {} : { midiOut: parseMidiDestination(t.midiOut) }),
       ...(t.route === undefined ? {} : { route: parseRoute(t.route, routing) }),
       ...(t.midiProgram === undefined ? {} : { midiProgram: parseMidiProgram(t.midiProgram) }),
       ...(t.devices === undefined ? {} : { devices: parseChannelSettings(t.devices) }),
@@ -277,6 +288,8 @@ export function parseStudio(value: unknown): StudioState {
     };
   });
   unique(tracks, 'track');
+  if (tracks.reduce((n, t) => n + (t.frozen?.asset.bytes ?? 0), 0) > FREEZE_POOL)
+    throw Error('Frozen tracks exceed the 96 MiB playback cache.');
   const arrangement = list(raw.arrangement, ARRANGEMENT_LIMIT, 'arrangement').map(
     (a): ArrangementStep => {
       const sceneId = id(a.sceneId, 'arrangement scene');
@@ -302,6 +315,7 @@ export function parseStudio(value: unknown): StudioState {
       ? []
       : parseMixLanes(raw.automation, new Set(tracks.map((t) => t.id)));
   return {
+    ...(raw.locators === undefined ? {} : { locators: parseLocators(raw.locators) }),
     ...(automation.length ? { automation } : {}),
     ...(raw.conductor === undefined ? {} : { conductor: parseConductor(raw.conductor) }),
     ...(routing ? { routing } : {}),
@@ -319,7 +333,13 @@ export function removeUnusedAssets(state: StudioState): StudioState {
       Object.values(t.clips).flatMap((c) => (c.kind === 'sample' ? [c.assetId] : [])),
     ),
   );
-  return { ...state, assets: state.assets.filter((a) => used.has(a.id)) };
+  // Removing a Session source clip also removes its placements on the ruler.
+  const tracks = state.tracks.map((t) =>
+    t.regions?.some((r) => !t.clips[r.sceneId])
+      ? { ...t, regions: t.regions.filter((r) => t.clips[r.sceneId]) }
+      : t,
+  );
+  return { ...state, tracks, assets: state.assets.filter((a) => used.has(a.id)) };
 }
 export function removeScene(state: StudioState, sceneId: string): StudioState {
   if (state.scenes.length === 1) return state;

@@ -1,7 +1,14 @@
+import { transactRevision } from '../ui/Sessions';
 import { parsePatch } from '../model/presets';
 import type { Patch } from '../model/types';
 import { newId, record } from '../model/types';
-import { MAX_PROJECT_BYTES, loadUserPresets, saveUserPresets } from '../model/project';
+import {
+  MAX_PROJECT_BYTES,
+  PRESETS_KEY,
+  loadUserPresets,
+  parseShelf,
+  packShelf,
+} from '../model/project';
 
 const format = 'chromaforge.preset-bank';
 const maximum = 256;
@@ -17,7 +24,7 @@ function patches(input: unknown): Patch[] {
   return result;
 }
 export function encodeBank(list: Patch[]): Blob {
-  const raw = new Blob([JSON.stringify({ format, version: 1, patches: patches(list) })], {
+  const raw = new Blob([JSON.stringify({ format, ...packShelf(list) })], {
     type: 'application/json',
   });
   if (raw.size > MAX_PROJECT_BYTES) throw Error('Preset banks must fit within 16 MiB.');
@@ -32,12 +39,11 @@ export async function readBank(file: Blob): Promise<Patch[]> {
     throw Error('The bank file contains unreadable JSON.');
   }
   const data = record(parsed);
-  if (data.format !== format || data.version !== 1)
-    throw Error('Choose a CHROMAFORGE version 1 preset bank.');
-  return patches(data.patches);
+  if (data.format !== format) throw Error('Choose a CHROMAFORGE preset bank.');
+  return parseShelf(data);
 }
 function soundKey(p: Patch) {
-  return JSON.stringify({ ...p, name: '', id: '' });
+  return JSON.stringify({ ...p, userInstrument: undefined, name: '', id: '' });
 }
 function importedName(name: string, index: number) {
   const suffix = ' (import ' + index + ')';
@@ -76,11 +82,54 @@ export function mergeBank(saved: Patch[], incoming: Patch[]) {
   return { patches: next, added: next.length - saved.length, duplicates };
 }
 
+function shelfRevision() {
+  const index = localStorage.getItem(PRESETS_KEY);
+  if (!index || index.length > 250) return null;
+  const info = JSON.parse(index);
+  return info?.backend === 'sample-shelf-v1' && typeof info.revision === 'string'
+    ? info.revision
+    : null;
+}
+export const hasLargeUserShelf = () => !!shelfRevision();
+const revisionKey = (id: string) => 'preset-shelf/' + id;
+
+export async function readUserShelf(): Promise<Patch[]> {
+  const revision = shelfRevision();
+  if (!revision) return loadUserPresets();
+  const read = await transactRevision('readonly', (store) => store.get(revisionKey(revision)));
+  if (revision !== shelfRevision()) return readUserShelf();
+  if (typeof read !== 'string')
+    throw Error('The saved preset library is unavailable. Restore its bank backup.');
+  return parseShelf(JSON.parse(read));
+}
 export async function writeUserShelf(transform: (current: Patch[]) => Patch[]): Promise<Patch[]> {
-  const write = () => {
-    const next = transform(loadUserPresets());
-    saveUserPresets(next);
-    return next;
+  const write = async () => {
+    const patches = parseShelf({ version: 1, patches: transform(await readUserShelf()) });
+    const json = JSON.stringify(packShelf(patches));
+    const bytes = new Blob([json]).size;
+    if (bytes > MAX_PROJECT_BYTES)
+      throw Error(
+        'The preset bank exceeds 16 MiB. Export a separate instrument or reduce the recordings.',
+      );
+    const old = shelfRevision();
+    let revision: string | undefined;
+    try {
+      if (bytes < 512 * 1024) localStorage.setItem(PRESETS_KEY, json);
+      else {
+        revision = newId();
+        await transactRevision('readwrite', (store) => store.add(json, revisionKey(revision!)));
+        localStorage.setItem(PRESETS_KEY, JSON.stringify({ backend: 'sample-shelf-v1', revision }));
+      }
+    } catch (error) {
+      if (revision)
+        void transactRevision('readwrite', (store) => store.delete(revisionKey(revision!))).catch(
+          () => {},
+        );
+      throw error;
+    }
+    if (old)
+      void transactRevision('readwrite', (store) => store.delete(revisionKey(old))).catch(() => {});
+    return patches;
   };
   return navigator.locks ? navigator.locks.request('chromaforge.user-presets', write) : write();
 }

@@ -1,5 +1,19 @@
 # CHROMAFORGE verification
 
+## Version 1.9.0
+
+| Musician workflow | What was exercised |
+| --- | --- |
+| Arrange MIDI and recorded takes | The browser moved a 997 Hz take, edited a MIDI region and exported both from the song ruler. A fresh phone-sized browser restored the bundle. A separate rendered song contained its opening audio, silent gap and a later independently placed MIDI voice. Locators round-tripped through Standard MIDI Files. [Browser tests](e2e/linear-arrangement.spec.ts) |
+| Author and exchange sample instruments | Browser tests recorded alternating and velocity-selected samples, analyzed the resulting frequencies, restored the program and read actual WAV files from the exported SFZ package. Studio rendered the expected pitches, transpositions and silence outside the key map. An independent sfizz 1.2.3 render of Kiln Bells switched samples at velocities 74 and 75, alternated both takes and fell silent outside MIDI notes 36–84. Six rendered attacks correlated with their source waveforms at 0.9999987 or higher. [Authoring tests](e2e/user-multisample.spec.ts) · [Studio PCM check](e2e/multisample-performance.spec.ts) |
+| Freeze and restore a part | The browser compared downloaded masters from a live, frozen and restored track. A separate test confirmed that a freeze-only project carries the exact float WAV and that a shared asset occupies one ZIP member. [Freeze test](e2e/track-freeze.spec.ts) · [Transfer test](tests/frozen-project.test.ts) |
+| Print through native plug-ins | The desktop companion processed real Dexed and CHOW Tape Model binaries. On Linux, the browser sent an A-minor chord to Dexed, placed the print on Timeline and downloaded 88,200 stereo frames at 44.1 kHz, 24-bit PCM. The native tests compare silence, note energy, parameter output, serial effects and recalled vendor state. [Repeat the browser test](scripts/verify-native-print.mjs) · [Companion setup and checks](docs/NATIVE-PLUGINS.md) |
+| Extract a recorded groove | Four drum attacks with leading silence, unequal accents and swung offbeats became an editable project groove. A phase-opposed stereo test recovered both channels’ transients. [Browser test](e2e/wav-groove.spec.ts) · [Timing and velocity](tests/audio-groove.test.ts) |
+| Score a movie | The browser sought frame 12 at 24 fps, stepped one frame, followed live Timeline playback and relinked the original movie after a portable transfer at 360 px. FFmpeg independently decoded the scored movie. Every original video frame and every source score sample matched. Short-score padding was silent. [Picture and relink](e2e/reference-picture.spec.ts) · [Movie export](tests/picture-export.test.mjs) |
+| Recall searches | Named preset and recording filters survived reload at a phone width. [Browser test](e2e/saved-searches.spec.ts) |
+
+The instrument and effect checks used installed third-party software. The controller gates use simulated MIDI and a real operating-system virtual port. Physical Korg action-to-speaker latency, physical Push integration, screen-reader musician acceptance and direct comparisons on identical hardware remain unmeasured. The [43-chapter workflow inventory](docs/SUITE-WORKFLOWS.md) distinguishes implemented tasks from the open acceptance criteria.
+
 ## Version 1.8.0
 
 | Workflow | Evidence |

@@ -1,3 +1,4 @@
+import { clonePatch } from '../model/userInstrument';
 import { getControl, newId, setControl, type Patch, type PerformanceEvent } from '../model';
 import { emptyPhrase, MAX_EVENTS, parsePhrase, type Bars, type Phrase } from '../loop/phrase';
 import { Take } from '../loop/take';
@@ -145,7 +146,7 @@ export class CapturedWindow {
     if (!notes)
       throw Error('No live notes remain in this window. Play a note, or choose a longer capture.');
     const phrase = parsePhrase({ ...emptyPhrase(), bars, bpm, layers: [layer] });
-    return { patch: structuredClone(patch), phrase, notes, truncated: floor > desired };
+    return { patch: clonePatch(patch), phrase, notes, truncated: floor > desired };
   }
 }
 class Segment {

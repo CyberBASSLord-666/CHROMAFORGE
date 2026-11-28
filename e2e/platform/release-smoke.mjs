@@ -169,6 +169,14 @@ async function releaseFeatureChecks(base) {
     'e2e/returns-and-display.spec.ts',
     'e2e/startup-shortcuts.spec.ts',
     'e2e/stage-modal.spec.ts',
+    'e2e/linear-arrangement.spec.ts',
+    'e2e/track-freeze.spec.ts',
+    'e2e/user-multisample.spec.ts',
+    'e2e/user-instrument-render.spec.ts',
+    'e2e/saved-searches.spec.ts',
+    'e2e/native-print.spec.ts',
+    'e2e/wav-groove.spec.ts',
+    'e2e/reference-picture.spec.ts',
   ];
   const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
     '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];
@@ -193,7 +201,7 @@ async function releaseFeatureChecks(base) {
     'All release feature scenarios must pass');
   evidence.releaseFeatures = { specs, passed: stats.expected, durationMs: stats.duration };
   evidence.checks.push(
-    'Played the recorded guitar, recovered multiple WAVs, measured exported levels, rendered Borrowed Daylight and verified key, pointer and MIDI input through cold audio startup',
+    'Played the recorded guitar, recovered WAVs, measured exported levels, rendered Borrowed Daylight, verified cold-start input, edited a mixed arrangement and authored a multisample instrument',
   );
 }
 const adb = (...args) =>

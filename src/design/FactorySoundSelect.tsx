@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FACTORY_ENTRIES, searchLibrary } from '../model/banks/search';
+import { FACTORY_ENTRIES, libraryEntry, searchLibrary } from '../model/banks/search';
 import './factory-select.css';
 import type { Patch } from '../model/types';
 
@@ -7,15 +7,19 @@ const pageSize = 32;
 export function FactorySoundSelect({
   label,
   value,
+  userPresets,
   onChange,
 }: {
   label: string;
   value: Patch;
+  userPresets?: Patch[];
   onChange: (patch: Patch) => void;
 }) {
   const [query, setQuery] = useState(''),
     [page, setPage] = useState(0);
-  const matches = useMemo(() => searchLibrary(FACTORY_ENTRIES, query, '', ''), [query]);
+  const entries = useMemo(() => userPresets?.length
+    ? [...userPresets.map(libraryEntry), ...FACTORY_ENTRIES] : FACTORY_ENTRIES, [userPresets]);
+  const matches = useMemo(() => searchLibrary(entries, query, '', ''), [entries, query]);
   const visible = matches.slice(page * pageSize, (page + 1) * pageSize);
   return (
     <div className="cf-mini-picker">

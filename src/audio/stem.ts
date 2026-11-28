@@ -260,11 +260,12 @@ export class MixStem {
       this.send({ type: 'tempo', value: this.tempo }, at);
     }
     this.patch = patch;
+    const { userInstrument: _recordings, ...sound } = patch;
     this.send(
       {
         type: 'patch',
         values: {
-          ...patch,
+          ...sound,
           recordedBank: patch.recordedBank ?? null,
           tuning: patch.tuning ?? null,
           trimDb: patch.trimDb ?? 0,
@@ -368,6 +369,19 @@ export class MixStem {
     source.stop(end);
     if (this.stage && drum?.note !== undefined) this.stage.drum(drum.note, velocity, hit, buffer);
   }
+  private frozenSource?: AudioBufferSourceNode;
+  playFrozen(buffer: AudioBuffer, at:number, offset:number) {
+    if (this.closed || offset>=buffer.duration) return;
+    const source=this.ctx.createBufferSource();
+    source.buffer=buffer;
+    source.connect(this.input);
+    this.frozenSource=source;
+    source.onended=()=>{source.disconnect();if(this.frozenSource===source)this.frozenSource=undefined;};
+    source.start(at,Math.max(0,offset));
+  }
+  stopFrozen(at=this.ctx.currentTime) {
+    this.frozenSource?.stop(at);
+  }
   forget(source: string, at: number) {
     this.send({ type: 'forgetSource', source }, at);
   }
@@ -390,6 +404,7 @@ export class MixStem {
     this.stage = undefined;
     this.visualEpoch++;
     const disconnect = () => {
+      this.stopFrozen();
       for (const hit of this.hits) {
         hit.source.onended = null;
         hit.source.stop();

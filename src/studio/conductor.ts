@@ -202,10 +202,16 @@ export function arrangementGridEndBeat(
   );
 }
 export function arrangementEndBeat(
-  studio: Pick<StudioState, 'scenes' | 'arrangement' | 'conductor'>,
+  studio: Pick<StudioState, 'scenes' | 'arrangement' | 'conductor'> &
+    Partial<Pick<StudioState, 'tracks'>>,
 ): number {
   const grid = arrangementGridEndBeat(studio);
-  return Math.min(grid, studio.conductor?.endBeat ?? grid);
+  let end = grid;
+  for (const track of studio.tracks ?? []) {
+    const last = track.regions?.at(-1);
+    if (last) end = Math.max(end, last.startBeat + last.lengthBeats);
+  }
+  return Math.min(end, studio.conductor?.endBeat ?? end);
 }
 /** Imported end-of-track timing survives conductor/mixer edits. Editing the musical
  * content reopens the full scene grid so newly added tail notes are playable. */
@@ -232,7 +238,10 @@ export function withEditedStudioEnd(previous: StudioState, next: StudioState): S
     previous.tracks === next.tracks ||
     (previous.tracks.length === next.tracks.length &&
       previous.tracks.every(
-        (t, i) => t.id === next.tracks[i].id && t.clips === next.tracks[i].clips,
+        (t, i) =>
+          t.id === next.tracks[i].id &&
+          t.clips === next.tracks[i].clips &&
+          t.regions === next.tracks[i].regions,
       ));
   if (sameArrangement && sameScenes && sameClips) return next;
   const { endBeat: _end, ...conductor } = c;

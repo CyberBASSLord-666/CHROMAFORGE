@@ -53,6 +53,30 @@ export const WORKSHOPS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'arrange-notes-and-audio',
+    title: 'Arrange MIDI and audio together',
+    group: 'Studio',
+    intro: 'Write a note, place a recording on the same ruler and take home the finished WAV.',
+    steps: [
+      task('Place a blank MIDI clip', 'Open Studio, then Arrange. In Song clip editor, choose New blank MIDI clip and Place clip at cursor. Beat 0 is the first downbeat.', 'song-region-placed', 'arrange'),
+      task('Write your first note', 'Expand Source notes beneath the ruler. Keep note number 60 for middle C, or choose another note. Set Note duration to 1 and press Add source note.', 'song-source-notes', 'arrange'),
+      task('Put a recording beside it', 'Set Song cursor beat to 2 and press Enter. Choose Import audio at cursor and select a short recording. You can use a WAV from Recordings. Try moving its Region start beat and choosing Apply region edit.', 'song-audio-placed', 'arrange'),
+      task('Hear the two parts', 'Set Song cursor beat back to 0, press Enter and choose Play from cursor. Listen for the note followed by the recording. Stop Studio when you are ready.', 'song-cursor-played', 'arrange'),
+      task('Download your stereo mix', 'Open Export song. Select Stereo mix · WAV, choose an effects tail, then Render WAV. Use Download WAV in the recording window to keep the finished song.', 'studio-mix-exported', 'song-export'),
+    ],
+  },
+  {
+    id: 'build-user-instrument',
+    title: 'Turn your recordings into an instrument',
+    group: 'Create',
+    intro: 'Map a WAV to the keyboard, audition a velocity layer and play your own instrument.',
+    steps: [
+      task('Add a recorded note', 'In Sound design, open the Oscillators or Sound source tab. Choose Build a sample instrument, then Add WAVs as zones and pick a short WAV, or choose Open Kiln Bells example. A pitch in the filename, such as Bell_C4.wav, sets the root key.', 'user-samples-added', 'design'),
+      task('Listen to a mapped note', 'Set Root key to the pitch you recorded. Choose a Test key and Test velocity within that zone, then Listen to mapped note. Try a different key to hear the recording shift pitch.', 'user-zone-auditioned', 'design'),
+      task('Use the instrument', 'Name the instrument and choose Use instrument. Close the editor and play your MIDI or onscreen keyboard. In Project, Save project keeps the audio with the song.', 'user-instrument-applied', 'design'),
+    ],
+  },
+  {
     id: 'multisample-dynamics',
     title: 'Play a recorded steel-string guitar',
     group: 'Play',

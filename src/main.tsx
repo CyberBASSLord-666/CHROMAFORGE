@@ -12,6 +12,8 @@ import './ui/adaptive.css';
 import { Instrument } from './instrument';
 import { App, workspaceShortcut } from './App';
 import { lastSessionAsync } from './ui/Sessions';
+import { claimNativeSession } from './native/session';
+claimNativeSession();
 const startup = document.getElementById('instrument-startup')!;
 let commandRequested = false;
 function captureStartupCommand(event: KeyboardEvent) {

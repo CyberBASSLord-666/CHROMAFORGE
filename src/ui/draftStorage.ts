@@ -1,4 +1,5 @@
-import { MAX_PROJECT_BYTES, newId, parseProject, type Project } from '../model';
+import { collectProjectAudio } from '../studio/freeze';
+import { MAX_SAMPLED_PROJECT_BYTES, newId, parseProject, type Project } from '../model';
 import { LARGE_PROJECT_BYTES } from './Sessions';
 export { initialDraftSessionId, rememberDraftSession } from './Sessions';
 
@@ -163,7 +164,7 @@ function clearLocalThrough(entry: DraftEntry) {
   if (record && compare(record.entry, entry) <= 0) localStorage.removeItem(PREFIX + entry.key);
 }
 export async function writeDraft(entry: DraftEntry, json: string): Promise<DraftEntry> {
-  if (new Blob([json]).size > MAX_PROJECT_BYTES)
+  if (new Blob([json]).size > MAX_SAMPLED_PROJECT_BYTES)
     throw Error('Draft exceeds the project size limit. Reduce the project or export its parts.');
   try {
     await transaction<void>('readwrite', (tx) => {
@@ -229,9 +230,10 @@ export async function readDraft(entry: DraftEntry): Promise<Project> {
   }
   if (typeof json !== 'string') throw Error('The draft body is missing.');
   const project = parseProject(json);
-  if (project.timeline.assets.length) {
+  const assets = collectProjectAudio(project);
+  if (assets.length) {
     const { checkProjectAssets } = await import('../timeline/assets');
-    await checkProjectAssets(project.timeline.assets);
+    await checkProjectAssets(assets);
   }
   return project;
 }
