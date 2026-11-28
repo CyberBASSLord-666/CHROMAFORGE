@@ -43,9 +43,9 @@ jobs:
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl --retry 8 --retry-connrefused --retry-delay 1 -fsS "$APP_URL/" > /dev/null
-          for program in Xvfb xdpyinfo xvfb-run; do command -v "$program"; done
+          for program in Xvfb xvfb-run; do command -v "$program"; done
           "$BROWSER_EXE" --version
-          xvfb-run --auto-servernum --server-args='-screen 0 2560x1440x24 -nolisten tcp' bash -c 'xdpyinfo > "$EVIDENCE_DIR/display.txt"; node e2e/platform/qa-headed.cjs'
+          xvfb-run --auto-servernum --server-args='-screen 0 2560x1440x24 -nolisten tcp' bash -c 'printf "DISPLAY=%s, requested Xvfb screen=2560x1440x24\n" "$DISPLAY" > "$EVIDENCE_DIR/display.txt"; if command -v xdpyinfo >/dev/null; then xdpyinfo >> "$EVIDENCE_DIR/display.txt"; fi; node e2e/platform/qa-headed.cjs'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
