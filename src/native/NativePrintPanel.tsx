@@ -32,15 +32,16 @@ function Setup() {
       <p>Print music through an installed instrument or effect on your own computer.</p>
       <ol>
         <li>
-          Download and extract CHROMAFORGE on your desktop. Open a terminal in the extracted folder.
+          Download and extract the desktop package. Open its <code>native</code> folder.
         </li>
         <li>
-          Install the companion in a Python virtual environment. The package includes a setup guide
-          for Windows, macOS and Linux in <code>docs/NATIVE-PLUGINS.md</code>.
+          Open <strong>Open Studio.cmd</strong> on Windows or <strong>Open Studio.command</strong> on macOS.
+          On Linux, run <code>sh "native/Open Studio.command"</code> from the extracted folder.
+          The picker shows the one-time setup commands if the companion needs them.
         </li>
         <li>
-          Run <code>python native/companion.py --plugin "PATH-TO-YOUR-PLUGIN"</code>. Open the local
-          link it prints.
+          Choose an installed instrument or effect, then <strong>Open studio</strong>. Keep its terminal open.
+          The package includes the full guide in <code>docs/NATIVE-PLUGINS.md</code>.
         </li>
         <li>
           Go to <strong>Timeline → Native plug-in print</strong>. Choose your source and render a

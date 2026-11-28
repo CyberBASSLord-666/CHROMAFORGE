@@ -33,6 +33,7 @@ export interface UserInstrument {
 export const USER_SAMPLE_LIMIT = 32;
 export const USER_ZONE_LIMIT = 64;
 export const USER_SAMPLE_BYTES = 2 * 1024 * 1024;
+export const MAX_SAMPLE_WAV_FILE_BYTES = USER_SAMPLE_BYTES * 4 + 1024 * 1024;
 export const USER_INSTRUMENT_BYTES = 4 * 1024 * 1024;
 const ids = new WeakMap<UserInstrument, string>();
 const fingerprints = new WeakMap<UserSample, string>();
@@ -183,7 +184,7 @@ export function decodeUserSample(sample: UserSample) {
   return { rate: sample.rate, pcm };
 }
 export async function importUserSample(file: Blob & { name: string }): Promise<UserSample> {
-  if (file.size > USER_SAMPLE_BYTES * 4 + 1024 * 1024)
+  if (file.size > MAX_SAMPLE_WAV_FILE_BYTES)
     throw Error('Trim this WAV first. Each recording can use up to 2 MiB of mono PCM.');
   const layout = await readWavLayout(file);
   const encoding = layout?.subFormat ?? layout?.format;

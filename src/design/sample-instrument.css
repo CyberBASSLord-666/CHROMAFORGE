@@ -153,3 +153,25 @@ dialog[aria-label='Sample instrument editor'] {
   padding: 7px 0;
   color: #a9e4d3;
 }
+
+.si-collection,
+.si-replace {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+.si-collection audio {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+.si-collection button {
+  justify-self: start;
+}
+.si-file-info {
+  overflow-wrap: anywhere;
+}
+.si-replace {
+  border-top: 1px solid #414a51;
+  padding-top: 10px;
+}

@@ -77,6 +77,8 @@ jobs:
           name: tested-distribution
           path: .platform-input
       - run: npm ci
+      - name: Build the source checkout on the native desktop
+        run: npm run build
       - name: Install the macOS WebKit build for this Playwright version
         if: matrix.browser == 'webkit'
         run: npx --no-install playwright install webkit

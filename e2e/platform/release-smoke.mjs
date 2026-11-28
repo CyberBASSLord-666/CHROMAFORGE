@@ -177,6 +177,8 @@ async function releaseFeatureChecks(base) {
     'e2e/native-print.spec.ts',
     'e2e/wav-groove.spec.ts',
     'e2e/reference-picture.spec.ts',
+    'e2e/sample-browser.spec.ts',
+    'e2e/glasshouse.spec.ts',
   ];
   const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
     '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];

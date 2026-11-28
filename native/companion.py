@@ -186,14 +186,18 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(404, "Unknown companion operation.")
         if self.command != "POST":
             raise ApiError(405, "Rendering requires POST.")
-        if not self.server.render_lock.acquire(blocking=False):
-            raise ApiError(409, "A plug-in render is already running.")
-        try:
-            self.render()
-        finally:
-            self.server.render_lock.release()
+        with tempfile.TemporaryDirectory(prefix="chromaforge-native-") as work:
+            folder = Path(work)
+            if not self.server.render_lock.acquire(blocking=False):
+                raise ApiError(409, "A plug-in render is already running.")
+            try:
+                self.render(folder)
+            finally:
+                self.server.render_lock.release()
+            # The finished file is private to this request and can stream while the next job renders.
+            self.send_file(folder / "output.wav", "audio/wav")
 
-    def render(self):
+    def render(self, folder):
         kind = self.headers.get_content_type()
         if kind not in ("application/json", "audio/wav", FRAMED_EFFECT):
             raise ApiError(415, "Choose a MIDI performance or an uncompressed WAV file.")
@@ -205,55 +209,52 @@ class Handler(BaseHTTPRequestHandler):
                    FRAMED_EFFECT: 4 + MAX_SETTINGS + MAX_WAVE}[kind]
         if not 0 < size <= maximum:
             raise ApiError(413, "Use a WAV up to 64 MiB or a MIDI performance up to 4 MiB.")
-        with tempfile.TemporaryDirectory(prefix="chromaforge-native-") as work:
-            folder = Path(work)
-            if kind == "application/json":
-                data = self.rfile.read(size)
-                if len(data) != size:
-                    raise ApiError(400, "The MIDI transfer was interrupted.")
-                run_worker(folder, self.server.selection, "instrument", cancelled=self.disconnected, input=parse_json(data))
+        if kind == "application/json":
+            data = self.rfile.read(size)
+            if len(data) != size:
+                raise ApiError(400, "The MIDI transfer was interrupted.")
+            run_worker(folder, self.server.selection, "instrument", cancelled=self.disconnected, input=parse_json(data))
+        else:
+            if kind == FRAMED_EFFECT:
+                if size < 6:
+                    raise ApiError(400, "The framed effect request is incomplete.")
+                raw_length = self.rfile.read(4)
+                if len(raw_length) != 4:
+                    raise ApiError(400, "The framed settings length is incomplete.")
+                count = struct.unpack(">I", raw_length)[0]
+                if not 0 < count <= MAX_SETTINGS:
+                    raise ApiError(413, "Use up to 256 KiB of effect settings.")
+                size -= 4 + count
+                if size <= 0:
+                    raise ApiError(400, "The framed effect request is missing settings or audio.")
+                if size > MAX_WAVE:
+                    raise ApiError(413, "Use a WAV up to 64 MiB.")
+                raw_settings = self.rfile.read(count)
+                if len(raw_settings) != count:
+                    raise ApiError(400, "The effect settings transfer was interrupted.")
+                settings = parse_json(raw_settings)
+                if not isinstance(settings, dict):
+                    raise ApiError(400, "The framed effect settings must be an object.")
+                parameters, tail = settings.get("parameters", {}), settings.get("tail", 0)
             else:
-                if kind == FRAMED_EFFECT:
-                    if size < 6:
-                        raise ApiError(400, "The framed effect request is incomplete.")
-                    raw_length = self.rfile.read(4)
-                    if len(raw_length) != 4:
-                        raise ApiError(400, "The framed settings length is incomplete.")
-                    count = struct.unpack(">I", raw_length)[0]
-                    if not 0 < count <= MAX_SETTINGS:
-                        raise ApiError(413, "Use up to 256 KiB of effect settings.")
-                    size -= 4 + count
-                    if size <= 0:
-                        raise ApiError(400, "The framed effect request is missing settings or audio.")
-                    if size > MAX_WAVE:
-                        raise ApiError(413, "Use a WAV up to 64 MiB.")
-                    raw_settings = self.rfile.read(count)
-                    if len(raw_settings) != count:
-                        raise ApiError(400, "The effect settings transfer was interrupted.")
-                    settings = parse_json(raw_settings)
-                    if not isinstance(settings, dict):
-                        raise ApiError(400, "The framed effect settings must be an object.")
-                    parameters, tail = settings.get("parameters", {}), settings.get("tail", 0)
-                else:
-                    raw_parameters = self.headers.get("X-Chromaforge-Parameters", "{}")
-                    if len(raw_parameters) > 16384:
-                        raise ApiError(413, "The effect control header exceeds 16 KiB. Use a framed effect request.")
-                    parameters = parse_json(raw_parameters)
-                    try:
-                        tail = float(self.headers.get("X-Chromaforge-Tail", "0"))
-                    except ValueError as exc:
-                        raise ApiError(422, "Choose a tail between zero and fifteen seconds.") from exc
-                with (folder / "input.wav").open("wb") as target:
-                    remaining = size
-                    while remaining:
-                        part = self.rfile.read(min(remaining, 131072))
-                        if not part:
-                            raise ApiError(400, "The WAV transfer was interrupted.")
-                        target.write(part)
-                        remaining -= len(part)
-                run_worker(folder, self.server.selection, "effect",
-                           parameters=parameters, tail=tail, cancelled=self.disconnected)
-            self.send_file(folder / "output.wav", "audio/wav")
+                raw_parameters = self.headers.get("X-Chromaforge-Parameters", "{}")
+                if len(raw_parameters) > 16384:
+                    raise ApiError(413, "The effect control header exceeds 16 KiB. Use a framed effect request.")
+                parameters = parse_json(raw_parameters)
+                try:
+                    tail = float(self.headers.get("X-Chromaforge-Tail", "0"))
+                except ValueError as exc:
+                    raise ApiError(422, "Choose a tail between zero and fifteen seconds.") from exc
+            with (folder / "input.wav").open("wb") as target:
+                remaining = size
+                while remaining:
+                    part = self.rfile.read(min(remaining, 131072))
+                    if not part:
+                        raise ApiError(400, "The WAV transfer was interrupted.")
+                    target.write(part)
+                    remaining -= len(part)
+            run_worker(folder, self.server.selection, "effect",
+                       parameters=parameters, tail=tail, cancelled=self.disconnected)
 
 
 def save_local_copy(source, target):
@@ -272,7 +273,7 @@ def save_local_copy(source, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--plugin", type=Path, required=True, help="Installed .vst3 file/bundle or macOS .component")
+    parser.add_argument("--plugin", type=Path, help="Installed .vst3 file/bundle or macOS .component")
     parser.add_argument("--insert", type=Path, action="append", default=[], metavar="EFFECT",
                         help="Append an installed VST3 or AU effect (repeat to chain up to four)")
     parser.add_argument("--name", help="Plug-in class name when a bundle provides several")
@@ -283,67 +284,93 @@ def main():
     parser.add_argument("--port", type=int, default=4174, help="Local studio port (default 4174, 0 selects an available port)")
     parser.add_argument("--no-browser", action="store_true", help="Print the local link for manual opening")
     args = parser.parse_args()
-    plugin = args.plugin.expanduser().resolve()
-    inserts = [insert.expanduser().resolve() for insert in args.insert]
-    if len(inserts) > 4:
-        parser.error("Select up to four additional native effect inserts.")
-    for path in (plugin, *inserts):
+    if args.plugin is None:
+        if len(sys.argv) > 1:
+            parser.error("Include --plugin with command-line options, or run without options for the desktop picker.")
+        from plugin_picker import pick_and_launch
+        try:
+            pick_and_launch(args, launch, plugin_paths, setup_problem, ApiError)
+        except RuntimeError as exc:
+            parser.exit(1, str(exc) + "\n")
+        return
+    try:
+        launch(args)
+    except ValueError as exc:
+        parser.error(str(exc))
+    except (ApiError, OSError) as exc:
+        parser.exit(1, str(exc) + "\n")
+
+
+def plugin_paths(primary, inserts):
+    paths = [path.expanduser().resolve() for path in (primary, *inserts)]
+    if len(paths) > 5:
+        raise ValueError("Select up to four additional native effect inserts.")
+    for path in paths:
         if not path.exists() or path.suffix.lower() not in (".vst3", ".component"):
-            parser.error("Choose a trusted installed .vst3 file/bundle or a macOS .component.")
+            raise ValueError("Choose a trusted installed .vst3 file/bundle or a macOS .component.")
         if path.suffix.lower() == ".component" and sys.platform != "darwin":
-            parser.error("Audio Units require macOS.")
-    preset = args.preset.expanduser().resolve() if args.preset else None
-    if preset and (not preset.is_file() or preset.suffix.lower() not in (".vstpreset", ".aupreset")):
-        parser.error("Choose a local .vstpreset or .aupreset.")
-    program = args.load_program.expanduser().resolve() if args.load_program else None
-    if program and (not program.is_file() or program.suffix.lower() != ".cfprogram"):
-        parser.error("Choose a trusted local .cfprogram file.")
-    if args.save_program and args.save_program.suffix.lower() != ".cfprogram":
-        parser.error("Use a .cfprogram extension for the saved native program.")
-    if program and preset:
-        parser.error("Choose either --load-program or --preset for the initial settings.")
-    if not 0 <= args.port <= 65535:
-        parser.error("Choose a port between 0 and 65535.")
-    dist = ROOT.parent / "dist"
-    if not (dist / "index.html").exists():
-        parser.error("Use the unpacked release with dist/index.html, or run npm ci and npm run build first.")
+            raise ValueError("Audio Units require macOS.")
+    return paths
+
+
+def setup_problem():
+    if not (ROOT.parent / "dist" / "index.html").is_file():
+        return "Extract the complete release, including dist/index.html, or build it with npm ci and npm run build."
     try:
         import pedalboard  # noqa: F401 -- report missing dependency before starting the worker
-    except ImportError:
-        parser.error("Install native/requirements.txt with this Python interpreter first.")
+    except (ImportError, OSError):
+        return "Install native/requirements.txt in a virtual environment using 64-bit Python 3.11 or 3.12."
+    return ""
+
+
+def launch(args):
+    plugin, *inserts = plugin_paths(args.plugin, args.insert)
+    preset = args.preset.expanduser().resolve() if args.preset else None
+    if preset and (not preset.is_file() or preset.suffix.lower() not in (".vstpreset", ".aupreset")):
+        raise ValueError("Choose a local .vstpreset or .aupreset.")
+    program = args.load_program.expanduser().resolve() if args.load_program else None
+    if program and (not program.is_file() or program.suffix.lower() != ".cfprogram"):
+        raise ValueError("Choose a trusted local .cfprogram file.")
+    if args.save_program and args.save_program.suffix.lower() != ".cfprogram":
+        raise ValueError("Use a .cfprogram extension for the saved native program.")
+    if program and preset:
+        raise ValueError("Choose either --load-program or --preset for the initial settings.")
+    if not 0 <= args.port <= 65535:
+        raise ValueError("Choose a port between 0 and 65535.")
+    dist = ROOT.parent / "dist"
+    problem = setup_problem()
+    if problem:
+        raise ValueError(problem)
     selection = {"path": str(plugin), "name": args.name, "preset": str(preset) if preset else None,
                  "inserts": [str(path) for path in inserts]}
-    try:
-        with tempfile.TemporaryDirectory(prefix="chromaforge-inspect-") as work:
-            folder = Path(work)
-            if program:
-                selection["program"] = str(program)
-            if args.edit or args.save_program or program:
-                if args.edit:
-                    print("Adjust each vendor window and close it to continue. Ctrl+C exits.", flush=True)
-                manifest = run_worker(folder, selection, "prepare", edit=args.edit,
-                                      timeout=None if args.edit else 180)
-                snapshot = folder / "session.cfprogram"
-                if args.save_program:
-                    save_local_copy(snapshot, args.save_program)
-                    print(f"Saved native program to {args.save_program}.", flush=True)
-                selection["program"] = str(snapshot)
-                selection["preset"] = None
-            else:
-                manifest = run_worker(folder, selection, "describe")
-            with Companion(args.port, dist, selection, manifest) as server:
-                link = server.origin + "/#native=" + server.token
-                print(f"Loaded {manifest['name']} ({manifest['kind']}).", flush=True)
-                print(f"Open this private local session link on this computer:\n{link}", flush=True)
-                if not args.no_browser:
-                    webbrowser.open(link)
-                print("Press Ctrl+C in this terminal to close the companion.", flush=True)
-                try:
-                    server.serve_forever()
-                except KeyboardInterrupt:
-                    pass
-    except (ApiError, OSError) as exc:
-        parser.exit(1, f"{exc}\n")
+    with tempfile.TemporaryDirectory(prefix="chromaforge-inspect-") as work:
+        folder = Path(work)
+        if program:
+            selection["program"] = str(program)
+        if args.edit or args.save_program or program:
+            if args.edit:
+                print("Adjust each vendor window and close it to continue. Ctrl+C exits.", flush=True)
+            manifest = run_worker(folder, selection, "prepare", edit=args.edit,
+                                  timeout=None if args.edit else 180)
+            snapshot = folder / "session.cfprogram"
+            if args.save_program:
+                save_local_copy(snapshot, args.save_program)
+                print(f"Saved native program to {args.save_program}.", flush=True)
+            selection["program"] = str(snapshot)
+            selection["preset"] = None
+        else:
+            manifest = run_worker(folder, selection, "describe")
+        with Companion(args.port, dist, selection, manifest) as server:
+            link = server.origin + "/#native=" + server.token
+            print(f"Loaded {manifest['name']} ({manifest['kind']}).", flush=True)
+            print(f"Open this private local session link on this computer:\n{link}", flush=True)
+            if not args.no_browser:
+                webbrowser.open(link)
+            print("Press Ctrl+C in this terminal to close the companion.", flush=True)
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
 
 
 if __name__ == "__main__":

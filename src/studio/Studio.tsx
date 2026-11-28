@@ -196,6 +196,8 @@ export function Studio({
     [addKind, setAddKind] = useState<TrackKind>('synth');
   const [busy, setBusy] = useState(false);
   const [demoName, setDemoName] = useState('Circuit Bloom');
+  const [loadingDemo, setLoadingDemo] = useState(false);
+  const pendingDemo = useRef<AbortController | null>(null);
   const fileInput = useRef<HTMLInputElement>(null),
     current = useRef(studio);
   current.current = studio;
@@ -204,6 +206,7 @@ export function Studio({
     mounted.current = true;
     return () => {
       mounted.current = false;
+      pendingDemo.current?.abort();
     };
   }, []);
   const track = studio.tracks.find((t) => t.id === trackId) ?? studio.tracks[0],
@@ -234,7 +237,8 @@ export function Studio({
       }),
     );
   }
-  function reset(demo: boolean) {
+  async function reset(demo: boolean) {
+    if (pendingDemo.current) return;
     if (
       (studio.tracks.length ||
         studio.arrangement.length ||
@@ -247,21 +251,35 @@ export function Studio({
       )
     )
       return;
-    playback.stop();
     const selectedDemo = nativeDemos.find((item) => item.title === demoName) ?? nativeDemos[0];
-    const next = demo ? selectedDemo.build() : emptyStudio();
-    if (demo && onLoadDemo) onLoadDemo(next, selectedDemo.bpm);
-    else onChange(next);
-    setSceneId(next.scenes[0].id);
-    setTrackId(next.tracks[0]?.id ?? '');
-    swapView('session');
-    if (demo) {
-      reportLearnAction('studio-demo');
-      onAction?.('studio-demo');
+    const request = new AbortController();
+    pendingDemo.current = request;
+    setLoadingDemo(demo);
+    try {
+      const next = demo ? await selectedDemo.build(request.signal) : emptyStudio();
+      if (request.signal.aborted) return;
+      if (current.current !== studio) {
+        notify('Studio changed while the demo was opening. Choose Load demo again.');
+        return;
+      }
+      playback.stop();
+      if (demo && onLoadDemo) onLoadDemo(next, selectedDemo.bpm);
+      else onChange(next);
+      setSceneId(next.scenes[0].id);
+      setTrackId(next.tracks[0]?.id ?? '');
+      swapView('session');
+      if (demo) {
+        reportLearnAction('studio-demo');
+        onAction?.('studio-demo');
+      }
+      notify(demo ? 'Loaded ' + selectedDemo.title + '. ' + selectedDemo.loadHint : 'Blank Studio ready.');
+    } catch (error) {
+      if (!request.signal.aborted)
+        notify('Demo unavailable. ' + (error instanceof Error ? error.message : 'Try again.'));
+    } finally {
+      pendingDemo.current = null;
+      if (mounted.current) setLoadingDemo(false);
     }
-    notify(
-      demo ? 'Loaded ' + selectedDemo.title + '. ' + selectedDemo.loadHint : 'Blank Studio ready.',
-    );
   }
   function addTrack() {
     if (studio.tracks.length >= TRACK_LIMIT) return;
@@ -456,12 +474,12 @@ export function Studio({
           </button>
           <label className="studio-demo-picker">
             Demo
-            <select aria-label="Demo session" value={demoName} onChange={(e) => setDemoName(e.target.value)}>
+            <select aria-label="Demo session" disabled={loadingDemo} value={demoName} onChange={(e) => setDemoName(e.target.value)}>
               {nativeDemos.map((item) => <option key={item.id}>{item.title}</option>)}
             </select>
           </label>
-          <button onClick={() => reset(true)}>Load demo</button>
-          <button onClick={() => reset(false)}>Blank studio</button>
+          <button disabled={loadingDemo} onClick={() => void reset(true)}>{loadingDemo ? 'Opening demo…' : 'Load demo'}</button>
+          <button disabled={loadingDemo} onClick={() => void reset(false)}>Blank studio</button>
         </div>
       </header>
       <div className="studio-nav">
