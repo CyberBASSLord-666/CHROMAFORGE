@@ -1488,6 +1488,12 @@ dialog::backdrop {
     display: none;
   }
 }
+/* Four labeled tabs share one row with the brand and project controls at these widths. */
+@media (min-width: 721px) and (max-width: 880px) {
+  .mast .navtabs button svg {
+    display: none;
+  }
+}
 @media (max-width: 720px) {
   .navtabs {
     display: grid;

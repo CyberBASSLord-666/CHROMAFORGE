@@ -135,7 +135,9 @@ jobs:
               gh release upload "$tag" "dist/$asset"
             fi
           else
-            gh release create "$tag" "dist/$asset" --verify-tag --title "CHROMAFORGE $version" --notes "Includes the runnable instrument, source, connection guide and verification notes. Extract the archive and run \`node scripts/play.mjs\` to play locally."
+            notes=(--notes "Includes the runnable instrument, source and setup guide. Extract the ZIP and run node scripts/play.mjs to play locally.")
+            if [[ -f "docs/releases/$version.md" ]]; then notes=(--notes-file "docs/releases/$version.md"); fi
+            gh release create "$tag" "dist/$asset" --verify-tag --title "CHROMAFORGE $version" "${notes[@]}"
           fi
           mkdir -p "$RUNNER_TEMP/release-check"
           gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/release-check" --clobber

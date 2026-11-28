@@ -4,6 +4,7 @@ import { unzipSync } from 'fflate';
 import { makeProject, FACTORY_PRESETS } from '../src/model';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyPhrase } from '../src/loop/phrase';
+import { emptyStudio, newTrack } from '../src/studio/model';
 
 function calibrationWav() {
   const rate = 16000,
@@ -185,6 +186,84 @@ test('the populated song editor fits phones, tablets, laptops and wide displays'
       )
       .toBeLessThanOrEqual(1);
   }
+});
+
+test('the Glasshouse arrangement keeps every masthead control onscreen around the compact breakpoint', async ({
+  page,
+}) => {
+  // Keep the release soundcheck's actual project, preset and track labels without bundling its recordings.
+  const patch = { ...FACTORY_PRESETS[0], name: 'Glasshouse · struck bells' },
+    studio = emptyStudio();
+  const ids = ['Kiln Bells · lead', 'Pulse bass', 'Wide suspended keys', 'Broken kick and hats'];
+  studio.tracks = ids.map((name, i) => newTrack(i === 3 ? 'drums' : 'synth', name, patch));
+  const song = makeProject(
+    'Glasshouse at Dusk',
+    patch,
+    { ...emptyPhrase(), bpm: 132 },
+    defaultMidiSettings(),
+    undefined,
+    studio,
+  );
+  await page.goto('/');
+  await action(page, 'Project').click();
+  await page
+    .getByLabel('Import project JSON')
+    .setInputFiles({
+      name: 'Glasshouse-at-Dusk.chromaforge.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(song)),
+    });
+  await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
+  const editor = await openEditor(page);
+  await expect(
+    editor.getByRole('button', { name: 'MIDI lane Kiln Bells · lead', exact: true }),
+  ).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [568, 320],
+    [720, 360],
+    [721, 360],
+    [740, 360],
+    [759, 360],
+    [780, 360],
+    [781, 360],
+    [800, 360],
+    [880, 360],
+    [881, 360],
+    [740, 900],
+    [1024, 768],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const viewport = document.documentElement.clientWidth;
+            const controls = Array.from(
+              document.querySelectorAll<HTMLButtonElement>('header.mast button'),
+            );
+            return {
+              width: document.documentElement.scrollWidth,
+              clipped: controls
+                .filter((el) => {
+                  const r = el.getBoundingClientRect();
+                  return (
+                    !r.width ||
+                    r.right + window.scrollX > viewport + 0.5 ||
+                    r.left + window.scrollX < -0.5
+                  );
+                })
+                .map((el) => el.innerText),
+              controls: controls.length,
+            };
+          }),
+        { message: 'Masthead bounds at ' + width + ' × ' + height },
+      )
+      .toEqual({ width, clipped: [], controls: 6 });
+  }
+  await page.setViewportSize({ width: 740, height: 360 });
+  await action(page, 'Learn').click();
+  await expect(page.getByRole('dialog', { name: 'Learn CHROMAFORGE' })).toBeVisible();
 });
 
 test('an audio-only song can play and export before a MIDI scene exists', async ({ page }) => {
