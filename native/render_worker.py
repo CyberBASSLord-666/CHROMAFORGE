@@ -1,7 +1,10 @@
 """One isolated trusted native plug-in render. Invoked only by companion.py."""
+import base64
+import binascii
 import hashlib
 import json
 import math
+import platform
 import struct
 import sys
 import wave
@@ -99,17 +102,22 @@ def controls(plugin):
     return params
 
 
+def plugin_id(plugin, suffix):
+    kind = "instrument" if plugin.is_instrument else "effect"
+    identity = "\0".join((suffix.lower(), plugin.manufacturer_name, plugin.name, kind)).encode()
+    return hashlib.sha256(identity).hexdigest()
+
+
 def describe(plugin, suffix):
     manufacturer = plugin.manufacturer_name
     kind = "instrument" if plugin.is_instrument else "effect"
-    identity = "\0".join((suffix.lower(), manufacturer, plugin.name, kind)).encode()
     result = []
     for key, control in controls(plugin).items():
         raw = float(control.raw_value)
         if math.isfinite(raw) and 0 <= raw <= 1:
             result.append({"id": key, "name": control.name, "value": raw,
                            "display": str(control.string_value), "unit": control.label or ""})
-    return {"id": hashlib.sha256(identity).hexdigest(), "name": plugin.name,
+    return {"id": plugin_id(plugin, suffix), "name": plugin.name,
             "manufacturer": manufacturer, "kind": kind, "parameters": result}
 
 
@@ -171,16 +179,90 @@ def performance(request):
     return messages, duration, rate
 
 
+PROGRAM_LIMIT = 32 * 1024 * 1024
+
+
+def restore_program(plugins, paths, program_path):
+    if program_path.stat().st_size > PROGRAM_LIMIT:
+        raise InvalidInput("A native program must fit into 32 MiB.")
+    try:
+        saved = json.loads(program_path.read_text(encoding="utf-8"))
+        expected = [plugin_id(plugin, Path(path).suffix) for plugin, path in zip(plugins, paths)]
+        slots = saved["slots"]
+        if (saved["format"] != "chromaforge-native-program" or saved["version"] != 1 or
+                not isinstance(slots, list) or [slot["id"] for slot in slots] != expected):
+            raise InvalidInput("This native program belongs to a different plug-in or insert order.")
+        states = [base64.b64decode(slot["state"], validate=True) for slot in slots]
+    except (KeyError, TypeError, UnicodeError, binascii.Error, json.JSONDecodeError) as exc:
+        raise InvalidInput("The native program file contains invalid data.") from exc
+    for plugin, slot, state in zip(plugins, slots, states):
+        plugin.raw_state = state
+        # Some VST3 processors serialize component state independently of the controller.
+        apply_controls([plugin], slot.get("parameters", {}))
+
+
+def save_program(plugins, paths, target):
+    slots = []
+    for plugin, path in zip(plugins, paths):
+        state = plugin.raw_state
+        if len(state) >= PROGRAM_LIMIT:
+            raise InvalidInput("This native program exceeds the 32 MiB limit.")
+        slots.append({"id": plugin_id(plugin, Path(path).suffix),
+                      "state": base64.b64encode(state).decode("ascii"),
+                      "parameters": {key: float(control.raw_value) for key, control in controls(plugin).items()
+                                     if math.isfinite(control.raw_value) and 0 <= control.raw_value <= 1}})
+    program = json.dumps({"format": "chromaforge-native-program", "version": 1,
+                          "slots": slots}, separators=(",", ":")).encode()
+    if len(program) > PROGRAM_LIMIT:
+        raise InvalidInput("This native program exceeds the 32 MiB limit.")
+    target.write_bytes(program)
+
+
+def edit_plugins(plugins, close_event=None):
+    for plugin in plugins:
+        plugin.show_editor(close_event)
+
+
+def open_plugin(path, name=None):
+    try:
+        return load_plugin(path, plugin_name=name)
+    except ImportError as initial:
+        # Some Windows host/plug-in combinations scan only the module inside a VST3 bundle.
+        bundle = Path(path)
+        if sys.platform != "win32" or not bundle.is_dir() or bundle.suffix.lower() != ".vst3":
+            raise
+        architecture = "arm64-win" if platform.machine().lower() in ("arm64", "aarch64") else "x86_64-win"
+        folder = bundle / "Contents" / architecture
+        modules = list(folder.glob("*.vst3"))
+        module = folder / bundle.name
+        if not module.is_file() and len(modules) == 1:
+            module = modules[0]
+        if not module.is_file():
+            raise InvalidInput(f"The selected VST3 bundle has no module for {architecture}.") from initial
+        try:
+            return load_plugin(str(module), plugin_name=name)
+        except ImportError as fallback:
+            print(f"Native bundle scan: {initial}", file=sys.stderr)
+            raise fallback
+
+
 def job(directory):
     task = json.loads((directory / "task.json").read_text(encoding="utf-8"))
-    plugin = load_plugin(task["path"], plugin_name=task.get("name"))
+    plugin = open_plugin(task["path"], task.get("name"))
     if task.get("preset"):
         plugin.load_preset(task["preset"])
     paths = [task["path"], *task.get("inserts", [])]
-    inserts = [load_plugin(path) for path in paths[1:]]
+    inserts = [open_plugin(path) for path in paths[1:]]
     if any(not insert.is_effect for insert in inserts):
         raise InvalidInput("Every --insert after the first plug-in must be an effect.")
     plugins = [plugin, *inserts]
+    if task.get("program"):
+        restore_program(plugins, paths, Path(task["program"]))
+    if task["operation"] == "prepare":
+        if task.get("edit"):
+            edit_plugins(plugins)
+        save_program(plugins, paths, directory / "session.cfprogram")
+        return chain_description(plugins, paths)
     if task["operation"] == "describe":
         return chain_description(plugins, paths)
     if task["operation"] == "instrument":

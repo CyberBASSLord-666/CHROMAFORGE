@@ -24,7 +24,7 @@ import numpy as np
 import pedalboard
 
 from companion import ApiError, Companion, run_worker
-from render_worker import InvalidInput, performance, read_wave
+from render_worker import InvalidInput, open_plugin, performance, read_wave, save_program
 from test_fixtures import fetch_fixtures
 
 
@@ -224,6 +224,31 @@ def installed_audio_unit(bundle):
             shutil.rmtree(dest)
 
 
+def program_test(work, effect, instrument):
+    file = work / "native-restore.cfprogram"
+    processor = open_plugin(str(effect))
+    processor.parameters["output_gain"].raw_value = .37
+    save_program([processor], [str(effect)], file)
+    del processor
+    selection = {"path": str(effect), "program": str(file)}
+    with tempfile.TemporaryDirectory() as folder:
+        restored = run_worker(Path(folder), selection, "prepare")
+        captured = Path(folder) / "session.cfprogram"
+        controls = {p["id"]: p for p in restored["parameters"]}
+        check(abs(controls["output_gain"]["value"] - .37) < .0001,
+              "A vendor program did not restore its actual processor value.")
+        check(captured.is_file() and json.loads(captured.read_text())["slots"], "Configured state was not captured.")
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            run_worker(Path(folder), {"path": str(instrument), "program": str(file)}, "describe")
+        except ApiError as error:
+            check(error.status == 422, "Mismatched native state returned the wrong error.")
+        else:
+            raise AssertionError("A native program was applied to a different plug-in.")
+    return {"effect": restored["name"], "outputGain": controls["output_gain"]["value"],
+            "programBytes": file.stat().st_size, "mismatchedInstrumentRejected": True}
+
+
 def format_tests(folder):
     for kind, bits in ((1, 16), (1, 24), (1, 32), (3, 32)):
         for extended in (False, True):
@@ -267,7 +292,8 @@ def main():
             effect = effect_tests(host, evidence)
         with session(work, fixtures / "Dexed.vst3", [fixtures / "CHOWTapeModel.vst3"]) as host:
             chain = chain_test(host, evidence)
-        report = {"nativeInsertChain": chain, "platform": platform.platform(), "python": platform.python_version(),
+        program = program_test(work, fixtures / "CHOWTapeModel.vst3", fixtures / "Dexed.vst3")
+        report = {"nativeInsertChain": chain, "vendorStateRestore": program, "platform": platform.platform(), "python": platform.python_version(),
                   "pedalboard": pedalboard.__version__, "instrument": instrument, "effect": effect}
         if platform.system() == "Darwin":
             with installed_audio_unit(fixtures / "CHOWTapeModel.component") as component:

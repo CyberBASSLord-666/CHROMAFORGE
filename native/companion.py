@@ -39,18 +39,20 @@ def run_worker(folder, selection, operation, cancelled=None, timeout=180, **kwar
     (folder / "task.json").write_text(json.dumps(spec), encoding="utf-8")
     with subprocess.Popen([sys.executable, str(ROOT / "render_worker.py"), str(folder)],
                           stdin=subprocess.DEVNULL) as child:
-        deadline = time.monotonic() + timeout
-        while child.poll() is None:
-            if cancelled and cancelled():
+        deadline = time.monotonic() + timeout if timeout is not None else None
+        try:
+            while child.poll() is None:
+                if cancelled and cancelled():
+                    raise ClientGone()
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise ApiError(504, "The plug-in exceeded the three-minute processing limit. Try a shorter render.")
+                try:
+                    child.wait(timeout=0.12)
+                except subprocess.TimeoutExpired:
+                    pass
+        finally:
+            if child.poll() is None:
                 child.kill()
-                raise ClientGone()
-            if time.monotonic() >= deadline:
-                child.kill()
-                raise ApiError(504, "The plug-in exceeded the three-minute processing limit. Try a shorter render.")
-            try:
-                child.wait(timeout=0.12)
-            except subprocess.TimeoutExpired:
-                pass
     result_path = folder / "result.json"
     if child.returncode or not result_path.exists():
         raise ApiError(502, "The native plug-in worker stopped. Check the terminal and try again.")
@@ -60,9 +62,13 @@ def run_worker(folder, selection, operation, cancelled=None, timeout=180, **kwar
     return report["result"]
 
 
+def reject_nonfinite(value):
+    raise ValueError(f"Invalid JSON number: {value}")
+
+
 def parse_json(data):
     try:
-        return json.loads(data, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+        return json.loads(data, parse_constant=reject_nonfinite)
     except (ValueError, RecursionError, UnicodeError) as exc:
         raise ApiError(400, "The request contains invalid JSON.") from exc
 
@@ -222,6 +228,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_file(folder / "output.wav", "audio/wav")
 
 
+def save_local_copy(source, target):
+    target = target.expanduser().resolve()
+    pending = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".chromaforge-", delete=False) as stream:
+            pending = Path(stream.name)
+            with source.open("rb") as data:
+                shutil.copyfileobj(data, stream)
+        os.replace(pending, target)
+    finally:
+        if pending:
+            pending.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--plugin", type=Path, required=True, help="Installed .vst3 file/bundle or macOS .component")
@@ -229,6 +249,9 @@ def main():
                         help="Append an installed VST3 or AU effect (repeat to chain up to four)")
     parser.add_argument("--name", help="Plug-in class name when a bundle provides several")
     parser.add_argument("--preset", type=Path, help="Optional local .vstpreset or .aupreset")
+    parser.add_argument("--edit", action="store_true", help="Open each vendor editor; close its window to continue")
+    parser.add_argument("--load-program", type=Path, help="Trusted local .cfprogram for this plug-in and insert order")
+    parser.add_argument("--save-program", type=Path, help="Write all configured slots to a local .cfprogram file")
     parser.add_argument("--port", type=int, default=4174, help="Local studio port (default 4174, 0 selects an available port)")
     parser.add_argument("--no-browser", action="store_true", help="Print the local link for manual opening")
     args = parser.parse_args()
@@ -244,6 +267,13 @@ def main():
     preset = args.preset.expanduser().resolve() if args.preset else None
     if preset and (not preset.is_file() or preset.suffix.lower() not in (".vstpreset", ".aupreset")):
         parser.error("Choose a local .vstpreset or .aupreset.")
+    program = args.load_program.expanduser().resolve() if args.load_program else None
+    if program and (not program.is_file() or program.suffix.lower() != ".cfprogram"):
+        parser.error("Choose a trusted local .cfprogram file.")
+    if args.save_program and args.save_program.suffix.lower() != ".cfprogram":
+        parser.error("Use a .cfprogram extension for the saved native program.")
+    if program and preset:
+        parser.error("Choose either --load-program or --preset for the initial settings.")
     if not 0 <= args.port <= 65535:
         parser.error("Choose a port between 0 and 65535.")
     dist = ROOT.parent / "dist"
@@ -257,18 +287,33 @@ def main():
                  "inserts": [str(path) for path in inserts]}
     try:
         with tempfile.TemporaryDirectory(prefix="chromaforge-inspect-") as work:
-            manifest = run_worker(Path(work), selection, "describe")
-        with Companion(args.port, dist, selection, manifest) as server:
-            link = server.origin + "/#native=" + server.token
-            print(f"Loaded {manifest['name']} ({manifest['kind']}).", flush=True)
-            print(f"Open this private local session link on this computer:\n{link}", flush=True)
-            if not args.no_browser:
-                webbrowser.open(link)
-            print("Press Ctrl+C in this terminal to close the companion.", flush=True)
-            try:
-                server.serve_forever()
-            except KeyboardInterrupt:
-                pass
+            folder = Path(work)
+            if program:
+                selection["program"] = str(program)
+            if args.edit or args.save_program or program:
+                if args.edit:
+                    print("Adjust each vendor window and close it to continue. Ctrl+C exits.", flush=True)
+                manifest = run_worker(folder, selection, "prepare", edit=args.edit,
+                                      timeout=None if args.edit else 180)
+                snapshot = folder / "session.cfprogram"
+                if args.save_program:
+                    save_local_copy(snapshot, args.save_program)
+                    print(f"Saved native program to {args.save_program}.", flush=True)
+                selection["program"] = str(snapshot)
+                selection["preset"] = None
+            else:
+                manifest = run_worker(folder, selection, "describe")
+            with Companion(args.port, dist, selection, manifest) as server:
+                link = server.origin + "/#native=" + server.token
+                print(f"Loaded {manifest['name']} ({manifest['kind']}).", flush=True)
+                print(f"Open this private local session link on this computer:\n{link}", flush=True)
+                if not args.no_browser:
+                    webbrowser.open(link)
+                print("Press Ctrl+C in this terminal to close the companion.", flush=True)
+                try:
+                    server.serve_forever()
+                except KeyboardInterrupt:
+                    pass
     except (ApiError, OSError) as exc:
         parser.exit(1, f"{exc}\n")
 
