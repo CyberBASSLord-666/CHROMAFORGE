@@ -6,12 +6,12 @@ declare global {
   }
 }
 
-export async function installSimulatedInput(page: Page) {
-  await page.addInitScript(() => {
+export async function installSimulatedInput(page: Page, name = 'Test USB keyboard') {
+  await page.addInitScript((deviceName) => {
     class Input extends EventTarget {
       readonly type = 'input';
       readonly id = 'test:keyboard';
-      readonly name = 'Test USB keyboard';
+      readonly name = deviceName;
       state = 'connected';
       async open() {
         return this;
@@ -38,5 +38,5 @@ export async function installSimulatedInput(page: Page) {
         access.dispatchEvent(Object.assign(new Event('statechange'), { port: input }));
       },
     };
-  });
+  }, name);
 }

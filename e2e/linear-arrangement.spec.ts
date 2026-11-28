@@ -5,6 +5,7 @@ import { makeProject, FACTORY_PRESETS } from '../src/model';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyPhrase } from '../src/loop/phrase';
 import { emptyStudio, newTrack } from '../src/studio/model';
+import { installSimulatedInput } from './sim-midi-input';
 
 function calibrationWav() {
   const rate = 16000,
@@ -206,13 +207,11 @@ test('the Glasshouse arrangement keeps every masthead control onscreen around th
   );
   await page.goto('/');
   await action(page, 'Project').click();
-  await page
-    .getByLabel('Import project JSON')
-    .setInputFiles({
-      name: 'Glasshouse-at-Dusk.chromaforge.json',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(song)),
-    });
+  await page.getByLabel('Import project JSON').setInputFiles({
+    name: 'Glasshouse-at-Dusk.chromaforge.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(song)),
+  });
   await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
   const editor = await openEditor(page);
   await expect(
@@ -230,6 +229,12 @@ test('the Glasshouse arrangement keeps every masthead control onscreen around th
     [800, 360],
     [880, 360],
     [881, 360],
+    [900, 360],
+    [959, 360],
+    [960, 360],
+    [961, 360],
+    [1050, 360],
+    [1051, 360],
     [740, 900],
     [1024, 768],
   ]) {
@@ -264,6 +269,84 @@ test('the Glasshouse arrangement keeps every masthead control onscreen around th
   await page.setViewportSize({ width: 740, height: 360 });
   await action(page, 'Learn').click();
   await expect(page.getByRole('dialog', { name: 'Learn CHROMAFORGE' })).toBeVisible();
+});
+
+test('maximum-length song and device labels fit the active controls and saved project desk', async ({
+  page,
+}) => {
+  const long = 'W'.repeat(96),
+    device = 'Test USB MIDI keyboard ' + long.repeat(2);
+  await installSimulatedInput(page, device);
+  const patch = { ...FACTORY_PRESETS[0], name: long },
+    studio = emptyStudio();
+  studio.scenes[0].name = long;
+  studio.tracks = [newTrack('synth', long, patch)];
+  const project = makeProject(
+    long,
+    patch,
+    { ...emptyPhrase(), bpm: 132 },
+    defaultMidiSettings(),
+    undefined,
+    studio,
+  );
+  await page.goto('/');
+  await action(page, 'Project').click();
+  await page
+    .getByLabel('Import project JSON')
+    .setInputFiles({
+      name: 'wide.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(project)),
+    });
+  await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
+  await openEditor(page);
+  await action(page, 'Connect MIDI').click();
+  await page
+    .getByRole('dialog', { name: 'MIDI connections' })
+    .getByRole('button', { name: 'Close dialog' })
+    .click();
+  await action(page, 'Start audio').click();
+  await page.evaluate(() => window.chromaforgeTestMidi.message([0xb0, 1, 63]));
+  await expect(page.getByRole('button', { name: device, exact: true })).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [280, 360],
+    [299, 360],
+    [320, 568],
+    [541, 800],
+    [721, 360],
+    [740, 360],
+    [781, 800],
+    [900, 800],
+    [1050, 360],
+    [1051, 800],
+    [1200, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    const off = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      return [
+        ...document.querySelectorAll<HTMLElement>(
+          '.mast button,.command-bar button,.studio-toolbar button,.studio-toolbar select',
+        ),
+      ]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && (r.left + scrollX < -0.5 || r.right + scrollX > vw + 0.5);
+        })
+        .map((el) => el.getAttribute('aria-label') || el.innerText);
+    });
+    expect(off, 'Active controls at ' + width + '×' + height).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  }
+  await page.setViewportSize({ width: 280, height: 640 });
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  const desk = page.getByRole('dialog', { name: 'Project desk' });
+  await desk.getByRole('button', { name: 'Save project' }).click();
+  await expect(desk.locator('.session-row').filter({ hasText: long }).first()).toBeVisible();
+  await desk.locator('summary').filter({ hasText: 'Live WAV recording settings' }).click();
+  await desk.getByLabel('Recording precision').selectOption('pcm24');
+  expect(await desk.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 
 test('an audio-only song can play and export before a MIDI scene exists', async ({ page }) => {

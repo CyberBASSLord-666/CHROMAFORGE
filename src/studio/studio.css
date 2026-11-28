@@ -73,6 +73,11 @@
   gap: 7px;
   flex-wrap: wrap;
 }
+.studio-actions,
+.studio-actions select {
+  min-width: 0;
+  max-width: 100%;
+}
 .studio-tabs button {
   background: transparent;
   border-color: transparent;

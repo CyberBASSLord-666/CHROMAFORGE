@@ -20,7 +20,7 @@
 }
 body {
   margin: 0;
-  min-width: 300px;
+  min-width: 280px;
 }
 button,
 input,
@@ -274,8 +274,14 @@ main {
   font: 500 9px/1.1 var(--mono);
   letter-spacing: 1.5px;
 }
+.preset-open > span:not(.patch-icon) {
+  min-width: 0;
+}
 .preset-open strong {
   display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 16px;
   line-height: 1.4;
   font-weight: 700;
@@ -859,6 +865,10 @@ dialog::backdrop {
   gap: 7px;
   font-size: 14px;
 }
+.session-panel select {
+  min-width: 0;
+  max-width: 100%;
+}
 .session-panel p,
 .guide p,
 .guide li {
@@ -889,6 +899,8 @@ dialog::backdrop {
   gap: 8px;
 }
 .session-row {
+  overflow-wrap: anywhere;
+  text-align: start;
   display: flex;
   justify-content: flex-start;
   margin: 5px 0;
@@ -986,6 +998,7 @@ dialog::backdrop {
 @media (max-width: 1050px) {
   .command-bar {
     gap: 10px;
+    flex-wrap: wrap;
   }
   .patch-module {
     min-width: 180px;
@@ -1489,7 +1502,7 @@ dialog::backdrop {
   }
 }
 /* Four labeled tabs share one row with the brand and project controls at these widths. */
-@media (min-width: 721px) and (max-width: 880px) {
+@media (min-width: 720px) and (max-width: 960px) {
   .mast .navtabs button svg {
     display: none;
   }
