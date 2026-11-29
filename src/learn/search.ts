@@ -120,6 +120,9 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Mix a drum track against a melody': 'gain pan mono stereo width equalizer eq stem mixdown level',
 };
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
+  'punch-a-take': 'punch in out replace middle microphone redo passage overdub recording automatic stop',
+  'mpe-fingerboard': 'mpe per note multidimensional polyphonic expression independent slide bend pressure',
+  'build-midi-device': 'programmable custom MIDI workshop device graph generator editor',
   'phone-first-wav':
     'phone mobile touch iphone ipad android one finger share download audio clip save wav',
   'build-user-instrument': 'sampler sample instrument build author create recordings import WAV files keymap root keyboard zone mapping velocity layer round robin',

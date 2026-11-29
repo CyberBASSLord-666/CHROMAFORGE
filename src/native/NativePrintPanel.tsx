@@ -8,6 +8,9 @@ import { fileStem } from '../ui/Sessions';
 import { hasNativeSession, localPlugin } from './session';
 import { nativePerformance } from './performance';
 import { parseNativePrint, type NativePrint } from './print';
+import { liveSession } from './live';
+import { LiveNativePanel } from './LiveNativePanel';
+import type { SynthEngine } from '../audio';
 import './native.css';
 
 interface Plugin {
@@ -19,6 +22,7 @@ interface Plugin {
 }
 type Result = { wav: Blob; name: string; settings: NativePrint };
 interface Props {
+  engine: SynthEngine;
   phrase: Phrase;
   timeline: TimelineState;
   cursor: number;
@@ -29,7 +33,7 @@ interface Props {
 function Setup() {
   return (
     <>
-      <p>Print music through an installed instrument or effect on your own computer.</p>
+      <p>Play or record through an installed instrument or effect on your own computer.</p>
       <ol>
         <li>
           Download and extract the desktop package. Open its <code>native</code> folder.
@@ -44,8 +48,7 @@ function Setup() {
           The package includes the full guide in <code>docs/NATIVE-PLUGINS.md</code>.
         </li>
         <li>
-          Go to <strong>Timeline → Native plug-in print</strong>. Choose your source and render a
-          WAV. To bring an existing project to this local address, export its project bundle first.
+          Go to <strong>Timeline → Native plug-in print</strong>. Open <strong>Live native monitoring</strong> to play, or choose a print source to render a WAV. To bring an existing project to this local address, export its project bundle first.
         </li>
       </ol>
       <a
@@ -65,7 +68,10 @@ export function NativePrintPanel(props: Props) {
   const [open, setOpen] = useState(false),
     [retry, setRetry] = useState(0);
   const [plugin, setPlugin] = useState<Plugin>();
-  const [parameters, setParameters] = useState<Record<string, number>>({});
+  const [parameters, setParameters] = useState<Record<string, number>>(() => liveSession(props.engine).currentParameters());
+  useEffect(() => {
+    if (plugin) liveSession(props.engine).setControls(parameters, plugin.parameters);
+  }, [parameters, plugin, props.engine]);
   const [source, setSource] = useState(''),
     [file, setFile] = useState<File>();
   const [tail, setTail] = useState(1),
@@ -253,6 +259,7 @@ export function NativePrintPanel(props: Props) {
               {plugin.kind === 'effect' ? 'Audio effect' : 'MIDI instrument'} · Local desktop
               companion
             </p>
+            <LiveNativePanel engine={props.engine} kind={plugin.kind} parameters={parameters} />
             <fieldset disabled={busy} className="native-controls">
               <label>
                 Print source

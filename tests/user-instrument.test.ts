@@ -401,3 +401,30 @@ test('custom preset audition finds actually playable layers, bypasses completely
   assert.equal(sequence[0].note, 36);
   assert.equal(sequence.at(-1)?.note, 55);
 });
+
+test('a full Studio restores 33 independently named sample instruments from pooled PCM', () => {
+  const instrument = (i: number) => applyUserInstrument(patch, { ...make(), name: 'Prepared keys ' + i });
+  const studio = emptyStudio();
+  studio.tracks = Array.from({ length: 32 }, (_, i) => newTrack('synth', 'Take ' + (i+1), instrument(i)));
+  const project = makeProject('Prepared orchestra', instrument(32), emptyPhrase(), defaultMidiSettings(), undefined, studio);
+  const text = exportProject(project);
+  assert.equal(JSON.parse(text).sampleInstruments.length, 33);
+  const restored = parseProject(text);
+  assert.equal(restored.version, 12);
+  assert.deepEqual(restored, project);
+});
+
+test('preparing a 32-bank song keeps every upcoming first note available while stale banks are evicted', async () => {
+  const bank = await loadRecordedBank(patch.recordedBank!, patch.userInstrument);
+  const ids = Array.from({length:32}, (_,i) => 'user-sample-capacity-' + i);
+  for (let i = 0; i < 40; i++)
+    registerRecordedBank({ id: 'user-sample-previous-' + i, zones: bank.zones });
+  for (const id of ids) registerRecordedBank({ id, zones: bank.zones, keep: ids });
+  for (const id of ids) {
+    const voice = new InstrumentDSP(48000, 8);
+    voice.apply({type: 'patch', values:{recordedBank:id}});
+    assert.ok(voice.recordedZone(60,.7));
+  }
+  const evicted = registerRecordedBank({id:'user-sample-next',zones:bank.zones});
+  assert.ok(evicted.length >= 16);
+});

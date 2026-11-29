@@ -37,7 +37,7 @@ export function TrackMidiPanel({
               const dest = ports.available.find((p) => p.id === e.currentTarget.value);
               change(
                 dest
-                  ? { portId: dest.id, portName: dest.name, channel: route?.channel ?? 1 }
+                  ? { portId: dest.id, portName: dest.name, channel: route?.channel ?? 1, ...(route?.mpe ? {mpe:true} : {}) }
                   : undefined,
               );
             }}
@@ -58,9 +58,13 @@ export function TrackMidiPanel({
             Track MIDI channel
             <select
               aria-label="Track MIDI channel"
-              value={route.channel}
-              onChange={(e) => change({ ...route, channel: Number(e.currentTarget.value) })}
+              value={route.mpe ? 'mpe' : route.channel}
+              onChange={(e) => {
+                const mode = e.currentTarget.value;
+                change({ ...route, mpe: mode === 'mpe', channel: mode === 'mpe' ? 1 : Number(mode) });
+              }}
             >
+              <option value="mpe">MPE lower zone · entire port</option>
               {Array.from({ length: 16 }, (_, i) => (
                 <option key={i} value={i + 1}>
                   {i + 1}
@@ -104,7 +108,7 @@ export function TrackMidiPanel({
       {route && (
         <small>
           Arm again after reopening a project or reconnecting a device. Each hardware track needs
-          its own output channel.
+          its own output channel. Choose MPE lower zone for independent pitch, pressure and slide on up to 15 simultaneous notes. Dedicate the entire output port to this track.
         </small>
       )}
     </details>

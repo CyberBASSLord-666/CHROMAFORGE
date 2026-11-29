@@ -1,3 +1,4 @@
+import { useTrackPages } from '../ui/TrackPages';
 import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { AudioLines, Grid2X2, Piano } from 'lucide-react';
 import { noteSpans } from '../loop/phrase';
@@ -214,7 +215,8 @@ export function ArrangementRuler({
     drag = useRef<{ pointer: number; x: number; initial: number; region?: DisplayRegion } | null>(
       null,
     );
-  const ids = timeline.assets.map((a) => a.id).join(',');
+  const trackPages = useTrackPages(lanes, selected?.lane, 'Arrangement');
+  const ids = Array.from(new Set(trackPages.visible.flatMap((lane) => lane.regions.flatMap((r) => r.take ? [r.take.assetId] : [])))).join(',');
   useEffect(() => {
     let alive = true;
     void Promise.all(
@@ -251,6 +253,7 @@ export function ArrangementRuler({
   const marks = Array.from({ length: 8 }, (_, i) => round(left + (span * i) / 8));
   return (
     <div className="arr-ruler-panel">
+      {trackPages.controls}
       <div className="arr-window">
         <strong>
           Song beats {round(left)}–{round(left + span)}
@@ -347,7 +350,7 @@ export function ArrangementRuler({
             <i className="arr-needle" />
           </button>
         </div>
-        {lanes.map((l) => {
+        {trackPages.visible.map((l) => {
           const Icon = l.kind === 'synth' ? Piano : l.kind === 'drums' ? Grid2X2 : AudioLines;
           const title = typeNames[l.kind] + ' lane ' + l.name;
           return (

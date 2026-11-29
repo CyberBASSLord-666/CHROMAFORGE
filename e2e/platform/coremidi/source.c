@@ -23,6 +23,8 @@ static int voice_word(const char *message, uint32_t *word) {
 
 static MIDIClientRef client;
 static MIDIEndpointRef endpoint;
+static MIDIEndpointRef return_endpoint;
+static MIDIEndpointRef probe_destination;
 static SInt32 stable_id;
 static void notify(const MIDINotification *notification, void *unused) {
   (void)notification;
@@ -55,12 +57,35 @@ static int drop_source(void) {
   if (!code) endpoint = 0;
   return (int)code;
 }
-static int send_event(uint32_t word) {
-  if (!endpoint) return 1;
+static int send_to(MIDIEndpointRef target, uint32_t word) {
+  if (!target) return 1;
   MIDIEventList events;
   MIDIEventPacket *packet = MIDIEventListInit(&events, kMIDIProtocol_1_0);
   if (!MIDIEventListAdd(&events, sizeof(events), packet, mach_absolute_time(), 1, &word)) return 1;
-  return (int)MIDIReceivedEventList(endpoint, &events);
+  return (int)MIDIReceivedEventList(target, &events);
+}
+// A separate OS destination and source exercise Chrome's real output/input
+// round trip without interrupting the musician-facing hotplug fixture.
+static int create_loopback(void) {
+  if (return_endpoint || probe_destination) return 1;
+  OSStatus code = MIDISourceCreateWithProtocol(client, CFSTR("CHROMAFORGE Probe Return"),
+                                                kMIDIProtocol_1_0, &return_endpoint);
+  if (code) return (int)code;
+  MIDIEndpointRef target = return_endpoint;
+  code = MIDIDestinationCreateWithProtocol(client, CFSTR("CHROMAFORGE Probe Send"),
+      kMIDIProtocol_1_0, &probe_destination,
+      ^(const MIDIEventList *events, void *unused) {
+        (void)unused;
+        const MIDIEventPacket *packet = &events->packet[0];
+        for (UInt32 i = 0; i < events->numPackets; ++i) {
+          for (UInt32 j = 0; j < packet->wordCount; ++j) {
+            uint32_t word = packet->words[j];
+            if ((word & 0xffff0000u) == 0x20af0000u) (void)send_to(target, word);
+          }
+          packet = MIDIEventPacketNext(packet);
+        }
+      });
+  return (int)code;
 }
 #endif
 
@@ -85,6 +110,9 @@ int main(int argc, char **argv) {
     int result = 1;
     if (strcmp(line,"create")==0) {
       result=create_source();
+    } else if (strcmp(line,"loopback")==0) {
+      result=create_loopback();
+      if(!result)puts("OK loopback");
     } else if (strcmp(line,"drop")==0) {
       result=drop_source();
       if(!result)puts("OK drop");
@@ -94,12 +122,14 @@ int main(int argc, char **argv) {
     } else if (strncmp(line,"send ",5)==0) {
       uint32_t word;
       if(voice_word(line+5,&word)) {
-        result=send_event(word);
+        result=send_to(endpoint,word);
         if(!result)printf("OK send %08x\n",(unsigned)word);
       }
     }
     if(result) printf("ERR %d %s\n",result,line);
   }
+  if(probe_destination)MIDIEndpointDispose(probe_destination);
+  if(return_endpoint)MIDIEndpointDispose(return_endpoint);
   if(endpoint)MIDIEndpointDispose(endpoint);
   MIDIClientDispose(client);
   return 0;

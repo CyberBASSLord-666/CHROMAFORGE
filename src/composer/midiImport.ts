@@ -1,3 +1,5 @@
+import { MPE_KEYUP_TAG } from '../loop/mpeFile';
+import { mpeParts, mpeWindowReader } from './mpeImport';
 import { LOCATOR_LIMIT, LOCATOR_MIDI_TAG } from '../studio/locators';
 import type { MeterMarker } from '../studio/conductor';
 import type { SceneBoundary } from '../studio/continuity';
@@ -22,10 +24,13 @@ export type MidiMessage = {
   a: number;
   b: number;
   port?: number;
+  keyUpBeat?: number;
   automation?: ControlTarget;
   value?: number;
 };
 export interface MidiPart {
+  mpeEvents?: TimedEvent[];
+  mpeManager?: number;
   index?: number;
   port?: number;
   automationCCs?: number[];
@@ -106,6 +111,7 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
     const t = new Reader(r.take(r.int(4)));
     const part: MidiPart = { index: i, name: 'Track ' + (i + 1), messages: [] };
     let locatorTagTick = -1;
+    let keyUp: { tick:number; beat:number; channel:number; note:number } | undefined;
     let ticks = 0,
       running = 0;
     while (t.remaining) {
@@ -128,12 +134,17 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
         if (type === 1 && data.length <= 1024) {
           const labels = decoder.decode(data);
           if (labels === LOCATOR_MIDI_TAG) locatorTagTick = ticks;
+          if (labels.startsWith(MPE_KEYUP_TAG)) {
+            const match = /^(\d{1,2}),(\d{1,3}),(\d{1,10})$/.exec(labels.slice(MPE_KEYUP_TAG.length));
+            if (match && Number(match[3]) <= ticks)
+              keyUp = {tick:ticks, beat:Number(match[3])/ppq, channel:Number(match[1]), note:Number(match[2])};
+          }
           if (labels.startsWith('CC'))
             part.automationCCs = Array.from(labels.matchAll(/CC(\d+)=([a-zA-Z]+)/g))
               .filter(
                 ([, cc, target]) =>
                   Object.hasOwn(EXPORT_CC, target) &&
-                  EXPORT_CC[target as ControlTarget] === Number(cc),
+                  (EXPORT_CC[target as ControlTarget] === Number(cc) || (target === 'cutoff' && Number(cc) === 14)),
               )
               .map(([, cc]) => Number(cc));
         }
@@ -193,7 +204,10 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
           a,
           b,
           ...(part.port ? { port: part.port } : {}),
+          ...(keyUp && keyUp.tick === ticks && keyUp.channel === channel && keyUp.note === a &&
+            (kind === 8 || (kind === 9 && b === 0)) ? {keyUpBeat:keyUp.beat} : {}),
         });
+        keyUp = undefined;
       }
     }
     if (part.messages.length) song.parts.push(part);
@@ -224,7 +238,7 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
   );
   const layers: Layer[] = [];
   let remaining = MAX_EVENTS;
-  for (const [index, part] of song.parts.entries()) {
+  for (const [index, part] of mpeParts(song.parts).entries()) {
     const reader = midiTrackWindowReader(part, index);
     const window = reader(
       start,
@@ -248,6 +262,7 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
  * and held-key queues across consecutive scenes. Boundary cleanup never changes
  * the file-side state needed by the following window. */
 export function midiTrackWindowReader(part: MidiPart, pi: number) {
+  if(part.mpeEvents)return mpeWindowReader(part,pi);
   type Attack = Extract<PerformanceEvent, { type: 'noteOn' }>;
   const down = new Map<number, { notes: Attack[]; next: number }>();
   const latched = new Map<number, Attack[]>();

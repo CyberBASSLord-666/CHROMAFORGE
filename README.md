@@ -4,6 +4,17 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 [Open CHROMAFORGE in the owner’s workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) · [Musician’s handbook](docs/HANDBOOK.md)
 
+## In version 1.10
+
+- **Bend one note in a chord.** Open **MIDI → Per-note expression (MPE)**. Try the fingerboard with touch or a computer keyboard, or connect an expressive controller. Edit pitch, pressure and slide in the phrase editor. [MPE guide](docs/MPE.md)
+- **Build a note processor.** Open **MIDI device workshop** below the phrase editor. Start with Lantern Pulse, preview its generated notes and apply them to a phrase. Save your own devices with your project. [Workshop guide](docs/MIDI-DEVICE-WORKSHOP.md)
+- **Remix Tidal Thread.** Open the five-track demo to hear one voice bend against a held chord. On a Studio drum track, open **Sample drum rack** to play and sequence your own recorded hits. [Drum rack walkthrough](docs/SAMPLE-DRUM-RACK.md)
+- **Replace one passage.** Set a punch range in the Timeline recorder. The new take fills the chosen passage while the original remains available. [Punch walkthrough](docs/HANDBOOK.md#replace-one-passage-with-punch-recording)
+- **Arrange larger sessions.** Work with up to 32 Studio tracks and 64 Timeline audio tracks. Find a track by name or move between pages from your phone, tablet or desktop.
+- **Monitor through a desktop plug-in.** The companion supports a live native instrument or effect and a compensated backing path. [Companion setup](docs/NATIVE-PLUGINS.md)
+
+[Version 1.10 release notes](docs/releases/1.10.0.md)
+
 ## In version 1.9
 
 - **Compose on one ruler.** Open **Studio → Arrange → Song clip editor** to place a MIDI region beside a recorded take, edit a variation, add a locator and export the mixed song.
@@ -21,7 +32,7 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input. With a supported multichannel interface, arm individual mono channels or stereo pairs. The resulting equal-length WAVs become editable tracks together.
 
-Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 30 lessons and five guided courses include building a keyboard instrument from your WAVs, playing a recorded guitar with touch or velocity, making a WAV on a phone, mapping a controller, building a two-track song, comping and exporting stems. Search the handbook for “no sound”, “download my WAV” or the name of a control. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
+Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 33 lessons and five guided courses include building a keyboard instrument from your WAVs, playing a recorded guitar with touch or velocity, making a WAV on a phone, mapping a controller, building a two-track song, comping and exporting stems. Search the handbook for “no sound”, “download my WAV” or the name of a control. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
 
 ## Find the right workspace
 
@@ -32,7 +43,7 @@ Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or a
 | Perform without hardware | **Keys** and eight **Pads** support velocity, bend, modulation, pressure and sustain. Number keys 1–8 play pads. Use the fader bank or XY surface to shape the sound. |
 | Recover an improvised phrase | **Capture last take** recalls 1, 2, 4 or 8 bars of recent live input, including expression. |
 | Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase, imports an excerpt or transcribes a clean single-note melody from audio. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
-| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 16 original songs. Twelve are multitrack MIDI arrangements. Circuit Bloom, Wire & Weather, Borrowed Daylight and Glasshouse at Dusk include their editable Studio sessions and mixes. |
+| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 17 original songs. Twelve are multitrack MIDI arrangements. Circuit Bloom, Wire & Weather, Borrowed Daylight, Glasshouse at Dusk and Tidal Thread include their editable Studio sessions and mixes. |
 | Record and edit longer audio | **Timeline** holds audio tracks, takes, comp sections, warp markers and a tempo map. Record several performances onto one track, select the best range from each and export the result. |
 | Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export a project bundle for an editable backup with its audio takes. |
 
@@ -68,7 +79,7 @@ The [workflow comparison](docs/SUITE-WORKFLOWS.md) covers all 43 chapters of the
 
 ## Bring a MIDI song into Studio
 
-Open **Demos** or **Studio → Import MIDI song**. Choose *Cathedral Relay* for a progressive electronic-rock arrangement with saw bass, strings and choir, or search the 12 examples by style. **Listen** plays the original arrangement without changing the project. **Open tracks** lets you choose the parts to edit. In Studio, **Demo session** also offers *Wire & Weather*, a six-part 143 BPM D Dorian arrangement for modeled strings and drums. Choose *Borrowed Daylight* for a 40-bar electronic-rock session built around three recorded guitar parts. Choose your own MIDI file, or select **Try example song** for the original 24-bar *Midnight Switchboard*. For a shorter session, choose *Glass Voltage* in the example selector. Its four parts move from 4/4 to 7/8 to 5/4, with a lead note held across a scene change. Review the parts, listen to a factory sound, choose up to eight tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Export song** renders the result. In **Arrange**, edit tempo and meter in **Conductor**, or use the section’s play button. In **Mixer**, expand **Channel devices** for a three-band equalizer, stereo width and compressor. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
+Open **Demos** or **Studio → Import MIDI song**. Choose *Cathedral Relay* for a progressive electronic-rock arrangement with saw bass, strings and choir, or search the 12 examples by style. **Listen** plays the original arrangement without changing the project. **Open tracks** lets you choose the parts to edit. In Studio, **Demo session** also offers *Wire & Weather*, a six-part 143 BPM D Dorian arrangement for modeled strings and drums. Choose *Borrowed Daylight* for a 40-bar electronic-rock session built around three recorded guitar parts. Choose your own MIDI file, or select **Try example song** for the original 24-bar *Midnight Switchboard*. For a shorter session, choose *Glass Voltage* in the example selector. Its four parts move from 4/4 to 7/8 to 5/4, with a lead note held across a scene change. Review the parts, listen to a factory sound, choose up to 32 tracks and import. **Play arrangement** plays the entire sequence. **Session** opens its clips for editing, **Mixer** adjusts track levels and **Export song** renders the result. In **Arrange**, edit tempo and meter in **Conductor**, or use the section’s play button. In **Mixer**, expand **Channel devices** for a three-band equalizer, stereo width and compressor. **Undo Studio edit** restores the previous arrangement and its tempo after an import.
 
 ## Install or serve the app
 

@@ -62,8 +62,13 @@ def verify(fixtures):
         subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
                         "-r", str(requirements)], check=True, cwd=root)
         fixture_args = ["--fixtures", str(fixtures.resolve())] if fixtures else ["--fetch-fixtures"]
-        subprocess.run([sys.executable, str(script), *fixture_args], check=True, cwd=root,
-                       env={**os.environ, "CHROMAFORGE_NATIVE_EVIDENCE": str(evidence)})
+        env = {**os.environ, "CHROMAFORGE_NATIVE_EVIDENCE": str(evidence)}
+        if os.environ.get("EXPECT_NATIVE_BROWSER") == "1":
+            probe = Path("scripts/verify-native-live.mjs").resolve()
+            if probe.read_bytes() != (root / "scripts" / probe.name).read_bytes():
+                raise ValueError("Live browser verification script differs from the release.")
+            env["CHROMAFORGE_LIVE_BROWSER_TEST"] = str(probe)
+        subprocess.run([sys.executable, str(script), *fixture_args], check=True, cwd=root, env=env)
     report = {
         "version": version,
         "sha256": digest,

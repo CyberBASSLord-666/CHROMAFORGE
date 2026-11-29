@@ -1,3 +1,4 @@
+import { parsePunchRange, type PunchRange } from './punch';
 import { parsePicture, type PictureReference } from './picture';
 import { parseNativePrint, type NativePrint } from '../native/print';
 import { newId } from '../model/types';
@@ -49,6 +50,7 @@ export interface TimelineTrack {
   sections: CompSection[];
 }
 export interface TimelineState {
+  punch?: PunchRange;
   picture?: PictureReference;
   compGroups?: CompGroup[];
   version: 1;
@@ -58,7 +60,7 @@ export interface TimelineState {
   assets: TimelineAsset[];
 }
 export const TIMELINE_LIMITS = {
-  tracks: 16,
+  tracks: 64,
   takesPerTrack: 64,
   sectionsPerTrack: 8192,
   markersPerTake: 1024,
@@ -292,6 +294,7 @@ export function parseTimeline(value: unknown): TimelineState {
   const compGroups = s.compGroups === undefined ? [] : parseCompGroups(s.compGroups, tracks);
   return {
     version: 1,
+    ...(s.punch === undefined ? {} : { punch: parsePunchRange(s.punch, lengthBeats) }),
     lengthBeats,
     tempo,
     assets,

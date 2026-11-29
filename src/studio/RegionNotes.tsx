@@ -1,3 +1,4 @@
+import { NoteExpression } from '../editor/NoteExpression';
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   collectNotes,
@@ -174,6 +175,8 @@ export function RegionNotes({
           </>
         )}
       </form>
+      {selected && <NoteExpression layer={layer} note={selected} locked={false}
+        apply={next => commit({...phrase, layers: replaceLayer(phrase,next)})} fail={fail}/>}
     </details>
   );
 }

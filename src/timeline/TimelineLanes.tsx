@@ -1,3 +1,4 @@
+import { useTrackPages } from '../ui/TrackPages';
 import {
   memo,
   useEffect,
@@ -127,6 +128,7 @@ const Strip = memo(function Strip({
   }, [track, take, assets, peaks, start, span]);
   return <canvas ref={ref} aria-hidden="true" />;
 });
+
 interface LaneProps {
   timeline: TimelineState;
   trackId?: string;
@@ -162,7 +164,8 @@ export function TimelineLanes({
     [follow, setFollow] = useState(true),
     [snap, setSnap] = useState(0.25);
   const [peaks, setPeaks] = useState<Map<string, Float32Array>>(() => new Map());
-  const ids = timeline.assets.map((a) => a.id).join(',');
+  const trackPages = useTrackPages(timeline.tracks, trackId, 'Timeline');
+  const ids = Array.from(new Set(trackPages.visible.flatMap((t) => t.takes.map((k) => k.assetId)))).join(',');
   useEffect(() => {
     let alive = true;
     const map = new Map<string, Float32Array>();
@@ -323,6 +326,7 @@ export function TimelineLanes({
   for (let b = Math.ceil(start / grid) * grid; b < start + span; b += grid) marks.push(b);
   return (
     <div className="tl-overview">
+      {trackPages.controls}
       <div className="tl-navigate">
         <div className="tl-zoom">
           <button
@@ -421,6 +425,11 @@ export function TimelineLanes({
         <div className="tl-row tl-ruler">
           <span>BEATS</span>
           <div>
+            {timeline.punch && timeline.punch.startBeat < start + span && timeline.punch.endBeat > start && (
+              <i className="tl-punch-band" role="img" aria-label={'Punch range, beats ' + short(timeline.punch.startBeat) + ' to ' + short(timeline.punch.endBeat)}
+                style={{ left: 100 * between((timeline.punch.startBeat - start) / span, 0, 1) + '%',
+                  right: 100 * (1 - between((timeline.punch.endBeat - start) / span, 0, 1)) + '%' }} />
+            )}
             {marks.map((b) => (
               <span style={{ left: ((b - start) / span) * 100 + '%' }} key={b}>
                 {short(b)}
@@ -429,7 +438,7 @@ export function TimelineLanes({
             <i className="tl-playhead" />
           </div>
         </div>
-        {timeline.tracks.map((t) => (
+        {trackPages.visible.map((t) => (
           <div key={t.id}>
             {row(t)}
             {t.id === trackId && t.takes.map((k) => row(t, k))}

@@ -8,6 +8,8 @@ import { masterDynamics, MixStem } from './stem';
 
 export interface VisualVoice {
   bend?: number;
+  pressure?: number;
+  slide?: number;
   id: string;
   source: string;
   note: number;
@@ -62,6 +64,11 @@ export class SynthEngine {
   private patch: Patch = FACTORY_PRESETS[0];
   private bpm = 120;
   private masterInput?: AudioNode;
+  private masterLimiter?: AudioNode;
+  private nativeEvent?: (
+    event: PerformanceEvent | { type: 'panic' } | { type: 'clearSource'; source: string },
+    at: number,
+  ) => void;
   private printOutputs = new Map<
     MediaStream,
     { source: AudioNode; limiter: DynamicsCompressorNode; ceiling: WaveShaperNode }
@@ -275,13 +282,16 @@ export class SynthEngine {
       channelCount: 2,
       channelCountMode: 'explicit',
     });
-    instrument.connect(limiter);
+    const mix = ctx.createGain();
+    instrument.connect(mix);
+    mix.connect(limiter);
     ceiling.connect(analyser);
     ceiling.connect(capture);
     analyser.connect(ctx.destination);
     // Capture's output is silent. This destination connection keeps its input pulled.
     capture.connect(ctx.destination);
-    this.masterInput = limiter;
+    this.masterInput = mix;
+    this.masterLimiter = limiter;
     this.analyser = analyser;
     this.capture = capture;
     this.instrument = instrument;
@@ -367,6 +377,7 @@ export class SynthEngine {
   }
 
   dispatch(event: PerformanceEvent, at = this.now) {
+    this.nativeEvent?.(event, at);
     if (event.type === 'automation') {
       const next = setControl(this.patch, event.target, event.value);
       const target = MACROS.includes(event.target as Macro)
@@ -378,6 +389,7 @@ export class SynthEngine {
   }
 
   clearSource(source: string, at = this.now) {
+    this.nativeEvent?.({ type: 'clearSource', source }, at);
     this.send({ type: 'clearSource', source }, at);
   }
   releaseSource(source: string, at = this.now) {
@@ -412,6 +424,37 @@ export class SynthEngine {
       this.panicHandlers.delete(handler);
     };
   }
+  /** Route all backing parts through the same clocked return. Only the played browser voice is
+   * replaced in instrument mode; the recorder, meter and limiter remain downstream. */
+  attachNativeReturn(
+    node: AudioWorkletNode,
+    mode: 'master' | 'played' | 'instrument',
+    event: NonNullable<SynthEngine['nativeEvent']>,
+  ) {
+    const mix = this.masterInput,
+      limiter = this.masterLimiter,
+      instrument = this.instrument;
+    if (!mix || !limiter || !instrument || node.context !== this.ctx || this.nativeEvent)
+      throw Error('Resume the audio engine and stop the previous native monitor.');
+    if (mode !== 'master') instrument.disconnect(mix);
+    mix.disconnect(limiter);
+    mix.connect(node, 0, mode === 'played' ? 1 : 0);
+    if (mode === 'played') instrument.connect(node);
+    node.connect(limiter);
+    this.nativeEvent = event;
+    return () => {
+      if (this.nativeEvent !== event) return;
+      this.nativeEvent = undefined;
+      mix.disconnect(node);
+      if (mode === 'played') instrument.disconnect(node);
+      node.disconnect();
+      if (this.ctx?.state !== 'closed' && this.masterInput === mix) {
+        mix.connect(limiter);
+        if (mode !== 'master') instrument.connect(mix);
+      }
+    };
+  }
+
   get masterMixInput(): AudioNode {
     if (!this.masterInput) throw Error('Start audio to play a timeline.');
     return this.masterInput;
@@ -526,6 +569,7 @@ export class SynthEngine {
     for (const handler of this.panicHandlers) handler();
   }
   panicLive() {
+    this.nativeEvent?.({ type: 'panic' }, this.now);
     this.stopAudition();
     this.send({ type: 'panic' });
     this.snapshots = [];
@@ -650,6 +694,8 @@ export class SynthEngine {
     this.ctx = undefined;
     for (const stream of this.printOutputs.keys()) this.closePrintStream(stream);
     this.masterInput = undefined;
+    this.masterLimiter = undefined;
+    this.nativeEvent = undefined;
     this.instrument = undefined;
     this.capture = undefined;
     this.analyser = undefined;

@@ -22,6 +22,7 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     lessons: [
       'hardware-midi',
       'controller-expression',
+      'mpe-fingerboard',
       'multisample-dynamics',
       'color-surface',
       'record-loop',
@@ -42,6 +43,7 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     goal: 'Shape an FM patch, revise a score, conduct meter changes and export stems.',
     lessons: [
       'fm-articulation',
+      'build-midi-device',
       'build-user-instrument',
       'studio-midi-song',
       'studio-conductor',
@@ -54,6 +56,6 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     title: 'Recording and comping',
     level: 'Advanced',
     goal: 'Record several takes, choose sections, align attacks and export edited audio.',
-    lessons: ['timeline-record', 'timeline-comp', 'timeline-warp', 'timeline-export'],
+    lessons: ['timeline-record', 'punch-a-take', 'timeline-comp', 'timeline-warp', 'timeline-export'],
   },
 ];

@@ -201,7 +201,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Adjust a track',
-        'Open Mixer. Move the Level control for one track, change Pan, or use Mute or Solo to compare its contribution.',
+        'Open Mixer. In a song with more than eight tracks, Find tracks searches by name, number or type. Move Level, change Pan, or use Solo to hear the selected track on its own. Turning Solo off brings back the full mix.',
         'mix-changed',
         'mixer',
       ),

@@ -1,6 +1,13 @@
 import { LEARNING_PATHS } from './paths';
 
 export type LearnAction =
+  | 'punch-configured'
+  | 'punch-recorded'
+  | 'device-previewed'
+  | 'device-applied'
+  | 'device-saved'
+  | 'mpe-pad-played'
+  | 'mpe-note-shaped'
   | 'audio-ready'
   | 'note-played'
   | 'chord-played'

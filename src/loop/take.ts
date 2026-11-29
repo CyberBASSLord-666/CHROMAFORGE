@@ -10,6 +10,8 @@ export class Take {
   readonly events: TimedEvent[] = [];
   readonly held = new Map<string, Held>();
   readonly pedals = new Set<string>();
+  private readonly pedalStarts = new Map<string, number>();
+  private readonly pedalHeld = new Map<string, Held>();
   readonly sources = new Set<string>();
   readonly baseline = new Map<ControlTarget, number>();
   private serial = 0;
@@ -42,9 +44,20 @@ export class Take {
       const step = this.grid === '1/8' ? 0.5 : this.grid === '1/16' ? 0.25 : 0;
       const start = step ? Math.min(this.length - step, Math.round(beat / step) * step) : beat;
       const on = { ...input, id: 'n' + ++this.serial };
+      this.pedalHeld.delete(key);
       this.held.set(key, { on, offset: start - beat, start });
       this.sources.add(on.source);
       this.events.push({ beat: start, event: on });
+    } else if (input.type === 'noteExpression') {
+      if (this.full) return;
+      const key = JSON.stringify([input.source, input.id]);
+      const down = this.held.get(key);
+      const held = down ?? this.pedalHeld.get(key);
+      if (held && held.on.note === input.note)
+        this.events.push({
+          beat: Math.min(this.length * 2, Math.max(held.start, down ? beat + held.offset : beat)),
+          event: { ...input, id: held.on.id },
+        });
     } else if (input.type === 'noteOff') {
       this.release(JSON.stringify([input.source, input.id]), beat);
     } else {
@@ -58,7 +71,13 @@ export class Take {
         if (input.value >= 0.5) {
           if (tail || this.pedals.has(input.source)) return;
           this.pedals.add(input.source);
-        } else if (!this.pedals.delete(input.source)) return;
+          this.pedalStarts.set(input.source, beat);
+        } else {
+          if (!this.pedals.delete(input.source)) return;
+          this.pedalStarts.delete(input.source);
+          for (const [k, h] of this.pedalHeld)
+            if (h.on.source === input.source) this.pedalHeld.delete(k);
+        }
       } else if (tail && !this.hasTail) return;
       // Replaying a sweep must restore the value preceding its first motion.
       if (input.type === 'automation' && this.baseline.has(input.target)) {
@@ -74,7 +93,10 @@ export class Take {
 
   private off(held: Held, beat: number): TimedEvent {
     return {
-      beat: Math.min(this.length * 2, Math.max(held.start + 0.002, beat + held.offset)),
+      beat: Math.min(
+        this.length * 2,
+        Math.max(held.start + 0.002, beat + held.offset, this.pedalStarts.get(held.on.source) ?? 0),
+      ),
       event: { type: 'noteOff', note: held.on.note, source: held.on.source, id: held.on.id },
     };
   }
@@ -83,6 +105,7 @@ export class Take {
     if (!held) return;
     this.events.push(this.off(held, beat));
     this.held.delete(key);
+    if (this.pedals.has(held.on.source)) this.pedalHeld.set(key, held);
   }
 
   layer(closeAt: number): Layer {

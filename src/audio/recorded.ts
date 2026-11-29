@@ -172,6 +172,19 @@ export function loadRecordedBank(id: string, source?: UserInstrument): Promise<L
   return download;
 }
 
+// Different players can prepare banks in the same context. Keep each song's sources
+// available until its strips adopt their immutable PCM or the song is disposed.
+const retained = new WeakMap<BaseAudioContext, Map<object, readonly string[]>>();
+export function retainRecordedBanks(ctx: BaseAudioContext, owner: object, banks: readonly string[]) {
+  let owners = retained.get(ctx);
+  if (!banks.length) {
+    owners?.delete(owner);
+    return;
+  }
+  if (!owners) retained.set(ctx, (owners = new Map()));
+  owners.set(owner, banks);
+}
+
 const installing = new WeakMap<BaseAudioContext, Map<string, Promise<void>>>();
 const installed = new WeakMap<BaseAudioContext, Set<string>>();
 export function recordedBankReady(ctx: BaseAudioContext, id: string) {
@@ -229,7 +242,8 @@ export function prepareRecordedBank(
               return copy;
             }),
           }));
-          node.port.postMessage({ id, zones }, buffers);
+          const keep = [...new Set([...(retained.get(ctx)?.values() ?? [])].flat())];
+          node.port.postMessage({ id, zones, keep }, buffers);
         });
         let ids = installed.get(ctx);
         if (!ids) installed.set(ctx, (ids = new Set()));

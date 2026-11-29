@@ -18,7 +18,10 @@ export interface InputTap {
     channelIndices?: readonly number[],
     maxLaneWidth?: number,
     frameBudget?: number,
+    prerollFrames?: number,
   ) => void;
+  /** End at this absolute input-frame count, even when it lands inside a hardware block. */
+  endPunchAt: (frame: number) => void;
   ack: () => void;
   stop: (reason?: string) => void;
   close: () => void;
@@ -322,6 +325,7 @@ export async function openTakeInput(options: {
         channelIndices = Array.from({ length: channels }, (_, i) => i),
         maxLaneWidth: number = channels,
         frameBudget = Number.MAX_SAFE_INTEGER,
+        prerollFrames = 0,
       ) {
         if (
           !channelIndices.length ||
@@ -348,11 +352,13 @@ export async function openTakeInput(options: {
           type: 'record',
           indices: [...channelIndices],
           maxFrames: Math.min(
-            Math.max(1, frameBudget),
             7200 * captureRate,
-            Math.floor((512 * 1024 * 1024 - 44) / (maxLaneWidth * 2)),
+            prerollFrames + Math.min(Math.max(1, frameBudget), Math.floor((512 * 1024 * 1024 - 44) / (maxLaneWidth * 2))),
           ),
         });
+      },
+      endPunchAt: (frame) => {
+        if (!closed && handlers) send({ type: 'punch-end', frame });
       },
       ack: () => {
         if (!closed) send({ type: 'ack' });

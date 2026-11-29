@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { Track, finishMidi, PPQ, ascii } from '../src/loop/smf';
+import { TRACK_LIMIT } from '../src/studio/trackLimit';
 import { readFile } from 'node:fs/promises';
 
 test('replacing or closing a pending MIDI read never imports the stale file', async ({ page }) => {
@@ -50,38 +52,34 @@ test('replacing or closing a pending MIDI read never imports the stale file', as
   await expect(dialog.getByRole('checkbox', { checked: true })).toHaveCount(5);
 });
 
-test('nine-channel MIDI preview fits a small screen and allows choosing a ninth part by making room', async ({
+test('a full MIDI selection fits a small screen and makes room for a later part', async ({
   page,
 }) => {
-  // Format 0, one MTrk with nine simultaneous notes on independent channels.
-  const body = Buffer.from([
-    ...Array.from({ length: 9 }, (_, n) => [0, 0x90 + n, 60 + n, 96]).flat(),
-    ...Array.from({ length: 9 }, (_, n) => [n === 0 ? 96 : 0, 0x80 + n, 60 + n, 0]).flat(),
-    0,
-    255,
-    47,
-    0,
-  ]);
-  const header = Buffer.from('4d546864000000060000000100604d54726b00000000', 'hex');
-  header.writeUInt32BE(body.length, 18);
+  const tracks = Array.from({ length: TRACK_LIMIT + 1 }, (_, n) => {
+    const track = new Track();
+    track.meta(0, 3, ascii('Part ' + (n + 1)));
+    track.event(0, [0x90, 60, 96]); track.event(PPQ, [0x80, 60, 0]);
+    return track.finish(PPQ);
+  });
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('./');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Import MIDI song', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Import MIDI song' });
   await panel.getByLabel('MIDI song file', { exact: true }).setInputFiles({
-    name: 'Nine parts.midi',
+    name: 'Large song.midi',
     mimeType: 'audio/midi',
-    buffer: Buffer.concat([header, body]),
+    buffer: Buffer.from(finishMidi(tracks)),
   });
-  await expect(panel.getByText('8 of 9 selected · maximum 8')).toBeVisible();
-  await panel.getByRole('button', { name: 'Next parts' }).click();
+  await expect(panel.getByText(`${TRACK_LIMIT} of ${TRACK_LIMIT + 1} selected · maximum ${TRACK_LIMIT}`)).toBeVisible();
+  const next = panel.getByRole('button', { name: 'Next parts' });
+  while (await next.isEnabled()) await next.click();
   await expect(panel.getByRole('checkbox')).toBeDisabled();
   await panel.getByRole('button', { name: 'Previous parts' }).click();
   await panel.getByRole('checkbox').first().uncheck();
   await panel.getByRole('button', { name: 'Next parts' }).click();
   await panel.getByRole('checkbox').check();
-  await expect(panel.getByText('8 of 9 selected · maximum 8')).toBeVisible();
+  await expect(panel.getByText(`${TRACK_LIMIT} of ${TRACK_LIMIT + 1} selected · maximum ${TRACK_LIMIT}`)).toBeVisible();
   await panel.getByRole('button', { name: /Edit sound for/ }).click();
   const mapping = panel.getByRole('combobox', { name: /Instrument for/ });
   await mapping.selectOption('drums');

@@ -175,3 +175,9 @@
     min-height: 44px;
   }
 }
+
+.take-punch { margin: .65rem 0; }
+.take-punch summary { cursor: pointer; }
+.take-punch fieldset { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; min-inline-size: 0; padding: 0; border: 0; }
+.take-punch label { display: grid; gap: .25rem; }
+.take-punch input { width: 7rem; max-width: 100%; }

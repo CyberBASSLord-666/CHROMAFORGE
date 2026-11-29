@@ -1,0 +1,18 @@
+.drum-rack { border: 1px solid var(--line, #485057); border-radius: .55rem; margin-block: .65rem; padding: .6rem .8rem; min-width: 0; }
+.drum-rack summary { cursor: pointer; font-weight: 650; min-height: 2.5rem; padding-top: .4rem; }
+.drum-rack summary small { margin-inline-start: .5rem; font-weight: normal; }
+.drum-rack section { display: grid; gap: .7rem; min-width: 0; }
+.drum-rack p { margin: .1rem 0; }
+.rack-pads { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); gap: .4rem; }
+button.rack-pad { display: grid; align-content: center; text-align: left; overflow-wrap: anywhere; min-height: 3.8rem; padding: .5rem .65rem; }
+.rack-pad b { font-family: monospace; font-size: .85rem; }
+.rack-pad small { opacity: .72; }
+.drum-rack [aria-pressed=true] { border-color: #88c2c7; background: #26373a; }
+.rack-controls { display: flex; align-items: end; gap: .55rem; flex-wrap: wrap; }
+.rack-controls label { display: grid; gap: .2rem; max-width: 100%; }
+.rack-controls select, .rack-controls button, .rack-controls input { max-width: 100%; min-height: 2.7rem; }
+.rack-controls input[type=number] { width: 7rem; }
+.rack-sequence { min-width: 0; border: 1px solid var(--line, #485057); border-radius: .4rem; }
+.rack-sequence div { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.7rem, 1fr)); gap: .2rem; }
+.rack-sequence button { min-height: 2.7rem; }
+.drum-rack [role=alert] { color: #ffaaa0; }

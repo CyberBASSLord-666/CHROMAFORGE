@@ -22,9 +22,14 @@ class TimelineTakeInput extends AudioWorkletProcessor {
         this.frames = 0;
         this.position = 0;
         this.pcm = null;
+        this.punchEnd = false;
         this.maxFrames = data.maxFrames;
         if (data.indices) this.indices = data.indices;
         this.channels = this.indices.length;
+      } else if (data.type === 'punch-end' && this.recording && data.frame <= this.maxFrames) {
+        this.punchEnd = true;
+        this.maxFrames = data.frame;
+        if (this.frames >= this.maxFrames) this.finish('Punch-out reached.');
       } else if (data.type === 'ack') this.credits++;
       else if (data.type === 'stop') this.finish(data.reason || '');
       else if (data.type === 'close') this.closed = true;
@@ -110,7 +115,7 @@ class TimelineTakeInput extends AudioWorkletProcessor {
       offset += count;
       if (this.position === this.chunkFrames) this.flush();
       if (this.frames >= this.maxFrames) {
-        this.finish('The take reached the asset size or duration limit.');
+        this.finish(this.punchEnd ? 'Punch-out reached.' : 'The take reached the asset size or duration limit.');
         break;
       }
     }

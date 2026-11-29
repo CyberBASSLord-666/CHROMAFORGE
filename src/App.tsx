@@ -1,3 +1,4 @@
+import type { MidiDeviceProgram } from './devices/program';
 import { collectProjectAudio } from './studio/freeze';
 import { recordedAudition } from './model/recordedPatch';
 import type { WavPrecision } from './audio/wav';
@@ -102,6 +103,7 @@ import {
   storeSessionAsync,
   type SessionEntry,
 } from './ui/Sessions';
+const DeviceWorkshop = lazy(() => import('./devices/DeviceWorkshop').then((m) => ({ default: m.DeviceWorkshop })));
 const Recordings = lazy(() =>
   import('./ui/Recordings').then((module) => ({ default: module.Recordings })),
 );
@@ -228,10 +230,16 @@ export function App({ instrument: i, takeStartupCommand }: {
     if (!wavOpen && lastWav?.id) setLastWav(null);
   }, [wavOpen, lastWav?.id]);
   const wavButton = useRef<HTMLButtonElement>(null);
+  const commandOrigin = useRef<HTMLElement | null>(null);
+  const finishedTakeOrigins = useRef(new WeakMap<Blob, HTMLElement>());
   function closeWav() {
+    const origin = lastWav && finishedTakeOrigins.current.get(lastWav.blob);
+    if (lastWav) finishedTakeOrigins.current.delete(lastWav.blob);
     setWavOpen(false);
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body && !document.querySelector('dialog[open]'))
+      if (document.querySelector('dialog[open]')) return;
+      if (origin?.isConnected) origin.focus({ preventScroll: true });
+      else if (document.activeElement === document.body)
         wavButton.current?.focus({ preventScroll: true });
     });
   }
@@ -248,6 +256,8 @@ export function App({ instrument: i, takeStartupCommand }: {
   const [controller, setController] = useState<KeyboardSettings>(
     () => i.initialSession?.project.controller ?? defaultControllerSettings(),
   );
+  const liveMidiDevice = useSyncExternalStore(i.liveDevices.subscribe, i.liveDevices.getSnapshot)?.id;
+  const [devicePrograms, setDevicePrograms] = useState<MidiDeviceProgram[]>(() => i.initialSession?.project.midiDevices ?? []);
   const [grooves, setGrooves] = useState<Groove[]>(() => i.initialSession?.project.grooves ?? []);
   const [shelf, setShelf] = useState<Patch[]>(() => {
     try {
@@ -361,6 +371,8 @@ export function App({ instrument: i, takeStartupCommand }: {
       { order: arp.order, division: arp.division, octaves: arp.octaves, gate: arp.gate },
       timeline,
       grooves,
+      devicePrograms,
+      liveMidiDevice,
     );
   const [baseline, setBaseline] = useState(() => serializeProject(pack()));
   const draftKey = useMemo(
@@ -372,9 +384,12 @@ export function App({ instrument: i, takeStartupCommand }: {
       studio,
       timeline,
       grooves,
+      devicePrograms,
+      liveMidiDevice,
       loop.phrase,
       loop.pending,
       midi.bindings,
+      midi.mpe,
       midi.channel,
       midi.selectedId,
       arp.order,
@@ -630,12 +645,13 @@ export function App({ instrument: i, takeStartupCommand }: {
   }
   const library = useMemo(() => [...FACTORY_PRESETS, ...shelf], [shelf]),
     cursor = useMemo(() => Math.max(0, library.findIndex((p) => p.id === patch.id)), [library, patch.id]);
-  async function capture() {
+  async function capture(returnFocus?: HTMLElement | null) {
     if (encoding || starting) return;
     try {
       if (i.audio.recording) {
         setEncoding(true);
         const blob = await i.audio.stopRecording();
+        if (returnFocus) finishedTakeOrigins.current.set(blob, returnFocus);
         setRec(false);
         finishCapture(blob);
       } else {
@@ -751,6 +767,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     setName(p.name);
     setController(p.controller);
     setGrooves(p.grooves ?? []);
+    setDevicePrograms(p.midiDevices ?? []);
     restoreStudio(p.studio);
     resetTimeline(p.timeline);
     timelineControls.current?.stop();
@@ -1095,8 +1112,10 @@ export function App({ instrument: i, takeStartupCommand }: {
   useEffect(() => {
     const openCommands = () => {
       const current = operations.current;
-      if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy)
+      if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy) {
+        commandOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setPanel('commands');
+      }
     };
     const key = (e: KeyboardEvent) => {
       const current = operations.current;
@@ -1119,6 +1138,34 @@ export function App({ instrument: i, takeStartupCommand }: {
     return () => window.removeEventListener('keydown', key);
   }, [notify, takeStartupCommand]);
   const shortcuts: WorkspaceAction[] = [
+    ...(!ready && !preparingAudio && !takeBusy ? [{
+      label: audio === 'suspended' || audio === 'interrupted' ? 'Resume audio' : 'Start audio',
+      scope: 'Performance',
+      keywords: 'enable sound engine play hear',
+      run: () => { void start().catch(() => {}); },
+    }] : []),
+    ...(!encoding && !starting && !takeBusy ? [{
+      label: rec ? 'Finish WAV' : 'Record WAV',
+      scope: 'Recording',
+      keywords: rec ? 'stop recording download stereo performance' : 'start capture stereo performance',
+      run: () => { void capture(commandOrigin.current); },
+    }] : []),
+    {
+      label: 'Focus playable keys',
+      scope: 'Performance',
+      keywords: 'jump piano pads keyboard play note focus',
+      run: () => {
+        if (!document.getElementById('performance-keys')) setView('perform');
+        requestAnimationFrame(() => {
+          const key = document.querySelector<HTMLButtonElement>(
+            '#performance-keys button[data-pitch], #performance-keys button[data-pad]',
+          );
+          const disclosure = key?.closest('details');
+          if (disclosure) disclosure.open = true;
+          key?.focus();
+        });
+      },
+    },
     { label: 'Open recordings', scope: 'Project', keywords: 'WAV history takes previews downloads exports recordings', run: () => setRecordingsOpen(true) },
     {
       label: 'Play the instrument',
@@ -1329,7 +1376,7 @@ export function App({ instrument: i, takeStartupCommand }: {
               aria-label="Find a command"
               title="Find a command (Ctrl or Command + K)"
               disabled={takeBusy}
-              onClick={() => setPanel('commands')}
+              onClick={(event) => { commandOrigin.current = event.currentTarget; setPanel('commands'); }}
             >
               <Search size={16} />
               <span>Commands</span>
@@ -1708,6 +1755,10 @@ export function App({ instrument: i, takeStartupCommand }: {
                 <div id="learn-piano-roll">
                   <PhraseEditor looper={i.loop} notify={notify} grooves={grooves} onGroovesChange={setGrooves} audio={i.audio} patch={patch} />
                 </div>
+                <Suspense fallback={loadingPanel}>
+                  <DeviceWorkshop key={resetKey} instrument={i} looper={i.loop} audio={i.audio} patch={patch} programs={devicePrograms}
+                    onProgramsChange={setDevicePrograms} notify={notify} />
+                </Suspense>
                 <ClipSources
                   onImportSong={openSongImport}
                   onPanic={subscribeToPanic}

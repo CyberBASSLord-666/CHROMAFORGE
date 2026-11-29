@@ -131,3 +131,26 @@ test('slow disk / blocked main thread stops safely at the last credited boundary
   assert.equal(blocks[0][0][128], 0);
   assert.ok(reason.includes('keep up'));
 });
+
+test('a worklet punch-out between quanta writes one aligned stereo tail and closes exactly once', async () => {
+  const chunks: Float32Array[][] = [];
+  const endings: string[] = [];
+  const { node, send } = await processor((m) => {
+    if (m.type === 'chunk') chunks.push(m.pcm);
+    if (m.type === 'finished') endings.push(m.reason);
+  });
+  const left = Float32Array.from({ length: 128 }, (_, i) => i / 128);
+  const right = Float32Array.from(left, value => -value);
+  const tick = () => node.process([[left, right]], [[new Float32Array(128)]]);
+  send('record', { maxFrames: 48000 });
+  tick();
+  send('punch-end', { frame: 199 });
+  tick();
+  tick();
+  send('stop');
+  assert.deepEqual(endings, ['Punch-out reached.']);
+  assert.equal(chunks.length, 1);
+  assert.deepEqual(chunks[0].map(channel => channel.length), [199, 199]);
+  assert.equal(chunks[0][0][198], 70 / 128);
+  assert.equal(chunks[0][1][198], -70 / 128);
+});

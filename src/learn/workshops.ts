@@ -9,6 +9,39 @@ const task = (
 
 export const WORKSHOPS: readonly Lesson[] = [
   {
+    id: 'punch-a-take',
+    title: 'Replace just one passage',
+    group: 'Timeline',
+    intro: 'Keep the beginning and end of a take while recording a new middle.',
+    steps: [
+      task('Choose the passage', 'Open Timeline and select the audio track. Under Punch recording enter the in and out beats, then choose Enable punch range. The ruler begins at beat 0.', 'punch-configured', 'timeline'),
+      task('Record the replacement', 'Move the Timeline playhead before punch-in, choose Enable input and Record take, then perform. Recording closes at punch-out. Start Timeline playback first if you want to hear the existing track.', 'punch-recorded', 'timeline'),
+      task('Hear your edit', 'Choose Export timeline WAV. Preview the file and listen across both ends of the new take. The original is still available in the take lanes.', 'timeline-exported', 'timeline'),
+    ],
+  },
+  {
+    id: 'build-midi-device',
+    title: 'Build a phrase with a MIDI device',
+    group: 'Create',
+    intro: 'Generate editable notes, hear them and save the device for later.',
+    steps: [
+      task('Preview a pattern', 'Below the phrase editor, open MIDI device workshop. Select Lantern Pulse and choose Preview output. Listen to output auditions the notes with your current patch.', 'device-previewed', 'piano-roll'),
+      task('Put the notes in a phrase', 'Use a blank practice phrase or choose the input layer you want to change. Choose Apply to phrase. Undo phrase edit restores the previous version.', 'device-applied', 'piano-roll'),
+      task('Keep the device', 'Choose Save device to project, or Update project device for a saved device. Save the project to keep your device with the song.', 'device-saved', 'piano-roll'),
+    ],
+  },
+  {
+    id: 'mpe-fingerboard',
+    title: 'Bend a single note in a chord',
+    group: 'Play',
+    intro: 'Practice expressive touch or keyboard playing without a hardware controller.',
+    steps: [
+      task('Wake the instrument', 'Choose Start audio, then play a note on the performance keyboard. Keep the audio running for the fingerboard.', 'note-played', 'performance'),
+      task('Hold a fingerboard pad', 'Open MIDI, expand Per-note expression (MPE) and find Try the MPE fingerboard. On a touchscreen, hold two pads with separate fingers. With a keyboard, focus a pad and hold Space.', 'mpe-pad-played', 'midi'),
+      task('Move the held note', 'Slide one finger sideways to bend just that note. With Space held, use Left or Right. Up and Down change slide, and Shift with Up or Down changes pressure.', 'mpe-note-shaped', 'midi'),
+    ],
+  },
+  {
     id: 'phone-first-wav',
     title: 'Make a WAV on your phone',
     group: 'Play',

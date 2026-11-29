@@ -1,3 +1,5 @@
+import { mpeParts } from './mpeImport';
+import type { TimedEvent } from '../loop/phrase';
 import type { SongLocator } from '../studio/locators';
 import { CONDUCTOR_LIMITS, parseConductor, type StudioConductor } from '../studio/conductor';
 import { phraseFingerprint } from '../studio/continuity';
@@ -137,6 +139,7 @@ export interface SongPartChoice {
   patchId: string;
 }
 interface ChannelInput {
+  mpeEvents?: TimedEvent[];
   local: MidiMessage[];
   shared: MidiMessage[];
   automation: MidiMessage[];
@@ -222,6 +225,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
   const shared = new Map<string, Shared>(),
     global: MidiMessage[] = [];
   const voiced: {
+    mpeEvents?: TimedEvent[];
     index: number;
     channel: number;
     port: number;
@@ -230,10 +234,10 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     labelled: Set<number>;
   }[] = [];
   let lastAttack = 0;
-  for (const [index, p] of song.parts.entries()) {
+  for (const [index, p] of mpeParts(song.parts).entries()) {
     const channels = new Map<number, MidiMessage[]>();
     for (const m of p.messages) {
-      const address = (m.port ?? 0) * 16 + m.channel;
+      const address = (m.port ?? 0) * 16 + (p.mpeManager ?? m.channel);
       let list = channels.get(address);
       if (!list) {
         list = [];
@@ -247,6 +251,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
         port = Math.floor(address / 16);
       if (list.some(isOn))
         voiced.push({
+          mpeEvents: p.mpeEvents,
           index: p.index ?? index,
           channel: ch,
           port,
@@ -302,7 +307,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     };
     const selected = getInitial(other?.programs, 12)?.a ?? 0;
     const gm = programs[selected];
-    const isDrums = channel === 9 || /\b(drums?|drumkit|drum kit|percussion)\b/i.test(name);
+    const isDrums = !item.mpeEvents && (channel === 9 || /\b(drums?|drumkit|drum kit|percussion)\b/i.test(name));
     let programChanges = 0,
       unmappedDrums = 0,
       noteCount = 0,
@@ -355,6 +360,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     consumeShared(sharedPrograms.length);
     const pan = getInitial(other?.pan, 11, 10)?.b ?? 64;
     sources.set(id, {
+      mpeEvents: item.mpeEvents,
       local: messages,
       shared: other?.messages ?? [],
       automation: global,
@@ -422,7 +428,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
       'Held notes follow adjacent imported scenes in Arrange. Launch a scene on its own to hear its starting notes.',
     );
   if (parts.length > TRACK_LIMIT)
-    warnings.push('Select up to eight parts. Only the selected tracks will enter Studio.');
+    warnings.push(`Select up to ${TRACK_LIMIT} parts. Only the selected tracks will enter Studio.`);
   const arrangedBars = sceneBars.reduce<number>((n, x) => n + x, 0);
   if (arrangedBars * 4 > song.beats + 1e-8)
     warnings.push(
@@ -683,7 +689,7 @@ export function buildStudioSong(
     choices.length > TRACK_LIMIT ||
     new Set(choices.map((c) => c.id)).size !== choices.length
   )
-    throw Error('Select one to eight distinct parts.');
+    throw Error(`Select 1–${TRACK_LIMIT} distinct parts.`);
   const studio: StudioState = {
     ...(preview.locators?.length ? { locators: preview.locators } : {}),
     masterGain: 1,
@@ -718,7 +724,9 @@ export function buildStudioSong(
     const track = newTrack(c.kind, part.name, patch);
     track.pan = input.pan;
     const combined = merge(input.shared, input.local);
-    applyChannelSetup(track, combined, warnings);
+    const setup = input.mpeEvents ? combined.filter(m => isOn(m) ||
+      (m.channel === part.channel-1 && (m.kind !== 11 || ![6,38,100,101].includes(m.a)))) : combined;
+    applyChannelSetup(track, setup, warnings);
     if (c.kind === 'drums') {
       events += drumClips(track, input, studio.scenes, warnings);
       if (part.unmappedDrums)
@@ -726,8 +734,17 @@ export function buildStudioSong(
           part.name + ' uses a fallback percussion sound for ' + part.unmappedDrums + ' hit(s).',
         );
     } else {
+      let mpeEvents = input.mpeEvents;
+      if (mpeEvents) {
+        const extra = expressiveMessages(input, setup, patch.volume)
+          .filter(m => m.automation && (input.automation.includes(m) ||
+            (!input.labelled.has(m.a) && (m.a === 7 || m.a === 11))))
+          .map((m): TimedEvent => ({beat:m.beat, event:{type:'automation', source:'mpe-mixer',
+            target:m.automation!, value:m.value ?? m.b/127}}));
+        mpeEvents = [...mpeEvents, ...extra].sort((a,b)=>a.beat-b.beat);
+      }
       const reader = midiTrackWindowReader(
-        { name: part.name, messages: expressiveMessages(input, combined, patch.volume) },
+        { name: part.name, mpeEvents, messages: mpeEvents ? combined : expressiveMessages(input, combined, patch.volume) },
         0,
       );
       let start = 0;

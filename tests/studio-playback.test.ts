@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { emptyPhrase } from '../src/loop/phrase';
 import { StudioPlayback } from '../src/studio/playback';
 import { demoStudio } from '../src/studio/model';
 import type { SynthEngine } from '../src/audio';
@@ -134,6 +135,23 @@ test('playing from a later section skips prior repeats and starts on its mapped 
     advance(1.4);
     assert.equal(playback.getSnapshot().mode, 'stopped');
     await assert.rejects(playback.playArrangement(2),/scene|section/i);
+  } finally {
+    playback.dispose();
+  }
+});
+
+test('a populated final slot plays at the downbeat without allocating 31 empty synth strips', async () => {
+  const { playback, advance, stems, project, a } = rig();
+  const active = project.tracks[0];
+  const empty = { kind: 'synth' as const, phrase: { ...emptyPhrase(), bars: 1, layers: [] } };
+  const template = { ...active, clips: { [a]: empty } };
+  try {
+    project.tracks = Array.from({ length: 32 }, (_, i) => i === 31 ? active : { ...template, id: 'empty-' + i });
+    playback.setSession(project);
+    await playback.launchScene(a);
+    advance(0.33);
+    assert.equal(stems.length, 1);
+    assert.ok(stems[0].events.some(({ e, at }) => e.type === 'noteOn' && Math.abs(at - .04) < 1e-9));
   } finally {
     playback.dispose();
   }

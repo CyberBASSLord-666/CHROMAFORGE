@@ -179,6 +179,16 @@ async function releaseFeatureChecks(base) {
     'e2e/reference-picture.spec.ts',
     'e2e/sample-browser.spec.ts',
     'e2e/glasshouse.spec.ts',
+    'e2e/mpe-input.spec.ts',
+    'e2e/mpe-clip.spec.ts',
+    'e2e/device-workshop.spec.ts',
+    'e2e/track-capacity.spec.ts',
+    'e2e/midi-song-preview.spec.ts',
+    'e2e/punch.spec.ts',
+    'e2e/drum-rack.spec.ts',
+    'e2e/midi-round-trip.spec.ts',
+    'e2e/wav-commands.spec.ts',
+    'e2e/tidal-thread.spec.ts',
   ];
   const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
     '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];
@@ -186,7 +196,7 @@ async function releaseFeatureChecks(base) {
   let output;
   try {
     output = execFileSync(process.execPath, args, {
-      encoding: 'utf8', env, timeout: 480000, maxBuffer: 16 * 1024 * 1024,
+      encoding: 'utf8', env, timeout: 600000, maxBuffer: 16 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'inherit'],
     });
   } catch (error) {
@@ -203,7 +213,7 @@ async function releaseFeatureChecks(base) {
     'All release feature scenarios must pass');
   evidence.releaseFeatures = { specs, passed: stats.expected, durationMs: stats.duration };
   evidence.checks.push(
-    'Played the recorded guitar, recovered WAVs, measured exported levels, rendered Borrowed Daylight, verified cold-start input, edited a mixed arrangement and authored a multisample instrument',
+    'Played the recorded guitar, recovered WAVs, measured exported levels, rendered Borrowed Daylight, verified cold-start input, edited a mixed arrangement, authored a multisample instrument, edited MPE notes, processed a MIDI device, reopened a large session, imported MIDI song tracks and punched in a replacement take',
   );
 }
 const adb = (...args) =>

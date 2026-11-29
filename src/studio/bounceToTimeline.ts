@@ -32,7 +32,7 @@ export async function bounceToTimeline(
   };
   check();
   if (timeline.tracks.length >= TIMELINE_LIMITS.tracks)
-    throw Error('Timeline already has 16 tracks. Remove a track before bouncing.');
+    throw Error(`Timeline already has ${TIMELINE_LIMITS.tracks} tracks. Remove a track before bouncing.`);
   if (track.id !== request.trackId) throw Error('The selected Studio track changed.');
   const base = track.name.slice(0, 126) + ' · bounce';
   const taken = new Set(timeline.tracks.map((t) => t.name));

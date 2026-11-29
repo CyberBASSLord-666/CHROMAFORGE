@@ -1,6 +1,6 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 30 replayable lessons with 85 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 33 replayable lessons with 94 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 
@@ -31,3 +31,5 @@ In either search box, press Down to focus the first result. Use Up, Down, Home a
 The two controller lessons require MIDI hardware for live input and mapping. Use a standalone HTTPS or localhost tab with MIDI permission. Other lessons can be practiced with virtual controls, and **Instrument output** in Timeline lets you make a take without a microphone. For practical checks, search the handbook for “no sound”, “missing download” or “pickup”. For a waveform or color explanation, search for “pitch map”.
 
 **Arrange MIDI and audio together** walks through writing a note, placing a recording on the same song ruler, cueing both parts and downloading a stereo mix. Search Learn for the lesson title or find it in **From pattern to song**.
+
+**Bend a single note in a chord** teaches the MPE fingerboard in Controller performance. **Build a phrase with a MIDI device** introduces Lantern Pulse in Sound design and production. **Replace just one passage** practices punch-in and punch-out in Recording and comping. Each lesson can be replayed without clearing earlier progress.

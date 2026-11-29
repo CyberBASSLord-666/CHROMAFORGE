@@ -22,6 +22,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Provide the tools used by the scored-movie regression
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          python3 --version
+          ffmpeg -version
+          ffprobe -version
       - run: npm test
       - run: npm run build
       - name: Check the browser build against the submitted release checksum

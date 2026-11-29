@@ -1,4 +1,5 @@
 import {
+  TIMELINE_LIMITS,
   compRange,
   parseTimeline,
   splitSection,
@@ -43,12 +44,12 @@ export function parseCompGroups(value: unknown, tracks: TimelineTrack[]): CompGr
   const owners = new Set<string>(),
     ids = new Set<string>(),
     byId = new Map(tracks.map((t) => [t.id, t]));
-  return list(value, 8).map((raw) => {
+  return list(value, Math.floor(TIMELINE_LIMITS.tracks / 2)).map((raw) => {
     const g = record(raw),
       id = label(g.id),
       name = label(g.name);
     addOnce(ids, id, 'Duplicate comp group ID.');
-    const trackIds = list(g.trackIds, 16).map(label);
+    const trackIds = list(g.trackIds, TIMELINE_LIMITS.tracks).map(label);
     if (trackIds.length < 2) throw Error('Select at least two Timeline tracks to link.');
     for (const member of trackIds) {
       if (!byId.has(member)) throw Error('A linked track is missing.');
@@ -62,7 +63,7 @@ export function parseCompGroups(value: unknown, tracks: TimelineTrack[]): CompGr
         pname = label(p.name),
         seen = new Set<string>();
       addOnce(passIds, pid, 'Duplicate linked performance ID.');
-      const takes = list(p.takes, 16).map((raw) => {
+      const takes = list(p.takes, trackIds.length).map((raw) => {
         const k = record(raw),
           trackId = label(k.trackId),
           takeId = label(k.takeId);

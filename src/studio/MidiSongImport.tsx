@@ -639,7 +639,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                         <h4>Tracks to import</h4>
                         <span aria-live="polite">
                           {count} of {rows.length} selected
-                          {rows.length > TRACK_LIMIT ? ' · maximum 8' : ''}
+                          {rows.length > TRACK_LIMIT ? ` · maximum ${TRACK_LIMIT}` : ''}
                         </span>
                       </div>
                       {rows.length > TRACK_LIMIT && (
@@ -656,7 +656,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                     </div>
                     {rows.length > TRACK_LIMIT && (
                       <p className="midi-song-note">
-                        Choose up to eight parts. Deselect a part to make room for another.
+                        Choose up to {TRACK_LIMIT} parts. Deselect a part to make room for another.
                       </p>
                     )}
                     <div className="midi-song-parts">
@@ -822,7 +822,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                   <details>
                     <summary>Supported MIDI files and example</summary>
                     <p>
-                      Type 0 and 1 Standard MIDI Files up to 4 MiB. Import up to eight parts and
+                      Type 0 and 1 Standard MIDI Files up to 4 MiB. Import up to {TRACK_LIMIT} parts and
                       1,024 quarter notes into Studio scenes. Instrument sounds come from the synth
                       library and percussion kit.
                     </p>

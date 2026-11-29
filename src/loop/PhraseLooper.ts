@@ -1,5 +1,5 @@
 import { rulesForLayer,variedEvent } from './noteVariation';
-import { CONTROL_TARGETS, type ControlTarget, type PerformanceEvent } from '../model/types';
+import { EXPRESSION_DIMENSIONS, expressionKey, neutralValue, needsNote, CONTROL_TARGETS, type ControlTarget, type PerformanceEvent } from '../model/types';
 import {
   emptyPhrase,
   MAX_EVENTS,
@@ -327,11 +327,11 @@ export class PhraseLooper {
         for (const target of CONTROL_TARGETS)
           take.baseline.set(target, this.io.readControl(target));
       for (const event of this.liveControls.values())
-        if (event.type !== 'pressure' || event.note === undefined) take.capture(event, 0);
+        if (!needsNote(event)) take.capture(event, 0);
       for (const event of this.pedalNotes.values()) take.capture(event, 0);
       for (const event of this.liveNotes.values()) take.capture(event, 0);
       for (const event of this.liveControls.values())
-        if (event.type === 'pressure' && event.note !== undefined) take.capture(event, 0);
+        if (needsNote(event)) take.capture(event, 0);
       for (const event of this.pedalNotes.values())
         take.capture({ type: 'noteOff', id: event.id, note: event.note, source: event.source }, 0);
       this.dirty = true;
@@ -355,19 +355,17 @@ export class PhraseLooper {
         if (this.pedalNotes.size >= 16) {
           const oldest = this.pedalNotes.entries().next().value!;
           this.pedalNotes.delete(oldest[0]);
-          this.forgetKeyPressure(oldest[1].source, oldest[1].note);
+          this.forgetKeyPressure(oldest[1].source, oldest[1].note,oldest[1].id);
         }
         this.pedalNotes.set(key, on);
-      } else this.forgetKeyPressure(event.source, event.note);
+      } else this.forgetKeyPressure(event.source, event.note,event.id);
     } else {
-      const key = JSON.stringify([
-        event.source,
-        event.type,
-        event.type === 'automation' ? event.target : (event.note ?? ''),
-      ]);
+      if (event.type === 'noteExpression' && !this.liveNotes.has(sourceKey(event.source,event.id)) &&
+          !this.pedalNotes.has(sourceKey(event.source,event.id))) return;
+      const key = expressionKey(event);
       if (
         event.type === 'automation' ||
-        event.value === 0 ||
+        event.value === neutralValue(event) ||
         (event.type === 'sustain' && event.value < 0.5)
       )
         this.liveControls.delete(key);
@@ -376,7 +374,7 @@ export class PhraseLooper {
         for (const [key, note] of this.pedalNotes)
           if (note.source === event.source) {
             this.pedalNotes.delete(key);
-            this.forgetKeyPressure(note.source, note.note);
+            this.forgetKeyPressure(note.source, note.note,note.id);
           }
       }
     }
@@ -395,7 +393,10 @@ export class PhraseLooper {
     }
   }
 
-  private forgetKeyPressure(source: string, note: number) {
+  private forgetKeyPressure(source: string, note: number,id:string) {
+    for (const axis of EXPRESSION_DIMENSIONS)
+      this.liveControls.delete(expressionKey({type:'noteExpression',source,note,id,dimension:axis,value:0}));
+
     for (const on of this.liveNotes.values()) if (on.source === source && on.note === note) return;
     for (const on of this.pedalNotes.values()) if (on.source === source && on.note === note) return;
     this.liveControls.delete(JSON.stringify([source, 'pressure', note]));
@@ -407,7 +408,7 @@ export class PhraseLooper {
     for (const [key, event] of [...this.liveControls])
       if (event.source === source) {
         if (event.type !== 'noteOn' && event.type !== 'noteOff')
-          this.capture({ ...event, value: 0 });
+          this.capture({ ...event, value: neutralValue(event) });
         this.liveControls.delete(key);
       }
   }

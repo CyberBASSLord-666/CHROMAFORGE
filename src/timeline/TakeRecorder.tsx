@@ -15,7 +15,9 @@ import {
   type AudioAssetWriter,
   type AudioDraftInfo,
 } from './assets';
-import { TIMELINE_LIMITS, type TimelineAsset, type TimelineState } from './model';
+import { PunchRangeControl } from './PunchRangeControl';
+import { PunchWindow, type PunchRange } from './punch';
+import { beatToSeconds, TIMELINE_LIMITS, type TimelineAsset, type TimelineState } from './model';
 import {
   inputLanes,
   routingProblem,
@@ -35,6 +37,7 @@ export interface TakeRecorderProps {
   getBeat: () => number;
   getBeatBefore?: (elapsedSeconds: number) => number;
   playing: boolean;
+  onPunchChange: (punch?: PunchRange) => void;
   onTake: (asset: TimelineAsset, startBeat: number) => void | Promise<void>;
   timeline: TimelineState;
   onTakeGroup: (items: TakePlacement[], beat: number, groupId: string) => void;
@@ -58,6 +61,7 @@ interface Job {
     finalize(): Promise<TakePlacement[]>;
   };
   groupId?: string;
+  punch?: PunchWindow;
   discard?: boolean;
   queue: TakeQueue;
   beat: number;
@@ -252,7 +256,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
       (entry.reason ? entry.reason + ' ' : '') +
         entry.asset.name +
         ' added at beat ' +
-        (entry.beat + 1).toFixed(2) +
+        entry.beat.toFixed(2) +
         '.',
     );
   }
@@ -275,7 +279,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
         await j.writer.abort();
         job.current = null;
         state('idle');
-        say('No audio frames were received. Enable the input and try again.');
+        say(j.reason || (j.punch ? 'Recording ended before punch-in. Your previous takes are unchanged.' : 'No audio frames were received. Enable the input and try again.'));
         return;
       }
       j.items ??= await j.writer.finalize();
@@ -289,12 +293,13 @@ export function TakeRecorder(props: TakeRecorderProps) {
             (j.reason ? j.reason + ' ' : '') +
               j.items.length +
               ' aligned input tracks added at beat ' +
-              (j.beat + 1).toFixed(2) +
+              j.beat.toFixed(2) +
               '.',
           );
         }
       } else
         await attach({ asset: j.items[0].asset, beat: j.beat, kind: 'record', reason: j.reason });
+      if (j.punch && alive.current && !pageLeaving.current) reportLearnAction('punch-recorded');
       job.current = null;
       state('idle');
     } catch (error) {
@@ -307,6 +312,23 @@ export function TakeRecorder(props: TakeRecorderProps) {
   async function record() {
     const input = tap.current;
     if (!input || phaseRef.current !== 'armed' || problem) return;
+    const { punch, tempo } = latest.current.timeline;
+    if (punch && latest.current.getBeat() >= punch.endBeat) {
+      say('The playhead is past punch-out. Move it before the punch range.');
+      return;
+    }
+    const lanesInTake = split ? selectedLanes.length : 1;
+    const width = split ? Math.max(...selectedLanes.map((lane) => lane.channels.length)) : input.channels;
+    const totalChannels = split ? selectedLanes.reduce((sum, lane) => sum + lane.channels.length, 0) : input.channels;
+    const frameBudget = Math.min(
+      Math.floor((room - 44 * lanesInTake) / (2 * totalChannels)),
+      Math.floor((TIMELINE_LIMITS.assetBytes - 44) / (2 * width)),
+    );
+    if (punch && Math.round((beatToSeconds(punch.endBeat, tempo) -
+        beatToSeconds(Math.max(punch.startBeat, latest.current.getBeat()), tempo)) * input.sampleRate) > frameBudget) {
+      say('This punch exceeds the available audio storage. Shorten the range or free project audio space.');
+      return;
+    }
     state('preparing');
     setElapsed(0);
     say('Preparing take…');
@@ -368,10 +390,25 @@ export function TakeRecorder(props: TakeRecorderProps) {
                   latest.current.getBeatBefore,
                 )
               : stoppedAnchor;
+            if (punch) {
+              try {
+                j.punch = new PunchWindow(punch, j.beat, (beat) => beatToSeconds(beat, tempo), input.sampleRate);
+                j.beat = j.punch.startBeat;
+                input.endPunchAt(j.punch.stopFrame);
+              } catch (error) {
+                j.reason = (error as Error).message;
+                input.stop(j.reason);
+              }
+            }
           },
           chunk: (block) => {
-            j.frames += block[0].length;
-            j.queue.push(block);
+            const audio = punch ? j.punch?.read(block) : block;
+            if (!audio) {
+              input.ack();
+              return;
+            }
+            j.frames += audio[0].length;
+            j.queue.push(audio);
           },
           finished: (reason) => {
             j.reason = reason;
@@ -379,11 +416,12 @@ export function TakeRecorder(props: TakeRecorderProps) {
           },
         },
         indices,
-        split ? Math.max(...selectedLanes.map((l) => l.channels.length)) : input.channels,
-        split ? Math.floor((room - 44 * selectedLanes.length) / (2 * indices!.length)) : undefined,
+        width,
+        frameBudget,
+        punch ? Math.ceil(beatToSeconds(punch.startBeat, tempo) * input.sampleRate) : 0,
       );
       state('recording');
-      say('Recording ' + input.label + '.');
+      say(punch ? 'Punch armed. Capturing the selected passage from ' + input.label + '.' : 'Recording ' + input.label + '.');
     } catch (error) {
       await writer?.abort().catch(() => {});
       job.current = null;
@@ -682,7 +720,16 @@ export function TakeRecorder(props: TakeRecorderProps) {
           }
         />
       )}
+      <PunchRangeControl range={props.timeline.punch} lengthBeats={props.timeline.lengthBeats}
+        readCursor={props.getBeat} disabled={!idle && !armed} change={props.onPunchChange} />
       {armed && problem && <p role="alert">{problem}</p>}
+      {recording && job.current?.punch && tap.current && (
+        <p className="take-punch-clock" aria-live="off">
+          {elapsed < job.current.punch.skipFrames / tap.current.sampleRate
+            ? 'Lead-in · ' + (job.current.punch.skipFrames / tap.current.sampleRate - elapsed).toFixed(1) + ' s to punch-in'
+            : 'Inside punch range'}
+        </p>
+      )}
       <div className="take-actions">
         {idle && (
           <button onClick={enable}>

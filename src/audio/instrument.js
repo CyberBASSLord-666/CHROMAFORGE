@@ -345,9 +345,17 @@ export function registerRecordedBank(bank) {
   const evicted = [];
   if (bank.id.startsWith('user-sample-')) {
     const userBanks = [...recordedBanks.keys()].filter((id) => id.startsWith('user-sample-'));
-    for (const id of userBanks.slice(0, -16)) {
-      recordedBanks.delete(id);
-      evicted.push(id);
+    // Keep the upcoming song available even before its first note instantiates a
+    // voice. Retain at most 16 idle banks when there is no large active session.
+    const protectedIds = new Set(bank.keep);
+    protectedIds.add(bank.id);
+    const limit = Math.max(16, protectedIds.size);
+    for (const id of userBanks) {
+      if (userBanks.length - evicted.length <= limit) break;
+      if (!protectedIds.has(id)) {
+        recordedBanks.delete(id);
+        evicted.push(id);
+      }
     }
   }
   return evicted;
@@ -515,7 +523,7 @@ export class InstrumentDSP {
 
   source(id) {
     if (!this.sources.has(id)) {
-      this.sources.set(id, { sustain: false, bend: 0, mod: 0, pressure: 0 });
+      this.sources.set(id, { sustain: false, bend: 0, mod: 0, pressure: 0, pitch: 0, slide: 64 / 127, zonePressure: 0 });
     }
     return this.sources.get(id);
   }
@@ -664,8 +672,9 @@ export class InstrumentDSP {
     };
     this.setKey(v, key);
     // Controllers already engaged at attack apply from its first sample.
-    v.bend = v.expr.bend * p.bendRange;
-    v.pressure = Math.max(v.expr.pressure, key.pressure);
+    v.bend = v.expr.bend * p.bendRange + v.expr.pitch + key.pitch;
+    v.slide = v.expr.slide + key.slide - 128 / 127;
+    v.pressure = Math.max(v.expr.pressure, v.expr.zonePressure, key.pressure, key.fingerPressure);
     v.mod = v.expr.mod;
     v.gain = 1 - p.velocitySensitivity + p.velocitySensitivity * v.velocity ** 1.35;
     this.voiceControls(v);
@@ -782,7 +791,7 @@ export class InstrumentDSP {
       const pressed = this.keys.findLast(
         (key) => key.down && key.source === e.source && key.note === e.note,
       );
-      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0, recordedZone };
+      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0, pitch: 0, fingerPressure: 0, slide: 64 / 127, recordedZone };
       this.keys.push(key);
       if (this.keys.length > 512) this.keys.shift();
       this.noteOn(key);
@@ -810,6 +819,20 @@ export class InstrumentDSP {
               this.release(v);
           }
       }
+    } else if (e.type === 'noteExpression') {
+      const key = this.keys.find(k => k.source === e.source && k.id === e.id && k.note === e.note);
+      if (!key) return;
+      key[e.dimension === 'pressure' ? 'fingerPressure' : e.dimension] = e.value;
+      // The setup gestures follow their attack in the same audio quantum.
+      const v = this.voices.find(v => v.key === key && v.amp === 0);
+      if (v) {
+        v.bend = controller.bend * this.p.bendRange + controller.pitch + key.pitch;
+        v.slide = controller.slide + key.slide - 128 / 127;
+        v.pressure = Math.max(controller.pressure, controller.zonePressure, key.fingerPressure, key.pressure);
+        this.voiceControls(v);
+      }
+    } else if (e.type === 'zoneExpression') {
+      controller[e.dimension === 'pressure' ? 'zonePressure' : e.dimension] = e.value;
     } else if (e.type === 'pressure' && e.note !== undefined) {
       for (const key of this.keys)
         if (key.source === e.source && key.note === e.note) key.pressure = e.value;
@@ -863,10 +886,11 @@ export class InstrumentDSP {
 
   voiceControls(v) {
     const p = this.p;
-    v.pressure += (Math.max(v.expr.pressure, v.key.pressure) - v.pressure) * this.smooth;
+    v.pressure += (Math.max(v.expr.pressure, v.expr.zonePressure, v.key.pressure, v.key.fingerPressure) - v.pressure) * this.smooth;
     v.mod += (v.expr.mod - v.mod) * this.smooth;
     const lfoDepth = Math.min(1, p.lfoDepth + 0.75 * v.mod);
-    v.bend += (v.expr.bend * p.bendRange - v.bend) * this.smooth;
+    v.slide += (v.expr.slide + v.key.slide - 128 / 127 - v.slide) * this.smooth;
+    v.bend += (v.expr.bend * p.bendRange + v.expr.pitch + v.key.pitch - v.bend) * this.smooth;
     v.freq += (v.targetHz - v.freq) * this.glideStep;
     const pitch = v.bend + (p.lfoTarget === 'pitch' ? this.lfo * lfoDepth * 0.8 : 0);
     const freq = (v.freq * 2 ** (pitch / 12)) / this.rate;
@@ -912,7 +936,7 @@ export class InstrumentDSP {
     const fc =
       this.cutIndex +
       3.5 * v.env * p.filterAmount +
-      v.pressure * 1.45 +
+      v.pressure * 1.45 + clamp(v.slide, -1, 1) * 4 +
       (p.lfoTarget === 'cutoff' ? this.lfo * lfoDepth * 2 : 0);
     const g = this.cutoffTable[clamp(((fc * TABLE_SIZE) / 10.5) | 0, 0, TABLE_SIZE)];
     v.a1 = 1 / (1 + g * (g + this.qInv));
@@ -1141,6 +1165,7 @@ export class InstrumentDSP {
         velocity: v.velocity,
         level: Math.min(1, v.amp * v.gain),
         bend: v.bend,
+        ...(v.slide || v.pressure ? { slide:v.slide, pressure:v.pressure } : {}),
       }));
   }
 }

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Download, ExternalLink, FileAudio2, Share2 } from 'lucide-react';
 import { LessonPanelHost } from '../learn/panelHost';
 import { reportLearnAction } from '../learn/model';
@@ -33,6 +33,12 @@ const storageText: Record<WavReceiptProps['storage'], string> = {
     'This WAV is held in this tab. Download it before recording again or leaving the page.',
 };
 
+// React only handles its autoFocus prop on form controls. Mark this link as
+// the native dialog focus target before showModal runs.
+function preferDownload(link: HTMLAnchorElement | null) {
+  if (link) link.autofocus = true;
+}
+
 export function WavReceipt({
   take,
   onClose,
@@ -43,6 +49,7 @@ export function WavReceipt({
   fromHistory,
 }: WavReceiptProps) {
   const { blob, name } = take;
+  const filenameId = useId();
   const preview = useRef<HTMLAudioElement>(null);
   const lastDownload = useRef('');
   const generation = useRef(0);
@@ -171,7 +178,7 @@ export function WavReceipt({
         <div className="wav-receipt-file">
           <FileAudio2 aria-hidden="true" size={25} />
           <div>
-            <strong>{name}</strong>
+            <strong id={filenameId}>{name}</strong>
             <small>
               {blob.size < 1048576
                 ? Math.max(1, Math.round(blob.size / 1024)) + ' KiB'
@@ -197,6 +204,9 @@ export function WavReceipt({
         )}
         <div className="wav-receipt-actions">
           <a
+            ref={preferDownload}
+            tabIndex={0}
+            aria-describedby={filenameId}
             className="wav-receipt-download"
             href={url || undefined}
             download={name}

@@ -1,4 +1,4 @@
-import { resetMidiChannel } from './trackOutputState';
+import { leaveMpeOutput, resetMidiChannel } from './trackOutputState';
 export interface OutputScope {
   send(bytes: number[], at?: number): void;
   clear(): void;
@@ -9,6 +9,11 @@ type Device = { users: Set<symbol>; opening?: Promise<void>; queue: Packet[] };
  * clock or one track preserves time-stamped messages owned by other channels. */
 export class MidiOutputHub {
   private debt = new Map<string, Set<number>>();
+  private abandonedMpeZones = new Set<string>();
+  markMpeLost(portId: string) {
+    this.abandonedMpeZones.add(portId);
+    for (let channel = 1; channel <= 16; channel++) this.markLost(portId, channel);
+  }
   markLost(portId: string, channel: number) {
     const due = this.debt.get(portId) ?? new Set<number>();
     due.add(channel);
@@ -33,16 +38,20 @@ export class MidiOutputHub {
       await d.opening;
       if (!d.users.has(owner)) return;
       const due = this.debt.get(port.id);
-      if (due?.size) {
+      if (due && (due.size || this.abandonedMpeZones.has(port.id))) {
         if (port.state !== 'connected') throw Error('MIDI output disconnected.');
         for (const channel of due) {
           resetMidiChannel((b) => port.send([b[0] | (channel - 1), ...b.slice(1)]));
           due.delete(channel);
         }
+        if (this.abandonedMpeZones.has(port.id)) {
+          leaveMpeOutput((bytes) => port.send(bytes));
+          this.abandonedMpeZones.delete(port.id);
+        }
         this.debt.delete(port.id);
       }
     } catch (e) {
-      this.close(port,owner);
+      this.close(port, owner);
       throw e;
     }
   }

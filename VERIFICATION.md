@@ -1,5 +1,23 @@
 # CHROMAFORGE verification
 
+## Version 1.10.0
+
+| Workflow | Direct evidence |
+| --- | --- |
+| Edit one pitch in a sustained chord | The Chrome test edits the phrase, saves and reopens the project and downloads its Studio WAV. It measures the moved A3 at A4 while the simultaneous E4 stays in tune. Separate tests measure raw PCM and drive the browser with simulated MPE messages. [Editor and WAV](e2e/mpe-clip.spec.ts) · [MIDI, touch and capture](e2e/mpe-input.spec.ts) |
+| Punch in to replace one passage | A test imports a 220 Hz recording, supplies a Web Audio 440 Hz signal as input, punches beats 1–3 at 120 BPM and downloads the full stereo mix. PCM before and after the cut measures 220 Hz, the middle measures 440 Hz and the downloaded replacement is exactly one second. Worklet and tempo-map tests cover partial render quanta and matching lane boundaries. [Browser and downloaded audio](e2e/punch.spec.ts) · [Sample boundaries](tests/timeline-punch.test.ts) |
+| Author and perform a MIDI device | Device tests compare actual output frequency and cover event identity, sustain, branch limits and parser validation. Browser checks exercise preview, application, undo, WAV recording and project transfer. [DSP and device tests](tests/device-workshop.test.ts) · [Workshop workflow](e2e/device-workshop.spec.ts) |
+| Transfer a large session | The project test reopens all 32 Studio tracks, 64 Timeline tracks, a live device, fractional punch range and expressive events. Separate browser checks measure late-numbered parts in actual exports and recover a large portable project. [Project round trip](tests/project-expression-workspace.test.ts) · [Capacity and rendered audio](e2e/track-capacity.spec.ts) |
+| Play an original expressive song | The built-in five-track Tidal Thread score reopened from the exported project and rendered 1,286,389 stereo frames at 44.1 kHz, 24-bit PCM. FFmpeg independently measured 29.17 seconds and a true peak of −5.1 dBTP. [Song and exported WAV checks](e2e/tidal-thread.spec.ts) |
+| Record using a screen reader | A headed Chrome/Orca 46.1 test records using OS keyboard events, separately captures the screen reader's speech, downloads the WAV and compares the recovered file. The keyboard browser suite also verifies focus return after download. [Keyboard workflow](e2e/wav-commands.spec.ts) |
+| Build a drum kit | The browser imported two distinct sample tones, placed them on separate MIDI notes, restored the project and measured each frequency in both the master and a drum stem. [Play and render the rack](e2e/drum-rack.spec.ts) |
+| Monitor installed plug-ins | A local Dexed instrument and CHOW Tape Model effect processed continuous audio blocks. The browser recorded real stereo WAVs and exercised live control changes and return-path alignment. The browser reports individual misses and restores its internal route after sustained misses. The configured buffer and reported plug-in delay do not measure physical round-trip latency. [Live browser probe](scripts/verify-native-live.mjs) · [Native fixtures](native/test_live.py) |
+| Measure a MIDI return | The diagnostic measures 16 uniquely identified MIDI probes, discards duplicates and unrelated events, and reports timing spread or loss. Browser tests use a simulated return and the macOS platform fixture exposes a separate operating-system MIDI echo path. [Timing test](tests/midi-round-trip.test.ts) · [Browser workflow](e2e/midi-round-trip.spec.ts) |
+| Release resources after repeated WAV exports | Each Studio render owns a short-lived document. The regression exports the same master repeatedly, compares the files, and checks that the render documents are removed. In Chromium it also inspects retained native offline contexts, worklet nodes and worklet messaging objects. [Repeated export check](e2e/returns-and-display.spec.ts) |
+| Reach controls on small and large screens | Play, Studio mixer, Timeline punch and MIDI fingerboard fit document widths of 280, 320, 390, 768, 1024, 1440 and 3440 CSS pixels in Chrome. A separate 320-pixel organizer test measures label alignment, track selection and exported audio. [Track organizer and exports](e2e/track-capacity.spec.ts) |
+
+The generated audio input, simulated MIDI and desktop virtual ports support repeatable tests. Physical action-to-speaker latency, endurance on specific audio interfaces, and independent musician testing require separate measurements.
+
 ## Version 1.9.0
 
 | Musician workflow | What was exercised |

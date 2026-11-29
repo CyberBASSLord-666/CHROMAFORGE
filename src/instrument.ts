@@ -1,5 +1,8 @@
+import { LiveDeviceRouter, liveDevicePlan } from './devices/live';
+import type { MidiDeviceProgram } from './devices/program';
 import { clonePatch } from './model/userInstrument';
 import { SynthEngine } from './audio';
+import { EXPRESSION_DIMENSIONS, expressionKey, needsNote } from './model/types';
 import { PhraseLooper } from './loop/PhraseLooper';
 import { MidiManager } from './midi/manager';
 import {
@@ -20,6 +23,7 @@ export class Instrument {
   readonly audio = new SynthEngine();
   readonly loop: PhraseLooper;
   readonly history = new PerformanceHistory();
+  readonly liveDevices = new LiveDeviceRouter();
   readonly midi: MidiManager;
   readonly arp: Arpeggiator;
   private patch: Patch = structuredClone(FACTORY_PRESETS[0]);
@@ -67,6 +71,7 @@ export class Instrument {
       },
     });
     this.midi = new MidiManager({
+      audioReady: () => this.audio.state === 'running',
       emit: this.live,
       getControl: (t) => getControl(this.patch, t),
       releaseSource: this.release,
@@ -182,11 +187,11 @@ export class Instrument {
         // Establish channel expression before the first attack. Poly pressure
         // needs its key to exist, just as it does on the immediate MIDI path.
         for (const e of held)
-          if (e.type !== 'noteOn' && !(e.type === 'pressure' && e.note !== undefined))
+          if (e.type !== 'noteOn' && !needsNote(e))
             this.playReadyInput(e);
         for (const e of held) if (e.type === 'noteOn') this.playReadyInput(e);
         for (const e of held)
-          if (e.type === 'pressure' && e.note !== undefined) this.playReadyInput(e);
+          if (needsNote(e)) this.playReadyInput(e);
       };
       void job.then(
         () => finish(true),
@@ -194,11 +199,13 @@ export class Instrument {
       );
     }
     const key =
-      'id' in event
-        ? JSON.stringify([event.source, 'note', event.id])
-        : JSON.stringify([event.source, event.type, event.note]);
+      event.type === 'noteOn' || event.type === 'noteOff'
+        ? JSON.stringify([event.source, 'note', event.id]) : expressionKey(event);
     this.startupInput.delete(key);
-    if (event.type !== 'noteOff') {
+    if (event.type === 'noteOff') {
+      for (const dimension of EXPRESSION_DIMENSIONS)
+        this.startupInput.delete(expressionKey({...event,type:'noteExpression',dimension,value:0}));
+    } else {
       this.startupInput.set(key, event);
       if (this.startupInput.size > 512)
         this.startupInput.delete(this.startupInput.keys().next().value!);
@@ -224,7 +231,18 @@ export class Instrument {
     }
     this.playReadyInput(e);
   };
+  setLiveDevice = (program: MidiDeviceProgram | null) => {
+    if (program) liveDevicePlan(program);
+    this.midi.output.panic(true);
+    this.clearPerformance();
+    this.liveDevices.use(program, this.audio.now, this.loop.getSnapshot().phrase.bpm);
+  };
   private playReadyInput(e: PerformanceEvent) {
+    if (!this.liveDevices.getSnapshot()) { this.deliverReadyInput(e); return; }
+    const loop = this.loop.getSnapshot();
+    this.liveDevices.route(e, this.audio.now, loop.phrase.bpm, loop.mode === 'stopped' ? null : this.loop.position().absolute, this.deliverReadyInput);
+  }
+  private deliverReadyInput = (e: PerformanceEvent) => {
     this.midi.output.send(e);
     if (this.arp.handle(e)) return;
     this.arp.drain();
@@ -254,6 +272,7 @@ export class Instrument {
     this.flush();
   };
   release = (source: string) => {
+    this.liveDevices.release(source);
     for (const [key, event] of this.startupInput)
       if (event.source === source) this.startupInput.delete(key);
     if (source === 'keys') this.midi.output.panic();
@@ -263,6 +282,7 @@ export class Instrument {
     this.cancelSource(source);
   };
   clearPerformance = () => {
+    this.liveDevices.clear();
     this.startupInput.clear();
     this.arp.stop();
     this.history.boundary(this.audio.now, this.patch, this.loop.getSnapshot().phrase.bpm, false);
@@ -287,6 +307,7 @@ export class Instrument {
     this.loop.load(p.phrase);
     this.midi.restoreSettings(p.midi);
     this.arp.restoreSettings(p.arp);
+    this.liveDevices.use(p.midiDevices?.find(d => d.id === p.liveMidiDevice) ?? null, this.audio.now, p.phrase.bpm);
     this.edit(p.patch);
     this.history.reset();
   };

@@ -1,0 +1,39 @@
+.device-workshop {
+  border: 1px solid var(--line, #363c42);
+  border-radius: 12px;
+  background: var(--panel, #15191c);
+  color: var(--text, #f0f1ee);
+  min-width: 0;
+  margin-block: .55rem;
+}
+.device-workshop > summary { display: flex; align-items: center; gap: .65rem; padding: 1rem; cursor: pointer; }
+.device-workshop > summary svg:first-child { color: var(--lime, #c5f780); flex: 0 0 auto; }
+.device-workshop > summary svg:last-child { margin-inline-start: auto; flex: 0 0 auto; }
+.device-workshop > summary span, .device-workshop small { color: var(--muted, #bac2c3); font-size: .8rem; }
+.dw-body { display: grid; gap: .85rem; padding: 0 1rem 1rem; }
+.dw-body p, .dw-body ol { margin: 0; font-size: .88rem; line-height: 1.55; }
+.dw-body li { margin-block: .3rem; }
+.dw-settings { display: grid; gap: .55rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px),1fr)); }
+.dw-body label { display: grid; align-content: start; gap: .25rem; min-width: 0; font-size: .82rem; }
+.dw-body input:not([type=checkbox]), .dw-body select { width: 100%; color: inherit; border: 1px solid var(--line, #465054); border-radius: .45rem; background: #111517; min-height: 2.6rem; padding: .4rem .6rem; font: inherit; box-sizing: border-box; }
+.dw-body button { color: inherit; background: #242b2d; border: 1px solid var(--line, #465054); border-radius: .5rem; padding: .5rem .8rem; min-height: 2.65rem; font: inherit; font-size: .84rem; cursor: pointer; white-space: normal; }
+.dw-body button:disabled { opacity: .5; cursor: default; }
+.dw-body .dw-primary { background: var(--lime, #c5f780); color: #152013; font-weight: 650; }
+.dw-body :focus-visible, .device-workshop summary:focus-visible { outline: 2px solid var(--lime, #c5f780); outline-offset: 3px; }
+.dw-actions { display: flex; flex-wrap: wrap; gap: .45rem; align-items: end; }
+.dw-graph, .dw-node-body, .dw-result { display: grid; gap: .55rem; min-width: 0; }
+.dw-node { min-width: 0; border-inline-start: 3px solid #72b4ba; background: #1a2123; padding: .55rem .7rem; border-radius: .35rem; }
+.dw-node summary, .dw-body > details > summary { cursor: pointer; min-height: 2rem; line-height: 1.4; }
+.dw-node summary small { margin-inline-start: .65rem; }
+.dw-node-body { padding: .4rem 0; }
+.dw-node-body > button { justify-self: start; }
+.dw-node fieldset { display: flex; flex-wrap: wrap; gap: .2rem .7rem; min-width: 0; border: 1px solid var(--line, #465054); border-radius: .5rem; font-size: .8rem; }
+.dw-node label.dw-wire { display: flex; align-items: center; min-height: 2.4rem; cursor: pointer; }
+.dw-body [role=alert] { color: #ffaba4; }
+.dw-body [role=status] { color: #d0efb0; }
+@media (max-width: 480px) {
+  .device-workshop > summary { flex-wrap: wrap; }
+  .device-workshop > summary span { display: none; }
+  .dw-node summary small { display: block; margin-inline-start: 1rem; }
+  .dw-actions > * { flex: 1 1 9rem; }
+}

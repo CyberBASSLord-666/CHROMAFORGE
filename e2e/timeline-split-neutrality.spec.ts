@@ -78,7 +78,7 @@ for (const linked of [false, true]) {
         await recorder
           .getByLabel('Import timeline audio file')
           .setInputFiles({ name, mimeType: 'audio/wav', buffer: wav });
-        await expect(recorder.getByRole('status')).toContainText(name + ' added at beat 1.00');
+        await expect(recorder.getByRole('status')).toContainText(name + ' added at beat 0.00');
         if (linked) {
           if (!(await field('Take-relative beat').isVisible()))
             await editor.locator('summary').filter({ hasText: 'Warp markers' }).click();

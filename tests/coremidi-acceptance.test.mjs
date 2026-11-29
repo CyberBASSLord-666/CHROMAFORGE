@@ -27,7 +27,7 @@ test('CoreMIDI fixture encodes notes, velocity-zero, channel selection, pedal an
       '-o',
       output,
       ...(process.platform === 'darwin'
-        ? ['-framework', 'CoreMIDI', '-framework', 'CoreFoundation']
+        ? ['-fblocks','-framework', 'CoreMIDI', '-framework', 'CoreFoundation']
         : []),
     ]);
     assert.equal(

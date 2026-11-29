@@ -1,3 +1,4 @@
+import { NoteExpression } from './NoteExpression';
 import {NoteVariationPanel} from './NoteVariationPanel';
 import type { Groove } from '../loop/groove';
 import type { SynthEngine } from '../audio';
@@ -689,6 +690,8 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
           />
         </>
       )}
+      {mode === 'notes' && n && <NoteExpression layer={layer} note={n} locked={locked} apply={apply}
+        fail={(e) => notify(e instanceof Error ? e.message : 'Could not edit expression.')}/>}
       {mode==='notes' && n && <NoteVariationPanel layer={layer} selection={selection} locked={locked} apply={apply}/>}
       {mode === 'notes' && onGroovesChange && (
         <GroovePanel

@@ -2,13 +2,13 @@ import { clonePatch } from '../model/userInstrument';
 import { getControl, newId, setControl, type Patch, type PerformanceEvent } from '../model';
 import { emptyPhrase, MAX_EVENTS, parsePhrase, type Bars, type Phrase } from '../loop/phrase';
 import { Take } from '../loop/take';
+import { EXPRESSION_DIMENSIONS, expressionKey, neutralValue } from '../model/types';
 
 type On = Extract<PerformanceEvent, { type: 'noteOn' }>;
 type NoteState = { on: On; down: boolean };
-type Expression = Extract<PerformanceEvent, { type: 'bend' | 'pressure' | 'sustain' | 'mod' }>;
+type Expression = Extract<PerformanceEvent, { type: 'bend' | 'pressure' | 'sustain' | 'mod' | 'zoneExpression' | 'noteExpression' }>;
 type Entry = { at: number; event: PerformanceEvent };
 const id = (e: { source: string; id: string }) => JSON.stringify([e.source, e.id]);
-const expressionKey = (e: Expression) => JSON.stringify([e.source, e.type, e.note ?? '']);
 const sustainKey = (source: string) => JSON.stringify([source, 'sustain', '']);
 
 /** A checkpoint at the retained left boundary, including pedal-held released keys. */
@@ -27,6 +27,8 @@ class InputState {
   }
   private forget(k: string, n: NoteState) {
     this.notes.delete(k);
+    for (const axis of EXPRESSION_DIMENSIONS)
+      this.expression.delete(expressionKey({type:'noteExpression',source:n.on.source,id:n.on.id,note:n.on.note,dimension:axis,value:0}));
     this.forgetPressure(n.on.source, n.on.note);
   }
   apply(e: PerformanceEvent) {
@@ -49,6 +51,7 @@ class InputState {
       else this.forget(k, n);
       return;
     }
+    if (e.type === 'noteExpression' && this.notes.get(id(e))?.on.note !== e.note) return;
     const k = expressionKey(e);
     if (e.type === 'sustain' && e.value < 0.5) {
       this.expression.delete(k);
@@ -62,7 +65,7 @@ class InputState {
       !Array.from(this.notes.values()).some((n) => n.on.source === e.source && n.on.note === e.note)
     )
       return;
-    if (e.value === 0) this.expression.delete(k);
+    if (e.value === neutralValue(e)) this.expression.delete(k);
     else {
       if (this.expression.size >= 1024 && !this.expression.has(k))
         this.expression.delete(this.expression.keys().next().value!);
@@ -92,7 +95,7 @@ class InputState {
       if (down && on.source === source)
         result.push({ type: 'noteOff', source, id: on.id, note: on.note });
     for (const e of this.expression.values())
-      if (e.source === source) result.push({ ...e, value: 0 });
+      if (e.source === source) result.push({ ...e, value: neutralValue(e) });
     return result;
   }
 }

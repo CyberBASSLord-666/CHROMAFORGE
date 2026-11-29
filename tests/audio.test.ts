@@ -332,6 +332,7 @@ test('renderer shutdown drains the final partial capture block and uses the take
     close = async () => {
       this.state = 'closed';
     };
+    createGain = () => new TestNode();
     createAnalyser = () => new TestNode();
     createDynamicsCompressor = () => new TestNode();
     createWaveShaper = () => new TestNode();

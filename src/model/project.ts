@@ -1,9 +1,11 @@
+import { liveDevicePlan } from '../devices/live';
+import { parseMidiDevices, type MidiDeviceProgram } from '../devices/program';
 import { parseUserInstrument, userInstrumentId, type UserInstrument } from './userInstrument';
 import { phraseUsesVariation } from '../loop/noteVariation';
 import { parseGrooves, type Groove } from '../loop/groove';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
 import { emptyTimeline, parseTimeline, type TimelineState } from '../timeline/model';
-import { emptyStudio, parseStudio, type StudioState } from '../studio/model';
+import { emptyStudio, parseStudio, TRACK_LIMIT, type StudioState } from '../studio/model';
 import { parsePhrase } from '../loop/phrase';
 import type { Phrase } from '../loop/phrase';
 import { parseMidiSettings } from '../midi/settings';
@@ -19,8 +21,10 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   grooves?: Groove[];
+  midiDevices?: MidiDeviceProgram[];
+  liveMidiDevice?: string;
   timeline: TimelineState;
   studio: StudioState;
   arp: ArpSettings;
@@ -32,15 +36,14 @@ export interface Project {
 }
 export const PRESETS_KEY = 'chromaforge.presets.v1';
 export const MAX_PROJECT_BYTES = 16 * 1024 * 1024;
-// Up to nine distinct playable banks (the performance patch and eight tracks),
-// each with 4 MiB of PCM. Only their validated base64 bytes use the extra allowance.
+// Share one copy of each bank across tracks. Only validated PCM uses the additional allowance.
 export const MAX_SAMPLED_PROJECT_BYTES = 64 * 1024 * 1024;
 function checkDocumentSize(input: unknown, bytes: number) {
   if (bytes <= MAX_PROJECT_BYTES) return;
   if (bytes > MAX_SAMPLED_PROJECT_BYTES) throw Error('Sampled project exceeds 64 MiB.');
   let pcmChars = 0;
   const banks = (input as { sampleInstruments?: unknown } | null)?.sampleInstruments;
-  if (Array.isArray(banks) && banks.length <= 9)
+  if (Array.isArray(banks) && banks.length <= TRACK_LIMIT + 1)
     for (const b of banks) {
       if (!Array.isArray(b?.samples) || b.samples.length > 32) continue;
       for (const sample of b.samples)
@@ -119,17 +122,18 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.version !== 8 &&
     p.version !== 9 &&
     p.version !== 10 &&
-    p.version !== 11
+    p.version !== 11 &&
+    p.version !== 12
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   let rawPatch = p.patch,
     rawStudio = p.studio;
   if (p.sampleInstruments !== undefined) {
-    if (p.version !== 11) throw Error('Invalid project sample instrument pool.');
-    const pool = readSamplePool(p.sampleInstruments, 9);
+    if (p.version < 11) throw Error('Invalid project sample instrument pool.');
+    const pool = readSamplePool(p.sampleInstruments, TRACK_LIMIT + 1);
     rawPatch = pool.restore(rawPatch);
     const song = record(rawStudio);
-    if (!Array.isArray(song.tracks) || song.tracks.length > 8)
+    if (!Array.isArray(song.tracks) || song.tracks.length > TRACK_LIMIT)
       throw Error('Invalid Studio tracks.');
     rawStudio = {
       ...song,
@@ -249,6 +253,20 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.layers.some((layer) =>
       layer.events.some(({ event }) => event.type === 'automation' && stringTarget(event.target)),
     );
+  const midiDevices = p.midiDevices === undefined ? [] : parseMidiDevices(p.midiDevices);
+  let liveMidiDevice: string | undefined;
+  if (p.liveMidiDevice !== undefined) {
+    const active = midiDevices.find(device => device.id === p.liveMidiDevice);
+    if (!active) throw Error('The active MIDI device is missing from this project.');
+    liveDevicePlan(active);
+    liveMidiDevice = active.id;
+  }
+  const hasExpression = (part: Phrase) => part.layers.some((layer) =>
+    layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
+  );
+  const needsV12 = midiDevices.length > 0 || !!timeline.punch || studio.tracks.length > 8 || studio.assets.length > 24 || timeline.tracks.length > 16 ||
+    midi.profiles.some((profile) => profile.mpe !== undefined) || hasExpression(phrase) ||
+    studio.tracks.some((t) => t.drumRack?.length || t.midiOut?.mpe || Object.values(t.clips).some((clip) => clip.kind === 'synth' && hasExpression(clip.phrase)));
   const needsV11 =
     !!timeline.picture ||
     !!patch.userInstrument ||
@@ -278,7 +296,9 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   return {
     format: 'chromaforge.project',
     ...(grooves.length ? { grooves } : {}),
-    version: needsV11
+    ...(midiDevices.length ? { midiDevices } : {}),
+    ...(liveMidiDevice ? { liveMidiDevice } : {}),
+    version: needsV12 ? 12 : needsV11
       ? 11
       : needsV10
         ? 10
@@ -313,11 +333,15 @@ export function makeProject(
   arp: ArpSettings = defaultArpSettings(),
   timeline: TimelineState = emptyTimeline(phrase.bpm),
   grooves?: Groove[],
+  midiDevices?: MidiDeviceProgram[],
+  liveMidiDevice?: string,
 ): Project {
   return parseProject({
     format: 'chromaforge.project',
     version: 4,
     grooves,
+    midiDevices,
+    liveMidiDevice,
     timeline,
     studio,
     arp,

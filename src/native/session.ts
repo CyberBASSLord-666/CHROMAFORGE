@@ -19,8 +19,17 @@ export function claimNativeSession() {
     bearer = value;
 }
 export const hasNativeSession = () => Boolean(bearer);
+export function openLiveTransport(
+  worker: Worker,
+  port: MessagePort,
+  id: string,
+  frames: number,
+  lead: number,
+) {
+  worker.postMessage({ type: 'open', port, id, frames, lead, authorization: bearer }, [port]);
+}
 export async function localPlugin(
-  path: 'plugin' | 'render',
+  path: 'plugin' | 'render' | 'live/start' | 'live/stop',
   options: RequestInit,
 ): Promise<Response> {
   if (!bearer) throw Error('Open the local address printed by the desktop companion.');

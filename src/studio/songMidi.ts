@@ -1,3 +1,4 @@
+import { usesMpe, mpeTracks } from '../loop/mpeFile';
 import { LOCATOR_MIDI_TAG } from './locators';
 import { linearRegionLength } from './linearRegions';
 import { chaseLayer } from './chase';
@@ -277,10 +278,12 @@ function synthParts(runs: Run[], budget: Budget, ticks: (beat: number) => number
             if (!on) throw Error('Arrangement contains an unmatched key release.');
             append(state.part.events, t, { ...event, id: on.id, note: on.note });
             state.held.delete(event.id);
+          } else if (event.type === 'noteExpression') {
+            append(state.part.events,t,{...event,id:serial+'/'+event.id});
           } else {
             append(state.part.events, t, event);
-            const key = event.type + '/' + (event.note ?? '');
-            if (event.value !== 0) state.expression.set(key, event);
+            const key = event.type + '/' + (event.type==='zoneExpression' ? event.dimension : event.note ?? '');
+            if (event.value !== (event.type==='zoneExpression' && event.dimension==='slide' ? 64/127 : 0)) state.expression.set(key, event);
             else state.expression.delete(key);
           }
         }
@@ -290,7 +293,7 @@ function synthParts(runs: Run[], budget: Budget, ticks: (beat: number) => number
           for (const { id, note } of state.held.values())
             append(state.part.events, end, { type: 'noteOff', id, note, source });
           for (const e of state.expression.values())
-            append(state.part.events, release, { ...e, value: 0 });
+            append(state.part.events, release, { ...e, value: e.type==='zoneExpression' && e.dimension==='slide' ? 64/127 : 0 });
         }
       }
     }
@@ -435,6 +438,26 @@ export function encodeArrangementMidi(
       if (partIndex > 0) cost(budget, global.length);
       for (const event of global) part.events.push({ ...event });
       part.events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+      if (usesMpe(part.events)) {
+        const port = Math.max(drumPorts, Math.ceil(melodic / MELODIC_CHANNELS.length));
+        const tracks = mpeTracks(part.events, port, strip.name+' / '+partName(part.source),strip.patch.bendRange,(track,channel)=>{
+          track.meta(0,4,text(strip.patch.name));
+          if(strip.midiProgram) {
+            const {program,bankMsb,bankLsb}=strip.midiProgram;
+            if(bankMsb!==undefined)track.event(0,[0xb0|channel,0,bankMsb]);
+            if(bankLsb!==undefined)track.event(0,[0xb0|channel,32,bankLsb]);
+            track.event(0,[0xc0|channel,program]);
+          }
+          mix(track,channel,strip);
+          track.event(0,[0xb0|channel,7,Math.round(strip.patch.volume*127)]);
+        });
+        for(const track of tracks)finish(track);
+        drumPorts=port+tracks.length;
+        melodic=drumPorts*MELODIC_CHANNELS.length;
+        largestPort=Math.max(largestPort,drumPorts-1);
+        hasPerformance=true;
+        continue;
+      }
       const hasBend = part.events.some((i) => i.event.type === 'bend');
       splitUnisons(part);
       cost(budget, part.expression.length * (part.lanes.length - 1));

@@ -81,7 +81,9 @@ export class BounceCapture {
     void this.done.catch(() => {});
     this.node.port.onmessage = ({ data }) => {
       if (this.error) return;
-      if (data instanceof ArrayBuffer) {
+      // A render document has its own ArrayBuffer constructor. Worklet messages
+      // are either transferred PCM buffers or the final 'done' marker.
+      if (Object.prototype.toString.call(data) === '[object ArrayBuffer]') {
         this.bytes += data.byteLength;
         if (this.bytes > expectedBytes || data.byteLength % frameBytes)
           return this.reject(Error('The renderer returned excess PCM data.'));

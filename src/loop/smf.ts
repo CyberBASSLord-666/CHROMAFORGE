@@ -205,9 +205,9 @@ export function conductorTrack(name: string, bpm: number) {
   track.meta(0, 0x58, [4, 2, 24, 8]);
   return track;
 }
-export function setBendRange(track: Track, channel: number, bendRange: number) {
+export function setBendRange(track: Track, channel: number, bendRange: number, maximum = 24) {
   const cents = Math.round(
-    (Number.isFinite(bendRange) ? Math.max(1, Math.min(24, bendRange)) : 2) * 100,
+    (Number.isFinite(bendRange) ? Math.max(1, Math.min(maximum, bendRange)) : 2) * 100,
   );
   for (const [cc, value] of [
     [101, 0],
