@@ -18,19 +18,15 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROMAFORGE_BROWSER || undefined,
   headless: true,
 });
+let page;
 try {
-  const page = await browser.newPage({
+  page = await browser.newPage({
     viewport: { width: 1360, height: 960 },
     acceptDownloads: true,
   });
   page.setDefaultTimeout(25000);
-  const errors = [],
-    completed = [];
+  const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('response', (response) => {
-    if (new URL(response.url()).pathname === '/native/v1/live/block')
-      completed.push(response.status());
-  });
   const button = (n) => page.getByRole('button', { name: n, exact: true });
   await page.goto(url.href);
   assert.equal(new URL(page.url()).hash, '');
@@ -40,12 +36,36 @@ try {
   await panel.locator(':scope > summary').click();
   const live = panel.locator('.native-live');
   await live.locator('summary').click();
-  await live.getByLabel('Live buffer').selectOption('2048:6');
+  await live
+    .getByLabel('Live buffer')
+    .selectOption(process.env.CHROMAFORGE_LIVE_TEST_BUFFER || '1024:4');
   if (kind === 'effect') await live.getByLabel('Effect input').selectOption('played');
   await live.getByRole('button', { name: 'Start live monitoring', exact: true }).click();
   const stop = live.getByRole('button', { name: 'Stop live monitoring', exact: true });
-  await stop.waitFor({ timeout: 60000 });
+  await Promise.race([
+    stop.waitFor({ timeout: 60000 }),
+    live
+      .getByText(/The native audio transport stopped|Restart monitoring|timed out|never started/)
+      .first()
+      .waitFor({ timeout: 60000 })
+      .then(() => {
+        throw Error('Native transport startup failed.');
+      }),
+  ]);
   await page.getByLabel('Native monitor timing').waitFor();
+  let changedControl = false;
+  if (kind === 'effect') {
+    const parameters = panel.locator('details.native-params');
+    await parameters.locator('summary').click();
+    await parameters.getByLabel('Find a parameter').fill('output gain');
+    const control = parameters.getByRole('slider').first();
+    await control.press('ArrowLeft');
+    await page.waitForFunction(
+      () => Number(document.querySelector('[data-live-edits]')?.textContent) > 0,
+    );
+    changedControl = true;
+    await parameters.locator('summary').click();
+  }
   await button('Record WAV').click();
   await page.waitForTimeout(500);
   await page.keyboard.down('a');
@@ -64,7 +84,8 @@ try {
     await page.keyboard.up('g');
   }
   await page.waitForTimeout(550);
-  const stats = await live.locator('dl').innerText();
+  const stats = await live.locator('dl').innerText({ timeout: 4000 });
+  const successfulBlocks = Number(await live.locator('[data-live-blocks]').innerText());
   const [take] = await Promise.all([page.waitForEvent('download'), button('Finish WAV').click()]);
   const file = resolve(directory, 'live-browser-' + kind + '.wav');
   await take.saveAs(file);
@@ -87,10 +108,7 @@ try {
     square += v * v;
   }
   const rms = Math.sqrt(square / (2 * frames));
-  assert.ok(
-    rms > 0.00005 && completed.filter((code) => code === 200).length > 15,
-    'Expected a real-time PCM performance.',
-  );
+  assert.ok(rms > 0.00005 && successfulBlocks > 15, 'Expected a real-time PCM performance.');
   assert.deepEqual(errors, []);
   await receipt.getByRole('button', { name: 'Close dialog' }).click();
   const bypass = live.getByRole('button', {
@@ -104,9 +122,11 @@ try {
   const report = {
     kind,
     browser: browser.version(),
-    source: 'Installed plug-in + loopback HTTP audio blocks + browser WAV recorder',
-    successfulBlocks: completed.filter((r) => r === 200).length,
+    source:
+      'Installed plug-in + authenticated loopback WebSocket audio blocks + browser WAV recorder',
+    successfulBlocks,
     frames,
+    changedControl,
     rate: bytes.readUInt32LE(24),
     rms,
     peak,
@@ -119,6 +139,14 @@ try {
     JSON.stringify(report, null, 2) + '\n',
   );
   console.log(JSON.stringify(report));
+} catch (error) {
+  const status = await page
+    ?.locator('.native-live')
+    .innerText({ timeout: 1000 })
+    .catch(() => '');
+  throw new Error('Live browser verification failed. ' + (status || 'Panel unavailable.'), {
+    cause: error,
+  });
 } finally {
   await browser.close();
 }

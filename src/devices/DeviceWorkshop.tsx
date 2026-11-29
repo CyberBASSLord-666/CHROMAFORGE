@@ -42,8 +42,8 @@ function WorkshopBody({ looper, instrument, audio, patch, programs, onProgramsCh
   const snapshot = useSyncExternalStore(looper.subscribe, looper.getSnapshot);
   const activeDevice = useSyncExternalStore(instrument.liveDevices.subscribe, instrument.liveDevices.getSnapshot);
   const { phrase } = snapshot;
-  const [graph, setGraph] = useState(DEVICE_EXAMPLES[0]);
-  const [library, setLibrary] = useState('factory:lantern-pulse');
+  const [graph, setGraph] = useState(() => activeDevice ?? DEVICE_EXAMPLES[0]);
+  const [library, setLibrary] = useState(() => activeDevice ? 'project:' + activeDevice.id : 'factory:lantern-pulse');
   const [layerId, setLayerId] = useState('');
   const [status, setStatus] = useState(''), [error, setError] = useState('');
   const [result, setResult] = useState<Preview | null>(null), [playing, setPlaying] = useState(false);
@@ -107,7 +107,10 @@ function WorkshopBody({ looper, instrument, audio, patch, programs, onProgramsCh
       const current = !copy && library.startsWith('project:') && programs.some(p => p.id === graph.id);
       const saved = parseMidiDevice({ ...graph, id: current ? graph.id : 'user-' + newId() });
       const next = parseMidiDevices(current ? programs.map(p => p.id === saved.id ? saved : p) : [...programs, saved]);
-      if (activeDevice?.id === saved.id) instrument.setLiveDevice(saved);
+      if (activeDevice?.id === saved.id) {
+        if (looper.getSnapshot().mode !== 'stopped') throw Error('Stop the phrase before updating the device you are playing live.');
+        instrument.setLiveDevice(saved);
+      }
       onProgramsChange(next);
       reset(saved, 'project:' + saved.id);
       reportLearnAction('device-saved');
@@ -216,7 +219,7 @@ function WorkshopBody({ looper, instrument, audio, patch, programs, onProgramsCh
   const editLabel = library.startsWith('project:');
   let liveReason = '';
   try { liveDevicePlan(graph); } catch (e) { liveReason = messageOf(e); }
-  return <div className="dw-body" aria-label="MIDI device builder">
+  return <div className="dw-body" role="region" aria-label="MIDI device builder">
     <p>Start with Lantern Pulse to make notes from silence. For a recorded phrase, try Answering Fifths. Preview changes before applying them.</p>
     <div className="dw-settings">
       <label>Choose device<select aria-label="Choose MIDI device" value={library} onChange={e => changeLibrary(e.target.value)}>
@@ -259,8 +262,8 @@ function WorkshopBody({ looper, instrument, audio, patch, programs, onProgramsCh
       }}>Turn off live device</button></div>
       {liveReason && <small>{liveReason}</small>}
     </details>
-    <div className="dw-actions"><button onClick={() => save(false)}>{editLabel ? 'Update project device' : 'Save device to project'}</button>
-      {editLabel && <><button onClick={() => save(true)}>Save as a copy</button><button onClick={() => {
+    <div className="dw-actions"><button disabled={!available && editLabel && activeDevice?.id === graph.id} onClick={() => save(false)}>{editLabel ? 'Update project device' : 'Save device to project'}</button>
+      {editLabel && <><button onClick={() => save(true)}>Save as a copy</button><button disabled={!available && activeDevice?.id === graph.id} onClick={() => {
         if (!confirmDelete) { setConfirmDelete(true); return; }
         if (activeDevice?.id === graph.id) instrument.setLiveDevice(null);
         onProgramsChange(programs.filter(p => p.id !== graph.id)); reset(DEVICE_EXAMPLES[0], 'factory:lantern-pulse'); setStatus('Project device removed. Previously applied notes remain in the phrase.');

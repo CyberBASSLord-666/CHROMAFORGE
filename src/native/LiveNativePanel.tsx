@@ -13,7 +13,7 @@ export function LiveNativePanel({
 }) {
   const live = liveSession(engine),
     state = useSyncExternalStore(live.subscribe, live.read);
-  const [buffer, setBuffer] = useState('1024:4'),
+  const [buffer, setBuffer] = useState('512:3'),
     [mpe, setMpe] = useState(false),
     [split, setSplit] = useState(false);
   const [frames, lead] = buffer.split(':').map(Number);
@@ -30,7 +30,11 @@ export function LiveNativePanel({
       <fieldset disabled={state.mode !== 'off'} className="native-controls">
         <label>
           Live buffer
-          <select value={buffer} onChange={(e) => setBuffer(e.target.value)}>
+          <select
+            value={state.mode === 'off' ? buffer : state.frames + ':' + state.lead}
+            onChange={(e) => setBuffer(e.target.value)}
+          >
+            <option value="256:3">Low latency · 768 frames</option>
             <option value="512:3">Responsive · 1,536 frames</option>
             <option value="1024:4">Balanced · 4,096 frames</option>
             <option value="2048:6">Large · 12,288 frames</option>
@@ -40,7 +44,7 @@ export function LiveNativePanel({
           <label>
             Effect input
             <select
-              value={split ? 'played' : 'master'}
+              value={(state.mode === 'off' ? split : state.split) ? 'played' : 'master'}
               onChange={(e) => setSplit(e.target.value === 'played')}
             >
               <option value="master">Entire master mix</option>
@@ -52,7 +56,7 @@ export function LiveNativePanel({
           <label>
             MIDI layout
             <select
-              value={mpe ? 'mpe' : 'standard'}
+              value={(state.mode === 'off' ? mpe : state.mpe) ? 'mpe' : 'standard'}
               onChange={(e) => setMpe(e.target.value === 'mpe')}
             >
               <option value="standard">Standard instrument</option>
@@ -97,13 +101,17 @@ export function LiveNativePanel({
           <dd>{state.roundTrip.toFixed(1)} ms</dd>
           <dt>Missed blocks</dt>
           <dd>{state.underruns}</dd>
+          <dt>Processed blocks</dt>
+          <dd data-live-blocks>{state.blocks}</dd>
+          <dt>Control updates applied</dt>
+          <dd data-live-edits>{state.edits}</dd>
           <dt>Native peak</dt>
           <dd>{state.peak > 0 ? (20 * Math.log10(state.peak)).toFixed(1) + ' dBFS' : 'Silent'}</dd>
         </dl>
       )}
       <p>
-        Live monitoring uses the plug-in settings shown when you start. Choose a larger buffer if
-        you hear interruptions. Panic restores the browser mix.
+        Adjust the plug-in parameters below while you play. Choose a larger buffer if you hear
+        interruptions. Panic restores the browser mix.
       </p>
     </details>
   );

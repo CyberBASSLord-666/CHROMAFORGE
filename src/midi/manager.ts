@@ -1,3 +1,4 @@
+import { MidiRoundTrip } from './roundTrip';
 import type { ControlTarget, PerformanceEvent } from '../model/types';
 import { reportLearnAction } from '../learn/model';
 import { decodeMidi, type ChannelMessage } from './protocol';
@@ -90,6 +91,11 @@ const EMBED_HELP =
 /** Owns one selected input. Hooks run synchronously, directly in the MIDI callback. */
 export class MidiManager {
   readonly output = new LocalMidiOutput();
+  readonly roundTrip = new MidiRoundTrip();
+  measureReturnPath(inputId: string, outputId: string) {
+    const input = this.access?.inputs.get(inputId);
+    return this.roundTrip.start(input, () => this.output.openProbe(outputId), () => this.input === input);
+  }
   readonly inputClock = new MidiClockInput();
   setSendClock(enabled: boolean) {
     if (enabled) this.inputClock.follow(false);
@@ -343,7 +349,7 @@ export class MidiManager {
     this.resetPerformance();
     if (mpe.mode === 'standard') delete profile.mpe;
     else profile.mpe = mpe;
-    this.mpe.configure(this.settings.selectedId,mpe);
+    if (this.input) this.mpe.configure(this.input.id,mpe);
     this.patch({learning:null});
     this.save();
   }
@@ -429,6 +435,7 @@ export class MidiManager {
   }
   private onMessage = (event: MIDIMessageEvent) => {
     if (event.currentTarget !== this.input || !event.data) return;
+    if (this.input && this.roundTrip.isProbe(this.input.id, event.data)) return;
     if (this.inputClock.receive(event.data, event.timeStamp)) {
       this.latestActivity = Date.now();
       if (!this.activityTimer) {
@@ -624,6 +631,7 @@ export class MidiManager {
     });
   }
   dispose() {
+    this.roundTrip.cancel();
     this.disposed = true;
     ++this.requestId;
     this.access?.removeEventListener('statechange', this.onStateChange);

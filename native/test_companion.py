@@ -353,7 +353,7 @@ def main():
             live_instrument = live_blocks_test(host, evidence, request)
         with session(work, fixtures / "CHOWTapeModel.vst3") as host:
             effect = effect_tests(host, evidence)
-            live_effect = live_blocks_test(host, evidence, request)
+            live_effect = live_blocks_test(host, evidence, request, output_gain_key)
         with session(work, fixtures / "Dexed.vst3", [fixtures / "CHOWTapeModel.vst3"]) as host:
             chain = chain_test(host, evidence)
         program = program_test(work, fixtures / "CHOWTapeModel.vst3", fixtures / "Dexed.vst3")

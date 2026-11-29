@@ -1,3 +1,4 @@
+import { LESSONS } from '../src/learn/lessons';
 import { dismissWavReceipt } from './wav-receipt';
 import { expect, test, type Page } from '@playwright/test';
 import { encodeWav } from '../src/audio/wav';
@@ -145,7 +146,7 @@ test('a narrow-screen keyboard player can find, skip and resume a Timeline lesso
   const desk = library(page);
   await desk.getByRole('button', { name: 'Timeline', exact: true }).press('Space');
   const timelines = desk.getByRole('button', { name: /Start lesson:/ });
-  await expect(timelines).toHaveCount(4);
+  await expect(timelines).toHaveCount(LESSONS.filter(lesson => lesson.group === 'Timeline').length);
   await desk
     .getByRole('button', { name: 'Start lesson: Fit a performance to the beat' })
     .press('Enter');

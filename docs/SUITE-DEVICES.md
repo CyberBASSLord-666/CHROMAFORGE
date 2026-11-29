@@ -1,6 +1,6 @@
 # Live 12 Suite device and content inventory
 
-This inventory compares CHROMAFORGE 1.9 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Checked November 27, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
+This inventory compares CHROMAFORGE 1.10 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Updated November 29, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
 
 The tables account for all **13 instrument entries, four Rack types, 42 native audio effects, eight native MIDI effects and 18 core Max devices** in the relevant manual chapters. The remaining sections cover clip tools and named downloadable factory content. Similarities describe a musical task musicians can perform in CHROMAFORGE. Device code, preset formats and Pack sound libraries remain specific to their hosts.
 
@@ -12,19 +12,19 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Operator | Design and play two-operator FM with carrier/modulator ratios and FM depth. Live’s four-operator algorithms and Operator presets have no loader here. |
 | Meld | Layer oscillators and map macros. Meld’s macro oscillator models and modulation matrices have no counterpart. |
 | Wavetable | Both oscillators support band-limited wavetable playback. Scan original or imported periodic WAV frames using the position knob, LFO or recorded automation. Live’s tables, modulation matrix and preset format remain separate acceptance targets. |
-| Drum Sampler, Impulse | Program a synthesized General MIDI percussion kit or place, record, trim, transpose and reverse a short sample clip. Independently loading samples per pad, Drum Sampler’s playback effects and Impulse’s eight sample slots remain gaps. |
+| Drum Sampler, Impulse | Map independent WAV samples to up to 16 custom keys on each Studio drum track. Combine them with General MIDI kit sounds, audition pads, sequence either drum clip type and render master or stem WAVs. Per-pad processing chains and the Live playback models remain distinct. |
 | Simpler, Sampler | Audition and edit a short sample with gain, crop, reverse and transposition. Build a two-to-eight-pad slice instrument, edit transient boundaries, play it from MIDI and sequence its cuts. Play the chromatic Session Steel factory instrument with three recorded velocity layers and alternate takes. Build custom instruments from up to 32 WAV recordings across 64 key/velocity zones. Each zone supports rooted playback, alternate takes, nondestructive trim, level and sustain looping. Transfer the complete native sample map or exchange the documented SFZ subset with its WAVs. Simultaneous stacked layers, independent sustain/release loops, a per-voice modulation matrix and other sampler formats remain open. [Sample instrument guide](HANDBOOK.md#build-a-sample-instrument) |
 | Collision, Electric, Tension | Play a pitched delay-line string with finger, plectrum and hammer excitation, adjustable contact position, damping, decay and sympathetic resonance. String Workshop includes eight original programs. Tine/reed electronics, bowed strings, body resonators and mallet-object modeling remain distinct Live capabilities. |
-| External Instrument | Select a named MIDI output and channel for local keys and pads, receive an external controller, and record a separate audio input. Playing an entire MIDI track through external hardware with a compensated audio return remains a gap. |
+| External Instrument | Route a Studio synth track to a named MIDI output, use a standard channel or an exclusive MPE zone, and capture hardware audio in the Timeline. Integrated hardware returns with calibrated audio latency remain open. |
 
 [Live 12 instrument reference](https://www.ableton.com/en/live-manual/12/live-instrument-reference/)
 
 | Rack type | CHROMAFORGE coverage |
 | --- | --- |
 | Instrument Rack | Layer independently patched Studio tracks and launch a scene. Nested device chains, per-key and velocity zones, and chain selection within one instrument are absent. |
-| Drum Rack | Edit timed drum hits with MIDI key, velocity and gate plus a 16-step pattern editor. There are no individually hosted devices per pad, choke routing, pad returns or extractable chains. |
+| Drum Rack | Play up to 16 independently assigned samples, edit timed MIDI hits or a step pattern, and recall the assignments with the song. Per-pad instruments, pad sends/returns and extractable chains remain open. |
 | Audio Effect Rack | Use sound macros, the patch effects and a channel strip. Parallel audio chains, a configurable device graph and Rack Variations remain gaps. |
-| MIDI Effect Rack | Use the performance arpeggiator, chord pads and destructive or previewable phrase edits. Routing MIDI through arbitrarily nested parallel effect chains remains a gap. |
+| MIDI Effect Rack | Create serial and parallel MIDI processors in the device workshop. Play pitch, velocity, accent and key-range branches live, or generate and transform a phrase before applying it. Nested rack instances and third-party device formats remain open. |
 
 [Live 12 Rack reference](https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/)
 
@@ -73,7 +73,7 @@ Clip generators and transformations are a separate Live feature. The Live 12 ref
 
 ## Max for Live
 
-Live 12 Suite includes a device runtime, a patch editor and a Live Object Model for building instruments, effects and tools. CHROMAFORGE’s Web Audio engine runs its own devices. Loading `.amxd` devices, editing Max patches and running third-party Max libraries remain gaps. [Max for Live in Live 12](https://www.ableton.com/en/live-manual/12/max-for-live/)
+Live 12 Suite includes a device runtime, a patch editor and a Live Object Model for building instruments, effects and tools. CHROMAFORGE has a project-portable MIDI workshop with a bounded graph editor, live transformations and phrase generators. Its Web Audio engine runs the built-in DSP. Loading `.amxd` devices, editing Max patches and running third-party Max libraries remain gaps. [Max for Live in Live 12](https://www.ableton.com/en/live-manual/12/max-for-live/)
 
 | Core device family | Named devices | CHROMAFORGE coverage |
 | --- | --- | --- |
@@ -104,7 +104,7 @@ These downloads extend a Live 12 installation. The local synth, sampler, phrase 
 
 ## Stock sounds and licensed content
 
-**Core Library** is installed with Live. It includes device presets, Instrument and Drum Racks, samples, MIDI and audio clips, and templates or examples. Optional factory Packs supply further recordings, multisamples, kits and Sets. CHROMAFORGE includes original synth programs, an original synthesized GM percussion kit, four native sessions including Borrowed Daylight and Glasshouse at Dusk, and 12 original downloadable multitrack MIDI arrangements. The 3,089-program collection includes eight physically modeled String Workshop sounds and the recorded Session Steel guitar. [Recorded sources and mapping](SESSION-STEEL.md) Its sample pool, mic recorder and project bundle let musicians bring their own original recordings. Ableton’s recordings, Rack presets, Sets and `.alp` installer remain outside that library. [Core Library](https://help.ableton.com/hc/en-us/articles/360000776490-The-Core-Library) · [Using Packs](https://help.ableton.com/hc/en-us/articles/209072029-Ableton-Live-Pack-FAQ)
+**Core Library** is installed with Live. It includes device presets, Instrument and Drum Racks, samples, MIDI and audio clips, and templates or examples. Optional factory Packs supply further recordings, multisamples, kits and Sets. CHROMAFORGE includes original synth programs, an original synthesized GM percussion kit, five native sessions including Borrowed Daylight, Glasshouse at Dusk and the MPE duet Tidal Thread, and 12 original downloadable multitrack MIDI arrangements. The 3,089-program collection includes eight physically modeled String Workshop sounds and the recorded Session Steel guitar. [Recorded sources and mapping](SESSION-STEEL.md) Its sample pool, mic recorder and project bundle let musicians bring their own original recordings. Ableton’s recordings, Rack presets, Sets and `.alp` installer remain outside that library. [Core Library](https://help.ableton.com/hc/en-us/articles/360000776490-The-Core-Library) · [Using Packs](https://help.ableton.com/hc/en-us/articles/209072029-Ableton-Live-Pack-FAQ)
 
 | Factory-content family | Named Live 12 Packs |
 | --- | --- |

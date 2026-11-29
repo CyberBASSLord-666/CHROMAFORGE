@@ -1,6 +1,100 @@
-.track-pages { display: flex; flex-wrap: wrap; gap: .5rem; align-items: flex-end; margin: .75rem 0; min-width: 0; }
-.track-pages label { display: grid; gap: .25rem; min-width: 0; max-width: 100%; }
-.track-pages input { width: min(100%, 19rem); min-width: 0; }
-.track-pages [role="status"] { align-self: center; font-variant-numeric: tabular-nums; }
-.track-pages :is(input, button) { min-height: 40px; }
-@media (max-width: 650px) { .track-pages :is(button, input) { min-height: 44px; } }
+.track-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin: 0.75rem 0;
+  min-width: 0;
+}
+.track-pages label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.track-pages input {
+  width: min(100%, 19rem);
+  min-width: 0;
+}
+.track-pages [role='status'] {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+.track-pages :is(input, button) {
+  min-height: 40px;
+}
+@media (max-width: 650px) {
+  .track-pages :is(button, input) {
+    min-height: 44px;
+  }
+}
+.track-organizer {
+  margin: 0.75rem 0;
+  min-width: 0;
+}
+.track-organizer summary {
+  cursor: pointer;
+  padding: 0.55rem 0.2rem;
+  font-weight: 650;
+}
+.track-organizer-body {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.25rem 0.15rem 0.8rem;
+}
+.track-organizer-body label {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.track-organizer-body :is(input[type='search'], select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.track-organizer-body > label {
+  max-width: 22rem;
+}
+.track-organizer-body p {
+  margin: 0;
+}
+.organizer-tools {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.organizer-tools label {
+  max-width: 100%;
+}
+.organizer-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-content: start;
+  max-height: 14rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line, #434852);
+  padding: 0.4rem;
+  border-radius: 0.4rem;
+}
+.organizer-list label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.3rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.organizer-list input[type='checkbox'] {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex-shrink: 0;
+}
+@media (max-width: 650px) {
+  .organizer-tools button,
+  .track-organizer-body select,
+  .organizer-list label {
+    min-height: 44px;
+  }
+}

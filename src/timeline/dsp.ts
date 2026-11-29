@@ -433,6 +433,7 @@ export class TimelineMixer {
     const fade = Math.round(0.006 * rate);
     for (const track of s.tracks) {
       if (trackId ? track.id !== trackId : track.mute || (anySolo && !track.solo)) continue;
+      if (!track.sections.length) continue;
       const group = groupForTrack(s, track.id);
       const maps = new Map<string, TakeMap>();
       const regions: LaneRegion[] = [];

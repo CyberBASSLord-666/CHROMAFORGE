@@ -30,17 +30,29 @@ export class LiveMidi {
     const msg = [];
     if (e.type === 'panic' || e.type === 'clearSource') {
       const touched = new Set();
+      const removed = [];
       for (const [id, v] of this.voices)
         if (e.type === 'panic' || v.source === source) {
-          msg.push([128 + v.ch, v.note, 0]);
+          removed.push(v);
           touched.add(v.ch);
           this.voices.delete(id);
         }
-      if (e.type === 'panic' || this.pedals.has(source)) touched.add(0);
+      for (const voice of removed)
+        if (
+          !Array.from(this.voices.values()).some(
+            (v) => !v.released && v.ch === voice.ch && v.note === voice.note,
+          )
+        )
+          msg.push([128 + voice.ch, voice.note, 0]);
+      const hadPedal = this.pedals.has(source);
+      if (e.type === 'panic' || hadPedal) touched.add(0);
       if (e.type === 'panic') {
         for (const ch of this.channels) touched.add(ch);
         this.pedals.clear();
-      } else this.pedals.delete(source);
+      } else {
+        this.pedals.delete(source);
+        if (hadPedal && !this.pedals.size) msg.push([176, 64, 0]);
+      }
       for (const ch of touched) {
         // In standard mode other sources can share channel one. Do not kill their held notes.
         if (e.type === 'panic' || !Array.from(this.voices.values()).some((v) => v.ch === ch))
@@ -72,6 +84,12 @@ export class LiveMidi {
         if (!this.channels.has(ch)) msg.push(...this.range(ch, 96));
         msg.push([224 + ch, 0, 64], [208 + ch, 0], [176 + ch, 74, 64]);
       }
+      // MIDI 1.0 identifies a voice by channel/key. End the prior attack before retriggering a shared key.
+      if (
+        !this.mpe &&
+        Array.from(this.voices.values()).some((v) => !v.released && v.note === e.note)
+      )
+        msg.push([128, e.note, 0]);
       this.channels.add(ch);
       this.voices.set(key, { ch, source, note: e.note, released: false });
       msg.push([144 + ch, e.note, Math.max(1, u7(e.velocity))]);
@@ -250,17 +268,26 @@ if (typeof registerProcessor === 'function') {
     constructor(options) {
       super();
       this.active = true;
+      this.armed = false;
       this.blocks = new LiveBlocks(options.processorOptions, (m, t) =>
-        this.port.postMessage(m, t ?? []),
+        this.bridge?.postMessage(m, t ?? []),
       );
       this.port.onmessage = ({ data }) => {
-        if (data.type === 'stop') this.active = false;
-        else this.blocks.receive(data);
+        if (data.type === 'bridge') {
+          this.bridge = data.port;
+          this.bridge.onmessage = ({ data }) => this.blocks.receive(data);
+        } else if (data.type === 'arm') {
+          this.armed = true;
+        } else if (data.type === 'stop') {
+          this.active = false;
+          this.bridge?.close();
+        } else this.blocks.receive(data);
       };
     }
     process(inputs, outputs) {
       if (!this.active) return false;
-      this.blocks.process(inputs[0], outputs[0], currentFrame, inputs[1]);
+      if (this.bridge && this.armed)
+        this.blocks.process(inputs[0], outputs[0], currentFrame, inputs[1]);
       return true;
     }
   }

@@ -30,7 +30,12 @@ test('command search starts and finishes an audible take and returns focus after
   for (let at = 44; at < pcm.length; at += 2) peak = Math.max(peak, Math.abs(pcm.readInt16LE(at)));
   expect(peak).toBeGreaterThan(100);
   const receipt = page.getByRole('dialog', { name: 'Your WAV recording' });
-  await expect(receipt.getByRole('link', { name: 'Download WAV' })).toBeVisible();
+  const download = receipt.getByRole('link', { name: 'Download WAV' });
+  await expect(download).toBeFocused();
+  await expect(download).toHaveAccessibleDescription(take.suggestedFilename());
+  const copy = page.waitForEvent('download');
+  await page.keyboard.press('Enter');
+  expect(await readFile((await (await copy).path())!)).toEqual(pcm);
   await page.keyboard.press('Escape');
   await expect(receipt).toBeHidden();
   await expect(key).toBeFocused();

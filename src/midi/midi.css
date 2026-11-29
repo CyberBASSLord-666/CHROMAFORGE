@@ -178,3 +178,7 @@
 .mpe-keys button[aria-pressed='true'] { background:#37502e; color:white; }
 .mpe-keys small { color:#c9c7d0; font-size:.7em; }
 .mpe-board output { display:block; min-height:1.3em; color:#d9f4a9; font-size:.8rem; }
+
+.midi-probe-results { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem .8rem; font-variant-numeric:tabular-nums; }
+.midi-probe-results dt, .midi-probe-results dd { margin:0; }
+.midi-probe-results dd { text-align:right; }

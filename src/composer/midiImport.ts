@@ -1,3 +1,4 @@
+import { MPE_KEYUP_TAG } from '../loop/mpeFile';
 import { mpeParts, mpeWindowReader } from './mpeImport';
 import { LOCATOR_LIMIT, LOCATOR_MIDI_TAG } from '../studio/locators';
 import type { MeterMarker } from '../studio/conductor';
@@ -23,6 +24,7 @@ export type MidiMessage = {
   a: number;
   b: number;
   port?: number;
+  keyUpBeat?: number;
   automation?: ControlTarget;
   value?: number;
 };
@@ -109,6 +111,7 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
     const t = new Reader(r.take(r.int(4)));
     const part: MidiPart = { index: i, name: 'Track ' + (i + 1), messages: [] };
     let locatorTagTick = -1;
+    let keyUp: { tick:number; beat:number; channel:number; note:number } | undefined;
     let ticks = 0,
       running = 0;
     while (t.remaining) {
@@ -131,6 +134,11 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
         if (type === 1 && data.length <= 1024) {
           const labels = decoder.decode(data);
           if (labels === LOCATOR_MIDI_TAG) locatorTagTick = ticks;
+          if (labels.startsWith(MPE_KEYUP_TAG)) {
+            const match = /^(\d{1,2}),(\d{1,3}),(\d{1,10})$/.exec(labels.slice(MPE_KEYUP_TAG.length));
+            if (match && Number(match[3]) <= ticks)
+              keyUp = {tick:ticks, beat:Number(match[3])/ppq, channel:Number(match[1]), note:Number(match[2])};
+          }
           if (labels.startsWith('CC'))
             part.automationCCs = Array.from(labels.matchAll(/CC(\d+)=([a-zA-Z]+)/g))
               .filter(
@@ -196,7 +204,10 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
           a,
           b,
           ...(part.port ? { port: part.port } : {}),
+          ...(keyUp && keyUp.tick === ticks && keyUp.channel === channel && keyUp.note === a &&
+            (kind === 8 || (kind === 9 && b === 0)) ? {keyUpBeat:keyUp.beat} : {}),
         });
+        keyUp = undefined;
       }
     }
     if (part.messages.length) song.parts.push(part);

@@ -1,3 +1,4 @@
+import { parseDrumRack, trackSampleIds, type DrumRack } from './drumRack';
 import { TRACK_LIMIT } from './trackLimit';
 import { parseFrozenTrack, FREEZE_POOL, type FrozenTrack } from './freeze';
 import { parseLocators, type SongLocator } from './locators';
@@ -65,6 +66,7 @@ function parseMidiProgram(raw: unknown): MidiProgram {
   };
 }
 export interface StudioTrack {
+  drumRack?: DrumRack;
   frozen?: FrozenTrack;
   regions?: LinearRegion[];
   midiOut?:MidiDestination;
@@ -109,7 +111,7 @@ export const SCENE_LIMIT = 32,
   ARRANGEMENT_LIMIT = 64;
 export const ASSET_BYTES = 2 * 1024 * 1024,
   ASSET_POOL_CHARS = 4 * 1024 * 1024,
-  ASSET_LIMIT = 24;
+  ASSET_LIMIT = 128;
 export const SAMPLE_TYPES = [
   'audio/wav',
   'audio/x-wav',
@@ -267,8 +269,11 @@ export function parseStudio(value: unknown): StudioState {
         clips[scene] = clip;
       }
     }
+    if (t.drumRack !== undefined && kind !== 'drums') throw Error('A sample drum rack belongs on a drum track.');
+    const drumRack = t.drumRack === undefined ? [] : parseDrumRack(t.drumRack, assetIds);
     if(t.midiOut!==undefined && kind!=='synth')throw Error('Only melodic phrase tracks can send hardware MIDI.');
     return {
+      ...(drumRack.length ? { drumRack } : {}),
       ...(t.frozen === undefined ? {} : { frozen: parseFrozenTrack(t.frozen) }),
       ...(t.regions === undefined
         ? {}
@@ -329,11 +334,7 @@ export function parseStudio(value: unknown): StudioState {
   };
 }
 export function removeUnusedAssets(state: StudioState): StudioState {
-  const used = new Set(
-    state.tracks.flatMap((t) =>
-      Object.values(t.clips).flatMap((c) => (c.kind === 'sample' ? [c.assetId] : [])),
-    ),
-  );
+  const used = new Set(state.tracks.flatMap(trackSampleIds));
   // Removing a Session source clip also removes its placements on the ruler.
   const tracks = state.tracks.map((t) =>
     t.regions?.some((r) => !t.clips[r.sceneId])

@@ -4,6 +4,17 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 [Open CHROMAFORGE in the owner’s workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) · [Musician’s handbook](docs/HANDBOOK.md)
 
+## In version 1.10
+
+- **Bend one note in a chord.** Open **MIDI → Per-note expression (MPE)**. Try the fingerboard with touch or a computer keyboard, or connect an expressive controller. Edit pitch, pressure and slide in the phrase editor. [MPE guide](docs/MPE.md)
+- **Build a note processor.** Open **MIDI device workshop** below the phrase editor. Start with Lantern Pulse, preview its generated notes and apply them to a phrase. Save your own devices with your project. [Workshop guide](docs/MIDI-DEVICE-WORKSHOP.md)
+- **Remix Tidal Thread.** Open the five-track demo to hear one voice bend against a held chord. On a Studio drum track, open **Sample drum rack** to play and sequence your own recorded hits.
+- **Replace one passage.** Set a punch range in the Timeline recorder. The new take fills the chosen passage while the original remains available. [Punch walkthrough](docs/HANDBOOK.md#replace-one-passage-with-punch-recording)
+- **Arrange larger sessions.** Work with up to 32 Studio tracks and 64 Timeline audio tracks. Find a track by name or move between pages from your phone, tablet or desktop.
+- **Monitor through a desktop plug-in.** The companion supports a live native instrument or effect and a compensated backing path. [Companion setup](docs/NATIVE-PLUGINS.md)
+
+[Version 1.10 release notes](docs/releases/1.10.0.md)
+
 ## In version 1.9
 
 - **Compose on one ruler.** Open **Studio → Arrange → Song clip editor** to place a MIDI region beside a recorded take, edit a variation, add a locator and export the mixed song.
@@ -32,7 +43,7 @@ Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or a
 | Perform without hardware | **Keys** and eight **Pads** support velocity, bend, modulation, pressure and sustain. Number keys 1–8 play pads. Use the fader bank or XY surface to shape the sound. |
 | Recover an improvised phrase | **Capture last take** recalls 1, 2, 4 or 8 bars of recent live input, including expression. |
 | Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase, imports an excerpt or transcribes a clean single-note melody from audio. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
-| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 16 original songs. Twelve are multitrack MIDI arrangements. Circuit Bloom, Wire & Weather, Borrowed Daylight and Glasshouse at Dusk include their editable Studio sessions and mixes. |
+| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 17 original songs. Twelve are multitrack MIDI arrangements. Circuit Bloom, Wire & Weather, Borrowed Daylight, Glasshouse at Dusk and Tidal Thread include their editable Studio sessions and mixes. |
 | Record and edit longer audio | **Timeline** holds audio tracks, takes, comp sections, warp markers and a tempo map. Record several performances onto one track, select the best range from each and export the result. |
 | Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export a project bundle for an editable backup with its audio takes. |
 

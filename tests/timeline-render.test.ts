@@ -195,3 +195,21 @@ test('optional center-unity balance keeps stereo sides separate and duplicates m
     }
   }
 });
+
+test('64 concurrent Timeline lanes sum without loss, and the last lane can be soloed or muted', async (t) => {
+  const frames = RATE;
+  const { s, track, open, pcm } = fixture(1, (at) => Math.sin(2 * Math.PI * 401 * at) / 128);
+  s.tracks = Array.from({ length: 64 }, (_, i) => ({ ...track, id: 'mic-' + (i + 1) }));
+  const started = performance.now();
+  const [mix] = await render(s, open, frames, 1024);
+  const elapsed = performance.now() - started;
+  for (let i = 512; i < frames - 512; i++) assert.equal(mix[i], 64 * pcm[0][i]);
+  const last = s.tracks.at(-1)!;
+  last.solo = true;
+  const [solo] = await render(s, open, frames, 1024);
+  for (let i = 512; i < frames - 512; i++) assert.equal(solo[i], pcm[0][i]);
+  last.mute = true;
+  const [muted] = await render(s, open, frames, 1024);
+  assert.ok(muted.every((v) => v === 0));
+  t.diagnostic('Rendered 64 mono lanes × ' + frames + ' samples to stereo in ' + elapsed.toFixed(1) + ' ms');
+});

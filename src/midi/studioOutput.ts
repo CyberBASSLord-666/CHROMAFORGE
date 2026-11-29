@@ -1,7 +1,14 @@
 import type { StudioTrack } from '../studio/model';
 import type { MidiDestination } from '../studio/midiDestination';
 import { MidiOutputHub, type OutputScope } from './outputHub';
-import { resetOutput, setupMpeOutput, TrackOutputState, type TrackMidiEvent } from './trackOutputState';
+import { selectRpn } from './mpeWire';
+import {
+  leaveMpeOutput,
+  resetOutput,
+  setupMpeOutput,
+  TrackOutputState,
+  type TrackMidiEvent,
+} from './trackOutputState';
 type Packet = { at: number; event: TrackMidiEvent };
 type Lease = { owner: symbol; port: MIDIOutput; scope: OutputScope; ready: boolean };
 type Lane = {
@@ -15,7 +22,8 @@ type Lane = {
 };
 type Status = { state: 'armed' | 'opening' | 'off'; message: string };
 const closed: Status = { state: 'off', message: 'Hardware is disarmed.' };
-const fresh = (route: MidiDestination, bendRange: number) => new TrackOutputState(!!route.mpe, bendRange);
+const fresh = (route: MidiDestination, bendRange: number) =>
+  new TrackOutputState(!!route.mpe, bendRange);
 const unassigned: MidiDestination = { portId: '', portName: '', channel: 1 };
 const same = (a: MidiDestination, b: MidiDestination) =>
   a.portId === b.portId && a.channel === b.channel && !!a.mpe === !!b.mpe;
@@ -29,7 +37,7 @@ export class StudioMidiOutput {
   private conflicts = { id: '', channel: 0 };
   private markLost(lane: Lane) {
     if (lane.route.mpe) {
-      for (let channel = 1; channel <= 16; channel++) this.hub.markLost(lane.route.portId, channel);
+      this.hub.markMpeLost(lane.route.portId);
     } else this.hub.markLost(lane.route.portId, lane.route.channel);
   }
   private state: Record<string, Status> = {};
@@ -58,7 +66,11 @@ export class StudioMidiOutput {
   reserveLocal(id: string, channel: number) {
     this.conflicts = { id, channel };
     for (const [key, lane] of this.lanes)
-      if (lane.lease && lane.route.portId === id && (lane.route.mpe || lane.route.channel === channel))
+      if (
+        lane.lease &&
+        lane.route.portId === id &&
+        (lane.route.mpe || lane.route.channel === channel)
+      )
         this.disarm(key, 'Local keyboard output now uses this channel. Choose another channel.');
   }
   setTracks(tracks: StudioTrack[], mutedGroups: readonly string[] = []) {
@@ -87,6 +99,13 @@ export class StudioMidiOutput {
       }
       if (!same(old.route, route)) this.disarm(id);
       old.route = route;
+      if (old.lease?.ready && !route.mpe && old.live.bendRange !== track.patch.bendRange) {
+        try {
+          selectRpn(0, 0, track.patch.bendRange, (b) => this.write(old, b));
+        } catch {
+          this.disarm(id, 'Hardware output failed. Reconnect and arm the track again.');
+        }
+      }
       old.live.mpe = old.planned.mpe = !!route.mpe;
       old.live.bendRange = old.planned.bendRange = track.patch.bendRange;
       if (silent !== old.silent) {
@@ -106,7 +125,10 @@ export class StudioMidiOutput {
   private write(lane: Lane, bytes: number[], at?: number) {
     const lease = lane.lease;
     if (!lease?.ready) return;
-    lease.scope.send([bytes[0] | (lane.route.mpe ? 0 : lane.route.channel - 1), ...bytes.slice(1)], at);
+    lease.scope.send(
+      [bytes[0] | (lane.route.mpe ? 0 : lane.route.channel - 1), ...bytes.slice(1)],
+      at,
+    );
   }
   private advance(l: Lane) {
     const now = this.hub.now();
@@ -143,7 +165,8 @@ export class StudioMidiOutput {
       });
       return;
     }
-    const reserved = this.conflicts.id === portId && (l.route.mpe || this.conflicts.channel === channel);
+    const reserved =
+      this.conflicts.id === portId && (l.route.mpe || this.conflicts.channel === channel);
     if (
       reserved ||
       Array.from(this.lanes.values()).some(
@@ -181,12 +204,16 @@ export class StudioMidiOutput {
       }
       if (port.state !== 'connected' || this.ports.get(portId) !== port) throw Error('offline');
       lease.ready = true;
-      if (l.route.mpe) setupMpeOutput(b => this.write(l, b));
+      if (l.route.mpe) setupMpeOutput((b) => this.write(l, b));
+      else selectRpn(0, 0, l.live.bendRange, (b) => this.write(l, b));
       if (this.running) this.refresh(id, l);
       if (l.lease === lease)
         this.publish(id, {
           state: 'armed',
-          message: 'Armed · ' + l.route.portName + (l.route.mpe ? ' · MPE lower zone' : ' · channel ' + channel),
+          message:
+            'Armed · ' +
+            l.route.portName +
+            (l.route.mpe ? ' · MPE lower zone' : ' · channel ' + channel),
         });
     } catch {
       if (l.lease === lease)
@@ -201,7 +228,10 @@ export class StudioMidiOutput {
     if (l && lease) {
       try {
         lease.scope.clear();
-        if (lease.ready) resetOutput((b) => this.write(l, b), !!l.route.mpe);
+        if (lease.ready) {
+          resetOutput((b) => this.write(l, b), !!l.route.mpe);
+          if (l.route.mpe) leaveMpeOutput((b) => this.write(l, b));
+        }
       } catch {
         this.markLost(l);
       }

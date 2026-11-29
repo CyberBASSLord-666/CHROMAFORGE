@@ -1,3 +1,4 @@
+import { TrackOrganizer } from '../ui/TrackOrganizer';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Layers3, Redo2, Undo2 } from 'lucide-react';
 import { reportLearnAction } from '../learn/model';
@@ -468,6 +469,7 @@ export function TimelineEditor({
           <button type="submit">Seek</button>
         </form>
       </div>
+      <TrackOrganizer tracks={s.tracks} apply={(tracks) => onChange({ ...s, tracks })} />
       <TimelineLanes
         timeline={s}
         trackId={track?.id}

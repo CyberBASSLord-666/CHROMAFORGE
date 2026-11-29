@@ -12,7 +12,7 @@ MIDI Polyphonic Expression (MPE) lets you bend one note in a chord while other f
 
 ## Connect a controller
 
-First enable MPE in the controller’s own settings. In a standalone Chrome or Edge tab, allow MIDI access and select the actual input name. Most Korg keyboards work in **Standard MIDI**. Check the manual for your particular instrument before enabling MPE.
+First enable MPE in the controller’s own settings. In a standalone Chrome or Edge tab, allow MIDI access and select the actual input name. Choose **Standard MIDI** for a Korg keyboard or controller operating in its conventional MIDI mode. Check the manual for your particular instrument before enabling MPE.
 
 | Controller setup | Choose in Expression mode |
 | --- | --- |
@@ -30,3 +30,10 @@ Play a chord and bend a single finger. The other fingers should stay in tune. Su
 Arm the phrase recorder or use **Capture last take** after playing. Per-note pitch, pressure and slide stay attached to their matching notes. Save or export the project to preserve the editable performance and input settings. Select **Record WAV** before playing and **Finish WAV** afterward to download stereo audio with the current effects. The receipt’s **Download WAV** link lets you download it again.
 
 If audio is silent, start or resume it, select the correct MIDI input, and check the incoming activity indicator. Verify the manager and member channels on both ends. If permission or embedding prevents access, open the instrument’s standalone HTTPS address in a current desktop Chrome or Edge window. You can practice using the fingerboard while diagnosing the connection.
+
+## Measure a MIDI round trip
+
+1. Connect a dedicated MIDI OUT to MIDI IN with a cable, or create a virtual loopback device. On macOS, an enabled IAC bus provides a virtual return path. A USB keyboard that sends notes may have no echo or thru function. Its ordinary playing works independently of this diagnostic.
+2. In **Connect MIDI → MIDI return-path test**, select the specific output and return input. Use idle ports that pass polyphonic pressure unchanged. This test takes roughly two seconds and leaves your selected playing input in place.
+3. Choose **Measure MIDI round trip**. The test sends 16 tagged pressure messages without playing notes. Check how many returned, the median elapsed time and the 95th percentile. A larger p95–p5 spread indicates more variable delivery. Missing or duplicate replies can indicate filtering, a routing loop or a disconnected cable.
+4. Repeat with the same cabling and under your usual load. The numbers include outbound and inbound MIDI travel and the browser/driver timing. The test leaves recording offsets untouched. Use an audio-interface loopback measurement when setting a Timeline audio offset.

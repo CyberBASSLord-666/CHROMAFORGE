@@ -1,6 +1,6 @@
-# Print a native instrument or effect
+# Play and record a native instrument or effect
 
-The **Timeline → Native plug-in print** panel can turn a MIDI performance into stereo audio with a VST3 instrument or process an existing WAV through a VST3 effect. On macOS it also accepts an installed Audio Unit component. The plug-in runs on your computer in an optional companion. The result is a 24-bit PCM WAV you can audition, download and place on an audio track.
+Open **Timeline → Native plug-in print** in the local studio to play an installed VST3 instrument with your keyboard, hear a mix through a VST3 effect, or print a MIDI part or WAV. On macOS, the companion also accepts installed Audio Unit components. The live signal returns to the browser before its protective limiter and WAV recorder.
 
 ## Start the local studio
 
@@ -19,7 +19,7 @@ The **Timeline → Native plug-in print** panel can turn a MIDI performance into
    ```
 
 4. In **Instrument or effect**, choose an installed plug-in from the dropdown. You can paste its full path, select **Choose file** for a file, or select **Choose folder** for a directory ending in `.vst3` or `.component`. The list covers common installation folders and one vendor subfolder. Browsing works for other locations. Choose **Add insert effect** to include up to four more effects, then **Open studio**. Empty insert rows are skipped. Use Tab to move, the arrow keys to select, and Ctrl+Enter (⌘+Return on Mac) to open. A startup failure returns you to your selections with the reason.
-5. The browser opens your local session. Open **Timeline → Native plug-in print**, choose your MIDI or WAV source and render. Keep the launcher terminal open. If the browser stays closed, open the full private session link printed there. Press Ctrl+C in the terminal to finish. For an existing hosted project, export its project JSON from the hosted tab, then import it in this local tab.
+5. The browser opens your local session. Open **Timeline → Native plug-in print**, open **Live native monitoring** to play, or choose your MIDI or WAV source to print. Keep the launcher terminal open. If the browser stays closed, open the full private session link printed there. Press Ctrl+C in the terminal to finish. For an existing hosted project, export its project JSON from the hosted tab, then import it in this local tab.
 
 ### Start directly from a terminal
 
@@ -34,6 +34,35 @@ To open the picker, run `.\.chroma-native\Scripts\python.exe native/companion.py
    ```
 
    On Linux, substitute your installed path, for example `"$HOME/.vst3/Dexed.vst3"`. On macOS you can also select a `.component` in `/Library/Audio/Plug-Ins/Components`. For a multi-plug-in bundle use `--name "Exact plug-in name"`. To begin with a saved native program, append `--preset "path/to/program.vstpreset"` or a matching `.aupreset`. The plug-in must support loading that preset.
+
+## Play your first live part
+
+1. Open the local studio with an instrument. Choose **Start audio**. For a hardware keyboard, choose **Connect MIDI**, select its input, and play a key to confirm MIDI activity. You can also use the computer or onscreen keys.
+2. Open **Timeline → Native plug-in print → Live native monitoring**. Leave **MIDI layout** set to **Standard instrument** for an ordinary keyboard patch. Choose **Start live monitoring**. Return to the instrument or keep the panel open while you play.
+3. Play a chord. The native instrument takes over the played synth. Its per-note MIDI events include velocity, bend, modulation, pressure and sustain. The backing mix stays audible and aligned. Expand **Plug-in parameters** and search for a control the vendor exposes, then adjust it while playing.
+4. Choose **Record WAV**, play your part, let the release fade and choose **Finish WAV**. The studio downloads a stereo 16-bit PCM WAV from the master output. In **Your WAV recording**, choose **Download WAV** to retrieve the exact same performance again. Offline print below produces a 24-bit take you can place directly on a track.
+5. **Mute native instrument** silences the native part while retaining the aligned backing. **Stop live monitoring** restores normal playing. **Panic** also ends monitoring and clears the live plug-in. Closing the studio releases the native session.
+
+For an instrument with MPE enabled, choose **MPE lower zone · 15 members** before starting the monitor. The master is MIDI channel 1 and each note gets its own member channel, up to 15 simultaneous notes. Note pressure, CC74 slide and pitch travel independently. The host requests ±96 semitones of bend on each relevant channel. The vendor instrument must accept the requested range and zone. Older instruments often work best with the standard layout.
+
+## Hear an effect while you play
+
+1. Start the local studio with an audio effect as its first plug-in. Add any serial inserts in the launcher. Choose **Start audio** and open **Live native monitoring**.
+2. Under **Effect input**, choose **Entire master mix** to process the played synth and all tracks, or **Played synth only · align backing tracks** to keep accompaniment dry. Choose **Start live monitoring**.
+3. Play, adjust the exposed **Plug-in parameters**, or choose **Bypass native effects** to compare dry and processed sound at the same monitoring delay. Record the result using **Record WAV**. Stop the monitor before changing the input, buffer or chain.
+
+### Read the timing display
+
+The browser gathers stereo PCM into fixed blocks. A background browser worker streams blocks over an authenticated local WebSocket. A dedicated native worker runs one continuous plug-in instance per slot and sends each block back for playback at its predetermined audio-clock position. MIDI events carry sample offsets inside the block. Parameter changes arrive at block boundaries. The dry and backing paths are delayed by the selected buffer plus the sum of the plug-ins’ reported delays.
+
+| Buffer | Buffered frames | Added time at 48 kHz, before plug-in delay |
+| --- | ---: | ---: |
+| Low latency | 768 | 16 ms |
+| Responsive | 1,536 | 32 ms |
+| Balanced | 4,096 | 85.3 ms |
+| Large | 12,288 | 256 ms |
+
+**Aligned monitoring delay** shows the total at your device’s current sample rate. Hardware input/output latency and any delay the vendor omits are additional. **Last block round trip** measures the time from sending a block to receiving its processed audio. **Missed blocks** counts responses that missed their playback deadline. A missing effects block plays aligned dry audio. A missing instrument block leaves the aligned backing audible. Repeated misses end monitoring and restore the browser mix. Try a larger buffer if the counter rises. If you change a setting that changes the reported delay, restart monitoring to realign the paths.
 
 ## Print a synth part
 
@@ -59,7 +88,7 @@ A saved project carries the rendered take and its exposed print settings. Keep t
 
 ## File and performance limits
 
-- Each render loads the selected native instrument or effect and its optional serial inserts in a fresh worker process. CHROMAFORGE supports offline native printing with exposed parameters. Live native monitoring, sidechains, surround buses and sample-accurate native parameter automation require further host work.
+- Live monitoring runs one stereo chain per companion session, using the selected primary plug-in and up to four serial insert effects. The routing choices are the played synth and master output. Individual arrangement-track inserts, native sidechains, surround buses, saved sample-accurate native automation and hardware latency calibration are outside this workflow. To use a native sound in an offline project mixdown or on another machine, print it or record its live return and place the audio on a timeline track.
 - WAV inputs can be mono or stereo, 8–96 kHz, 16/24/32-bit integer PCM or 32-bit IEEE float. Output is PCM24 at the source rate and channel count for effects, stereo for instruments. Positive and negative full scale bound the encoded result. Reduce hot settings inside your plug-in if the print clips.
 - One render supports up to 120 seconds including tails. WAV uploads have a 64 MiB limit. Split longer arrangements and print sections, leaving room for decay. MIDI programs accept up to 65,536 channel voice events in a 4 MiB request. SysEx is outside this workflow.
 - Up to 512 advertised plug-in parameters are supported. Initial defaults come from the loaded native program. Parameter IDs and normalized control values may change with a plug-in update. Vendors can require a license, factory content or an account on your computer.
@@ -69,15 +98,18 @@ A saved project carries the rendered take and its exposed print settings. Keep t
 
 | What you see or hear | What to do |
 | --- | --- |
-| The panel asks for a companion | Open the full session link from the terminal. A hosted tab or a loopback tab lacking the session key cannot render. |
+| The panel asks for a companion | Open the full session link from the terminal. The companion uses the private session link for live monitoring and printing. |
 | The local port is already in use | Close the earlier process or launch with `--port 0`. The terminal will print the new address. Keep your usual port when you want to reuse browser-local projects. |
 | The bundle will not load | Confirm the path, architecture, installation and license. A Windows DLL, CLAP, LV2 or VST2 plug-in requires another host. Multi-plug-in bundles may require `--name`. |
 | The result is silent | Confirm that a synth received note-on events with nonzero velocity and that its preset generates sound. For an effect, audition the input WAV, check bypass/mix and output gain, and try a short dry source. |
+| Live audio breaks up or the worker stops | Check **Missed blocks**. Stop, select a larger buffer, and restart. A crashed or stalled plug-in ends monitoring. An abandoned session expires after eight seconds of inactivity. |
 | A render fails or times out | Read the terminal for the vendor error. Try a shorter source or a different supported plug-in. The companion terminates a worker after three minutes and accepts another render. |
 | You need vendor-specific sample settings | Start the companion with `--edit` and `--save-program`, or load a compatible native preset with `--preset`. |
 
 ## Reproduce the native checks
 
-From the source root, with the companion's Python environment active, run `python native/test_companion.py --fetch-fixtures`. This downloads the pinned upstream Dexed and CHOW Tape Model test plug-ins into a temporary folder, runs the real HTTP-to-native audio path, checks note onsets, tail length, parameter response, serial native inserts, opaque program recall and cancellation, then removes the fixtures. For a copy of the measured WAVs and JSON report, set `CHROMAFORGE_NATIVE_EVIDENCE` to a local output directory first. On macOS the test also temporarily installs the CHOW Tape Model Audio Unit in the user’s Components directory, validates it with auval and measures its rendered PCM. Existing fixture bundles can be supplied with `--fixtures /path/to/fixtures`.
+From the source root, with the companion's Python environment active, run `python native/test_companion.py --fetch-fixtures`. This downloads the pinned upstream Dexed and CHOW Tape Model test plug-ins into a temporary folder, runs the real HTTP-to-native audio path, checks note onsets, tail length, parameter response, serial native inserts, opaque program recall, cancellation, continuous native block processing, live gain changes, reported delay and stereo output, then removes the fixtures. For a copy of the measured WAVs and JSON report, set `CHROMAFORGE_NATIVE_EVIDENCE` to a local output directory first. On macOS the test also temporarily installs the CHOW Tape Model Audio Unit in the user’s Components directory, validates it with auval and measures its rendered PCM. Existing fixture bundles can be supplied with `--fixtures /path/to/fixtures`.
 
-The optional runtime uses [Spotify Pedalboard](https://github.com/spotify/pedalboard). The release tests obtain [Dexed](https://github.com/asb2m10/dexed/releases/tag/v1.1.1) and [CHOW Tape Model](https://github.com/Chowdhury-DSP/CHOWTapeModel) from their pinned upstream distributions. Neither plug-in is part of CHROMAFORGE's factory library.
+To test the complete browser workflow on Linux, run `npm ci`, `npm run build` and `npx playwright install chromium`. With the companion’s Python environment active, run `python native/test_live_browser.py --dist dist --script scripts/verify-native-live.mjs --evidence native-evidence`. The probe starts real plug-ins, plays a keyboard chord through the studio, exercises live controls and bypass, and checks the downloaded WAV against its recording receipt. Set `CHROMAFORGE_LIVE_TEST_BUFFER=512:3` to test the Responsive buffer. This exercise uses keyboard events and browser audio capture. Physical MIDI and loudspeaker latency require a hardware session.
+
+The optional runtime uses [Spotify Pedalboard](https://github.com/spotify/pedalboard) and the [websockets protocol implementation](https://websockets.readthedocs.io/en/16.0/). The release tests obtain [Dexed](https://github.com/asb2m10/dexed/releases/tag/v1.1.1) and [CHOW Tape Model](https://github.com/Chowdhury-DSP/CHOWTapeModel) from their pinned upstream distributions. Neither plug-in is part of CHROMAFORGE's factory library.

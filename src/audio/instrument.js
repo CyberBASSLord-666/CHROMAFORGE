@@ -345,9 +345,17 @@ export function registerRecordedBank(bank) {
   const evicted = [];
   if (bank.id.startsWith('user-sample-')) {
     const userBanks = [...recordedBanks.keys()].filter((id) => id.startsWith('user-sample-'));
-    for (const id of userBanks.slice(0, -16)) {
-      recordedBanks.delete(id);
-      evicted.push(id);
+    // Keep the upcoming song available even before its first note instantiates a
+    // voice. Retain at most 16 idle banks when there is no large active session.
+    const protectedIds = new Set(bank.keep);
+    protectedIds.add(bank.id);
+    const limit = Math.max(16, protectedIds.size);
+    for (const id of userBanks) {
+      if (userBanks.length - evicted.length <= limit) break;
+      if (!protectedIds.has(id)) {
+        recordedBanks.delete(id);
+        evicted.push(id);
+      }
     }
   }
   return evicted;

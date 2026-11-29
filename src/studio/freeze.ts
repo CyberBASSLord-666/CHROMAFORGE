@@ -1,3 +1,4 @@
+import { trackSampleIds } from './drumRack';
 import { parseTimelineAsset, type TimelineAsset, type TimelineState } from '../timeline/model';
 import { record, bounded } from '../model/types';
 import { Sha256 } from '../timeline/digest';
@@ -89,9 +90,7 @@ export function freezeSourceKey(studio: StudioState, track: StudioTrack, bpm: nu
   }
   const cached = table.get(track);
   if (cached?.bpm === bpm) return cached.key;
-  const sampleIds = new Set(
-    Object.values(track.clips).flatMap((clip) => (clip.kind === 'sample' ? [clip.assetId] : [])),
-  );
+  const sampleIds = new Set(trackSampleIds(track));
   const source = {
     version: 1,
     kind: track.kind,
@@ -102,6 +101,7 @@ export function freezeSourceKey(studio: StudioState, track: StudioTrack, bpm: nu
     scenes: studio.scenes.map((s) => [s.id, s.bars]),
     layout: objectSignature(track.regions ?? studio.arrangement),
     clips: objectSignature(track.clips),
+    ...(track.drumRack?.length ? { drumRack: track.drumRack } : {}),
     patch: patchSignature(track.patch),
     samples: studio.assets
       .filter((a) => sampleIds.has(a.id))

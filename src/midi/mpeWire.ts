@@ -1,7 +1,12 @@
 import type { ExpressionDimension } from '../model/types';
 
 export type MidiWrite = (bytes: number[]) => void;
-export function expressionBytes(channel: number, dimension: ExpressionDimension, value: number, range: number) {
+export function expressionBytes(
+  channel: number,
+  dimension: ExpressionDimension,
+  value: number,
+  range: number,
+) {
   if (dimension === 'pitch') {
     const fraction = Math.max(-1, Math.min(1, value / range));
     const bend = 8192 + Math.round(fraction * (fraction < 0 ? 8192 : 8191));
@@ -18,7 +23,15 @@ export function resetMember(channel: number, write: MidiWrite) {
 }
 export function selectRpn(channel: number, parameter: number, value: number, write: MidiWrite) {
   const status = 0xb0 | channel;
-  for (const [cc, data] of [[101, 0], [100, parameter], [6, value], [101, 127], [100, 127]]) {
+  const cents = Math.round(value * 100);
+  for (const [cc, data] of [
+    [101, 0],
+    [100, parameter],
+    [6, parameter === 0 ? Math.floor(cents / 100) : value],
+    ...(parameter === 0 ? [[38, cents % 100]] : []),
+    [101, 127],
+    [100, 127],
+  ]) {
     write([status, cc, data]);
   }
 }

@@ -1,3 +1,5 @@
+import { DrumRackPanel } from './DrumRackPanel';
+import { TrackOrganizer } from '../ui/TrackOrganizer';
 import { clonePatch } from '../model/userInstrument';
 import { LinearArrangement, type ArrangementAudioProps } from './LinearArrangement';
 import { linkedTimelineSeconds } from '../timeline/dsp';
@@ -190,6 +192,10 @@ export function Studio({
     };
   }, [playback]);
   const transport = useSyncExternalStore(playback.subscribe, visibleTransport);
+  const captureMode = useSyncExternalStore(
+    playback.sceneCapture.subscribe,
+    () => playback.sceneCapture.getSnapshot().mode,
+  );
   const [internal, setInternal] = useState<StudioSection>('session'),
     view = section ?? internal;
   const [trackId, setTrackId] = useState(''),
@@ -397,7 +403,7 @@ export function Studio({
       };
       const next = removeUnusedAssets({
         ...latest,
-        assets: [...latest.assets, asset],
+        assets: latest.assets.some(a => a.id === asset.id) ? latest.assets : [...latest.assets, asset],
         tracks: latest.tracks.map((t) => (t.id === id ? { ...t, clips } : t)),
       });
       if (
@@ -528,6 +534,11 @@ export function Studio({
         </div>
       </div>
       {view !== 'arrange' && trackPages.controls}
+      <TrackOrganizer
+        tracks={studio.tracks}
+        apply={(tracks) => onChange({ ...studio, tracks })}
+        locked={captureMode !== 'idle' ? 'Finish or discard the scene take before moving tracks.' : undefined}
+      />
       <SceneCapturePanel studio={studio} player={playback} bpm={phrase.bpm} commit={onChange} />
       {!!importNotes?.length && (
         <details className="studio-import-notes">
@@ -840,6 +851,8 @@ export function Studio({
                     </p>
                   </>
                 )}
+                {track.kind === 'drums' && <DrumRackPanel key={track.id} studio={studio} track={track} scene={scene.id}
+                  player={playback} midi={midi} playing={transport.mode !== 'stopped'} change={onChange} />}
                 {clip?.kind === 'drums' && clip.hits && (
                   <TimedDrumEditor
                     key={track.id + '/' + scene.id}

@@ -70,4 +70,17 @@ export const nativeDemos: readonly NativeStudioDemo[] = [
     loadHint: 'Choose Arrange and Play arrangement to hear all four scenes.',
     build: async (signal) => (await import('./glasshouse')).loadGlasshouse(signal),
   },
+  {
+    id: 'tidal-thread',
+    title: 'Tidal Thread',
+    style: 'Downtempo electronica',
+    description: 'A pair of bending reeds threads through felt keys, deep bass and a swung broken beat in F♯ minor.',
+    focus: 'Choose Bending reeds → First light → Edit in piano roll. Compare the two simultaneous notes under Per-note expression. The upper reed bends into tune while its partner holds steady.',
+    bpm: 106,
+    seconds: (48 * 60) / 106,
+    trackCount: 5,
+    previewStep: 1,
+    loadHint: 'Play the arrangement to hear all six sections, or open the Bending reeds clip to edit its MPE curves.',
+    build: async () => (await import('./tidalThread')).tidalThread(),
+  },
 ];

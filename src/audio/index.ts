@@ -65,7 +65,10 @@ export class SynthEngine {
   private bpm = 120;
   private masterInput?: AudioNode;
   private masterLimiter?: AudioNode;
-  private nativeEvent?: (event: PerformanceEvent | {type: 'panic'} | {type: 'clearSource';source:string}, at: number) => void;
+  private nativeEvent?: (
+    event: PerformanceEvent | { type: 'panic' } | { type: 'clearSource'; source: string },
+    at: number,
+  ) => void;
   private printOutputs = new Map<
     MediaStream,
     { source: AudioNode; limiter: DynamicsCompressorNode; ceiling: WaveShaperNode }
@@ -386,7 +389,7 @@ export class SynthEngine {
   }
 
   clearSource(source: string, at = this.now) {
-    this.nativeEvent?.({type: 'clearSource', source}, at);
+    this.nativeEvent?.({ type: 'clearSource', source }, at);
     this.send({ type: 'clearSource', source }, at);
   }
   releaseSource(source: string, at = this.now) {
@@ -423,8 +426,14 @@ export class SynthEngine {
   }
   /** Route all backing parts through the same clocked return. Only the played browser voice is
    * replaced in instrument mode; the recorder, meter and limiter remain downstream. */
-  attachNativeReturn(node: AudioWorkletNode, mode: 'master' | 'played' | 'instrument', event: NonNullable<SynthEngine['nativeEvent']>) {
-    const mix = this.masterInput, limiter = this.masterLimiter, instrument = this.instrument;
+  attachNativeReturn(
+    node: AudioWorkletNode,
+    mode: 'master' | 'played' | 'instrument',
+    event: NonNullable<SynthEngine['nativeEvent']>,
+  ) {
+    const mix = this.masterInput,
+      limiter = this.masterLimiter,
+      instrument = this.instrument;
     if (!mix || !limiter || !instrument || node.context !== this.ctx || this.nativeEvent)
       throw Error('Resume the audio engine and stop the previous native monitor.');
     if (mode !== 'master') instrument.disconnect(mix);
@@ -560,7 +569,7 @@ export class SynthEngine {
     for (const handler of this.panicHandlers) handler();
   }
   panicLive() {
-    this.nativeEvent?.({type: 'panic'}, this.now);
+    this.nativeEvent?.({ type: 'panic' }, this.now);
     this.stopAudition();
     this.send({ type: 'panic' });
     this.snapshots = [];

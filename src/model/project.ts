@@ -264,9 +264,9 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const hasExpression = (part: Phrase) => part.layers.some((layer) =>
     layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
   );
-  const needsV12 = midiDevices.length > 0 || !!timeline.punch || studio.tracks.length > 8 || timeline.tracks.length > 16 ||
+  const needsV12 = midiDevices.length > 0 || !!timeline.punch || studio.tracks.length > 8 || studio.assets.length > 24 || timeline.tracks.length > 16 ||
     midi.profiles.some((profile) => profile.mpe !== undefined) || hasExpression(phrase) ||
-    studio.tracks.some((t) => Object.values(t.clips).some((clip) => clip.kind === 'synth' && hasExpression(clip.phrase)));
+    studio.tracks.some((t) => t.drumRack?.length || t.midiOut?.mpe || Object.values(t.clips).some((clip) => clip.kind === 'synth' && hasExpression(clip.phrase)));
   const needsV11 =
     !!timeline.picture ||
     !!patch.userInstrument ||

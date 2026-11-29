@@ -101,6 +101,9 @@ class Companion(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    # A reused loopback socket keeps small, time-sensitive audio responses out of delayed-ACK queues.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
     server_version = "CHROMAFORGE"
     sys_version = ""
 
@@ -111,6 +114,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(size))
+        if status >= 400:
+            # A failed request can still have an unread body. It must not become the next request.
+            self.close_connection = True
+            self.send_header("Connection", "close")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -182,13 +189,20 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": "Unable to read the requested local file or message."})
 
     def native_route(self, route):
+        if route == "/native/v1/live/stream":
+            if (self.command != "GET" or self.headers.get("Upgrade", "").lower() != "websocket"
+                    or self.headers.get_all("Origin") != [self.server.origin]):
+                raise ApiError(403, "Open live monitoring from the private local studio.")
+            from live_socket import serve_stream
+            serve_stream(self)
+            return
         supplied = self.headers.get("Authorization", "")
         if (not supplied.isascii() or not hmac.compare_digest(supplied, "Bearer " + self.server.token)):
             raise ApiError(401, "Open the session link from the companion terminal to reconnect.")
         if route == "/native/v1/plugin" and self.command in ("GET", "HEAD"):
             self.send_json(200, self.server.manifest)
             return
-        if route in ("/native/v1/live/start", "/native/v1/live/block", "/native/v1/live/stop"):
+        if route in ("/native/v1/live/start", "/native/v1/live/block", "/native/v1/live/controls", "/native/v1/live/stop"):
             if self.command != "POST":
                 raise ApiError(405, "Use POST for live monitoring.")
             action = route.rsplit("/", 1)[1]
@@ -196,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Transfer-Encoding") or len(sizes) != 1 or not sizes[0].isdigit():
                 raise ApiError(411, "A known request size is required.")
             size = int(sizes[0])
-            if size > (MAX_SETTINGS if action == "start" else 65536):
+            if size > (MAX_SETTINGS if action in ("start", "controls") else 65536):
                 raise ApiError(413, "Live message is too large.")
             body = self.rfile.read(size)
             if len(body) != size:
@@ -204,6 +218,11 @@ class Handler(BaseHTTPRequestHandler):
             key = self.headers.get("X-Chromaforge-Live", "")
             if action == "start":
                 self.send_json(200, self.server.live.start(parse_json(body)))
+            elif action == "controls":
+                if not isinstance(parse_json(body), dict):
+                    raise ApiError(422, "Send the changed plug-in control values.")
+                self.server.live.transfer(key, body, controls=True)
+                self.send_json(200, {"applied": True})
             elif action == "stop":
                 self.server.live.transfer(key)
                 self.send_json(200, {"stopped": True})
@@ -347,6 +366,7 @@ def setup_problem():
     if not (ROOT.parent / "dist" / "index.html").is_file():
         return "Extract the complete release, including dist/index.html, or build it with npm ci and npm run build."
     try:
+        import websockets  # noqa: F401 -- local live stream transport
         import pedalboard  # noqa: F401 -- report missing dependency before starting the worker
     except (ImportError, OSError):
         return "Install native/requirements.txt in a virtual environment using 64-bit Python 3.11 or 3.12."

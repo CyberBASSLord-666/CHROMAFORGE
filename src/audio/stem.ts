@@ -294,8 +294,8 @@ export class MixStem {
       this.send({ type: 'patch', values: { [target]: patch[target] }, source: e.source }, at);
     }
   }
-  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note) {
-    const choke =
+  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note, pad?: { transpose?: number; choke?: number }) {
+    const choke = pad?.choke !== undefined ? (pad.choke ? 'rack-' + pad.choke : undefined) :
       note === 42 || note === 44 || note === 46
         ? 'hat'
         : note === 80 || note === 81
@@ -311,7 +311,7 @@ export class MixStem {
         h.end = end;
       }
     }
-    this.sample(buffer, at, level, Infinity, 0, buffer.duration, 1, {
+    this.sample(buffer, at, level, Infinity, 0, buffer.duration, 2 ** ((pad?.transpose ?? 0) / 12), {
       choke,
       strict: note !== undefined,
       note: displayNote,

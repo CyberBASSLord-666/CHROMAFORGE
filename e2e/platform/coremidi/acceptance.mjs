@@ -179,6 +179,7 @@ export async function testCoreMidi({ page, root, work, base, evidence, evidenceD
     clang,
     [
       '-std=c11',
+      '-fblocks',
       '-mmacosx-version-min=12.0',
       '-O2',
       '-Wall',
@@ -341,7 +342,71 @@ export async function testCoreMidi({ page, root, work, base, evidence, evidenceD
     await expect(voices).toHaveText('0 voices', { timeout: 9000 });
     details.secondTake = await finishTake('native-reconnected', second);
     assert.notEqual(details.firstTake.sha256, details.secondTake.sha256);
+    assert.equal(await source.command('loopback'), 'OK loopback');
+    await button(page, name).click();
+    await panel.getByText('MIDI return-path test', { exact: true }).click();
+    for (const [field, expected] of [
+      ['Test output', 'CHROMAFORGE Probe Send'],
+      ['Return input', 'CHROMAFORGE Probe Return'],
+    ]) {
+      const select = panel.getByLabel(field, { exact: true });
+      const option = select.locator('option').filter({ hasText: expected });
+      await expect(option).toHaveCount(1, { timeout: 18000 });
+      await select.selectOption(await option.getAttribute('value'));
+    }
+    await button(panel, 'Measure MIDI round trip').click();
+    await expect(panel.getByText('All 16 probes returned.', { exact: true })).toBeVisible({
+      timeout: 18000,
+    });
+    const measured = await panel
+      .locator('.midi-probe-results')
+      .evaluate((list) =>
+        Object.fromEntries(
+          Array.from(list.querySelectorAll('dt'), (title) => [
+            title.textContent,
+            title.nextElementSibling?.textContent,
+          ]),
+        ),
+      );
+    assert.equal(measured.Returned, '16 of 16 sent (16 planned)');
+    assert.equal(measured['Duplicate echoes'], '0');
+    for (const field of ['Median round trip', '95th percentile', 'Timing spread (p95 − p5)']) {
+      assert(Number.isFinite(parseFloat(measured[field])) && parseFloat(measured[field]) >= 0);
+    }
+    details.roundTrip = {
+      method:
+        'Real CoreMIDI virtual destination to separate CoreMIDI return source; no physical cable.',
+      ...measured,
+    };
+    await writeFile(
+      path.join(evidenceDir, 'coremidi-round-trip.json'),
+      JSON.stringify(details.roundTrip, null, 2),
+    );
+    await panel.getByText('Per-note expression (MPE)', { exact: true }).click();
+    await panel.getByLabel('Expression mode').selectOption('lower');
+    await panel.getByLabel('Finger bend range').selectOption('12');
+    await button(panel, 'Close dialog').click();
+    await button(page, 'Record WAV').click();
+    await expect(button(page, 'Finish WAV')).toBeVisible();
+    await source.send(0x91, 60, 100);
+    await source.send(0x92, 69, 100);
+    await expect(voices).toHaveText('2 voices');
+    await delay(500);
+    await source.send(0xe1, 127, 127);
+    await source.send(0xb1, 74, 108);
+    await source.send(0xd2, 90, 0);
+    await delay(500);
+    await source.send(0xb0, 64, 127);
+    await source.send(0x81, 60, 0);
+    await source.send(0x92, 69, 0);
+    await delay(1300);
+    await expect(voices).toHaveText('2 voices');
+    await source.send(0xb0, 64, 0);
+    await expect(voices).toHaveText('0 voices', { timeout: 9000 });
+    details.mpeTake = await finishTake('native-mpe-duet', [60, 69, 72]);
     evidence.checks.push(
+      'Captured an MPE chord, member bend/slide/pressure and manager sustain from CoreMIDI into the downloaded stereo WAV',
+      'Measured all 16 tagged MIDI round trips over a native CoreMIDI destination and return endpoint',
       'Chrome selected the OS-published virtual MIDI source by its real CoreMIDI display name',
       'Received MIDI channel 3 notes, distinct velocities, sustain, note-on zero, note-off and CC74; channel 1 was filtered',
       'Disposing the endpoint cleared pedal-held voices; recreated source was bound, learned assignment survived reload and produced a second audible WAV',

@@ -1,3 +1,4 @@
+import type { ProbeOutput } from './roundTrip';
 import { MidiOutputHub } from './outputHub';
 import { StudioMidiOutput } from './studioOutput';
 import { MidiClockSender } from './clock';
@@ -71,6 +72,19 @@ export class LocalMidiOutput {
       )
     )
       this.update({ available });
+  }
+  openProbe(id: string): ProbeOutput {
+    const port = this.ports.get(id);
+    if (!port || port.state !== 'connected') throw Error('Test output unavailable.');
+    const owner = Symbol('MIDI return-path test');
+    return {
+      ready: this.hub.open(port, owner),
+      close: () => this.hub.close(port, owner),
+      send: bytes => {
+        if (port.state !== 'connected' || this.ports.get(id) !== port) throw Error('Test output disconnected.');
+        port.send(bytes);
+      },
+    };
   }
   private closePort(port: MIDIOutput) {
     try {

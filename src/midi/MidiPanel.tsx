@@ -1,6 +1,7 @@
 import { recordedControl } from '../model/recordedPatch';
 import { useState, useSyncExternalStore } from 'react';
 import { Cable, Radio, Trash2 } from 'lucide-react';
+import { ReturnPathPanel } from './ReturnPathPanel';
 import { MpeFingerboard } from './MpeFingerboard';
 import { CONTROL_LABELS, CONTROL_TARGETS, type ControlTarget } from '../model/types';
 import { type MidiManager, type MidiStatus } from './manager';
@@ -20,7 +21,13 @@ const STATUS: Record<MidiStatus, string> = {
   error: 'Connection failed',
 };
 
-export function MidiPanel({ manager, recorded = false }: { manager: MidiManager; recorded?: boolean }) {
+export function MidiPanel({
+  manager,
+  recorded = false,
+}: {
+  manager: MidiManager;
+  recorded?: boolean;
+}) {
   const s = useSyncExternalStore(manager.subscribe, manager.getSnapshot);
   const out = useSyncExternalStore(manager.output.subscribe, manager.output.snapshot);
   const timing = useSyncExternalStore(manager.inputClock.subscribe, manager.inputClock.snapshot);
@@ -93,7 +100,11 @@ export function MidiPanel({ manager, recorded = false }: { manager: MidiManager;
         </label>
         <label>
           Listen on
-          <select disabled={s.mpe.mode !== 'standard'} value={s.channel} onChange={(e) => manager.setChannel(Number(e.target.value))}>
+          <select
+            disabled={s.mpe.mode !== 'standard'}
+            value={s.channel}
+            onChange={(e) => manager.setChannel(Number(e.target.value))}
+          >
             <option value={0}>All channels</option>
             {Array.from({ length: 16 }, (_, i) => (
               <option key={i} value={i + 1}>
@@ -105,34 +116,89 @@ export function MidiPanel({ manager, recorded = false }: { manager: MidiManager;
       </div>
       <details className="midi-output">
         <summary>Per-note expression (MPE)</summary>
-        <p>For a regular keyboard, leave Standard MIDI selected. If your controller supports MPE,
-          enable MPE on it and choose the matching zone here. Hold two notes, then slide or press one finger.</p>
+        <p>
+          For a regular keyboard, leave Standard MIDI selected. If your controller supports MPE,
+          enable MPE on it and choose the matching zone here. Hold two notes, then slide or press
+          one finger.
+        </p>
         <div className="midi-routing">
-          <label>Expression mode
-            <select value={s.mpe.mode} disabled={!s.selectedId} onChange={e => manager.setMpe({mode:e.target.value as typeof s.mpe.mode})}>
-              <option value="standard">Standard MIDI</option><option value="lower">Lower zone · manager channel 1</option>
-              <option value="upper">Upper zone · manager channel 16</option><option value="auto">Follow controller zone messages</option>
+          <label>
+            Expression mode
+            <select
+              value={s.mpe.mode}
+              disabled={!s.selectedId}
+              onChange={(e) => manager.setMpe({ mode: e.target.value as typeof s.mpe.mode })}
+            >
+              <option value="standard">Standard MIDI</option>
+              <option value="lower">Lower zone · manager channel 1</option>
+              <option value="upper">Upper zone · manager channel 16</option>
+              <option value="auto">Follow controller zone messages</option>
             </select>
           </label>
-          {(s.mpe.mode === 'lower' || s.mpe.mode === 'upper') && <>
-            <label>Member channels<select value={s.mpe.members} onChange={e=>manager.setMpe({members:Number(e.target.value)})}>
-              {Array.from({length:15},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}</select></label>
-            {(['memberRange','managerRange'] as const).map(key=><label key={key}>{key === 'memberRange' ? 'Finger' : 'Manager'} bend range
-              <select value={s.mpe[key]} onChange={e=>manager.setMpe({[key]:Number(e.target.value)})}>
-                {Array.from({length:97},(_,i)=><option key={i} value={i}>{i} semitones</option>)}
-              </select></label>)}
-          </>}
+          {(s.mpe.mode === 'lower' || s.mpe.mode === 'upper') && (
+            <>
+              <label>
+                Member channels
+                <select
+                  value={s.mpe.members}
+                  onChange={(e) => manager.setMpe({ members: Number(e.target.value) })}
+                >
+                  {Array.from({ length: 15 }, (_, i) => (
+                    <option key={i} value={i + 1}>
+                      {i + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {(['memberRange', 'managerRange'] as const).map((key) => (
+                <label key={key}>
+                  {key === 'memberRange' ? 'Finger' : 'Manager'} bend range
+                  <select
+                    value={s.mpe[key]}
+                    onChange={(e) => manager.setMpe({ [key]: Number(e.target.value) })}
+                  >
+                    {Array.from({ length: 97 }, (_, i) => (
+                      <option key={i} value={i}>
+                        {i} semitones
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ))}
+            </>
+          )}
         </div>
-        {s.mpe.mode !== 'standard' && <p role="status">{s.zones.length
-          ? s.zones.map(z => (z.side === 'lower' ? 'Lower' : 'Upper') + ' zone · ' + z.members +
-            ' members · finger ±' + z.memberRange + ' / manager ±' + z.managerRange + ' semitones').join(' | ')
-          : 'Waiting for your controller to announce an MPE zone. Choose Lower or Upper for a manual setup.'}</p>}
-        <p>Finger pitch bends one note. Pressure opens its filter. Slide (CC74) changes its brightness.
-          Record or overdub the phrase to keep those movements. Manager-channel sustain affects the full zone.
-          Each input remembers its setup.</p>
+        {s.mpe.mode !== 'standard' && (
+          <p role="status">
+            {s.zones.length
+              ? s.zones
+                  .map(
+                    (z) =>
+                      (z.side === 'lower' ? 'Lower' : 'Upper') +
+                      ' zone · ' +
+                      z.members +
+                      ' members · finger ±' +
+                      z.memberRange +
+                      ' / manager ±' +
+                      z.managerRange +
+                      ' semitones',
+                  )
+                  .join(' | ')
+              : 'Waiting for your controller to announce an MPE zone. Choose Lower or Upper for a manual setup.'}
+          </p>
+        )}
+        <p>
+          Finger pitch bends one note. Pressure opens its filter. Slide (CC74) changes its
+          brightness. Record or overdub the phrase to keep those movements. Manager-channel sustain
+          affects the full zone. Each input remembers its setup.
+        </p>
         <MpeFingerboard manager={manager} />
       </details>
-      {s.mpe.mode === 'standard' && s.received && s.channel && s.lastChannel && s.channel !== s.lastChannel ? (
+      {s.mpe.mode === 'standard' &&
+      s.received &&
+      s.channel &&
+      s.lastChannel &&
+      s.channel !== s.lastChannel ? (
         <p className="midi-notice">
           Incoming messages are on channel {s.lastChannel}. Choose that channel or All channels to
           hear them.
@@ -229,6 +295,7 @@ export function MidiPanel({ manager, recorded = false }: { manager: MidiManager;
         </p>
         {timing.notice && <p role="status">{timing.notice}</p>}
       </details>
+      <ReturnPathPanel manager={manager} />
       <section className="midi-learn">
         <h3>MIDI Learn</h3>
         <p>Choose a sound control, press Learn, then move a knob or fader on your controller.</p>
@@ -275,7 +342,10 @@ export function MidiPanel({ manager, recorded = false }: { manager: MidiManager;
           {s.bindings.map((b) => (
             <div key={b.target} className="midi-binding">
               <div className="midi-binding-head">
-                <strong>{CONTROL_LABELS[b.target]}{recorded && !recordedControl(b.target) ? ' · synth only' : ''}</strong>
+                <strong>
+                  {CONTROL_LABELS[b.target]}
+                  {recorded && !recordedControl(b.target) ? ' · synth only' : ''}
+                </strong>
                 <span>
                   CC {b.cc} · Ch {b.channel}
                 </span>

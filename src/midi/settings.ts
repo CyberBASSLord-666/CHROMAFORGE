@@ -17,12 +17,27 @@ export interface MpeSettings {
   memberRange: number;
   managerRange: number;
 }
-export const DEFAULT_MPE: Readonly<MpeSettings> = {mode: 'standard', members: 15, memberRange: 48, managerRange: 2};
+export const DEFAULT_MPE: Readonly<MpeSettings> = {
+  mode: 'standard',
+  members: 15,
+  memberRange: 48,
+  managerRange: 2,
+};
 export function parseMpeSettings(v: unknown): MpeSettings {
-  if (!record(v) || !['standard','lower','upper','auto'].includes(v.mode as string) ||
-      !integer(v.members,1,15) || !integer(v.memberRange,0,96) || !integer(v.managerRange,0,96))
+  if (
+    !record(v) ||
+    !['standard', 'lower', 'upper', 'auto'].includes(v.mode as string) ||
+    !integer(v.members, 1, 15) ||
+    !integer(v.memberRange, 0, 96) ||
+    !integer(v.managerRange, 0, 96)
+  )
     throw Error('Invalid MPE zone or pitch bend range.');
-  return {mode:v.mode as MpeMode,members:v.members,memberRange:v.memberRange,managerRange:v.managerRange};
+  return {
+    mode: v.mode as MpeMode,
+    members: v.members,
+    memberRange: v.memberRange,
+    managerRange: v.managerRange,
+  };
 }
 
 export interface MidiProfile {
@@ -115,7 +130,12 @@ export function parseMidiSettings(value: unknown): MidiSettings {
         pickup: b.pickup,
       };
     });
-    return { id: p.id, name: p.name, bindings, ...(p.mpe === undefined ? {} : {mpe: parseMpeSettings(p.mpe)}) };
+    return {
+      id: p.id,
+      name: p.name,
+      bindings,
+      ...(p.mpe === undefined ? {} : { mpe: parseMpeSettings(p.mpe) }),
+    };
   });
   return { version: 1, selectedId: value.selectedId, channel: value.channel, profiles };
 }

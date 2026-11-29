@@ -184,3 +184,66 @@ test('an audio-clock anchor preserves sixteenth-note phase across a transient ou
   timeline.reset();
   assert.equal(timeline.at(context, 5), 5120);
 });
+
+test('MPE output defers pedal-held note-off on the wire, preserves edited tail timbre, and retires a disconnected zone on port reuse', async () => {
+  const { TrackOutputState } = await import('../src/midi/trackOutputState');
+  const d = new Driver();
+  const out = new StudioMidiOutput(new MidiOutputHub(() => 0));
+  const normal = phraseTrack('ordinary', 2);
+  const lower = {
+    ...phraseTrack('mpe', 1),
+    midiOut: { ...phraseTrack('mpe', 1).midiOut, mpe: true },
+  };
+  out.setPorts(new Map([[d.id, d.port]]));
+  out.setTracks([lower, normal]);
+  await out.arm(lower.id);
+  await out.arm(normal.id);
+  assert.equal(out.snapshot()[normal.id].state, 'off');
+  assert.ok(d.sent.some((p) => p.bytes.join() === '176,6,15'));
+  const state = new TrackOutputState(true);
+  const bytes: number[][] = [],
+    write = (b: number[]) => bytes.push(b);
+  const pedal = (value: number) => ({ type: 'sustain' as const, source: 'notes', value });
+  state.apply(on('notes'), write);
+  state.apply(pedal(1), write);
+  state.apply(off('notes'), write);
+  state.apply(
+    {
+      type: 'noteExpression',
+      source: 'notes',
+      id: 'notes',
+      note: 60,
+      dimension: 'slide',
+      value: 1,
+    },
+    write,
+  );
+  assert.ok(bytes.some((b) => b.join() === '177,74,127'));
+  assert.ok(!bytes.some((b) => b[0] === 0x81));
+  const duplicate: number[][] = [];
+  state.chase((b) => duplicate.push(b));
+  assert.ok(!duplicate.some((b) => b[0] === 0x81));
+  state.apply(pedal(0), write);
+  assert.deepEqual(bytes.slice(-2), [
+    [0x81, 60, 0],
+    [0xb0, 64, 0],
+  ]);
+  d.sent = [];
+  out.begin();
+  out.stop();
+  assert.ok(!d.sent.some((p) => p.bytes.join() === '176,6,0'));
+  out.disarm(lower.id);
+  assert.ok(d.sent.some((p) => p.bytes.join() === '176,6,0'));
+  await out.arm(lower.id);
+  d.state = 'disconnected';
+  out.setPorts(new Map());
+  const replacement = new Driver();
+  out.setPorts(new Map([[d.id, replacement.port]]));
+  await out.arm(normal.id);
+  const resumed = replacement.sent.map((p) => p.bytes.join());
+  const disabled = resumed.indexOf('176,6,0');
+  assert.ok(disabled >= 0);
+  assert.ok(resumed.slice(0, disabled).includes('191,120,0'));
+  assert.ok(resumed.lastIndexOf('177,6,' + normal.patch.bendRange) > disabled);
+  out.dispose();
+});

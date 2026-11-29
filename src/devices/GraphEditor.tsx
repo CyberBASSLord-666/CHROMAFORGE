@@ -64,7 +64,7 @@ export default function GraphEditor({ graph, edit }: { graph: MidiDeviceProgram;
       nodes: graph.nodes.filter(n => n.id !== node.id).map(n => ({ ...n,
         inputs: [...new Set(n.inputs.flatMap(id => id === node.id ? fallback : [id]))] })) });
   }
-  return <div className="dw-graph" aria-label="Device connections">
+  return <div className="dw-graph" role="group" aria-label="Device connections">
     {graph.nodes.map((node, i) => <details key={node.id + ':' + node.kind} className="dw-node">
       <summary><strong>{title(node.id)}</strong><small>{node.inputs.length ? node.inputs.map(title).join(' + ') : 'Generates notes'}</small></summary>
       <div className="dw-node-body">

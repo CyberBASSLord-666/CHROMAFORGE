@@ -70,3 +70,27 @@ test('native MPE allocates independent member channels, sustains, and resets all
   );
   assert.equal(m.voices.size, 0);
 });
+
+test('overlapping standard notes retrigger and release the shared MIDI key exactly once', () => {
+  const midi = new LiveMidi(false);
+  const first = { source: 'keyboard', id: 'first', note: 60, velocity: 1 };
+  const second = { ...first, source: 'pads', id: 'second' };
+  assert.deepEqual(midi.event({ ...first, type: 'noteOn' }), [[144, 60, 127]]);
+  assert.deepEqual(midi.event({ ...second, type: 'noteOn' }), [
+    [128, 60, 0],
+    [144, 60, 127],
+  ]);
+  assert.deepEqual(midi.event({ ...first, type: 'noteOff' }), []);
+  assert.deepEqual(midi.event({ ...second, type: 'noteOff' }), [[128, 60, 0]]);
+  assert.equal(midi.voices.size, 0);
+});
+
+test('disconnecting one standard input leaves another player holding the same key', () => {
+  const midi = new LiveMidi(false);
+  const a = { source: 'one', type: 'noteOn', id: 'a', note: 65, velocity: 1 };
+  midi.event(a);
+  midi.event({ ...a, source: 'two', id: 'b' });
+  midi.event({ type: 'sustain', source: 'one', value: 1 });
+  assert.deepEqual(midi.event({ type: 'clearSource', source: 'one' }), [[176, 64, 0]]);
+  assert.deepEqual(midi.event({ ...a, type: 'noteOff', source: 'two', id: 'b' }), [[128, 65, 0]]);
+});

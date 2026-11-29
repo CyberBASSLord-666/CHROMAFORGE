@@ -1,5 +1,5 @@
 import type { SynthEngine } from '../audio';
-import { localPlugin } from './session';
+import { localPlugin, openLiveTransport } from './session';
 
 type Mode = 'off' | 'starting' | 'running';
 interface Status {
@@ -7,11 +7,15 @@ interface Status {
   message: string;
   frames: number;
   rate: number;
+  split: boolean;
+  mpe: boolean;
   lead: number;
   latency: number;
   bypass: boolean;
   roundTrip: number;
   underruns: number;
+  blocks: number;
+  edits: number;
   peak: number;
 }
 const idle: Status = {
@@ -19,15 +23,18 @@ const idle: Status = {
   message: '',
   frames: 0,
   rate: 0,
+  split: false,
+  mpe: false,
   lead: 0,
   latency: 0,
   bypass: false,
   roundTrip: 0,
   underruns: 0,
+  blocks: 0,
+  edits: 0,
   peak: 0,
 };
 const modules = new WeakMap<AudioContext, Promise<void>>();
-type Block = { sequence: number; packet: ArrayBuffer; underruns: number };
 class LiveNative {
   private state: Status = idle;
   private listeners = new Set<() => void>();
@@ -35,6 +42,23 @@ class LiveNative {
   private route?: () => void;
   private node?: AudioWorkletNode;
   private session = '';
+  private opening?: Promise<{ id: string; latencyFrames: number }>;
+  private closing: Promise<unknown> = Promise.resolve();
+  private overrides: Record<string, number> = {};
+  private transport?: Worker;
+  currentParameters() {
+    return this.controller ? { ...this.overrides } : {};
+  }
+  setControls(next: Record<string, number>, defaults: { id: string; value: number }[]) {
+    if (this.state.mode !== 'running') return;
+    const delta: Record<string, number> = {};
+    for (const control of defaults) {
+      const target = next[control.id] ?? control.value;
+      if (target !== (this.overrides[control.id] ?? control.value)) delta[control.id] = target;
+    }
+    if (Object.keys(delta).length) this.transport?.postMessage({ type: 'controls', delta });
+    this.overrides = { ...next };
+  }
   private stopListener?: () => void;
   constructor(private engine: SynthEngine) {}
   read = () => this.state;
@@ -78,8 +102,14 @@ class LiveNative {
       this.node.disconnect();
       this.node = undefined;
     }
-    if (this.session) void this.release(this.session);
+    if (this.session) this.closing = this.release(this.session);
+    else if (this.opening)
+      this.closing = this.opening.then(({ id }) => this.release(id)).catch(() => {});
+    this.opening = undefined;
     this.session = '';
+    this.transport?.terminate();
+    this.transport = undefined;
+    this.overrides = {};
     this.update({ ...idle, message });
   };
   private pagehide = () => this.stop();
@@ -94,7 +124,15 @@ class LiveNative {
     if (this.controller) return;
     const controller = new AbortController();
     this.controller = controller;
-    this.update({ ...idle, mode: 'starting', message: 'Opening the live plug-in…' });
+    this.update({
+      ...idle,
+      frames,
+      lead,
+      split,
+      mpe,
+      mode: 'starting',
+      message: 'Opening the live plug-in…',
+    });
     this.stopListener = this.engine.onPanic(() => this.stop('Panic cleared the live plug-in.'));
     window.addEventListener('pagehide', this.pagehide);
     try {
@@ -106,16 +144,17 @@ class LiveNative {
         modules.set(ctx, module);
         module.catch(() => modules.delete(ctx));
       }
-      await module;
+      await Promise.all([module, this.closing]);
       controller.signal.throwIfAborted();
-      // An aborted browser request cannot learn the server ID. The desktop also expires idle sessions.
-      const start = await localPlugin('live/start', {
+      // Complete startup even after Cancel so the leased worker can be released before a restart.
+      this.opening = localPlugin('live/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sampleRate: ctx.sampleRate, frames, parameters }),
-        signal: controller.signal,
-      });
-      const { id, latencyFrames: latency } = await start.json();
+      }).then((response) => response.json());
+      const { id, latencyFrames: latency } = await this.opening;
+      if (controller.signal.aborted) return;
+      this.opening = undefined;
       if (
         typeof id !== 'string' ||
         !id ||
@@ -124,11 +163,8 @@ class LiveNative {
         latency > 2 * ctx.sampleRate
       )
         throw Error('The desktop returned invalid timing information.');
-      if (controller.signal.aborted) {
-        void this.release(id);
-        return;
-      }
       this.session = id;
+      this.overrides = { ...parameters };
       const instrument = kind === 'instrument';
       const node = new AudioWorkletNode(ctx, 'chromaforge-native-return', {
         numberOfInputs: split ? 2 : 1,
@@ -139,61 +175,31 @@ class LiveNative {
         processorOptions: { frames, lead, latency, instrument, mpe, split },
       });
       this.node = node;
-      let active = false,
-        last = 0,
-        recentPeak = 0;
-      const queue: Block[] = [];
-      const send = async () => {
-        if (active) return;
-        active = true;
-        try {
-          while (queue.length && !controller.signal.aborted) {
-            const block = queue.shift()!;
-            const began = performance.now();
-            const response = await localPlugin('live/block', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/octet-stream', 'X-Chromaforge-Live': id },
-              body: block.packet,
-              signal: controller.signal,
-            });
-            const raw = await response.arrayBuffer();
-            if (controller.signal.aborted) return;
-            if (
-              raw.byteLength !== 4 + frames * 8 ||
-              new DataView(raw).getUint32(0, true) !== block.sequence
-            )
-              throw Error('The native return lost synchronization.');
-            const pcm = raw.slice(4);
-            for (const sample of new Float32Array(pcm))
-              recentPeak = Math.max(recentPeak, Math.abs(sample));
-            node.port.postMessage({ type: 'audio', pcm, sequence: block.sequence }, [pcm]);
-            const now = performance.now();
-            if (now - last > 250) {
-              this.update({ roundTrip: now - began, underruns: block.underruns, peak: recentPeak });
-              last = now;
-              recentPeak = 0;
-            }
-          }
-        } catch (e) {
-          if (!controller.signal.aborted)
-            this.stop(e instanceof Error ? e.message : 'The live connection ended.');
-        } finally {
-          active = false;
-        }
-      };
-      node.port.onmessage = ({ data }) => {
-        if (controller.signal.aborted) return;
-        if (data.type === 'failure' || queue.length >= lead + 2) {
-          this.stop(
-            'Live processing missed its audio deadline. Try a larger buffer or a lighter plug-in.',
-          );
-          return;
-        }
-        if (data.type === 'block') {
-          queue.push(data);
-          void send();
-        }
-      };
+      // Block transfers run on a dedicated worker so view rendering and WAV dialogs cannot stall them.
+      const transport = new Worker(new URL('./live.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+      this.transport = transport;
+      const channel = new MessageChannel();
+      node.port.postMessage({ type: 'bridge', port: channel.port1 }, [channel.port1]);
+      const ready = new Promise<void>((resolve, reject) => {
+        const aborted = () => reject(controller.signal.reason);
+        controller.signal.addEventListener('abort', aborted, { once: true });
+        transport.onerror = (event) =>
+          this.stop(event.message || 'The native audio transport stopped. Restart monitoring.');
+        transport.onmessage = ({ data }) => {
+          if (controller.signal.aborted) return;
+          if (data.type === 'ready') {
+            controller.signal.removeEventListener('abort', aborted);
+            resolve();
+          } else if (data.type === 'status') this.update(data.stats);
+          else if (data.type === 'error') this.stop(data.message);
+        };
+      });
+      openLiveTransport(transport, channel.port2, id, frames, lead);
+      await ready;
+      controller.signal.throwIfAborted();
+      node.port.postMessage({ type: 'arm' });
       node.onprocessorerror = () => this.stop('Live audio stopped. Restart monitoring.');
       this.route = this.engine.attachNativeReturn(
         node,

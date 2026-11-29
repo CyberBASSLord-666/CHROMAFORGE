@@ -2,7 +2,7 @@ import { freezeCurrent } from './freeze';
 import { openTimelinePCM } from '../timeline/assets';
 import { regionAt, type LinearRegion } from './linearRegions';
 import { chaseLayer } from './chase';
-import { prepareRecordedBank, recordedBankReady } from '../audio/recorded';
+import { prepareRecordedBank, recordedBankReady, retainRecordedBanks } from '../audio/recorded';
 import type { WavPrecision } from '../audio/wav';
 import { HardwareTimebase } from '../midi/outputTime';
 import type { StudioMidiOutput } from '../midi/studioOutput';
@@ -371,6 +371,13 @@ export class StudioPlayback {
   private slots = new Map<string, Slot>();
   private stems = new Map<string, MixStem>();
   private patches = new Map<string, StudioTrack['patch']>();
+  private bankContext?: BaseAudioContext;
+  private retainSongBanks(ctx: BaseAudioContext, tracks: StudioTrack[]) {
+    if (this.bankContext && this.bankContext !== ctx) retainRecordedBanks(this.bankContext, this, []);
+    const ids = tracks.flatMap((track) => track.patch.userInstrument && track.patch.recordedBank ? [track.patch.recordedBank] : []);
+    retainRecordedBanks(ctx, this, ids);
+    this.bankContext = ctx;
+  }
   private kit?: PercussionKit;
   private kitContext?: BaseAudioContext;
   private cached = new Map<string, { data: string; buffer: AudioBuffer; reversed?: AudioBuffer }>();
@@ -564,6 +571,7 @@ export class StudioPlayback {
       }
     const routingChanged = this.session.routing !== state.routing;
     this.session = state;
+    if (this.bankContext && previous.tracks !== state.tracks) this.retainSongBanks(this.bankContext, state.tracks);
     if (routingChanged && this.returns)
       this.returns.configure(
         state.routing ?? defaultRouting,
@@ -686,6 +694,54 @@ export class StudioPlayback {
     this.auditionStem?.dispose();
     this.auditionStem = undefined;
   }
+  private auditionMix(track: StudioTrack) {
+    const stem = (this.auditionStem ??= this.engine.createMixStem((message) => {
+      this.stopSampleAudition();
+      this.fail(message);
+    }));
+    const solo = this.session.tracks.some((t) => t.solo);
+    this.routeStem(stem, track);
+    stem.mix(
+      track.mute || (solo && !track.solo)
+        ? 0
+        : track.gain *
+            crossfadeGain(track.route, this.session.routing) *
+            (this.session.masterGain ?? 1),
+      track.pan,
+      undefined,
+      track.devices,
+    );
+    return stem;
+  }
+  async prepareDrumPads(trackId: string) {
+    await this.engine.start();
+    const track = this.session.tracks.find(t => t.id === trackId);
+    if (track?.kind !== 'drums') return;
+    for (const id of new Set(track.drumRack?.map(p => p.assetId))) {
+      const asset = this.session.assets.find(a => a.id === id);
+      if (asset) await this.getAsset(asset);
+    }
+    this.drumBank();
+  }
+  async auditionDrumPad(trackId: string, note: number, velocity: number, hardware = false) {
+    const epoch = this.auditionEpoch;
+    if (this.engine.state !== 'running') {
+      if (hardware) return;
+      await this.engine.start();
+    }
+    let track = this.session.tracks.find(t => t.id === trackId);
+    if (track?.kind !== 'drums' || epoch !== this.auditionEpoch) return;
+    const pad = track.drumRack?.find(p => p.note === note);
+    if (pad && !this.cached.has(pad.assetId)) {
+      const asset = this.session.assets.find(a => a.id === pad.assetId);
+      if (!asset) throw Error('The selected drum sample is unavailable.');
+      await this.getAsset(asset);
+      track = this.session.tracks.find(t => t.id === trackId);
+      if (!track || epoch !== this.auditionEpoch || !track.drumRack?.some(p => p.note === note && p.assetId === pad.assetId)) return;
+    }
+    const buffer = pad ? this.sourceBuffer(pad.assetId) : this.drumBank().sample(note);
+    this.auditionMix(track).percussion(buffer, this.engine.now, velocity * (pad?.gain ?? 1), note, note, pad);
+  }
   async prepareSamplePads(asset: StudioAsset) {
     await this.engine.start();
     await this.getAsset(asset);
@@ -716,22 +772,7 @@ export class StudioPlayback {
     const track = this.session.tracks.find((t) => t.id === trackId);
     if (!track || !this.session.assets.some((a) => a.id === asset.id && a.data === asset.data))
       return;
-    const stem = (this.auditionStem ??= this.engine.createMixStem((message) => {
-      this.stopSampleAudition();
-      this.fail(message);
-    }));
-    const solo = this.session.tracks.some((t) => t.solo);
-    this.routeStem(stem, track);
-    stem.mix(
-      track.mute || (solo && !track.solo)
-        ? 0
-        : track.gain *
-            crossfadeGain(track.route, this.session.routing) *
-            (this.session.masterGain ?? 1),
-      track.pan,
-      undefined,
-      track.devices,
-    );
+    const stem = this.auditionMix(track);
     const buffer = this.sourceBuffer(asset.id, clip.reverse);
     const [lo, hi] = sliceBounds(clip, clip.slices, pad);
     stem.sample(
@@ -761,16 +802,8 @@ export class StudioPlayback {
     }
     return { peaks, duration: buffer.duration };
   }
-  async importSample(file: File): Promise<StudioAsset> {
+  async importSample(file: File, retainedAssets = this.session.assets): Promise<StudioAsset> {
     if (!file.size || file.size > ASSET_BYTES) throw Error('Choose an audio file up to 2 MiB.');
-    if (
-      this.session.assets.length >= ASSET_LIMIT ||
-      this.session.assets.reduce((n, a) => n + a.data.length, 0) + Math.ceil(file.size / 3) * 4 >
-        ASSET_POOL_CHARS
-    )
-      throw Error(
-        'The project sample pool is full. Remove an unused sample or use a smaller file.',
-      );
     const provided = file.type.split(';')[0].toLowerCase();
     const mime = (SAMPLE_TYPES as readonly string[]).includes(provided)
       ? provided
@@ -780,11 +813,17 @@ export class StudioPlayback {
     let binary = '';
     for (let i = 0; i < bytes.length; i += 16384)
       binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
-    const asset = {
+    const data = btoa(binary);
+    const shared = this.session.assets.find(a => a.data.length === data.length && a.data === data);
+    if (!shared || !retainedAssets.some(a => a.id === shared.id)) {
+      if (retainedAssets.length >= ASSET_LIMIT || retainedAssets.reduce((n, a) => n + a.data.length, 0) + data.length > ASSET_POOL_CHARS)
+        throw Error('The project sample pool is full. Remove an unused sample or use a smaller file.');
+    }
+    const asset = shared ?? {
       id: newId(),
       name: file.name.slice(0, 180) || 'Sample',
       mime,
-      data: btoa(binary),
+      data,
     };
     await this.getAsset(asset);
     return asset;
@@ -821,6 +860,7 @@ export class StudioPlayback {
   }
   private preparedFrozen = new Map<string, AudioBuffer>();
   private async ready(scenes: string[], onlyTrack?: string, fromBeat?: number) {
+    const request = this.request;
     await this.engine.start();
     const needed = new Set<string>();
     const recorded = new Map<string, StudioTrack['patch']['userInstrument']>();
@@ -843,12 +883,19 @@ export class StudioPlayback {
           )
         : scenes) {
         const c = t.clips[id];
-        if (c?.kind === 'synth' && t.patch.recordedBank)
+        if (c?.kind === 'synth' && t.patch.recordedBank && c.phrase.layers.some((l) => l.events.length))
           recorded.set(t.patch.recordedBank, t.patch.userInstrument);
         if (c?.kind === 'sample') needed.add(c.assetId);
-        if (c?.kind === 'drums' && c.hits) for (const hit of c.hits) drumNotes.add(hit.note);
+        if (c?.kind === 'drums') {
+          for (const note of new Set(drumHits(c).map(hit => hit.note))) {
+            const pad = t.drumRack?.find(p => p.note === note);
+            if (pad) needed.add(pad.assetId);
+            else drumNotes.add(note);
+          }
+        }
       }
     }
+    if (recorded.size && request === this.request) this.retainSongBanks(this.engine.mixContext, this.session.tracks);
     const banks = [...recorded];
     for (let i = 0; i < banks.length; i += 4) {
       await Promise.all(banks.slice(i, i + 4).map(([id, source]) =>
@@ -1499,6 +1546,7 @@ export class StudioPlayback {
     for (const slot of this.slots.values()) {
       if (!slot.pattern.items.length || (onlyTrack && onlyTrack !== slot.trackId)) continue;
       const stem = this.stems.get(slot.trackId)!;
+      const drumRack = slot.clip.kind === 'drums' ? this.session.tracks.find(t => t.id === slot.trackId)?.drumRack : undefined;
       const { length, span, items } = slot.pattern;
       const first = Math.max(0, Math.ceil((from - slot.start - span - EPS) / length));
       const last = Math.max(0, Math.floor((to - slot.start) / length));
@@ -1526,15 +1574,17 @@ export class StudioPlayback {
               if (!event) continue;
               this.sendSlotEvent(slot, { ...event, source }, time);
             }
-          } else if ('drum' in item)
+          } else if ('drum' in item) {
+            const pad = drumRack?.find(p => p.note === item.drum);
             stem.percussion(
-              this.kit!.sample(item.drum),
+              pad ? this.sourceBuffer(pad.assetId) : this.kit!.sample(item.drum),
               time,
-              item.level,
-              item.timed ? item.drum : undefined,
+              item.level * (pad?.gain ?? 1),
+              item.timed || pad ? item.drum : undefined,
               item.drum,
+              pad,
             );
-          else this.sampleItem(slot, item, start, start + item.beat);
+          } else this.sampleItem(slot, item, start, start + item.beat);
         }
       }
     }
@@ -1906,6 +1956,10 @@ export class StudioPlayback {
   }
   stop(invalidate = true) {
     this.rangeAudition.stop();
+    if (invalidate && this.bankContext) {
+      retainRecordedBanks(this.bankContext, this, []);
+      this.bankContext = undefined;
+    }
     if (invalidate && this.sceneCapture.active)
       this.sceneCapture.stop(this.planned ? this.beatAt(this.engine.now) : 0);
     this.deviceClock?.stop();
