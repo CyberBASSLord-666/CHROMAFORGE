@@ -1,3 +1,4 @@
+import { parseClipEnvelope, MAX_TIMELINE_GAIN_POINTS, type ClipGainPoint } from './clipEnvelope';
 import { parsePunchRange, type PunchRange } from './punch';
 import { parsePicture, type PictureReference } from './picture';
 import { parseNativePrint, type NativePrint } from '../native/print';
@@ -30,6 +31,7 @@ export interface TimelineTake {
   warp: WarpMarker[];
 }
 export interface CompSection {
+  volumeEnvelope?: ClipGainPoint[];
   id: string;
   takeId: string;
   startBeat: number;
@@ -205,6 +207,7 @@ export function parseTimeline(value: unknown): TimelineState {
   if (assets.reduce((n, a) => n + a.bytes, 0) > TIMELINE_LIMITS.totalAssetBytes)
     throw Error('Timeline audio exceeds 1.75 GiB.');
   const assetsById = new Map(assets.map((a) => [a.id, a]));
+  let gainPoints = 0;
   const tracks = array(s.tracks, TIMELINE_LIMITS.tracks, 'track list').map((v) => {
     const t = object(v);
     const takes = array(t.takes, TIMELINE_LIMITS.takesPerTrack, 'take lanes').map((v) => {
@@ -261,7 +264,13 @@ export function parseTimeline(value: unknown): TimelineState {
           'comp end',
         );
         if (endBeat <= startBeat) throw Error('A comp section needs positive length.');
-        return { id: name(c.id, 'section ID'), takeId, startBeat, endBeat };
+        const volumeEnvelope = c.volumeEnvelope === undefined
+          ? undefined : parseClipEnvelope(c.volumeEnvelope, assetsById.get(take.assetId)!.duration);
+        gainPoints += volumeEnvelope?.length ?? 0;
+        if (gainPoints > MAX_TIMELINE_GAIN_POINTS) throw Error('The Timeline exceeds its clip volume point limit.');
+        return { id: name(c.id, 'section ID'), takeId, startBeat, endBeat,
+          ...(volumeEnvelope?.length ? { volumeEnvelope } : {}),
+        };
       })
       .sort((a, b) => a.startBeat - b.startBeat);
     unique(
@@ -323,6 +332,7 @@ export function compRange(
   startBeat: number,
   endBeat: number,
   id = newId(),
+  volumeEnvelope?: ClipGainPoint[],
 ): TimelineTrack {
   const take = t.takes.find((k) => k.id === takeId);
   if (
@@ -346,7 +356,7 @@ export function compRange(
     if (right)
       sections.push({ ...c, startBeat: endBeat, id: left || c.id === id ? newId() : c.id });
   }
-  sections.push({ id, takeId, startBeat, endBeat });
+  sections.push({ id, takeId, startBeat, endBeat, ...(volumeEnvelope?.length ? { volumeEnvelope } : {}) });
   sections.sort((a, b) => a.startBeat - b.startBeat);
   return { ...t, sections };
 }
@@ -448,7 +458,8 @@ export function changeComp(
   const prior = replaceId
     ? { ...track, sections: track.sections.filter((c) => c.id !== replaceId) }
     : track;
-  return setTimelineTrack(s, compRange(prior, takeId, start, end, replaceId));
+  const previous = track.sections.find((c) => c.id === replaceId && c.takeId === takeId);
+  return setTimelineTrack(s, compRange(prior, takeId, start, end, replaceId, previous?.volumeEnvelope));
 }
 export function moveTimelineTake(
   s: TimelineState,
@@ -471,7 +482,7 @@ export function moveTimelineTake(
   };
   for (const c of track.sections)
     if (c.takeId === takeId)
-      next = compRange(next, takeId, c.startBeat + delta, c.endBeat + delta, c.id);
+      next = compRange(next, takeId, c.startBeat + delta, c.endBeat + delta, c.id, c.volumeEnvelope);
   return setTimelineTrack({ ...s, lengthBeats: fitSessionEnd(s, end) }, next);
 }
 export function changeWarpMarker(

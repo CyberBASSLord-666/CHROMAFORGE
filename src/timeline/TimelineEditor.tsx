@@ -1,3 +1,4 @@
+import { ClipEnvelopeEditor } from './ClipEnvelopeEditor';
 import { TrackOrganizer } from '../ui/TrackOrganizer';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Layers3, Redo2, Undo2 } from 'lucide-react';
@@ -311,6 +312,7 @@ export function TimelineEditor({
   const section =
     track?.sections.find((c) => c.id === sectionId) ??
     track?.sections.find((c) => c.takeId === take?.id);
+  const sectionTake = track?.takes.find((t) => t.id === section?.takeId);
   const [range, setRange] = useState<{ trackId: string; start: string; end: string } | null>(null);
   const rangeStart =
     range?.trackId === track?.id && range
@@ -614,6 +616,18 @@ export function TimelineEditor({
             Range positions are session beats, starting at 0. A take can be used anywhere within its
             lane.
           </p>
+          {section && sectionTake && <ClipEnvelopeEditor
+            key={section.id}
+            section={section}
+            playing={playing}
+            take={sectionTake}
+            duration={s.assets.find((a) => a.id === sectionTake.assetId)!.duration}
+            commit={(update, message) => !!edit(() => {
+              const volumeEnvelope = update();
+              return setTimelineTrack(s, { ...track, sections: track.sections.map((c) =>
+                c.id === section.id ? { ...c, volumeEnvelope } : c) });
+            }, message)}
+          />}
           <WarpEditor
             key={take.id}
             s={s}

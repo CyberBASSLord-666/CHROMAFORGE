@@ -190,6 +190,7 @@ export function ArrangementRuler({
   player,
   cursor,
   onCursor,
+  timeRange, onTimeRange, onVisitEdit,
   selected,
   onSelect,
   onMove,
@@ -202,6 +203,9 @@ export function ArrangementRuler({
   player: StudioPlayback;
   cursor: number;
   onCursor: (b: number) => void;
+  timeRange?: { start: number; end: number };
+  onTimeRange: (start: number, end: number) => void;
+  onVisitEdit: (direction: 'previous' | 'next') => void;
   selected: RegionKey | null;
   onSelect: (key: RegionKey) => void;
   onMove: (key: RegionKey, beat: number) => void;
@@ -215,6 +219,8 @@ export function ArrangementRuler({
     drag = useRef<{ pointer: number; x: number; initial: number; region?: DisplayRegion } | null>(
       null,
     );
+  const rangeDrag = useRef<{ pointer: number; x: number; anchor: number; moved: boolean } | null>(null);
+  const keyRange = useRef<{ anchor: number; focus: number } | null>(null);
   const trackPages = useTrackPages(lanes, selected?.lane, 'Arrangement');
   const ids = Array.from(new Set(trackPages.visible.flatMap((lane) => lane.regions.flatMap((r) => r.take ? [r.take.assetId] : [])))).join(',');
   useEffect(() => {
@@ -250,6 +256,19 @@ export function ArrangementRuler({
   const snapBeat = (n: number) => Math.max(0, snap ? round(Math.round(n / snap) * snap) : round(n));
   const at = (x: number, el: HTMLElement) =>
     left + clamp((x - el.getBoundingClientRect().left - el.clientLeft) / el.clientWidth, 0, 1) * span;
+  const rangeLeft = Math.max(left, timeRange?.start ?? left);
+  const rangeRight = Math.min(left + span, timeRange?.end ?? left);
+  const highlight =
+    rangeRight > rangeLeft ? (
+      <i
+        aria-hidden="true"
+        className="arr-time-span"
+        style={{
+          left: ((rangeLeft - left) / span) * 100 + '%',
+          width: ((rangeRight - rangeLeft) / span) * 100 + '%',
+        }}
+      />
+    ) : null;
   const marks = Array.from({ length: 8 }, (_, i) => round(left + (span * i) / 8));
   return (
     <div className="arr-ruler-panel">
@@ -321,16 +340,71 @@ export function ArrangementRuler({
           <span>TRACK</span>
           <button
             aria-label="Set song cursor on ruler"
-            onClick={(e) => {
-              if (e.detail) onCursor(snapBeat(at(e.clientX, e.currentTarget)));
+            type="button"
+            title="Click to set the cursor. Drag or use Shift+arrows to select time. Ctrl+arrows or Command+arrows jump between edits."
+            onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return;
+              keyRange.current = null;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              rangeDrag.current = {
+                pointer: e.pointerId,
+                x: e.clientX,
+                anchor: snapBeat(at(e.clientX, e.currentTarget)),
+                moved: false,
+              };
+            }}
+            onPointerMove={(e) => {
+              const drag = rangeDrag.current;
+              if (!drag || drag.pointer !== e.pointerId) return;
+              if (Math.abs(e.clientX - drag.x) > 4) drag.moved = true;
+              if (drag.moved)
+                onTimeRange(
+                  drag.anchor,
+                  snapBeat(at(e.clientX, e.currentTarget)),
+                );
+            }}
+            onPointerUp={(e) => {
+              const drag = rangeDrag.current;
+              if (!drag || drag.pointer !== e.pointerId) return;
+              rangeDrag.current = null;
+              const beat = snapBeat(at(e.clientX, e.currentTarget));
+              if (drag.moved || Math.abs(e.clientX - drag.x) > 4)
+                onTimeRange(drag.anchor, beat);
+              else onCursor(beat);
+            }}
+            onPointerCancel={() => {
+              rangeDrag.current = null;
+            }}
+            onLostPointerCapture={() => {
+              rangeDrag.current = null;
+            }}
+            onBlur={() => {
+              keyRange.current = null;
             }}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                e.preventDefault();
-                onCursor(snapBeat(cursor + (e.key === 'ArrowRight' ? 1 : -1) * (snap || 0.25)));
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+              e.preventDefault();
+              if (e.ctrlKey || e.metaKey) {
+                keyRange.current = null;
+                onVisitEdit(e.key === 'ArrowRight' ? 'next' : 'previous');
+                return;
+              }
+              const delta = (e.key === 'ArrowRight' ? 1 : -1) * (snap || 0.25);
+              if (e.shiftKey) {
+                const range = keyRange.current ?? {
+                  anchor: cursor,
+                  focus: cursor,
+                };
+                range.focus = snapBeat(range.focus + delta);
+                keyRange.current = range;
+                onTimeRange(range.anchor, range.focus);
+              } else {
+                keyRange.current = null;
+                onCursor(snapBeat(cursor + delta));
               }
             }}
           >
+            {highlight}
             {studio.locators
               ?.filter((m) => m.beat >= left && m.beat < left + span)
               .map((m) => (
@@ -420,6 +494,7 @@ export function ArrangementRuler({
                   bpm={bpm}
                   peaks={peaks}
                 />
+                {highlight}
                 <i className="arr-needle" />
               </button>
             </div>

@@ -115,7 +115,7 @@ export function placeAudioSection(
       const placed = { ...take, id: takeId, startBeat: targetStart, warp };
       takes = reusable ? takes.map((t) => (t.id === take.id ? placed : t)) : [...takes, placed];
     }
-    const section = { id: sectionId, takeId, startBeat: targetStart, endBeat: targetEnd };
+    const section = { ...old, id: sectionId, takeId, startBeat: targetStart, endBeat: targetEnd };
     placements.set(original.id, { section, takeId });
     return { ...original, takes, sections: [...other, section] };
   });

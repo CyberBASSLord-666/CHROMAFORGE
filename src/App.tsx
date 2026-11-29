@@ -56,7 +56,6 @@ import { MidiPanel } from './midi/MidiPanel';
 import { Learning } from './learn/Learning';
 import { reportLearnAction, type LearnDestination } from './learn/model';
 import { emptyTimeline, changeTempoPoint } from './timeline/model';
-import { useTimelineHistory } from './timeline/useTimelineHistory';
 import type { PackageTransferOptions } from './timeline/package';
 import type { TimelineControls } from './timeline/TimelineWorkspace';
 import {
@@ -75,7 +74,7 @@ import type { MidiSongImportResult } from './studio/MidiSongImport';
 import { emptyStudio } from './studio/model';
 import { arrangementEndBeat, CONDUCTOR_LIMITS } from './studio/conductor';
 import { linkedTimelineSeconds } from './timeline/dsp';
-import { useStudioHistory } from './studio/useStudioHistory';
+import { ArrangementHistory, type EditScope, type HistoryDirection } from './studio/arrangementHistory';
 import type { Phrase } from './loop/phrase';
 import { ArpPanel } from './arp/ArpPanel';
 import { CapturePanel } from './capture/CapturePanel';
@@ -300,13 +299,20 @@ export function App({ instrument: i, takeStartupCommand }: {
   }
   const [learnHost, setLearnHost] = useState<HTMLDivElement | null>(null);
   const [studioSection, setStudioSection] = useState<'session' | 'arrange' | 'mixer'>('session');
-  const { studio, setStudio, restoreStudio, undoStudio, redoStudio } = useStudioHistory(
-    () => i.initialSession?.project.studio ?? emptyStudio(),
+  const [history] = useState(
+    () =>
+      new ArrangementHistory(
+        i.initialSession?.project.studio ?? emptyStudio(),
+        i.initialSession?.project.timeline ?? emptyTimeline(loop.phrase.bpm),
+      ),
   );
-  const history = useTimelineHistory(
-    () => i.initialSession?.project.timeline ?? emptyTimeline(loop.phrase.bpm),
+  const { studio, timeline } = useSyncExternalStore(
+    history.subscribe,
+    history.getSnapshot,
   );
-  const { timeline, resetTimeline } = history;
+  const { setStudio } = history;
+  const [studioExportBusy, setStudioExportBusy] = useState(false);
+  const [studioFreezeBusy, setStudioFreezeBusy] = useState(false);
   const timelineControls = useRef<TimelineControls>(null);
   const [timelineFocus, setTimelineFocus] = useState(0);
   const [takeBusy, setTakeBusy] = useState(false),
@@ -773,8 +779,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     setController(p.controller);
     setGrooves(p.grooves ?? []);
     setDevicePrograms(p.midiDevices ?? []);
-    restoreStudio(p.studio);
-    resetTimeline(p.timeline);
+    history.restore(p.studio, p.timeline);
     timelineControls.current?.stop();
     setEditingClip(null);
     setBaseline(exportProject(p));
@@ -868,16 +873,40 @@ export function App({ instrument: i, takeStartupCommand }: {
     setStudioSection('arrange');
     notify(result.name + ' is ready. Choose Play arrangement to hear it.');
   }
-  function studioHistoryStep(step: (bpm: number) => number | undefined) {
-    if (locked) {
-      notify(locked);
+  function historyStep(scope: EditScope, direction: HistoryDirection) {
+    const target = history.target(scope, direction);
+    if (!target) return;
+    const reason =
+      target === 'song'
+        ? songTimeLock
+        : scope === 'studio'
+          ? locked
+          : undefined;
+    if (reason) {
+      notify(reason);
       return;
     }
-    const tempo = step(i.loop.getSnapshot().phrase.bpm);
-    if (tempo !== undefined) {
+    if (target === 'song') {
       player.stop();
-      i.loop.setTempo(tempo);
+      player.rangeAudition.stop();
+      timelineControls.current?.stop();
     }
+    const step = history.move(
+      scope,
+      direction,
+      i.loop.getSnapshot().phrase.bpm,
+    );
+    if (step?.tempo !== undefined) {
+      player.stop();
+      i.loop.setTempo(step.tempo);
+    }
+    if (step?.song && direction === 'undo')
+      reportLearnAction('song-time-undone');
+    if (step?.song) return 'song' as const;
+  }
+  function canStep(scope: EditScope, direction: HistoryDirection) {
+    const target = history.target(scope, direction);
+    return !!target && !(target === 'song' && songTimeLock);
   }
   function openSongImport(exampleId?: string) {
     if (takeBusy) {
@@ -1105,6 +1134,19 @@ export function App({ instrument: i, takeStartupCommand }: {
       : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
         ? 'Stop phrase recording first.'
         : undefined;
+  const sceneCaptureMode = useSyncExternalStore(
+    player.sceneCapture.subscribe,
+    () => player.sceneCapture.getSnapshot().mode,
+  );
+  const songTimeLock =
+    locked ??
+    (sceneCaptureMode !== 'idle'
+      ? 'Finish or discard the scene capture first.'
+      : studioExportBusy
+        ? 'Finish or cancel the song export first.'
+        : studioFreezeBusy
+          ? 'Finish or cancel the track freeze first.'
+          : undefined);
   const clockLock = useRef(locked);
   clockLock.current = locked ?? (panel === 'projects' ? 'Close the project desk before starting external transport.' : undefined);
   useEffect(() => i.midi.inputClock.bind(command => {
@@ -1555,10 +1597,10 @@ export function App({ instrument: i, takeStartupCommand }: {
               engine={i.audio}
               timeline={timeline}
               onChange={history.setTimeline}
-              onUndo={history.undo}
-              onRedo={history.redo}
-              canUndo={history.canUndo}
-              canRedo={history.canRedo}
+              onUndo={() => historyStep('timeline', 'undo')}
+              onRedo={() => historyStep('timeline', 'redo')}
+              canUndo={canStep('timeline', 'undo')}
+              canRedo={canStep('timeline', 'redo')}
               startAudio={start}
               notify={notify}
               name={name}
@@ -1573,9 +1615,16 @@ export function App({ instrument: i, takeStartupCommand }: {
             <Suspense fallback={loadingPanel}>
               <Studio
                 userPresets={shelf}
-                arrangementAudio={{timeline, onTimelineChange:history.setTimeline,
-                  onTimelineUndo:history.canUndo?history.undo:undefined,
-                  onTimelineRedo:history.canRedo?history.redo:undefined}}
+                arrangementAudio={{
+                  timeline, onTimelineChange: history.setTimeline,
+                  onTimelineUndo: canStep('timeline', 'undo') ? () => historyStep('timeline', 'undo') : undefined,
+                  onTimelineRedo: canStep('timeline', 'redo') ? () => historyStep('timeline', 'redo') : undefined,
+                  onSongTimeChange: history.setSong,
+                  onSongTimeUndo: canStep('song', 'undo') ? () => historyStep('song', 'undo') : undefined,
+                  onSongTimeRedo: canStep('song', 'redo') ? () => historyStep('song', 'redo') : undefined,
+                  songTimeLock, songHistoryHint: history.songStepBlock('undo') ?? history.songStepBlock('redo'),
+                  onFreezeBusyChange: setStudioFreezeBusy,
+                }}
                 midi={i.midi}
                 importNotes={
                   importReport && studio.tracks.some((t) => importReport.tracks.has(t.id))
@@ -1622,8 +1671,8 @@ export function App({ instrument: i, takeStartupCommand }: {
                 section={studioSection}
                 onSectionChange={setStudioSection}
                 onEditPhrase={editStudioPhrase}
-                onUndo={undoStudio ? () => studioHistoryStep(undoStudio) : undefined}
-                onRedo={redoStudio ? () => studioHistoryStep(redoStudio) : undefined}
+                onUndo={canStep('studio', 'undo') ? () => historyStep('studio', 'undo') : undefined}
+                onRedo={canStep('studio', 'redo') ? () => historyStep('studio', 'redo') : undefined}
               />
             </Suspense>
             <details className="rack play-along">
@@ -1631,6 +1680,7 @@ export function App({ instrument: i, takeStartupCommand }: {
               {performanceKeys}
             </details>
             <StudioExports
+              onBusyChange={setStudioExportBusy}
               onBounceToTimeline={addBouncedTrack}
               onWavReady={(blob, filename) => presentWav(blob, filename, true, 'Studio export')}
               timeline={timeline}

@@ -11,12 +11,19 @@ export interface MixAddress {
 export interface MixPoint {
   beat: number;
   value: number;
+  /** End value of an incoming ramp when a time edit splices two different levels. */
+  incomingValue?: number;
   curve: 'hold' | 'linear';
 }
 export interface MixLane extends MixAddress {
   points: MixPoint[];
 }
-export const MIX_LIMITS = { beat: 32768, lanes: TRACK_LIMIT * 2 + 2, points: 512, total: 4096 } as const;
+export const MIX_LIMITS = {
+  beat: 32768,
+  lanes: TRACK_LIMIT * 2 + 2,
+  points: 512,
+  total: 4096,
+} as const;
 export const mixRange = (target: MixTarget): [number, number] =>
   target === 'pan' ? [-1, 1] : [0, target === 'masterGain' ? 1.5 : 1];
 export function mixKey({ target, trackId }: MixAddress) {
@@ -58,7 +65,14 @@ export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
       prior = beat;
       if (v.curve !== 'hold' && v.curve !== 'linear')
         throw Error('Invalid mixer point interpolation.');
-      return { beat, value: bounded(v.value, lo, hi, 'mixer point value'), curve: v.curve };
+      return {
+        beat,
+        value: bounded(v.value, lo, hi, 'mixer point value'),
+        curve: v.curve,
+        ...(v.incomingValue === undefined
+          ? {}
+          : { incomingValue: bounded(v.incomingValue, lo, hi, 'incoming mixer level') }),
+      };
     });
     return { target, ...(trackId ? { trackId } : {}), points };
   });
@@ -111,7 +125,7 @@ export function mixValueAt(points: MixPoint[], beat: number, base: number) {
     b = points[i + 1];
   if (!a) return base;
   if (!b || a.curve === 'hold') return a.value;
-  return a.value + ((b.value - a.value) * (beat - a.beat)) / (b.beat - a.beat);
+  return a.value + (((b.incomingValue ?? b.value) - a.value) * (beat - a.beat)) / (b.beat - a.beat);
 }
 /** Native automation events follow the musical beat grid, including tempo
  * changes inside a ramp. On seek, chase the exact value of an in-flight ramp. */
@@ -140,13 +154,20 @@ export function scheduleMixLane(
         param.linearRampToValueAtTime(
           scale *
             (prev.value +
-              ((point.value - prev.value) * (beat - prev.beat)) / (point.beat - prev.beat)),
+              (((point.incomingValue ?? point.value) - prev.value) * (beat - prev.beat)) /
+                (point.beat - prev.beat)),
           at(beat),
         );
       clock.changes(left, end, (mark) => {
         if (mark.beat > left) ramp(mark.beat);
       });
       ramp(end);
+      if (
+        point.beat <= until &&
+        point.incomingValue !== undefined &&
+        point.incomingValue !== point.value
+      )
+        param.setValueAtTime(scale * point.value, at(point.beat));
     } else if (point.beat <= until) param.setValueAtTime(scale * point.value, at(point.beat));
     left = end;
     i++;

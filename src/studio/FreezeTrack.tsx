@@ -13,6 +13,7 @@ export function FreezeTrack({
   player,
   onChange,
   fail,
+  onBusyChange,
 }: {
   studio: StudioState;
   track: StudioTrack;
@@ -20,12 +21,18 @@ export function FreezeTrack({
   player: StudioPlayback;
   onChange: (next: StudioState) => void;
   fail: (error: unknown) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const latest = useRef({ studio, track, bpm });
   latest.current = { studio, track, bpm };
   const job = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   useEffect(() => () => job.current?.abort(), [player, studio, track, bpm]);
+  const freezing = progress !== null;
+  useEffect(() => {
+    onBusyChange?.(freezing);
+    return () => onBusyChange?.(false);
+  }, [freezing, onBusyChange]);
   const frozen = !!track.frozen && freezeCurrent(studio, track, bpm);
   const reason = freezeReason(studio, track, bpm);
   async function freeze() {

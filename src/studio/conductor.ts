@@ -106,7 +106,7 @@ export function parseConductor(value: unknown): StudioConductor {
     }),
     ...(v.endBeat === undefined
       ? {}
-      : { endBeat: number(v.endBeat, Number.MIN_VALUE, CONDUCTOR_LIMITS.beat, 'arrangement end') }),
+      : { endBeat: number(v.endBeat, 0, CONDUCTOR_LIMITS.beat, 'arrangement end') }),
     ...(v.sourcePpq === undefined
       ? {}
       : { sourcePpq: number(v.sourcePpq, 1, 32767, 'source MIDI division', true) }),

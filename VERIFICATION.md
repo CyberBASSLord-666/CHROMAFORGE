@@ -1,5 +1,21 @@
 # CHROMAFORGE verification
 
+## Version 1.11.0
+
+The arrangement tests exercise the same controls a musician uses. They read the downloaded WAV and the source files in the portable project. Counts from different browser runs can cover the same scenario.
+
+| Workflow | Verification |
+| --- | --- |
+| Insert, delete and duplicate song time | A 120 BPM fixture combines a 440 Hz synth with an audio recording whose pitch changes on each beat. The 1.5–3.5 beat edit moves the two sources together. Undo reproduces the original stereo WAV byte for byte. A fresh browser at 320 px reopens the edited project and reproduces its master. [Cross-track recording test](e2e/song-time.spec.ts) |
+| Edit across two tempo maps | The Timeline mixer places impulses at the expected individual PCM frames for insertion, deletion and duplication across a tempo change. The tests also cover linked takes, source gain curves and capacity errors. [Audio range tests](tests/timeline-song-time.test.ts) |
+| Preserve MIDI and mix transitions | Tests inspect decoded MIDI note timing after a split across a loop boundary, scene placement, meter/tempo markers, and mix ramps with a discontinuity at a splice. [Studio range tests](tests/song-time-studio.test.ts) |
+| Shape a recorded clip | The editor test exercises a held level, a linear ramp, stereo playback and WAV export on a small screen. The float master, isolated track and fresh-browser master agree byte for byte. [Clip gain test](e2e/clip-volume-envelope.spec.ts) |
+| Vary a groove | A seeded variation preserves note gates and velocity at zero velocity influence. The browser compares the auditioned timing with the exported phrase. [Groove test](e2e/groove-pool.spec.ts) |
+| Browse and edit | Browser cases cover collection backup, transfer, simultaneous edits and recovery from failed writes. Piano-roll cases cover sparse pitch sets, off-scale notes, keyboard entry, pointer edits and the 320 px layout. [Collection tests](e2e/content-collections.spec.ts) · [Pitch-row tests](e2e/piano-roll-rows.spec.ts) |
+| Learn on a real score | A four-step lesson advances on successful song edits and can be replayed. A separate test extends the Crest section of Tidal Thread, reimports five edited tracks and renders seven sounding sections to a stereo PCM24 WAV. [Practice score](e2e/song-time.spec.ts) |
+
+Local Linux browser runs, physical hardware checks and release publication have separate evidence. A previous release's hardware or operating system results do not certify this build. A packaged desktop run can be repeated using the [platform guide](docs/PLATFORM-CHECKS.md).
+
 ## Version 1.10.0
 
 | Workflow | Direct evidence |

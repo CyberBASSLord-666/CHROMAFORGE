@@ -44,6 +44,7 @@ type Props = {
   name: string;
   notify: (message: string) => void;
   onWavReady: (blob: Blob, name: string) => void;
+  onBusyChange?: (busy: boolean) => void;
   onBounceToTimeline: (request: BounceRequest) => Promise<{ next: TimelineState; name: string }>;
 };
 export function StudioExports({
@@ -55,6 +56,7 @@ export function StudioExports({
   notify,
   onWavReady,
   onBounceToTimeline,
+  onBusyChange,
 }: Props) {
   const [format, setFormat] = useState('master'),
     [tail, setTail] = useState(4),
@@ -72,6 +74,11 @@ export function StudioExports({
     player.rangeAudition.subscribe,
     () => player.rangeAudition.getSnapshot().mode === 'preparing',
   );
+  const exporting = progress !== null || auditionRendering;
+  useEffect(() => {
+    onBusyChange?.(exporting);
+    return () => onBusyChange?.(false);
+  }, [exporting, onBusyChange]);
   useEffect(
     () => () => {
       pending.current?.abort();

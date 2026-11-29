@@ -124,12 +124,12 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
       )
     : points;
   let path = 'M ' + ax(0) + ' ' + ay(base);
-  for (const [i, p] of preview.entries())
-    path +=
-      (preview[i - 1]?.curve === 'linear' ? ' L ' : ' H ') +
-      ax(p.beat) +
-      (preview[i - 1]?.curve === 'linear' ? ' ' : ' V ') +
-      ay(p.value);
+  for (const [i, point] of preview.entries()) {
+    if (preview[i - 1]?.curve === 'linear')
+      path += ' L ' + ax(point.beat) + ' ' + ay(point.incomingValue ?? point.value);
+    else path += ' H ' + ax(point.beat);
+    path += ' V ' + ay(point.value);
+  }
   path += ' H ' + ax(span);
   function show(p: MixPoint, id: number | null) {
     setBeat(String(p.beat));
@@ -150,7 +150,12 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
   function commit(original: number | null, p: MixPoint | null) {
     if (playing) return;
     try {
-      onChange(editMixPoint(studio, address, original, p));
+      const previous = points.find((point) => point.beat === original);
+      const edited =
+        p && previous?.incomingValue !== undefined
+          ? { ...p, incomingValue: previous.incomingValue }
+          : p;
+      onChange(editMixPoint(studio, address, original, edited));
       show(p ?? { beat: 0, value: base, curve: 'linear' }, p?.beat ?? null);
     } catch (e) {
       setError((e as Error).message);
@@ -279,7 +284,7 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           )
             return;
           g.moved = true;
-          g.point = { ...pointer(e), curve: g.point.curve };
+          g.point = { ...g.point, ...pointer(e), curve: g.point.curve };
           setDrag(g.point);
         }}
         onPointerUp={(e) => {

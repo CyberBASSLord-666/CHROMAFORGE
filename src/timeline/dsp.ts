@@ -1,3 +1,4 @@
+import { clipGainAt, preceding, type ClipGainPoint } from './clipEnvelope';
 import {
   beatToSeconds,
   sourceAtBeat,
@@ -383,7 +384,9 @@ class LinkedGrainStream {
   }
 }
 
+type GainSpan = { start: number; points?: ClipGainPoint[] };
 type LaneRegion = {
+  gainSpans?: GainSpan[];
   start: number;
   end: number;
   fadeIn: number;
@@ -392,6 +395,38 @@ type LaneRegion = {
   stream?: GrainStream | LinkedGrainStream;
 };
 type Lane = { gain: number; pan: number; balance: boolean; regions: LaneRegion[]; cursor: number };
+
+// Keep a continuous synthesis stream across adjacent sections of the same take.
+// Only the gain curve changes at the edit. Seek once per block, then advance
+// through warp markers and breakpoints in order on the output sample clock.
+function regionGains(region: LaneRegion, first: number, count: number, rate: number) {
+  const spans = region.gainSpans;
+  if (!spans) return undefined;
+  const gains = new Float64Array(count).fill(1);
+  const map = region.map.points;
+  let marker = Math.max(0, Math.min(map.length - 2, preceding(map, first, (m) => m.x)));
+  let span = Math.max(0, preceding(spans, first, (s) => s.start));
+  for (let offset = 0; offset < count; span++) {
+    const end = Math.min(count, (spans[span + 1]?.start ?? Infinity) - first);
+    const points = spans[span].points;
+    if (!points?.length) {
+      offset = end;
+      continue;
+    }
+    let point: number | undefined;
+    for (; offset < end; offset++) {
+      const frame = first + offset;
+      while (marker < map.length - 2 && map[marker + 1].x <= frame) marker++;
+      const a = map[marker], b = map[marker + 1];
+      const phase = Math.max(0, Math.min(1, (frame - a.x) / (b.x - a.x)));
+      const second = (a.y + phase * (b.y - a.y)) / rate;
+      if (point === undefined) point = preceding(points, second, (p) => p.second);
+      while (point + 1 < points.length && points[point + 1].second <= second) point++;
+      gains[offset] = clipGainAt(points, second, point);
+    }
+  }
+  return gains;
+}
 
 function panGains(pan: number, mono: boolean, balance: boolean) {
   if (balance || mono) {
@@ -422,7 +457,7 @@ export class TimelineMixer {
   private window: GrainWindow;
   private lanes: Lane[] = [];
   private last = -1;
-  constructor(s: TimelineState, rate: number, open: OpenPCM, trackId?: string) {
+  constructor(s: TimelineState, private rate: number, open: OpenPCM, trackId?: string) {
     if (trackId && !s.tracks.some((t) => t.id === trackId))
       throw Error('Choose an existing audio track.');
     this.pool = new Sources(rate, open);
@@ -478,10 +513,15 @@ export class TimelineMixer {
         if (end <= start) continue;
         const prev = regions.at(-1);
         if (prev?.end === start && prev.map === map) {
+          if (r.volumeEnvelope || prev.gainSpans) {
+            (prev.gainSpans ??= [{ start: prev.start }]).push({ start, points: r.volumeEnvelope });
+          }
           prev.end = end;
           continue;
         }
-        regions.push({ start, end, fadeIn: fade, fadeOut: fade, map });
+        regions.push({ start, end, fadeIn: fade, fadeOut: fade, map,
+          gainSpans: r.volumeEnvelope ? [{ start, points: r.volumeEnvelope }] : undefined,
+        });
       }
       for (let i = 0; i < regions.length; i++) {
         const a = regions[i],
@@ -549,12 +589,13 @@ export class TimelineMixer {
         if (first + n === r.end) r.stream = undefined;
         const mix = panGains(lane.pan, audio.length === 1, lane.balance);
         const dst = first - start;
+        const gains = regionGains(r, first, n, this.rate);
         for (let j = 0; j < n; j++) {
           const t = first + j;
           const enter = Math.max(0, Math.min(1, (t - r.start) / (r.fadeIn || 1)));
           const exit = Math.max(0, Math.min(1, (r.end - 1 - t) / (r.fadeOut || 1)));
           const edge = Math.min(enter, exit);
-          const vol = lane.gain * (edge === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * edge));
+          const vol = lane.gain * (gains?.[j] ?? 1) * (edge === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * edge));
           const l = audio[0][j],
             right = (audio[1] ?? audio[0])[j];
           sum[0][dst + j] += Math.fround(

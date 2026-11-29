@@ -74,3 +74,48 @@ test('timing near loop boundaries respects the original gate when the second-cyc
   const n = { ...note(3.99, 0.7), length: 4.01 };
   assert.equal(grooveChanges([n], g, 4, 1, 0).size, 0);
 });
+
+test('repeatable groove timing varies individual attacks independently of timing, velocity, selection and traversal', () => {
+  const pocket = extractGroove('Pocket', [note(0.575, 0.75)], 2, 2);
+  const targets = Array.from({ length: 16 }, (_, i) => ({ ...note(2, 0.45, i), pitch: 60 + i }));
+  const groove = { ...pocket, randomTiming: { amount: 100, seed: 18 } };
+  const changed = grooveChanges(targets, groove, 4, 0, 0);
+  assert.equal(changed.size, targets.length);
+  assert.ok(new Set([...changed.values()].map((n) => n.start)).size > 12);
+  assert.ok(
+    [...changed.values()].every(
+      (n) => Math.abs(n.start - 2) <= 0.25 && n.velocity === 0.45 && n.length === 0.4,
+    ),
+  );
+  const parsed = parseGrooves([JSON.parse(JSON.stringify(groove))])[0];
+  assert.deepEqual(grooveChanges([...targets].reverse(), parsed, 4, 0, 0), changed);
+  assert.deepEqual(
+    grooveChanges([targets[7]], parsed, 4, 0, 0).get(targets[7].key),
+    changed.get(targets[7].key),
+  );
+  const half = grooveChanges(
+    targets,
+    { ...pocket, randomTiming: { amount: 50, seed: 18 } },
+    4,
+    0,
+    0,
+  );
+  assert.ok(Math.abs((half.get('n7')!.start - 2) * 2 - (changed.get('n7')!.start - 2)) < 1e-10);
+  assert.notDeepEqual(
+    grooveChanges(targets, { ...pocket, randomTiming: { amount: 100, seed: 19 } }, 4, 0, 0),
+    changed,
+  );
+  assert.equal(
+    grooveChanges(targets, { ...pocket, randomTiming: { amount: 0, seed: 19 } }, 4, 0, 0).size,
+    0,
+  );
+  assert.deepEqual(parseGrooves([{ ...pocket, randomTiming: { amount: 0, seed: 1 } }]), [pocket]);
+  for (const randomTiming of [
+    null,
+    {},
+    { amount: 100.5, seed: 1 },
+    { amount: 100, seed: -1 },
+    { amount: 10, seed: 65536 },
+  ])
+    assert.throws(() => parseGrooves([{ ...pocket, randomTiming }]));
+});

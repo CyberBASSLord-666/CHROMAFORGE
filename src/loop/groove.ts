@@ -1,13 +1,17 @@
 import { newId, record } from '../model/types';
+import { hashText, mix32 } from './noteVariation';
 import type { EditorNote, NoteValues } from '../editor/sequence';
 
 export type GrooveStep = { offset: number; velocity: number };
+export type GrooveRandomTiming = { amount: number; seed: number };
+export const DEFAULT_GROOVE_RANDOM_TIMING: Readonly<GrooveRandomTiming> = { amount: 0, seed: 1 };
 export type Groove = {
   id: string;
   name: string;
   division: 2 | 4;
   beats: 1 | 2 | 4;
   steps: (GrooveStep | null)[];
+  randomTiming?: GrooveRandomTiming;
 };
 export const GROOVE_LIMIT = 16;
 export const GROOVE_SHELF = 'chromaforge.groove-shelf.v1';
@@ -40,7 +44,29 @@ export function parseGrooves(raw: unknown): Groove[] {
         throw Error('Invalid groove timing or velocity.');
       return { offset: s.offset, velocity: s.velocity };
     });
-    return { id: v.id, name: v.name.trim(), division: v.division, beats: v.beats, steps };
+    let randomTiming: GrooveRandomTiming | undefined;
+    if (v.randomTiming !== undefined) {
+      const config = record(v.randomTiming);
+      if (
+        !range(config.amount, 0, 100) ||
+        !Number.isInteger(config.amount) ||
+        !range(config.seed, 0, 65535) ||
+        !Number.isInteger(config.seed)
+      )
+        throw Error(
+          'Choose groove timing randomness from 0–100% and a whole-number seed from 0–65535.',
+        );
+      if (config.amount !== 0 || config.seed !== DEFAULT_GROOVE_RANDOM_TIMING.seed)
+        randomTiming = { amount: config.amount, seed: config.seed };
+    }
+    return {
+      id: v.id,
+      name: v.name.trim(),
+      division: v.division,
+      beats: v.beats,
+      steps,
+      ...(randomTiming ? { randomTiming } : {}),
+    };
   });
 }
 
@@ -100,16 +126,19 @@ export function grooveChanges(
     if (note.off < 0) continue;
     const grid = Math.round(note.start * groove.division),
       step = groove.steps[grid % groove.steps.length];
-    if (!step) continue;
-    const goal = (grid + step.offset) / groove.division;
+    const variation = groove.randomTiming;
+    if (!step && !variation?.amount) continue;
+    const goal = step ? (grid + step.offset) / groove.division : note.start;
     const latest = Math.min(phraseBeats - 1 / 960, 2 * phraseBeats - note.length);
-    const start = timing
-      ? Math.max(
-          0,
-          Math.min(Math.max(note.start, latest), note.start + (goal - note.start) * timing),
-        )
-      : note.start;
-    const level = note.velocity + (step.velocity - note.velocity) * velocity;
+    let shift = (goal - note.start) * timing;
+    if (variation?.amount) {
+      // The paired note key includes source, gesture ID and occurrence. Selection order
+      // and audition count cannot change an attack's displacement.
+      const fraction = mix32(hashText(note.key) ^ mix32(variation.seed)) / 0x100000000;
+      shift += ((fraction - 0.5) * (variation.amount / 100)) / groove.division;
+    }
+    const start = Math.max(0, Math.min(Math.max(note.start, latest), note.start + shift));
+    const level = step ? note.velocity + (step.velocity - note.velocity) * velocity : note.velocity;
     if (Math.abs(start - note.start) < 1e-9 && Math.abs(level - note.velocity) < 1e-9) continue;
     changes.set(note.key, { start, length: note.length, pitch: note.pitch, velocity: level });
   }

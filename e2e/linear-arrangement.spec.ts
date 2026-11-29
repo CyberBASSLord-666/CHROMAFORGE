@@ -425,3 +425,49 @@ test('a pasted phrase can have its own melody and be dragged independently on th
   await notes.click();
   await expect(source.locator('option')).toHaveText(['New note', 'C4 · beat 0']);
 });
+
+test('ruler selects all-track time by dragging either way and by keyboard at phone width', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await action(page, 'Studio').click();
+  await action(page, 'Arrange').click();
+  const editor = page.getByRole('region', { name: 'Song clip editor' });
+  const ruler = editor.getByRole('button', {
+    name: 'Set song cursor on ruler',
+  });
+  await ruler.scrollIntoViewIfNeeded();
+  const rect = await ruler.boundingBox();
+  expect(rect).not.toBeNull();
+  const { x, y, width, height } = rect!;
+  await page.mouse.move(x + width * 0.625, y + height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.25, y + height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(editor.getByLabel('Song range start beat')).toHaveValue('4');
+  await expect(editor.getByLabel('Song range end beat')).toHaveValue('10');
+
+  await ruler.focus();
+  await ruler.press('ArrowRight');
+  await ruler.press('Shift+ArrowRight');
+  await ruler.press('Shift+ArrowRight');
+  await expect(editor.getByLabel('Song cursor beat')).toHaveValue('1');
+  await expect(editor.getByLabel('Song range start beat')).toHaveValue('1');
+  await expect(editor.getByLabel('Song range end beat')).toHaveValue('3');
+  await editor.getByLabel('Song range end beat').fill('0.5');
+  await expect(
+    editor.getByRole('button', { name: 'Insert silence', exact: true }),
+  ).toBeDisabled();
+  await editor.getByRole('button', { name: 'Place clip at cursor' }).click();
+  const previous = editor.getByRole('button', { name: 'Previous edit', exact: true });
+  const next = editor.getByRole('button', { name: 'Next edit', exact: true });
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(editor.getByLabel('Song cursor beat')).toHaveValue('5');
+  await expect(next).toBeDisabled();
+  await ruler.focus();
+  await ruler.press('Control+ArrowLeft');
+  await expect(editor.getByLabel('Song cursor beat')).toHaveValue('1');
+  await expect(previous).toBeDisabled();
+});

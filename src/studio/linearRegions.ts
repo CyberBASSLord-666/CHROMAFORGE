@@ -11,6 +11,8 @@ export interface LinearRegion {
   offsetBeats?: number;
   /** Retain an explicit captured scene restart when materializing a lane. */
   restart?: true;
+  /** Chase note tails from the loop just before this source offset. */
+  priorCycle?: true;
 }
 export const REGION_LIMIT = 2048;
 export const REGION_END_LIMIT = 32768;
@@ -59,6 +61,8 @@ export function parseLinearRegions(
       if (offsetBeats >= linearRegionLength(studio, { clips }, sceneId))
         throw Error('Choose a source offset inside the clip.');
       if (r.restart !== undefined && r.restart !== true) throw Error('Invalid region restart.');
+      if (r.priorCycle !== undefined && (r.priorCycle !== true || clips[sceneId].kind !== 'synth'))
+        throw Error('Only melodic clips can chase a previous loop.');
       return {
         id,
         sceneId,
@@ -66,6 +70,7 @@ export function parseLinearRegions(
         lengthBeats,
         ...(offsetBeats ? { offsetBeats } : {}),
         ...(r.restart ? { restart: true as const } : {}),
+        ...(r.priorCycle ? { priorCycle: true as const } : {}),
       };
     })
     .sort((a, b) => a.startBeat - b.startBeat);

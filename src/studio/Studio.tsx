@@ -6,6 +6,7 @@ import { linkedTimelineSeconds } from '../timeline/dsp';
 import {MixAutomationEditor} from './MixAutomationEditor';
 import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
+import { appendSongScene } from './songTime';
 import { nativeDemos } from './nativeDemos';
 import { useTrackPages } from '../ui/TrackPages';
 import { RoutingPanel, TrackRouting } from './RoutingPanel';
@@ -425,13 +426,12 @@ export function Studio({
   }
   function append() {
     if (studio.arrangement.length >= ARRANGEMENT_LIMIT) return;
-    onChange({
-      ...studio,
-      arrangement: [
-        ...studio.arrangement,
-        { id: newId(), sceneId: scene.id, repeats: 1 },
-      ],
-    });
+    try {
+      onChange(appendSongScene(studio, scene));
+    } catch (error) {
+      notify(errorMessage(error));
+      return;
+    }
     reportLearnAction('clip-arranged');
     onAction?.('studio-arrange');
   }

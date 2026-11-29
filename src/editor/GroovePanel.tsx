@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  DEFAULT_GROOVE_RANDOM_TIMING,
   GROOVE_LIMIT,
   GROOVE_SHELF,
   extractGroove,
@@ -7,6 +8,7 @@ import {
   loadLocalGrooves,
   storeLocalGrooves,
   type Groove,
+  type GrooveRandomTiming,
 } from '../loop/groove';
 import type { EditorNote, NoteValues } from './sequence';
 import type { Patch } from '../model/types';
@@ -105,6 +107,16 @@ function GrooveBody({
       notify(e instanceof Error ? e.message : 'Could not extract the groove.');
     }
   }
+  const randomTiming = groove?.randomTiming ?? DEFAULT_GROOVE_RANDOM_TIMING;
+  function updateRandomTiming(config: GrooveRandomTiming) {
+    if (!groove) return;
+    const { randomTiming: _previous, ...source } = groove;
+    const updated =
+      config.amount || config.seed !== DEFAULT_GROOVE_RANDOM_TIMING.seed
+        ? { ...source, randomTiming: config }
+        : source;
+    change(pool.map((g) => (g.id === groove.id ? updated : g)));
+  }
   function saveLocal(remove = false) {
     const target = remove ? saved : groove;
     if (!target) return;
@@ -131,7 +143,12 @@ function GrooveBody({
       .map((n) => (applied ? (changes.get(n.key) ?? n) : n))
       .map((n) => {
         const start = Math.max(0, n.start - origin);
-        return {note:n.pitch,start,length:Math.min(n.length,8-start),velocity:n.velocity};
+        return {
+          note: n.pitch,
+          start,
+          length: Math.min(n.length, 8 - start),
+          velocity: n.velocity,
+        };
       })
       .filter((n) => n.length > 0);
     if (!excerpt.length) {
@@ -199,14 +216,18 @@ function GrooveBody({
           Extract groove
         </button>
       </fieldset>
-      <AudioGroove bpm={bpm} disabled={locked || pool.length >= GROOVE_LIMIT} extract={(fallback, hits) => {
-        const next = extractGroove(name.trim() || fallback, hits, division, period);
-        change([...pool, next]);
-        setId(next.id);
-        setName('');
-        setPreview(false);
-        notify('Added ' + next.name + ' to the project groove pool.');
-      }}/>
+      <AudioGroove
+        bpm={bpm}
+        disabled={locked || pool.length >= GROOVE_LIMIT}
+        extract={(fallback, hits) => {
+          const next = extractGroove(name.trim() || fallback, hits, division, period);
+          change([...pool, next]);
+          setId(next.id);
+          setName('');
+          setPreview(false);
+          notify('Added ' + next.name + ' to the project groove pool.');
+        }}
+      />
       {groove && (
         <fieldset disabled={locked}>
           <legend>Apply to notes</legend>
@@ -278,9 +299,51 @@ function GrooveBody({
               />
             </label>
           </div>
+          <div className="pe-groove-fields">
+            <label>
+              Timing randomness · {randomTiming.amount}%
+              <input
+                type="range"
+                aria-label="Groove timing randomness"
+                min={0}
+                max={100}
+                value={randomTiming.amount}
+                onChange={(e) =>
+                  updateRandomTiming({ ...randomTiming, amount: Number(e.target.value) })
+                }
+              />
+            </label>
+            <label>
+              Variation seed
+              <input
+                type="number"
+                aria-label="Groove variation seed"
+                min={0}
+                max={65535}
+                step={1}
+                value={randomTiming.seed}
+                onChange={(e) => {
+                  const seed = e.currentTarget.valueAsNumber;
+                  if (Number.isInteger(seed) && seed >= 0 && seed <= 65535)
+                    updateRandomTiming({ ...randomTiming, seed });
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={!randomTiming.amount}
+              onClick={() =>
+                updateRandomTiming({ ...randomTiming, seed: (randomTiming.seed + 1) % 65536 })
+              }
+            >
+              Next variation
+            </button>
+          </div>
           <p>
-            {changes.size} {changes.size === 1 ? 'note changes' : 'notes change'}. Unplayed steps
-            keep their original feel.
+            {changes.size} {changes.size === 1 ? 'note changes' : 'notes change'}.
+            {randomTiming.amount
+              ? ' Randomness moves each attack independently, including notes in a chord. Keep the seed to repeat this feel.'
+              : ' Unplayed steps keep their original feel.'}
           </p>
           <div className="pe-groove-actions">
             <button

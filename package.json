@@ -1,6 +1,6 @@
 {
   "name": "chromaforge",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "private": true,
   "type": "module",
   "description": "Play color. A browser-native spectral synthesizer and phrase workstation.",

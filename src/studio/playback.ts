@@ -1,7 +1,7 @@
 import { loadRenderDocument } from './renderDocument';
 import { freezeCurrent } from './freeze';
 import { openTimelinePCM } from '../timeline/assets';
-import { regionAt, type LinearRegion } from './linearRegions';
+import { linearRegionLength, regionAt, type LinearRegion } from './linearRegions';
 import { chaseLayer } from './chase';
 import { prepareRecordedBank, recordedBankReady, retainRecordedBanks } from '../audio/recorded';
 import type { WavPrecision } from '../audio/wav';
@@ -1372,7 +1372,8 @@ export class StudioPlayback {
         continue;
       }
       if (old?.region === r) continue;
-      const origin = r.startBeat - (r.offsetBeats ?? 0);
+      const origin = r.startBeat - (r.offsetBeats ?? 0) -
+        (r.priorCycle ? linearRegionLength(this.session, track, r.sceneId) : 0);
       const fromHead = Math.abs(origin - beat) < EPS;
       this.assign(track, r.sceneId, beat, fromHead && !r.restart, fromHead && !r.restart, true);
       const slot = this.slots.get(track.id);

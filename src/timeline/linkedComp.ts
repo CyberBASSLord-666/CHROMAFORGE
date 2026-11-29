@@ -198,7 +198,7 @@ export function compLinkedRange(
     const before = prior
       ? { ...track, sections: track.sections.filter((c) => c.id !== prior.id) }
       : track;
-    updated.set(track.id, compRange(before, take.id, start, end, prior?.id));
+    updated.set(track.id, compRange(before, take.id, start, end, prior?.id, prior?.takeId === take.id ? prior.volumeEnvelope : undefined));
   }
   return editMembers(s, updated);
 }

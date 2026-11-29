@@ -1,6 +1,10 @@
 import { LEARNING_PATHS } from './paths';
 
 export type LearnAction =
+  | 'song-time-inserted'
+  | 'song-time-duplicated'
+  | 'song-time-deleted'
+  | 'song-time-undone'
   | 'punch-configured'
   | 'punch-recorded'
   | 'device-previewed'

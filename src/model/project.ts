@@ -21,7 +21,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
   grooves?: Groove[];
   midiDevices?: MidiDeviceProgram[];
   liveMidiDevice?: string;
@@ -123,7 +123,8 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.version !== 9 &&
     p.version !== 10 &&
     p.version !== 11 &&
-    p.version !== 12
+    p.version !== 12 &&
+    p.version !== 13
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   let rawPatch = p.patch,
@@ -264,6 +265,12 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const hasExpression = (part: Phrase) => part.layers.some((layer) =>
     layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
   );
+  const needsV13 =
+    grooves.some((groove) => groove.randomTiming !== undefined) ||
+    studio.conductor?.endBeat === 0 ||
+    studio.tracks.some((track) => track.regions?.some((region) => region.priorCycle)) ||
+    timeline.tracks.some((track) => track.sections.some((section) => section.volumeEnvelope?.length)) ||
+    studio.automation?.some((lane) => lane.points.some((point) => point.incomingValue !== undefined));
   const needsV12 = midiDevices.length > 0 || !!timeline.punch || studio.tracks.length > 8 || studio.assets.length > 24 || timeline.tracks.length > 16 ||
     midi.profiles.some((profile) => profile.mpe !== undefined) || hasExpression(phrase) ||
     studio.tracks.some((t) => t.drumRack?.length || t.midiOut?.mpe || Object.values(t.clips).some((clip) => clip.kind === 'synth' && hasExpression(clip.phrase)));
@@ -298,7 +305,7 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     ...(grooves.length ? { grooves } : {}),
     ...(midiDevices.length ? { midiDevices } : {}),
     ...(liveMidiDevice ? { liveMidiDevice } : {}),
-    version: needsV12 ? 12 : needsV11
+    version: needsV13 ? 13 : needsV12 ? 12 : needsV11
       ? 11
       : needsV10
         ? 10

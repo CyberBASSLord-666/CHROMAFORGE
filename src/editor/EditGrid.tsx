@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { draggedPitch } from './pitchRowLayout';
 import {
   bounded,
   MIN_LENGTH,
@@ -10,15 +11,16 @@ import {
 } from './sequence';
 
 const LEFT = 43,
-  TOP = 19,
-  ROWS = 16;
+  TOP = 19;
 type Values = { beat: number; value: number };
 type GridProps = {
   beats: number;
   tail: boolean;
   viewStart: number;
   viewSpan: number;
-  base: number;
+  pitchRows: number[];
+  outsideScale: Set<number>;
+  chromaticRows: boolean;
   grid: number;
   disabled: boolean;
   notes: EditorNote[];
@@ -47,12 +49,11 @@ type Gesture = {
   preview?: NoteValues | Values;
 };
 const xFor = (beat: number, width: number, span: number) => LEFT + (beat / span) * (width - LEFT);
-const yFor = (pitch: number, height: number, base: number) =>
-  TOP + ((base + ROWS - 1 - pitch) / ROWS) * (height - TOP);
 export function EditGrid(p: GridProps) {
   const canvas = useRef<HTMLCanvasElement>(null),
     gesture = useRef<Gesture | null>(null);
   const [preview, setPreview] = useState<Gesture | null>(null);
+  const rows = p.pitchRows.length;
   const span = p.viewSpan,
     start = p.viewStart,
     end = start + span,
@@ -75,15 +76,17 @@ export function EditGrid(p: GridProps) {
       ctx.fillRect(0, 0, w, h);
       ctx.font = '10px ui-monospace, monospace';
       ctx.textBaseline = 'middle';
-      const rowHeight = (h - TOP) / ROWS;
+      const rowHeight = (h - TOP) / rows;
+      const rowPositions = new Map(p.pitchRows.map((pitch, index) =>
+        [pitch, TOP + (rows - 1 - index) * rowHeight],
+      ));
       if (p.mode === 'notes') {
-        for (let k = p.base; k < p.base + ROWS; k++) {
-          const y = yFor(k, h, p.base),
-            black = [1, 3, 6, 8, 10].includes(k % 12);
+        for (const [k, y] of rowPositions) {
+          const black = [1, 3, 6, 8, 10].includes(k % 12);
           ctx.fillStyle = black ? '#171923' : '#1d202b';
           ctx.fillRect(LEFT, y, w - LEFT, rowHeight - 1);
           ctx.fillStyle = k % 12 === 0 ? '#f0daff' : '#a8aaba';
-          ctx.fillText(noteName(k), 5, y + rowHeight / 2);
+          ctx.fillText(noteName(k) + (p.outsideScale.has(k) ? '*' : ''), 5, y + rowHeight / 2);
         }
       } else {
         for (let level = 0; level <= 4; level++) {
@@ -123,14 +126,13 @@ export function EditGrid(p: GridProps) {
       if (p.mode === 'notes') {
         const paint = (n: NoteValues, active: boolean, marked = false) => {
           if (
-            n.pitch < p.base ||
-            n.pitch >= p.base + ROWS ||
+            !rowPositions.has(n.pitch) ||
             n.start >= end ||
             n.start + n.length < start
           )
             return;
           const x = xFor(n.start - start, w, span),
-            y = yFor(n.pitch, h, p.base) + 1,
+            y = rowPositions.get(n.pitch)! + 1,
             width = Math.max(5, (n.length / span) * (w - LEFT));
           ctx.globalAlpha = active ? 1 : 0.55 + 0.4 * n.velocity;
           ctx.fillStyle = active ? '#c9a5ff' : marked ? '#ae8be2' : '#72d6c1';
@@ -168,14 +170,13 @@ export function EditGrid(p: GridProps) {
           ctx.setLineDash([3, 2]);
           for (const n of p.previewNotes.values()) {
             if (
-              n.pitch < p.base ||
-              n.pitch >= p.base + ROWS ||
+              !rowPositions.has(n.pitch) ||
               n.start >= end ||
               n.start + n.length < start
             )
               continue;
             const x = xFor(n.start - start, w, span) + 1,
-              y = yFor(n.pitch, h, p.base) + 2,
+              y = rowPositions.get(n.pitch)! + 2,
               width = Math.max(4, (n.length / span) * (w - LEFT) - 2);
             ctx.strokeRect(x, y, width, rowHeight - 4);
             ctx.fillRect(x + 1, y + rowHeight - 7, Math.max(1, (width - 2) * n.velocity), 2);
@@ -231,7 +232,9 @@ export function EditGrid(p: GridProps) {
   }, [
     p.mode,
     p.grid,
-    p.base,
+    p.pitchRows,
+    p.outsideScale,
+    rows,
     p.tail,
     p.beats,
     p.noteKey,
@@ -258,11 +261,9 @@ export function EditGrid(p: GridProps) {
       w,
       h,
       beat: bounded(start + ((x - LEFT) / (w - LEFT)) * span, start, end),
-      pitch: bounded(
-        p.base + ROWS - 1 - Math.floor(((y - TOP) / (h - TOP)) * ROWS),
-        p.base,
-        p.base + ROWS - 1,
-      ),
+      pitch: p.pitchRows[bounded(
+        rows - 1 - Math.floor(((y - TOP) / (h - TOP)) * rows), 0, rows - 1,
+      )],
       value: bounded(1 - ((y - TOP - 4) / (h - TOP - 8)) * (1 - min), min, 1),
     };
   }
@@ -328,7 +329,9 @@ export function EditGrid(p: GridProps) {
             0,
             Math.min(p.beats - (p.grid || MIN_LENGTH), 2 * p.beats - n.length),
           ),
-          pitch: bounded(n.pitch - Math.round((dy / (c.h - TOP)) * ROWS), 0, 127),
+          pitch: draggedPitch(
+            p.pitchRows, n.pitch, Math.round((dy / (c.h - TOP)) * rows), p.chromaticRows,
+          ),
         };
     } else if (g.point) {
       const value = bounded(g.point.value - (dy / (c.h - TOP - 8)) * (1 - min), min, 1);

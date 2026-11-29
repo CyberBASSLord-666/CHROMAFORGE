@@ -4,7 +4,7 @@ import type { Groove } from '../loop/groove';
 import type { SynthEngine } from '../audio';
 import type { Patch } from '../model/types';
 import { GroovePanel } from './GroovePanel';
-import { memo, useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { memo, useMemo, useState, useSyncExternalStore, type FormEvent } from 'react';
 import {
   ChevronDown,
   ChevronLeft,
@@ -23,6 +23,7 @@ import { reportLearnAction } from '../learn/model';
 import { NoteTools } from './NoteTools';
 import { keysAfterEdit } from './noteTransforms';
 import { EditGrid } from './EditGrid';
+import { PitchRowsControls, usePitchRows } from './PitchRows';
 import {
   bounded,
   changePoint,
@@ -30,7 +31,6 @@ import {
   createNote,
   deleteNote,
   LANE_LABELS,
-  noteName,
   pointsFor,
   replaceLayer,
   snapped,
@@ -114,7 +114,6 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
   const [noteKey, setNoteKey] = useState(''),
     [pointHint, setPointHint] = useState<Point | null>(null);
   const [grid, setGrid] = useState(0.25),
-    [base, setBase] = useState(54),
     [tail, setTail] = useState(false);
   const [pageBars,setPageBars]=useState(0),[pageIndex,setPageIndex]=useState(0);
   const totalBeats=beats*(tail?2:1);
@@ -147,6 +146,7 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
     [layer, lane, source, polyPitch],
   );
   const n = notes.find((note) => note.key === noteKey) ?? notes[0];
+  const pitchRows = usePitchRows(notes, groovePreview ?? previewNotes, n);
   const selection = useMemo(
     () =>
       scope === 'source'
@@ -189,9 +189,6 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
     ) ??
     points.find((p) => p.beat === pointHint?.beat && p.value === pointHint.value) ??
     points[0];
-  useEffect(() => {
-    if (n) setBase((b) => (n.pitch < b || n.pitch >= b + 16 ? bounded(n.pitch - 7, 0, 112) : b));
-  }, [n?.pitch, n?.key]);
   function change(fn: () => void) {
     try {
       fn();
@@ -486,12 +483,15 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
           ›
         </button>
       </div>
+      {mode === 'notes' && <PitchRowsControls layout={pitchRows} />}
       <EditGrid
         beats={beats}
         tail={tail}
         viewStart={viewStart}
         viewSpan={viewSpan}
-        base={base}
+        pitchRows={pitchRows.rows}
+        outsideScale={pitchRows.outside}
+        chromaticRows={pitchRows.chromatic}
         grid={grid}
         disabled={locked}
         notes={notes}
@@ -521,18 +521,18 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
         {mode === 'notes' && (
           <div>
             <button
-              disabled={base === 0}
+              disabled={!pitchRows.canLower}
               aria-label="Lower piano roll range"
-              onClick={() => setBase(bounded(base - 12, 0, 112))}
+              onClick={() => pitchRows.shiftPage(-1)}
             >
-              −8va
+              {pitchRows.chromatic ? '−8va' : 'Lower rows'}
             </button>
             <button
-              disabled={base === 112}
+              disabled={!pitchRows.canRaise}
               aria-label="Raise piano roll range"
-              onClick={() => setBase(bounded(base + 12, 0, 112))}
+              onClick={() => pitchRows.shiftPage(1)}
             >
-              +8va
+              {pitchRows.chromatic ? '+8va' : 'Higher rows'}
             </button>
           </div>
         )}
@@ -563,7 +563,10 @@ function EditorBody({ looper, notify, grooves, onGroovesChange, audio, patch }: 
           <>
             <button
               disabled={locked}
-              onClick={() => add(n ? (n.start + n.length) % beats : 0, n?.pitch ?? 60)}
+              onClick={() => add(
+                n ? (n.start + n.length) % beats : 0,
+                pitchRows.mode === 'chromatic' ? (n?.pitch ?? 60) : pitchRows.chosen,
+              )}
             >
               <Plus size={14} />
               Add note

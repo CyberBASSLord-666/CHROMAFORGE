@@ -104,6 +104,7 @@ function runsOf(studio: StudioState, track: StudioTrack, visits: SceneVisit[]): 
         previous &&
         !region.restart &&
         !region.offsetBeats &&
+        !region.priorCycle &&
         !(clip.kind === 'synth' && clip.continuity) &&
         previous.clip === clip &&
         Math.abs(previous.end - region.startBeat) < 1e-7 &&
@@ -115,8 +116,8 @@ function runsOf(studio: StudioState, track: StudioTrack, visits: SceneVisit[]): 
           scene: region.sceneId,
           start: region.startBeat,
           end,
-          captured: region.restart || !!region.offsetBeats,
-          offset: region.offsetBeats,
+          captured: region.restart || !!region.offsetBeats || region.priorCycle,
+          offset: (region.offsetBeats ?? 0) + (region.priorCycle ? period : 0),
           clip,
           period,
           sceneBeats: studio.scenes.find((scene) => scene.id === region.sceneId)!.bars * 4,
