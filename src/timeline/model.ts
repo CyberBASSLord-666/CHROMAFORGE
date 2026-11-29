@@ -1,3 +1,5 @@
+import { tempoClock } from '../studio/tempoClock';
+import { parseClipEnvelope, MAX_TIMELINE_GAIN_POINTS, type ClipGainPoint } from './clipEnvelope';
 import { parsePunchRange, type PunchRange } from './punch';
 import { parsePicture, type PictureReference } from './picture';
 import { parseNativePrint, type NativePrint } from '../native/print';
@@ -14,10 +16,14 @@ export interface TimelineAsset {
   duration: number;
 }
 export interface TempoPoint {
+  /** BPM just before the next marker, reached linearly over beats. */
+  rampTo?: number;
   beat: number;
   bpm: number;
 }
 export interface WarpMarker {
+  /** End / start BPM of a linear tempo ramp captured with this source segment. */
+  tempoRatio?: number;
   beat: number;
   second: number;
 }
@@ -30,6 +36,7 @@ export interface TimelineTake {
   warp: WarpMarker[];
 }
 export interface CompSection {
+  volumeEnvelope?: ClipGainPoint[];
   id: string;
   takeId: string;
   startBeat: number;
@@ -115,36 +122,13 @@ export function emptyTimeline(bpm = 120): TimelineState {
 export const takeEnd = (take: TimelineTake) =>
   take.startBeat + take.warp[take.warp.length - 1].beat;
 export function tempoAtBeat(beat: number, tempo: TempoPoint[]): number {
-  let bpm = tempo[0].bpm;
-  for (const p of tempo) {
-    if (p.beat > beat) break;
-    bpm = p.bpm;
-  }
-  return bpm;
+  return tempoClock(tempo).bpmAt(beat);
 }
-/** Integrate the stepped quarter-note tempo map from beat zero. */
 export function beatToSeconds(beat: number, tempo: TempoPoint[]): number {
-  if (beat <= 0) return (beat * 60) / tempo[0].bpm;
-  let time = 0;
-  for (let i = 0; i < tempo.length; i++) {
-    const a = tempo[i],
-      to = Math.min(beat, tempo[i + 1]?.beat ?? beat);
-    time += ((to - a.beat) * 60) / a.bpm;
-    if (to >= beat) break;
-  }
-  return time;
+  return tempoClock(tempo).secondsAt(beat);
 }
 export function secondsToBeat(seconds: number, tempo: TempoPoint[]): number {
-  if (seconds <= 0) return (seconds * tempo[0].bpm) / 60;
-  let left = seconds;
-  for (let i = 0; i < tempo.length - 1; i++) {
-    const a = tempo[i],
-      dt = ((tempo[i + 1].beat - a.beat) * 60) / a.bpm;
-    if (left <= dt) return a.beat + (left * a.bpm) / 60;
-    left -= dt;
-  }
-  const last = tempo[tempo.length - 1];
-  return last.beat + (left * last.bpm) / 60;
+  return tempoClock(tempo).beatAt(seconds);
 }
 /** Beat is absolute session position. Markers use take-relative beats and absolute source seconds. */
 export function sourceAtBeat(take: TimelineTake, beat: number): number {
@@ -161,7 +145,29 @@ export function sourceAtBeat(take: TimelineTake, beat: number): number {
   const a = markers[low],
     z = markers[high];
   if (b >= z.beat) return z.second;
-  return a.second + ((b - a.beat) / (z.beat - a.beat)) * (z.second - a.second);
+  const phase = (b - a.beat) / (z.beat - a.beat);
+  const ratio = (a.tempoRatio ?? 1) - 1;
+  const fraction = ratio ? Math.log1p(ratio * phase) / Math.log1p(ratio) : phase;
+  return a.second + fraction * (z.second - a.second);
+}
+/** Retain the original curve between two cuts by restricting each recorded
+ * linear-BPM interval to its new start and end tempos. */
+export function sliceTakeWarp(take: TimelineTake, from: number, to: number): WarpMarker[] {
+  if (from === take.startBeat && to === takeEnd(take)) return take.warp;
+  const near = (a: number, b: number) => Math.abs(a-b) <= Number.EPSILON * 16 * Math.max(1,Math.abs(a),Math.abs(b));
+  const anchors = [from, ...take.warp.map(m => take.startBeat + m.beat)
+    .filter(b => b > from && b < to && !near(b, from) && !near(b, to)), to];
+  let index = 0;
+  return anchors.map((beat, i) => {
+    while (index + 1 < take.warp.length && (take.startBeat + take.warp[index+1].beat < beat || near(take.startBeat + take.warp[index+1].beat,beat))) index++;
+    const mark = take.warp[index], next = take.warp[index+1];
+    let ratio = 1;
+    if (mark.tempoRatio && next && i + 1 < anchors.length) {
+      const value = (b: number) => 1 + (mark.tempoRatio! - 1) * (b - take.startBeat - mark.beat) / (next.beat - mark.beat);
+      ratio = value(anchors[i+1]) / value(beat);
+    }
+    return {beat: beat-from, second: sourceAtBeat(take,beat), ...(Math.abs(ratio-1) > 1e-12 ? {tempoRatio:ratio} : {})};
+  });
 }
 export function parseTimelineAsset(value: unknown): TimelineAsset {
   const a = object(value),
@@ -191,8 +197,10 @@ export function parseTimeline(value: unknown): TimelineState {
     return {
       beat: range(x.beat, 0, lengthBeats, 'tempo position'),
       bpm: range(x.bpm, 20, 400, 'tempo'),
+      ...(x.rampTo === undefined ? {} : {rampTo: range(x.rampTo, 20, 400, 'ramp end tempo')}),
     };
   });
+  if (tempo.at(-1)?.rampTo !== undefined) throw Error('A tempo ramp needs a following marker.');
   if (tempo[0]?.beat !== 0 || tempo.some((p, i) => i > 0 && p.beat <= tempo[i - 1].beat))
     throw Error('The tempo map must start at zero and move forward.');
   if (beatToSeconds(lengthBeats, tempo) > TIMELINE_LIMITS.duration + 1e-6)
@@ -205,6 +213,7 @@ export function parseTimeline(value: unknown): TimelineState {
   if (assets.reduce((n, a) => n + a.bytes, 0) > TIMELINE_LIMITS.totalAssetBytes)
     throw Error('Timeline audio exceeds 1.75 GiB.');
   const assetsById = new Map(assets.map((a) => [a.id, a]));
+  let gainPoints = 0;
   const tracks = array(s.tracks, TIMELINE_LIMITS.tracks, 'track list').map((v) => {
     const t = object(v);
     const takes = array(t.takes, TIMELINE_LIMITS.takesPerTrack, 'take lanes').map((v) => {
@@ -218,6 +227,7 @@ export function parseTimeline(value: unknown): TimelineState {
         return {
           beat: range(m.beat, 0, lengthBeats - startBeat + eps, 'warp beat'),
           second: range(m.second, 0, asset.duration + eps, 'warp source position'),
+          ...(m.tempoRatio === undefined ? {} : {tempoRatio: range(m.tempoRatio, 0.04999999, 20.000001, 'recorded ramp ratio')}),
         };
       });
       if (
@@ -261,7 +271,13 @@ export function parseTimeline(value: unknown): TimelineState {
           'comp end',
         );
         if (endBeat <= startBeat) throw Error('A comp section needs positive length.');
-        return { id: name(c.id, 'section ID'), takeId, startBeat, endBeat };
+        const volumeEnvelope = c.volumeEnvelope === undefined
+          ? undefined : parseClipEnvelope(c.volumeEnvelope, assetsById.get(take.assetId)!.duration);
+        gainPoints += volumeEnvelope?.length ?? 0;
+        if (gainPoints > MAX_TIMELINE_GAIN_POINTS) throw Error('The Timeline exceeds its clip volume point limit.');
+        return { id: name(c.id, 'section ID'), takeId, startBeat, endBeat,
+          ...(volumeEnvelope?.length ? { volumeEnvelope } : {}),
+        };
       })
       .sort((a, b) => a.startBeat - b.startBeat);
     unique(
@@ -323,6 +339,7 @@ export function compRange(
   startBeat: number,
   endBeat: number,
   id = newId(),
+  volumeEnvelope?: ClipGainPoint[],
 ): TimelineTrack {
   const take = t.takes.find((k) => k.id === takeId);
   if (
@@ -346,7 +363,7 @@ export function compRange(
     if (right)
       sections.push({ ...c, startBeat: endBeat, id: left || c.id === id ? newId() : c.id });
   }
-  sections.push({ id, takeId, startBeat, endBeat });
+  sections.push({ id, takeId, startBeat, endBeat, ...(volumeEnvelope?.length ? { volumeEnvelope } : {}) });
   sections.sort((a, b) => a.startBeat - b.startBeat);
   return { ...t, sections };
 }
@@ -389,16 +406,17 @@ export function addTimelineTake(
     end = secondsToBeat(startTime + asset.duration, s.tempo);
   if (end > TIMELINE_LIMITS.lengthBeats)
     throw Error('This take exceeds the timeline length limit.');
-  const warp: WarpMarker[] = [
-    { beat: 0, second: 0 },
-    ...s.tempo
-      .filter((p) => p.beat > startBeat && p.beat < end)
-      .map((p) => ({
-        beat: p.beat - startBeat,
-        second: beatToSeconds(p.beat, s.tempo) - startTime,
-      })),
-    { beat: end - startBeat, second: asset.duration },
-  ];
+  const clock = tempoClock(s.tempo);
+  const anchors = [startBeat, ...s.tempo.filter(p => p.beat > startBeat && p.beat < end).map(p => p.beat), end];
+  const warp = anchors.map((beat, i): WarpMarker => {
+    const next = anchors[i + 1];
+    const ratio = next === undefined ? 1 : clock.bpmAt(next, 'left') / clock.bpmAt(beat);
+    return {
+      beat: beat - startBeat,
+      second: next === undefined ? asset.duration : clock.secondsAt(beat) - startTime,
+      ...(Math.abs(ratio - 1) > 1e-12 ? {tempoRatio: ratio} : {}),
+    };
+  });
   const take: TimelineTake = {
     id: takeId ?? newId(),
     name: asset.name.slice(0, 160),
@@ -448,7 +466,8 @@ export function changeComp(
   const prior = replaceId
     ? { ...track, sections: track.sections.filter((c) => c.id !== replaceId) }
     : track;
-  return setTimelineTrack(s, compRange(prior, takeId, start, end, replaceId));
+  const previous = track.sections.find((c) => c.id === replaceId && c.takeId === takeId);
+  return setTimelineTrack(s, compRange(prior, takeId, start, end, replaceId, previous?.volumeEnvelope));
 }
 export function moveTimelineTake(
   s: TimelineState,
@@ -471,8 +490,29 @@ export function moveTimelineTake(
   };
   for (const c of track.sections)
     if (c.takeId === takeId)
-      next = compRange(next, takeId, c.startBeat + delta, c.endBeat + delta, c.id);
+      next = compRange(next, takeId, c.startBeat + delta, c.endBeat + delta, c.id, c.volumeEnvelope);
   return setTimelineTrack({ ...s, lengthBeats: fitSessionEnd(s, end) }, next);
+}
+/** A natural warp segment stores the ratio between its ending and starting
+ * tempos. Divide the underlying linear-in-beat tempo when inserting a marker. */
+function splitWarpRatio(ratio: number, fraction: number) {
+  const left = 1 + (ratio - 1) * fraction;
+  return { left, right: ratio / left };
+}
+function withWarpRatio(marker: WarpMarker, ratio: number): WarpMarker {
+  range(ratio, 0.04999999, 20.000001, 'recorded ramp ratio');
+  const { tempoRatio: _curve, ...point } = marker;
+  return Math.abs(ratio - 1) > 1e-12 ? { ...point, tempoRatio: ratio } : point;
+}
+function commonWarpRatio(left: WarpMarker, middle: WarpMarker, right: WarpMarker) {
+  const leftRatio = left.tempoRatio ?? 1;
+  const combined = leftRatio * (middle.tempoRatio ?? 1);
+  const fraction = (middle.beat - left.beat) / (right.beat - left.beat);
+  // Two pieces of a single BPM ramp agree at their shared beat. An intentional
+  // change of slope needs its middle marker; removing that bend gives a straight segment.
+  if (combined >= 0.04999999 && combined <= 20.000001 &&
+      Math.abs(splitWarpRatio(combined, fraction).left - leftRatio) < 1e-10 * Math.max(1, leftRatio))
+    return combined;
 }
 export function changeWarpMarker(
   s: TimelineState,
@@ -490,15 +530,33 @@ export function changeWarpMarker(
   if (!point) {
     if (index === 0 || index === warp.length - 1)
       throw Error('The first and last warp markers are required.');
-    warp.splice(index!, 1);
+    const i = index!, left = warp[i-1], removed = warp[i];
+    if (left.tempoRatio !== undefined || removed.tempoRatio !== undefined)
+      warp[i-1] = withWarpRatio(left, commonWarpRatio(left, removed, warp[i+1]) ?? 1);
+    warp.splice(i, 1);
   } else if (index === null) {
     if (point.beat <= 0 || point.beat >= warp[warp.length - 1].beat)
       throw Error('Place the new marker between the first and last markers.');
-    warp.push({ ...point });
-    warp.sort((a, b) => a.beat - b.beat);
+    const i = warp.findIndex(m => m.beat >= point.beat);
+    if (i < 1 || warp[i].beat === point.beat) throw Error('Choose a distinct warp marker beat.');
+    const left = warp[i-1];
+    const shape = splitWarpRatio(left.tempoRatio ?? 1, (point.beat-left.beat)/(warp[i].beat-left.beat));
+    warp[i-1] = withWarpRatio(left, shape.left);
+    warp.splice(i, 0, withWarpRatio(point, point.tempoRatio ?? shape.right));
   } else {
-    if (point.beat === warp[index].beat && point.second === warp[index].second) return s;
-    warp[index] = { ...point };
+    const original = warp[index];
+    if (point.beat === original.beat && point.second === original.second &&
+        (point.tempoRatio === undefined || point.tempoRatio === original.tempoRatio)) return s;
+    const left = warp[index-1], right = warp[index+1];
+    const common = left && right && (left.tempoRatio !== undefined || original.tempoRatio !== undefined)
+      ? commonWarpRatio(left, original, right) : undefined;
+    if (common !== undefined && point.beat > left.beat && point.beat < right.beat) {
+      const shape = splitWarpRatio(common, (point.beat-left.beat)/(right.beat-left.beat));
+      warp[index-1] = withWarpRatio(left,shape.left);
+      warp[index] = withWarpRatio(point,point.tempoRatio ?? shape.right);
+    } else {
+      warp[index] = withWarpRatio(point,point.tempoRatio ?? original.tempoRatio ?? 1);
+    }
   }
   const next = { ...take, warp },
     end = takeEnd(next);
@@ -528,14 +586,17 @@ export function changeTempoPoint(
   if (!point) {
     if (!index) throw Error('The initial tempo point is required.');
     tempo.splice(index, 1);
+    const last = tempo.at(-1)!;
+    if (last.rampTo !== undefined) tempo[tempo.length - 1] = {beat: last.beat, bpm: last.bpm};
   } else if (index === null) tempo.push({ ...point });
   else {
     if (index === 0 && point.beat !== 0)
       throw Error('The initial tempo point must stay at beat zero.');
-    if (tempo[index].beat === point.beat && tempo[index].bpm === point.bpm) return s;
+    if (tempo[index].beat === point.beat && tempo[index].bpm === point.bpm && tempo[index].rampTo === point.rampTo) return s;
     tempo[index] = { ...point };
   }
   tempo.sort((a, b) => a.beat - b.beat);
+  if (tempo.at(-1)?.rampTo !== undefined) throw Error('Add a later tempo point before setting a ramp end BPM.');
   return parseTimeline({ ...s, tempo });
 }
 export function setTimelineLength(s: TimelineState, lengthBeats: number): TimelineState {

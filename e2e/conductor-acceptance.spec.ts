@@ -271,3 +271,74 @@ test('conductor changes render on the source clock and survive MIDI, JSON and le
     await context.close();
   }
 });
+
+test('an authored linear tempo ramp moves recorded WAV landmarks and exports an equivalent MIDI clock', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 790 });
+  await page.goto('/');
+  await button(page, 'Studio').click();
+  await button(page, 'Import MIDI song').click();
+  const importer = page.getByRole('dialog', { name: 'Import MIDI song' });
+  await importer
+    .getByLabel('MIDI song file', { exact: true })
+    .setInputFiles({ name: 'Clock.mid', mimeType: 'audio/midi', buffer: fixture() });
+  await button(importer, 'Import selected tracks').click();
+  await expect(importer).toHaveCount(0);
+  await button(page, 'Arrange').click();
+  const editor = page.getByRole('region', { name: 'Studio conductor' });
+  await editor.getByRole('button', { name: /240 BPM/ }).click();
+  await editor.getByLabel('Tempo (BPM)').fill('60');
+  await editor.getByLabel('Ramp end BPM', { exact: true }).fill('180');
+  await button(editor, 'Apply tempo marker').click();
+  await expect(editor.getByRole('button', { name: /60 to 180 BPM/ })).toBeVisible();
+  const saved = await project(page);
+  expect(saved.version).toBe(14);
+  expect(saved.studio.conductor.tempo[0]).toEqual({ beat: 0, bpm: 60, rampTo: 180 });
+  const until = (b: number) =>
+    b <= 4.5 ? 2.25 * Math.log1p(b / 2.25) : 2.25 * Math.log(3) + seconds(b) - seconds(4.5);
+  const panel = page.locator('.studio-exports');
+  await panel.locator('summary').click();
+  await panel.getByLabel('Effects tail').selectOption('0');
+  await panel.getByLabel('File to export').selectOption('track');
+  await panel.getByLabel('Stem track').selectOption({ label: 'Pulse ruler' });
+  const file = await download(page, button(panel, 'Render WAV'));
+  await dismissWavReceipt(page, file.name);
+  const wav = wave(file.bytes);
+  expect(Math.abs(wav.frames / wav.rate - until(endBeat))).toBeLessThan(0.001);
+  const onsets = pulses.map((beat) => ({
+    beat,
+    expected: until(beat),
+    recorded: wav.onset(until(beat)),
+  }));
+  for (const p of onsets) expect(Math.abs(p.expected - p.recorded)).toBeLessThan(0.014);
+  await panel.getByLabel('File to export').selectOption('midi');
+  const smf = parseMidi((await download(page, button(panel, 'Export arrangement MIDI'))).bytes);
+  const events = smf.tracks[0].filter((e) => e.meta === 81);
+  expect(events.length).toBeGreaterThan(8);
+  function decodedSeconds(beat: number) {
+    const end = beat * smf.ppq;
+    return events.reduce(
+      (total, e, i) =>
+        total +
+        ((Math.max(0, Math.min(events[i + 1]?.tick ?? end, end) - e.tick) / smf.ppq) *
+          Buffer.from(e.bytes).readUIntBE(0, 3)) /
+          1e6,
+      0,
+    );
+  }
+  let worst = 0;
+  for (let b = 0; b < endBeat; b += 0.03125)
+    worst = Math.max(worst, Math.abs(until(b) - decodedSeconds(b)));
+  expect(worst).toBeLessThan(0.0003);
+  await info.attach('tempo-ramp-pcm-midi.json', {
+    body: JSON.stringify({
+      onsets,
+      maxMidiErrorSeconds: worst,
+      tempoEvents: events.length,
+      frames: wav.frames,
+      sampleRate: wav.rate,
+    }),
+    contentType: 'application/json',
+  });
+});

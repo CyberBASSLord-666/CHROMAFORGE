@@ -110,7 +110,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # API routes have no persistent request logs.
 
-    def headers_for(self, status, content_type, size):
+    def headers_for(self, status, content_type, size, extra_headers=()):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(size))
@@ -123,6 +123,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
         self.send_header("Permissions-Policy", "midi=(self)")
+        for key, value in extra_headers:
+            self.send_header(key, value)
         self.end_headers()
 
     def send_json(self, status, value):
@@ -134,9 +136,9 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
             self.close_connection = True
 
-    def send_file(self, path, content_type):
+    def send_file(self, path, content_type, extra_headers=()):
         with path.open("rb") as stream:
-            self.headers_for(200, content_type, os.fstat(stream.fileno()).st_size)
+            self.headers_for(200, content_type, os.fstat(stream.fileno()).st_size, extra_headers)
             if self.command != "HEAD":
                 shutil.copyfileobj(stream, self.wfile, length=131072)
 
@@ -240,11 +242,17 @@ class Handler(BaseHTTPRequestHandler):
             if not self.server.render_lock.acquire(blocking=False):
                 raise ApiError(409, "A plug-in render is already running.")
             try:
-                self.render(folder)
+                printed = self.render(folder)
             finally:
                 self.server.render_lock.release()
             # The finished file is private to this request and can stream while the next job renders.
-            self.send_file(folder / "output.wav", "audio/wav")
+            if printed and "latencyFrames" in printed:
+                self.send_file(folder / "output.wav", "audio/wav", (
+                    ("X-Chromaforge-Compensated-Frames", str(printed["latencyFrames"])),
+                    ("X-Chromaforge-Plugin-Id", self.server.manifest["id"]),
+                ))
+            else:
+                self.send_file(folder / "output.wav", "audio/wav")
 
     def render(self, folder):
         kind = self.headers.get_content_type()
@@ -264,6 +272,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError(400, "The MIDI transfer was interrupted.")
             run_worker(folder, self.server.selection, "instrument", cancelled=self.disconnected, input=parse_json(data))
         else:
+            operation = "effect"
             if kind == FRAMED_EFFECT:
                 if size < 6:
                     raise ApiError(400, "The framed effect request is incomplete.")
@@ -285,6 +294,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(settings, dict):
                     raise ApiError(400, "The framed effect settings must be an object.")
                 parameters, tail = settings.get("parameters", {}), settings.get("tail", 0)
+                if settings.get("operation") == "track-insert":
+                    if settings.get("id") != self.server.manifest["id"]:
+                        raise ApiError(409, "The selected desktop plug-in chain changed. Reopen the track insert.")
+                    if self.server.manifest["kind"] != "effect" or tail != 0:
+                        raise ApiError(422, "Use an effect chain and a complete Studio source render.")
+                    operation = "track-insert"
             else:
                 raw_parameters = self.headers.get("X-Chromaforge-Parameters", "{}")
                 if len(raw_parameters) > 16384:
@@ -302,7 +317,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(400, "The WAV transfer was interrupted.")
                     target.write(part)
                     remaining -= len(part)
-            run_worker(folder, self.server.selection, "effect",
+            return run_worker(folder, self.server.selection, operation,
                        parameters=parameters, tail=tail, cancelled=self.disconnected)
 
 

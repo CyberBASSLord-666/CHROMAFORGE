@@ -1,3 +1,4 @@
+import { hasTempoRamp, spliceTempoMap } from './tempoClock';
 import { parseLinearRegions, regionsForTrack } from './linearRegions';
 import { newId } from '../model/types';
 import {
@@ -242,6 +243,13 @@ export function appendSceneTake(
       if (tempo.at(-1)?.bpm !== p.bpm) tempo.push({ beat: start + p.beat, bpm: p.bpm });
     for (const p of prior?.tempo ?? [])
       if (p.beat >= start && p.beat > 0) tempo.push({ ...p, beat: p.beat + take.end });
+  }
+  if (prior && hasTempoRamp(prior.tempo)) {
+    tempo = spliceTempoMap([
+      {points: prior.tempo, from: 0, to: start, at: 0},
+      {points: take.tempo, from: 0, to: take.end, at: start},
+      {points: prior.tempo, from: start, to: Infinity, at: start + take.end},
+    ]);
   }
   if (!prior && !needsMap) return next;
   const { endBeat: _trim, ...old } = prior ?? {};

@@ -32,6 +32,8 @@ import {
   searchLibrary,
   type LibraryEntry,
 } from '../model/banks/search';
+import { CollectionControls, CollectionTag, useContentCollections } from '../ui/ContentCollections';
+import { collectionMember } from '../model/collections';
 import { similarSounds } from '../model/banks/similar';
 import { rememberSound, recentSounds, RECENT_KEY } from './recentSounds';
 import { readUserShelf, writeUserShelf } from './presetBank';
@@ -68,6 +70,7 @@ export function PresetManager({
     },
     [],
   );
+  const collections = useContentCollections();
   const [scope, setScope] = useState<SoundShelf>('all');
   const [query, setQuery] = useState('');
   const [pack, setPack] = useState('');
@@ -89,7 +92,7 @@ export function PresetManager({
     search = useRef<HTMLInputElement>(null);
   useEffect(() => {
     list.current?.scrollTo({ top: 0 });
-  }, [scope, query, pack, role, family, reference, start]);
+  }, [scope, query, pack, role, family, reference, start, collections.filter]);
   function resetPage() {
     setStart(0);
     setLimit(24);
@@ -147,8 +150,12 @@ export function PresetManager({
       scope === 'favorites' ? favorites.has(e.patch.id) : e.pack === 'User',
     );
   }, [combined, entriesById, scope, recent, favorites]);
-  const packs = useMemo(() => [...new Set(shelf.map((e) => e.pack))], [shelf]);
-  const roleEntries = useMemo(() => shelf.filter((e) => !pack || e.pack === pack), [shelf, pack]);
+  const collectionShelf = useMemo(
+    () => collections.members ? shelf.filter((e) => collections.members!.has(collectionMember('sound', e.patch.id))) : shelf,
+    [shelf, collections.members],
+  );
+  const packs = useMemo(() => [...new Set(collectionShelf.map((e) => e.pack))], [collectionShelf]);
+  const roleEntries = useMemo(() => collectionShelf.filter((e) => !pack || e.pack === pack), [collectionShelf, pack]);
   const roles = useMemo(() => [...new Set(roleEntries.map((e) => e.role))].sort(), [roleEntries]);
   const familyEntries = useMemo(
     () => roleEntries.filter((e) => !role || e.role === role),
@@ -160,9 +167,9 @@ export function PresetManager({
   );
   const results = useMemo(() => {
     const entries = family ? familyEntries.filter((e) => e.info?.family === family) : familyEntries;
-    const matches = searchLibrary(entries, query, '', '');
+    const matches = searchLibrary(entries, query, '', '', (e) => collections.tags.get(collectionMember('sound', e.patch.id)));
     return reference ? similarSounds(matches, reference) : matches;
-  }, [familyEntries, family, query, reference]);
+  }, [familyEntries, family, query, reference, collections.tags]);
   const first = Math.min(start, Math.max(0, Math.floor((results.length - 1) / 24) * 24));
   const last = Math.min(results.length, first + limit);
   const visible = results.slice(first, last);
@@ -171,8 +178,9 @@ export function PresetManager({
     () => (highlighted?.patch.id === patch.id ? { ...highlighted, patch } : highlighted),
     [highlighted, patch],
   );
-  const filtered = !!(query || pack || role || family);
+  const filtered = !!(query || pack || role || family || collections.filter);
   function clearFilters() {
+    collections.setFilter('');
     setQuery('');
     setPack('');
     setRole('');
@@ -222,6 +230,13 @@ export function PresetManager({
         e.preventDefault();
         if (!e.repeat) void audition(results[index].patch);
         return;
+      case 'c':
+      case 'C': {
+        e.preventDefault();
+        const sound = results[index].patch;
+        if (!e.repeat) collections.launch({ key: collectionMember('sound', sound.id), name: sound.name }, e.currentTarget);
+        return;
+      }
       case 'f':
       case 'F':
         e.preventDefault();
@@ -450,9 +465,13 @@ export function PresetManager({
           </button>
         )}
       </div>
-      <SavedSearches library="sounds" filters={{ query, scope, pack, role, family, referenceId: reference?.id }}
+      <CollectionControls library={collections} />
+      <SavedSearches library="sounds" filters={{ query, scope, pack, role, family, referenceId: reference?.id, collectionId: collections.filter }}
         onApply={(saved) => {
           setScope(saved.scope ?? 'all');
+          const group = collections.rows.find((c) => c.id === saved.collectionId);
+          collections.setFilter(group?.id ?? '');
+          if (saved.collectionId && !group) setMessage('The saved collection was removed. Showing the other search filters.');
           setQuery(saved.query);
           setPack(saved.pack ?? '');
           setRole(saved.role ?? '');
@@ -566,6 +585,7 @@ export function PresetManager({
                   >
                     <Star size={15} />
                   </button>
+                  <CollectionTag library={collections} tabIndex={roving} item={{ key: collectionMember('sound', p.id), name: p.name }} />
                 </div>
               );
             })}
@@ -640,7 +660,7 @@ export function PresetManager({
           <p className="cf-bank-keys">
             <kbd>↑</kbd>
             <kbd>↓</kbd> Browse <kbd>Space</kbd> Audition <kbd>Enter</kbd> Load <kbd>F</kbd>{' '}
-            Favorite
+            Favorite <kbd>C</kbd> Collections
           </p>
         </section>
         {selected && (

@@ -370,14 +370,15 @@ export class MixStem {
     if (this.stage && drum?.note !== undefined) this.stage.drum(drum.note, velocity, hit, buffer);
   }
   private frozenSource?: AudioBufferSourceNode;
-  playFrozen(buffer: AudioBuffer, at:number, offset:number) {
+  playFrozen(buffer: AudioBuffer, at: number, offset: number, endSeconds = buffer.duration) {
     if (this.closed || offset>=buffer.duration) return;
     const source=this.ctx.createBufferSource();
     source.buffer=buffer;
     source.connect(this.input);
     this.frozenSource=source;
     source.onended=()=>{source.disconnect();if(this.frozenSource===source)this.frozenSource=undefined;};
-    source.start(at,Math.max(0,offset));
+    const start = Math.max(0, offset);
+    source.start(at, start, Math.max(0, Math.min(endSeconds, buffer.duration) - start));
   }
   stopFrozen(at=this.ctx.currentTime) {
     this.frozenSource?.stop(at);

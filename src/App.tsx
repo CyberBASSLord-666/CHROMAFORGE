@@ -37,7 +37,7 @@ import {
   Unplug,
   Waypoints,
 } from 'lucide-react';
-import { version } from '../package.json';
+import { DesktopDownload } from './ui/DesktopDownload';
 import { Instrument } from './instrument';
 import { hasLargeUserShelf, readUserShelf } from './design/presetBank';
 import {
@@ -56,7 +56,6 @@ import { MidiPanel } from './midi/MidiPanel';
 import { Learning } from './learn/Learning';
 import { reportLearnAction, type LearnDestination } from './learn/model';
 import { emptyTimeline, changeTempoPoint } from './timeline/model';
-import { useTimelineHistory } from './timeline/useTimelineHistory';
 import type { PackageTransferOptions } from './timeline/package';
 import type { TimelineControls } from './timeline/TimelineWorkspace';
 import {
@@ -69,13 +68,15 @@ import { PerformanceNav } from './ui/PerformanceNav';
 import { QuickActions, type WorkspaceAction } from './ui/QuickActions';
 import { projectJSONFile } from './ui/projectTransfer';
 import { StudioExports } from './studio/Exports';
+import type { SongClipboard } from './studio/LinearArrangement';
+import type { ConsolidateRequest } from './studio/consolidateRange';
 import type { BounceRequest } from './studio/bounceToTimeline';
 import { StudioPlayback } from './studio/playback';
 import type { MidiSongImportResult } from './studio/MidiSongImport';
 import { emptyStudio } from './studio/model';
 import { arrangementEndBeat, CONDUCTOR_LIMITS } from './studio/conductor';
 import { linkedTimelineSeconds } from './timeline/dsp';
-import { useStudioHistory } from './studio/useStudioHistory';
+import { ArrangementHistory, type EditScope, type HistoryDirection } from './studio/arrangementHistory';
 import type { Phrase } from './loop/phrase';
 import { ArpPanel } from './arp/ArpPanel';
 import { CapturePanel } from './capture/CapturePanel';
@@ -281,27 +282,41 @@ export function App({ instrument: i, takeStartupCommand }: {
   const [learnOpen, setLearnOpen] = useState(false);
   const [handbookQuery, setHandbookQuery] = useState('');
   const [lessonQuery, setLessonQuery] = useState('');
-  function openHelp(query = '') {
+  const guideOrigin = useRef<HTMLElement | null>(null);
+  const changeLessonLibrary = useCallback((open: boolean, origin?: HTMLElement) => {
+    if (open && origin) guideOrigin.current = origin;
+    setLearnOpen(open);
+  }, []);
+  function openHelp(query = '', origin?: HTMLElement | null) {
+    if (origin) guideOrigin.current = origin;
     setLearnOpen(false);
     setHandbookQuery(query);
     setPanel('handbook');
   }
-  function openLessons(query = '') {
+  function openLessons(query = '', origin?: HTMLElement | null) {
+    if (origin) guideOrigin.current = origin;
     setPanel(null);
     setLessonQuery(query);
     setLearnOpen(true);
   }
-  const handbookTrigger = useRef<HTMLButtonElement | null>(null);
-  const learnButton = useRef<HTMLButtonElement>(null);
   const [learnHost, setLearnHost] = useState<HTMLDivElement | null>(null);
   const [studioSection, setStudioSection] = useState<'session' | 'arrange' | 'mixer'>('session');
-  const { studio, setStudio, restoreStudio, undoStudio, redoStudio } = useStudioHistory(
-    () => i.initialSession?.project.studio ?? emptyStudio(),
+  const [history] = useState(
+    () =>
+      new ArrangementHistory(
+        i.initialSession?.project.studio ?? emptyStudio(),
+        i.initialSession?.project.timeline ?? emptyTimeline(loop.phrase.bpm),
+      ),
   );
-  const history = useTimelineHistory(
-    () => i.initialSession?.project.timeline ?? emptyTimeline(loop.phrase.bpm),
+  const { studio, timeline } = useSyncExternalStore(
+    history.subscribe,
+    history.getSnapshot,
   );
-  const { timeline, resetTimeline } = history;
+  const { setStudio } = history;
+  const [songClipboard, setSongClipboard] = useState<SongClipboard | null>(null);
+  const [studioExportBusy, setStudioExportBusy] = useState(false);
+  const [consolidating, setConsolidating] = useState(false);
+  const [studioFreezeBusy, setStudioFreezeBusy] = useState(false);
   const timelineControls = useRef<TimelineControls>(null);
   const [timelineFocus, setTimelineFocus] = useState(0);
   const [takeBusy, setTakeBusy] = useState(false),
@@ -673,6 +688,22 @@ export function App({ instrument: i, takeStartupCommand }: {
   const bounceSource = useRef(studio);
   bounceSource.current = studio;
   const renderGeneration = sessionGeneration.current;
+  async function addConsolidatedRange(request: ConsolidateRequest) {
+    const check = () => {
+      request.signal.throwIfAborted();
+      const current = history.getSnapshot();
+      if (sessionGeneration.current !== renderGeneration || current.studio !== studio ||
+          current.timeline !== timeline || i.loop.getSnapshot().phrase.bpm !== loop.phrase.bpm)
+        throw Error('The song changed. Choose its range and tracks again.');
+    };
+    check();
+    const { consolidateRange } = await import('./studio/consolidateRange');
+    return consolidateRange(studio, timeline, loop.phrase.bpm, request,
+      (options) => player.renderArrangement(options), check, (next) => {
+        check();
+        history.setTimeline(next);
+      });
+  }
   async function addBouncedTrack(request: BounceRequest) {
     const source = studio.tracks.find((track) => track.id === request.trackId);
     if (!source) throw Error('Choose an existing Studio track.');
@@ -768,8 +799,8 @@ export function App({ instrument: i, takeStartupCommand }: {
     setController(p.controller);
     setGrooves(p.grooves ?? []);
     setDevicePrograms(p.midiDevices ?? []);
-    restoreStudio(p.studio);
-    resetTimeline(p.timeline);
+    history.restore(p.studio, p.timeline);
+    setSongClipboard(null);
     timelineControls.current?.stop();
     setEditingClip(null);
     setBaseline(exportProject(p));
@@ -854,6 +885,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     if (i.loop.getSnapshot().mode !== 'stopped') i.loop.stop();
     setEditingClip(null);
     setStudio(result.studio, { before: bpm, after: result.bpm });
+    setSongClipboard(null);
     setImportReport({
       tracks: new Set(result.studio.tracks.map((t) => t.id)),
       notes: result.warnings,
@@ -863,16 +895,40 @@ export function App({ instrument: i, takeStartupCommand }: {
     setStudioSection('arrange');
     notify(result.name + ' is ready. Choose Play arrangement to hear it.');
   }
-  function studioHistoryStep(step: (bpm: number) => number | undefined) {
-    if (locked) {
-      notify(locked);
+  function historyStep(scope: EditScope, direction: HistoryDirection) {
+    const target = history.target(scope, direction);
+    if (!target) return;
+    const reason =
+      target === 'song'
+        ? songTimeLock
+        : scope === 'studio'
+          ? locked
+          : undefined;
+    if (reason) {
+      notify(reason);
       return;
     }
-    const tempo = step(i.loop.getSnapshot().phrase.bpm);
-    if (tempo !== undefined) {
+    if (target === 'song') {
       player.stop();
-      i.loop.setTempo(tempo);
+      player.rangeAudition.stop();
+      timelineControls.current?.stop();
     }
+    const step = history.move(
+      scope,
+      direction,
+      i.loop.getSnapshot().phrase.bpm,
+    );
+    if (step?.tempo !== undefined) {
+      player.stop();
+      i.loop.setTempo(step.tempo);
+    }
+    if (step?.song && direction === 'undo')
+      reportLearnAction('song-time-undone');
+    if (step?.song) return 'song' as const;
+  }
+  function canStep(scope: EditScope, direction: HistoryDirection) {
+    const target = history.target(scope, direction);
+    return !!target && !(target === 'song' && songTimeLock);
   }
   function openSongImport(exampleId?: string) {
     if (takeBusy) {
@@ -1033,7 +1089,7 @@ export function App({ instrument: i, takeStartupCommand }: {
         );
         setStudio({ ...studio, conductor: { ...studio.conductor, tempo } });
       } else if (linearTop) {
-        const next = changeTempoPoint(timeline, 0, { beat: 0, bpm: value });
+        const next = changeTempoPoint(timeline, 0, { ...timeline.tempo[0], bpm: value });
         timelineControls.current?.stop();
         history.setTimeline(next);
       } else {
@@ -1041,7 +1097,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           !timeline.tracks.length &&
           timeline.tempo.length === 1 &&
           timeline.tempo[0].bpm === loop.phrase.bpm;
-        const next = sync ? changeTempoPoint(timeline, 0, { beat: 0, bpm: value }) : null;
+        const next = sync ? changeTempoPoint(timeline, 0, { ...timeline.tempo[0], bpm: value }) : null;
         i.loop.setTempo(value);
         if (next) history.setTimeline(next);
       }
@@ -1100,6 +1156,19 @@ export function App({ instrument: i, takeStartupCommand }: {
       : ['count-in', 'armed', 'recording', 'overdubbing'].includes(mode)
         ? 'Stop phrase recording first.'
         : undefined;
+  const sceneCaptureMode = useSyncExternalStore(
+    player.sceneCapture.subscribe,
+    () => player.sceneCapture.getSnapshot().mode,
+  );
+  const songTimeLock =
+    locked ??
+    (sceneCaptureMode !== 'idle'
+      ? 'Finish or discard the scene capture first.'
+      : studioExportBusy
+        ? 'Finish or cancel the song export first.'
+        : studioFreezeBusy
+          ? 'Finish or cancel the track freeze first.'
+          : consolidating ? 'Finish or cancel the range consolidation first.' : undefined);
   const clockLock = useRef(locked);
   clockLock.current = locked ?? (panel === 'projects' ? 'Close the project desk before starting external transport.' : undefined);
   useEffect(() => i.midi.inputClock.bind(command => {
@@ -1253,13 +1322,13 @@ export function App({ instrument: i, takeStartupCommand }: {
       label: 'Open interactive lessons',
       scope: 'Learn',
       keywords: 'tutorial help learn replay',
-      run: () => openLessons(),
+      run: () => openLessons('', commandOrigin.current),
     },
     {
       label: 'Read the handbook',
       scope: 'Learn',
       keywords: 'guide search manual help',
-      run: () => openHelp(),
+      run: () => openHelp('', commandOrigin.current),
     },
   ].map((a) => ({
     ...a,
@@ -1342,11 +1411,10 @@ export function App({ instrument: i, takeStartupCommand }: {
             <FolderOpen /> Project <ChevronDown size={13} />
           </button>
           <button
-            ref={learnButton}
             className="help learn-entry"
             aria-label="Learn"
             title="Open tutorials and guides"
-            onClick={() => openLessons()}
+            onClick={(event) => openLessons('', event.currentTarget)}
           >
             <BookOpen size={16} /> Learn
           </button>
@@ -1532,15 +1600,13 @@ export function App({ instrument: i, takeStartupCommand }: {
         <Learning
           libraryOpen={learnOpen}
           initialQuery={lessonQuery}
-          onLibraryChange={setLearnOpen}
+          onLibraryChange={changeLessonLibrary}
+          returnTarget={guideOrigin.current}
           onNavigate={navigateLearn}
           audioRunning={ready}
           hidden={focused}
           panelHost={learnHost}
-          onHandbook={(query) => {
-            handbookTrigger.current = learnButton.current;
-            openHelp(query);
-          }}
+          onHandbook={openHelp}
         />
         {view === 'timeline' && !focused ? (
           <Suspense fallback={loadingPanel}>
@@ -1553,10 +1619,10 @@ export function App({ instrument: i, takeStartupCommand }: {
               engine={i.audio}
               timeline={timeline}
               onChange={history.setTimeline}
-              onUndo={history.undo}
-              onRedo={history.redo}
-              canUndo={history.canUndo}
-              canRedo={history.canRedo}
+              onUndo={() => historyStep('timeline', 'undo')}
+              onRedo={() => historyStep('timeline', 'redo')}
+              canUndo={canStep('timeline', 'undo')}
+              canRedo={canStep('timeline', 'redo')}
               startAudio={start}
               notify={notify}
               name={name}
@@ -1571,9 +1637,18 @@ export function App({ instrument: i, takeStartupCommand }: {
             <Suspense fallback={loadingPanel}>
               <Studio
                 userPresets={shelf}
-                arrangementAudio={{timeline, onTimelineChange:history.setTimeline,
-                  onTimelineUndo:history.canUndo?history.undo:undefined,
-                  onTimelineRedo:history.canRedo?history.redo:undefined}}
+                arrangementAudio={{
+                  timeline, onTimelineChange: history.setTimeline,
+                  onTimelineUndo: canStep('timeline', 'undo') ? () => historyStep('timeline', 'undo') : undefined,
+                  onTimelineRedo: canStep('timeline', 'redo') ? () => historyStep('timeline', 'redo') : undefined,
+                  songClipboard, onSongClipboardChange: setSongClipboard,
+                  onSongTimeChange: history.setSong,
+                  onSongTimeUndo: canStep('song', 'undo') ? () => historyStep('song', 'undo') : undefined,
+                  onSongTimeRedo: canStep('song', 'redo') ? () => historyStep('song', 'redo') : undefined,
+                  songTimeLock, songHistoryHint: history.songStepBlock('undo') ?? history.songStepBlock('redo'),
+                  onFreezeBusyChange: setStudioFreezeBusy,
+                  onConsolidateRange: addConsolidatedRange, onConsolidateBusyChange: setConsolidating,
+                }}
                 midi={i.midi}
                 importNotes={
                   importReport && studio.tracks.some((t) => importReport.tracks.has(t.id))
@@ -1610,6 +1685,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                 onLoadDemo={(next, bpm) => {
                   if (i.loop.getSnapshot().mode !== 'stopped') i.loop.stop();
                   setStudio(next, { before: i.loop.getSnapshot().phrase.bpm, after: bpm });
+                  setSongClipboard(null);
                   i.loop.setTempo(bpm);
                 }}
                 playback={player}
@@ -1620,8 +1696,8 @@ export function App({ instrument: i, takeStartupCommand }: {
                 section={studioSection}
                 onSectionChange={setStudioSection}
                 onEditPhrase={editStudioPhrase}
-                onUndo={undoStudio ? () => studioHistoryStep(undoStudio) : undefined}
-                onRedo={redoStudio ? () => studioHistoryStep(redoStudio) : undefined}
+                onUndo={canStep('studio', 'undo') ? () => historyStep('studio', 'undo') : undefined}
+                onRedo={canStep('studio', 'redo') ? () => historyStep('studio', 'redo') : undefined}
               />
             </Suspense>
             <details className="rack play-along">
@@ -1629,6 +1705,7 @@ export function App({ instrument: i, takeStartupCommand }: {
               {performanceKeys}
             </details>
             <StudioExports
+              onBusyChange={setStudioExportBusy}
               onBounceToTimeline={addBouncedTrack}
               onWavReady={(blob, filename) => presentWav(blob, filename, true, 'Studio export')}
               timeline={timeline}
@@ -1791,10 +1868,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           <div className="support-links">
             <button onClick={() => setPanel('guide')}>Quick reference &amp; download</button>
             <button
-              onClick={(e) => {
-                handbookTrigger.current = e.currentTarget;
-                openHelp();
-              }}
+              onClick={(event) => openHelp('', event.currentTarget)}
             >
               Musician’s handbook
             </button>
@@ -1808,7 +1882,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           onClose={() => {
             if (panel === 'presets') i.audio.stopAudition();
             if (panel === 'handbook')
-              requestAnimationFrame(() => handbookTrigger.current?.focus({ preventScroll: true }));
+              requestAnimationFrame(() => guideOrigin.current?.focus({ preventScroll: true }));
             setPanel(null);
           }}
         >
@@ -1820,7 +1894,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                 onLearn={openLessons}
               />
             )}
-            {panel === 'commands' && <QuickActions actions={shortcuts} onHelp={openHelp} />}
+            {panel === 'commands' && <QuickActions actions={shortcuts} onHelp={(query) => openHelp(query, commandOrigin.current)} />}
             {panel === 'midi' && <MidiPanel manager={i.midi} recorded={!!patch.recordedBank} />}
             {panel === 'presets' && (
               <PresetManager
@@ -1903,17 +1977,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                   Back to instrument
                 </button>
                 {import.meta.env.PROD && (
-                  <a
-                    className="release-download"
-                    href={
-                      document.querySelector('meta[name="chromaforge-standalone"]')
-                        ? 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v' +
-                          version
-                        : import.meta.env.BASE_URL + 'CHROMAFORGE-' + version + '.zip'
-                    }
-                  >
-                    <Download size={15} /> Download app, source and guide
-                  </a>
+                  <DesktopDownload><Download size={15} /> Download app, source and guide</DesktopDownload>
                 )}
               </div>
             )}

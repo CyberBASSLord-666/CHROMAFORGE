@@ -1,3 +1,4 @@
+import { TempoRampField } from '../ui/TempoRampField';
 import { useLayoutEffect, useReducer, useRef, useState, type FormEvent } from 'react';
 import { Plus, Timer, Trash2 } from 'lucide-react';
 import { reportLearnAction } from '../learn/model';
@@ -96,7 +97,16 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
     const compare = (a: { beat: number }, b: { beat: number }) => a.beat - b.beat;
     let revised: Conductor;
     if (kind === 'tempo') {
-      const added = { beat: position, bpm: Number(form.get('bpm')) };
+      const end = String(form.get('rampTo') ?? '').trim();
+      if (end && !tempo.some((p) => p.beat > position && p.beat !== active?.beat)) {
+        announce('Add a later tempo marker first, then set the ramp end BPM at its start.');
+        return;
+      }
+      const added = {
+        beat: position,
+        bpm: Number(form.get('bpm')),
+        ...(end ? { rampTo: Number(end) } : {}),
+      };
       revised = {
         ...map,
         tempo: [...tempo.filter((m) => m.beat !== active?.beat), added].sort(compare),
@@ -112,6 +122,10 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
         ...map,
         meter: [...meter.filter((m) => m.beat !== active?.beat), added].sort(compare),
       };
+    }
+    if (revised.tempo.at(-1)?.rampTo !== undefined) {
+      announce('Keep an ending marker after every tempo ramp, or clear the ramp end BPM first.');
+      return;
     }
     if (JSON.stringify(revised[kind]) === JSON.stringify(map[kind])) {
       announce('This marker already has those values.');
@@ -136,7 +150,16 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
     if (!active || !map[kind].length || (active.beat === 0 && map[kind].length > 1) || playing)
       return;
     commit(
-      { ...map, [kind]: map[kind].filter((m) => m.beat !== active.beat) },
+      kind === 'tempo'
+        ? {
+            ...map,
+            tempo: tempo
+              .filter((m) => m.beat !== active.beat)
+              .map((p, i, a) =>
+                i === a.length - 1 && p.rampTo !== undefined ? { beat: p.beat, bpm: p.bpm } : p,
+              ),
+          }
+        : { ...map, meter: map.meter.filter((m) => m.beat !== active.beat) },
       'Removed ' + kind + ' marker. Studio Undo can restore it.',
     );
     select(null);
@@ -205,7 +228,8 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
               <strong>{songPositionText(studio, marker.beat)}</strong>
               <span>
                 {'bpm' in marker
-                  ? tidy(marker.bpm) + ' BPM'
+                  ? tidy(marker.bpm) +
+                    (marker.rampTo === undefined ? ' BPM' : ' to ' + tidy(marker.rampTo) + ' BPM')
                   : marker.numerator + '/' + marker.denominator}
               </span>
               <small>
@@ -272,18 +296,25 @@ export function StudioConductor({ studio, projectBpm, playing, stop, onChange }:
                 />
               </label>
               {kind === 'tempo' ? (
-                <label>
-                  Tempo (BPM)
-                  <input
-                    name="bpm"
-                    type="number"
+                <>
+                  <label>
+                    Tempo (BPM)
+                    <input
+                      name="bpm"
+                      type="number"
+                      min={CONDUCTOR_LIMITS.minBpm}
+                      max={CONDUCTOR_LIMITS.maxBpm}
+                      required
+                      step="any"
+                      defaultValue={(seed as TempoMarker).bpm}
+                    />
+                  </label>
+                  <TempoRampField
+                    initial={(active as TempoMarker | undefined)?.rampTo}
                     min={CONDUCTOR_LIMITS.minBpm}
                     max={CONDUCTOR_LIMITS.maxBpm}
-                    required
-                    step="any"
-                    defaultValue={(seed as TempoMarker).bpm}
                   />
-                </label>
+                </>
               ) : (
                 <>
                   <label>

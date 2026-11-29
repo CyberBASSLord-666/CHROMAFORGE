@@ -1,5 +1,6 @@
 import { immediateNode, processKey } from './operators';
 import { collectNotes, type EditorNote } from '../editor/sequence';
+import { eachKeyPressure } from '../editor/keyPressure';
 import { MAX_EVENTS, type Layer, type TimedEvent } from '../loop/phrase';
 import type { NoteVariation } from '../loop/noteVariation';
 import type { PerformanceEvent } from '../model/types';
@@ -23,7 +24,6 @@ interface Packet {
 // Each graph is evaluated at most once per explicit preview or application. A branching
 // graph must fit both the phrase event limit and a cumulative working-set limit.
 const WORK_UNITS = MAX_EVENTS * 5;
-const identity = (source: string, id: string | number) => JSON.stringify([source, id]);
 function layerPackets(layer: Layer): { packets: Packet[]; controls: TimedEvent[] } {
   const notes = collectNotes(layer);
   const packets = notes.map((note: EditorNote): Packet => ({
@@ -33,49 +33,20 @@ function layerPackets(layer: Layer): { packets: Packet[]; controls: TimedEvent[]
   }));
   // Convert MIDI 1.0 poly key pressure to voice-attached points so it follows transposition
   // and branching as well. Source-wide expression, pedals and automation keep their clock.
-  const controls: TimedEvent[] = [];
-  if (!layer.events.some(item => item.event.type === 'pressure' && item.event.note !== undefined)) {
-    return { packets, controls: layer.events.filter(item => !['noteOn', 'noteOff', 'noteExpression'].includes(item.event.type)) };
-  }
-  const attacks = new Map(packets.map(p => [p.on, p]));
-  const held = new Map<string, Set<Packet>>(), pedals = new Set<string>();
-  const tails = new Map<string, Packet[]>();
-  let attached = 0;
-  const release = (packet: Packet) => held.get(identity(packet.source, packet.pitch))?.delete(packet);
-  const releases = new Map(packets.map(p => [p.off, p]));
-  for (const [index, item] of layer.events.entries()) {
-    const e = item.event;
-    if (e.type === 'noteOn') {
-      const p = attacks.get(index);
-      if (!p) continue;
-      const key = identity(e.source, e.note);
-      const set = held.get(key) ?? new Set<Packet>();
-      set.add(p);
-      held.set(key, set);
-    } else if (e.type === 'noteOff') {
-      const p = releases.get(index);
-      if (!p) continue;
-      if (pedals.has(e.source)) {
-        const pending = tails.get(e.source) ?? [];
-        pending.push(p);
-        tails.set(e.source, pending);
-      } else release(p);
-    } else if (e.type === 'pressure' && e.note !== undefined) {
-      for (const p of held.get(identity(e.source, e.note)) ?? []) {
+  const controls = layer.events.filter(({ event }) =>
+    event.type !== 'noteOn' && event.type !== 'noteOff' && event.type !== 'noteExpression' &&
+    !(event.type === 'pressure' && event.note !== undefined));
+  if (layer.events.some(({event}) => event.type === 'pressure' && event.note !== undefined)) {
+    const byAttack = new Map(packets.map(p => [p.on, p]));
+    let attached = 0;
+    eachKeyPressure(layer, notes, (index, owners) => {
+      const { beat, event } = layer.events[index];
+      if (event.type !== 'pressure') return;
+      for (const note of owners) {
         if (++attached > MAX_EVENTS) throw Error('Polyphonic pressure exceeds the device event budget.');
-        p.points.push({ offset: item.beat - p.start, dimension: 'pressure', value: e.value, index });
+        byAttack.get(note.on)!.points.push({ offset: beat - note.start, dimension: 'pressure', value: event.value, index });
       }
-    } else if (e.type !== 'noteExpression') {
-      controls.push(item);
-      if (e.type === 'sustain') {
-        if (e.value >= 0.5) pedals.add(e.source);
-        else {
-          pedals.delete(e.source);
-          for (const pending of tails.get(e.source) ?? []) release(pending);
-          tails.delete(e.source);
-        }
-      }
-    }
+    });
   }
   return { packets, controls };
 }

@@ -1,5 +1,36 @@
 # CHROMAFORGE verification
 
+## Version 1.12.0
+
+Verify the unpacked candidate ZIP and retain its SHA-256 with each result. [Local desktop checker and physical controller procedure](docs/PLATFORM-CHECKS.md)
+
+| Workflow | What the check measures |
+| --- | --- |
+| Reuse a passage across MIDI and audio | Recorded landmarks in a real downloaded WAV after cut and repeated paste, recovery from undo/redo, and isolation on project replacement. [Song-time tests](e2e/song-time.spec.ts) |
+| Preserve a rising or falling tempo | The decoded float percussion stem follows the analytic tempo curve. Re-reading standard MIDI tempo events independently checks the elapsed time across the song. [Browser proof](e2e/conductor-acceptance.spec.ts) · [Recording and seek precision](tests/tempo-ramp.test.ts) |
+| Move and reopen a five-track arrangement | An independent clean browser imports the practice score, renders the relocated final section, and inspects every stereo frame. [Late Crest](e2e/late-crest.spec.ts) |
+| Consolidate a range | Failure leaves no partially committed tracks. The tests verify selected source duration and stereo sample placement exported from the saved project. [Domain checks](tests/consolidate-range.test.ts) |
+| Recover a native insert | Two Studio tracks use independent native print data. The Linux companion checks reported plug-in latency against processed PCM; the browser checks bypass, range export and portable playback. [Track browser check](e2e/native-track-insert.spec.ts) · [Native backend](native/test_track_insert.py) |
+| Identify real-device evidence | The guided MIDI report records selected-port events and states which hardware information the operator supplied. Simulated ports remain identified in automated evidence. [Controller checks](tests/controller-check.test.ts) |
+
+The separate candidate evidence names the exact archive, hosts, first attempts and release status. Production promotion uses the existing platform workflow. Desktop Linux coverage alone leaves Windows, macOS, Android and physical controllers unverified on this version.
+
+## Version 1.11.0
+
+The arrangement tests exercise the same controls a musician uses. They read the downloaded WAV and the source files in the portable project. Counts from different browser runs can cover the same scenario.
+
+| Workflow | Verification |
+| --- | --- |
+| Insert, delete and duplicate song time | A 120 BPM fixture combines a 440 Hz synth with an audio recording whose pitch changes on each beat. The 1.5–3.5 beat edit moves the two sources together. Undo reproduces the original stereo WAV byte for byte. A fresh browser at 320 px reopens the edited project and reproduces its master. [Cross-track recording test](e2e/song-time.spec.ts) |
+| Edit across two tempo maps | The Timeline mixer places impulses at the expected individual PCM frames for insertion, deletion and duplication across a tempo change. The tests also cover linked takes, source gain curves and capacity errors. [Audio range tests](tests/timeline-song-time.test.ts) |
+| Preserve MIDI and mix transitions | Tests inspect decoded MIDI note timing after a split across a loop boundary, scene placement, meter/tempo markers, and mix ramps with a discontinuity at a splice. [Studio range tests](tests/song-time-studio.test.ts) |
+| Shape a recorded clip | The editor test exercises a held level, a linear ramp, stereo playback and WAV export on a small screen. The float master, isolated track and fresh-browser master agree byte for byte. [Clip gain test](e2e/clip-volume-envelope.spec.ts) |
+| Vary a groove | A seeded variation preserves note gates and velocity at zero velocity influence. The browser compares the auditioned timing with the exported phrase. [Groove test](e2e/groove-pool.spec.ts) |
+| Browse and edit | Browser cases cover collection backup, transfer, simultaneous edits and recovery from failed writes. Piano-roll cases cover sparse pitch sets, off-scale notes, keyboard entry, pointer edits and the 320 px layout. [Collection tests](e2e/content-collections.spec.ts) · [Pitch-row tests](e2e/piano-roll-rows.spec.ts) |
+| Learn on a real score | A four-step lesson advances on successful song edits and can be replayed. A separate test extends the Crest section of Tidal Thread, reimports five edited tracks and renders seven sounding sections to a stereo PCM24 WAV. [Practice score](e2e/song-time.spec.ts) |
+
+Local Linux browser runs, physical hardware checks and release publication have separate evidence. A previous release's hardware or operating system results do not certify this build. A packaged desktop run can be repeated using the [platform guide](docs/PLATFORM-CHECKS.md).
+
 ## Version 1.10.0
 
 | Workflow | Direct evidence |

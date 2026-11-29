@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { demoStudio, parseStudio } from '../src/studio/model';
 import {
   FREEZE_TAIL,
+  freezeActive,
   freezeCurrent,
   freezeReason,
   freezeSourceKey,
@@ -55,5 +56,62 @@ test('a freeze survives round trips and mixer edits and is bypassed after a sour
   assert.match(
     freezeReason(studio, { ...track, route: { group: 'b', echo: 0, room: 0 } }, 120),
     /direct/i,
+  );
+});
+
+test('portable native track inserts retain their independent returns, bypass state and post-insert routing', () => {
+  const studio = demoStudio(),
+    track = studio.tracks[0];
+  const frames = 44100;
+  const frozen = {
+    bpm: 120,
+    sourceKey: freezeSourceKey(studio, track, 120),
+    asset: {
+      id: 'f'.repeat(64),
+      name: 'Print.wav',
+      channels: 2,
+      sampleRate: 44100,
+      frames,
+      duration: 1,
+      bytes: 58 + 8 * frames,
+    },
+    nativeInsert: {
+      plugin: {
+        id: 'p',
+        name: 'Tape',
+        kind: 'effect' as const,
+        tail: 0,
+        parameters: { level: 0.25 },
+      },
+      latencyFrames: 37,
+      bypass: false,
+    },
+  };
+  const routed = { ...track, route: { group: 'bus', echo: 0.1, room: 0 }, frozen };
+  assert.deepEqual(parseFrozenTrack(frozen), frozen);
+  assert.equal(freezeActive(studio, routed, 120), true);
+  assert.equal(
+    freezeActive(
+      studio,
+      { ...routed, frozen: { ...frozen, nativeInsert: { ...frozen.nativeInsert, bypass: true } } },
+      120,
+    ),
+    false,
+  );
+  assert.throws(
+    () =>
+      parseFrozenTrack({ ...frozen, nativeInsert: { ...frozen.nativeInsert, latencyFrames: 0.1 } }),
+    /native/,
+  );
+  assert.throws(
+    () =>
+      parseFrozenTrack({
+        ...frozen,
+        nativeInsert: {
+          ...frozen.nativeInsert,
+          plugin: { ...frozen.nativeInsert.plugin, kind: 'instrument' },
+        },
+      }),
+    /native/,
   );
 });

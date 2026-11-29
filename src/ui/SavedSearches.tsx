@@ -9,6 +9,7 @@ interface Filters {
   role?: string;
   family?: string;
   referenceId?: string;
+  collectionId?: string;
 }
 interface SavedSearch {
   name: string;
@@ -35,6 +36,7 @@ function validate(filters: unknown): Filters {
     role: text('role'),
     family: text('family'),
     referenceId: text('referenceId'),
+    collectionId: text('collectionId'),
   };
 }
 function read(key: string): SavedSearch[] {

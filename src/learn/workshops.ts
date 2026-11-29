@@ -9,6 +9,29 @@ const task = (
 
 export const WORKSHOPS: readonly Lesson[] = [
   {
+    id: 'edit-whole-song-time',
+    title: 'Make room for a chorus',
+    group: 'Studio',
+    intro: 'Try a longer chorus and a shorter turnaround while keeping the instruments and recordings together. Use a practice song such as Tidal Thread.',
+    steps: [
+      task('Add a beat of breathing room', 'Stop playback. In Studio → Arrange → Song clip editor, set Song range start beat to 4 and Song range end beat to 5. Choose Insert silence. Every lane after the cut moves one beat later.', 'song-time-inserted', 'arrange'),
+      task('Repeat a passage', 'Set the start to 0 and the end to 4. Choose Duplicate time to place a second copy after those four beats. Listen from the song cursor, then stop playback.', 'song-time-duplicated', 'arrange'),
+      task('Shorten the turnaround', 'Select beats 4 to 5 and choose Delete time. Audio and MIDI after that beat move earlier together.', 'song-time-deleted', 'arrange'),
+      task('Compare with the previous edit', 'Choose Undo song time edit to bring the removed passage back on every lane. Redo song time edit lets you compare the shorter version again.', 'song-time-undone', 'arrange'),
+    ],
+  },
+  {
+    id: 'song-time-clipboard',
+    title: 'Reuse a passage anywhere',
+    group: 'Studio',
+    intro: 'Take a bar from one part of a song and try it somewhere else. Start with the Tidal Thread demo.',
+    steps: [
+      task('Copy the opening bar', 'Stop playback and open Studio → Arrange. In Song time set Song range start beat to 0 and Song range end beat to 4. Choose Copy time. Your original bar stays where it is.', 'song-time-copied', 'arrange'),
+      task('Insert it at another beat', 'Set Song cursor beat to 8 and press Enter, or tap beat 8 on the ruler. Choose Paste time at cursor. Play from beat 8 to hear the opening bar between two later sections, then stop.', 'song-time-pasted', 'arrange'),
+      task('Lift the inserted bar', 'The pasted range is selected. Choose Cut time to pick it up and bring the following music forward. You can now paste it at a different cursor beat, or choose Undo song time edit to keep the longer version.', 'song-time-cut', 'arrange'),
+    ],
+  },
+  {
     id: 'punch-a-take',
     title: 'Replace just one passage',
     group: 'Timeline',

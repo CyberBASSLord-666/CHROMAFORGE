@@ -38,14 +38,14 @@ export function phraseUsesVariation(phrase: Phrase) {
     (layer) => !!layer.variation || layer.events.some((item) => !!item.variation),
   );
 }
-function hashText(input: string) {
+export function hashText(input: string) {
   let v = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) v = Math.imul(v ^ input.charCodeAt(i), 0x01000193);
   return v >>> 0;
 }
 // Integer mixing and separate counters make decisions independent of event traversal,
 // transport look-ahead, channel count, rendering chunk size and other selected notes.
-function mix32(input: number) {
+export function mix32(input: number) {
   let x = input >>> 0;
   x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
   x = Math.imul(x ^ (x >>> 15), 0x846ca68b);

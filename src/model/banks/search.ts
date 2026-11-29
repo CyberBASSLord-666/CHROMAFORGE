@@ -49,7 +49,10 @@ export function libraryEntry(patch: Patch): LibraryEntry {
   };
 }
 export const FACTORY_ENTRIES = FACTORY_PRESETS.map(libraryEntry);
-export function searchLibrary(entries: LibraryEntry[], query: string, pack: string, role: string) {
+export function searchLibrary(
+  entries: LibraryEntry[], query: string, pack: string, role: string,
+  collectionNames?: (entry: LibraryEntry) => readonly string[] | undefined,
+) {
   const text = folded(query);
   const tokens = text.split(/\s+/).filter(Boolean);
   const exact: LibraryEntry[] = [],
@@ -62,7 +65,9 @@ export function searchLibrary(entries: LibraryEntry[], query: string, pack: stri
       tagged.push(entry);
       continue;
     }
-    if (!tokens.every((token) => entry.text.includes(token))) continue;
+    const groups = collectionNames?.(entry);
+    const textToSearch = groups?.length ? entry.text + ' ' + folded(groups.join(' ')) : entry.text;
+    if (!tokens.every((token) => textToSearch.includes(token))) continue;
     if (entry.name === text) exact.push(entry);
     else if (entry.name.startsWith(text)) prefix.push(entry);
     else if (tokens.every((token) => entry.name.includes(token))) named.push(entry);

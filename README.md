@@ -4,6 +4,27 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 [Open CHROMAFORGE in the owner’s workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) · [Musician’s handbook](docs/HANDBOOK.md)
 
+## In version 1.12
+
+- **Move a verse or chorus.** Select the passage in **Studio → Arrange → Song time**, choose **Cut time**, move the edit cursor, then **Paste time at cursor**. MIDI, recorded audio and tempo changes move together. Practice with the replayable **Reuse a passage anywhere** lesson.
+- **Speed up or slow down a passage.** In the Studio conductor or Timeline tempo map, add the ending marker, then edit the opening marker’s **Ramp end BPM**. Play, export a stereo WAV, or export the arrangement MIDI with its tempo changes.
+- **Make editable audio prints.** Under Song time, select tracks to consolidate. Each print is a separate stereo clip placed at the range start. Preview, download and undo the complete group. [Range consolidation](docs/CONSOLIDATE-RANGE.md)
+- **Process an instrument track with a desktop effect.** The local companion can print a track through its native insert. Compare the source with the latency-aligned return, edit another track independently, and reopen the portable mix on a computer without that plug-in. [Native processing](docs/NATIVE-PLUGINS.md)
+- **Edit several clips together.** Transpose or change velocity across selected instrument clips, or set levels and fades across recorded passages. Join eligible MIDI passages into one editable phrase per selected instrument.
+- **Check a controller.** In MIDI settings select the actual input, then use **Controller check** to exercise your keys, pedal and expression controls and save a local report. [Platform and device checks](docs/PLATFORM-CHECKS.md)
+
+[Version 1.12 release notes](docs/releases/1.12.0.md)
+
+## In version 1.11
+
+- **Make room for a chorus.** In **Studio → Arrange → Song time**, select a span and insert silence, duplicate it or remove it across MIDI and audio. One Undo restores both workspaces. Try the replayable **Make room for a chorus** lesson.
+- **Fade a recorded passage.** In the Timeline, select a comp section and add points to its **Clip volume envelope**. The fade follows the source through a move or a warp and is audible in the exported WAV.
+- **Prepare a set.** In **Browse presets** or **Demos**, use the tag beside an item to add it to a named collection. Filter by that name and back up your collections for another browser.
+- **See the notes you need.** In the phrase editor, fold the piano roll to used pitches or choose a scale. Existing out-of-scale notes stay visible and editable.
+- **Try a different groove.** Use **Groove timing randomness** and **Groove variation seed** in the groove pool. Audition a variation before committing it to your phrase.
+
+[Version 1.11 release notes](docs/releases/1.11.0.md)
+
 ## In version 1.10
 
 - **Bend one note in a chord.** Open **MIDI → Per-note expression (MPE)**. Try the fingerboard with touch or a computer keyboard, or connect an expressive controller. Edit pitch, pressure and slide in the phrase editor. [MPE guide](docs/MPE.md)
@@ -32,7 +53,7 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input. With a supported multichannel interface, arm individual mono channels or stereo pairs. The resulting equal-length WAVs become editable tracks together.
 
-Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 33 lessons and five guided courses include building a keyboard instrument from your WAVs, playing a recorded guitar with touch or velocity, making a WAV on a phone, mapping a controller, building a two-track song, comping and exporting stems. Search the handbook for “no sound”, “download my WAV” or the name of a control. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
+Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 35 lessons and five guided courses include building a keyboard instrument from your WAVs, playing a recorded guitar with touch or velocity, making a WAV on a phone, mapping a controller, building a two-track song, comping and exporting stems. Search the handbook for “no sound”, “download my WAV” or the name of a control. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
 
 ## Find the right workspace
 
@@ -83,7 +104,7 @@ Open **Demos** or **Studio → Import MIDI song**. Choose *Cathedral Relay* for 
 
 ## Install or serve the app
 
-Download the CHROMAFORGE ZIP asset from [the latest GitHub release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) and extract it. With Node.js 22.12 or later, run the following in the extracted directory.
+Download the CHROMAFORGE ZIP asset from [the latest GitHub release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) and extract it. With Node.js 22.12 or later installed, double-click **Open CHROMAFORGE.cmd** on Windows or **Open CHROMAFORGE.command** on macOS. Keep the launcher window open while playing. You can also run the following in the extracted directory on Windows, macOS or Linux.
 
 ```sh
 node scripts/play.mjs

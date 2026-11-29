@@ -1,6 +1,6 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 33 replayable lessons with 94 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 35 replayable lessons with 101 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 
@@ -33,3 +33,5 @@ The two controller lessons require MIDI hardware for live input and mapping. Use
 **Arrange MIDI and audio together** walks through writing a note, placing a recording on the same song ruler, cueing both parts and downloading a stereo mix. Search Learn for the lesson title or find it in **From pattern to song**.
 
 **Bend a single note in a chord** teaches the MPE fingerboard in Controller performance. **Build a phrase with a MIDI device** introduces Lantern Pulse in Sound design and production. **Replace just one passage** practices punch-in and punch-out in Recording and comping. Each lesson can be replayed without clearing earlier progress.
+
+To practice a cross-track edit, open **Make room for a chorus** in the **From pattern to song** path. The four steps are credited when insert, duplicate, delete and undo each change the song. You can skip or replay the exercise from Learn.

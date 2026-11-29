@@ -43,7 +43,8 @@ import './learn.css';
 
 export interface LearningProps {
   libraryOpen: boolean;
-  onLibraryChange: (open: boolean) => void;
+  onLibraryChange: (open: boolean, origin?: HTMLElement) => void;
+  returnTarget?: HTMLElement | null;
   onNavigate: (destination: LearnDestination) => void;
   audioRunning: boolean;
   hidden?: boolean;
@@ -81,6 +82,7 @@ function mastered(run?: LessonRun) {
 }
 
 interface LibraryProps {
+  returnTarget?: HTMLElement | null;
   state: LearnState;
   onBegin: (lesson: Lesson, replay: boolean, path?: string) => void;
   close: () => void;
@@ -88,7 +90,7 @@ interface LibraryProps {
   onHandbook?: (query?: string) => void;
   initialQuery?: string;
 }
-function Library({ state, onBegin, close, dismiss, onHandbook, initialQuery = '' }: LibraryProps) {
+function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, initialQuery = '' }: LibraryProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [group, setGroup] = useState<Lesson['group'] | 'All'>('All');
   const [query, setQuery] = useState(initialQuery);
@@ -109,7 +111,9 @@ function Library({ state, onBegin, close, dismiss, onHandbook, initialQuery = ''
   }, [path, group, query]);
   useLayoutEffect(() => {
     const element = dialog.current;
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Safari leaves pointer-opened buttons unfocused. Keep the original trigger
+    // when switching between the handbook and interactive lessons.
+    const opener = returnTarget ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const closeModal = element && showAppModal(element);
     return () => {
       closeModal?.();
@@ -276,6 +280,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, initialQuery = ''
 export function Learning({
   libraryOpen,
   onLibraryChange,
+  returnTarget,
   onNavigate,
   audioRunning,
   hidden = false,
@@ -381,7 +386,7 @@ export function Learning({
               {active.title}
             </span>
             <div>
-              <button type="button" className="cf-learn-text" onClick={() => onLibraryChange(true)}>
+              <button type="button" className="cf-learn-text" onClick={(event) => onLibraryChange(true, event.currentTarget)}>
                 All lessons
               </button>
               <button
@@ -505,6 +510,7 @@ export function Learning({
         )}
       {libraryOpen && (
         <Library
+          returnTarget={returnTarget}
           state={state}
           onBegin={begin}
           initialQuery={initialQuery}

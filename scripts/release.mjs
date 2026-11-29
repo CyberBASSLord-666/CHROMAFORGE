@@ -8,6 +8,8 @@ const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const name = 'CHROMAFORGE-' + manifest.version,
   entries = {};
 const paths = [
+  'Open CHROMAFORGE.cmd',
+  'Open CHROMAFORGE.command',
   'src',
   'docs',
   'scripts',
@@ -47,7 +49,7 @@ function include(file) {
     for (const child of readdirSync(file).sort()) include(join(file, child));
     return;
   }
-  const macLauncher = local === 'native/Open Studio.command';
+  const macLauncher = local === 'native/Open Studio.command' || local === 'Open CHROMAFORGE.command';
   const windowsLauncher = local === 'native/Open Studio.cmd';
   if (local.startsWith('native/') && !/\.(py|md|txt|json)$/i.test(local) && !macLauncher && !windowsLauncher) return;
   const bytes = readFileSync(file);

@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { TrackInsertControls } from '../native/TrackInsertControls';
+import { printTrackInsert } from '../native/trackInsert';
+import type { NativePrint } from '../native/print';
 import { Snowflake } from 'lucide-react';
 import { inspectTimelineAudio, openWavBlob, persistAudioBatch } from '../timeline/assets';
 import { FREEZE_TAIL, freezeCurrent, freezeReason, freezeSourceKey } from './freeze';
@@ -13,6 +16,7 @@ export function FreezeTrack({
   player,
   onChange,
   fail,
+  onBusyChange,
 }: {
   studio: StudioState;
   track: StudioTrack;
@@ -20,16 +24,24 @@ export function FreezeTrack({
   player: StudioPlayback;
   onChange: (next: StudioState) => void;
   fail: (error: unknown) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const latest = useRef({ studio, track, bpm });
   latest.current = { studio, track, bpm };
   const job = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   useEffect(() => () => job.current?.abort(), [player, studio, track, bpm]);
+  const freezing = progress !== null;
+  useEffect(() => {
+    onBusyChange?.(freezing);
+    return () => onBusyChange?.(false);
+  }, [freezing, onBusyChange]);
   const frozen = !!track.frozen && freezeCurrent(studio, track, bpm);
   const reason = freezeReason(studio, track, bpm);
-  async function freeze() {
-    if (job.current || reason) return;
+  const insert = track.frozen?.nativeInsert;
+  const insertReason = freezeReason(studio, track, bpm, true);
+  async function freeze(plugin?: NativePrint) {
+    if (job.current || (plugin ? insertReason : reason)) return;
     const abort = new AbortController();
     job.current = abort;
     setProgress(0);
@@ -64,9 +76,15 @@ export function FreezeTrack({
             throw Error(
               'The effect still rings after 12 seconds. Shorten its release or feedback, or bounce the track with your chosen tail.',
             );
-      const audio = await inspectTimelineAudio(wav, track.name + ' frozen.wav', {
-        signal: abort.signal,
-      });
+      const printed = plugin ? await printTrackInsert(wav, plugin, abort.signal) : undefined;
+      check();
+      const audio = await inspectTimelineAudio(
+        printed?.wav ?? wav,
+        track.name + (plugin ? ' - ' + plugin.name : ' frozen') + '.wav',
+        {
+          signal: abort.signal,
+        },
+      );
       check();
       setProgress(0.93);
       await persistAudioBatch([audio], false, abort.signal);
@@ -74,7 +92,17 @@ export function FreezeTrack({
       onChange({
         ...studio,
         tracks: studio.tracks.map((t) =>
-          t === track ? { ...t, frozen: { asset: audio.ref, sourceKey: key, bpm } } : t,
+          t === track
+            ? {
+                ...t,
+                frozen: {
+                  asset: audio.ref,
+                  sourceKey: key,
+                  bpm,
+                  ...(printed ? { nativeInsert: printed.nativeInsert } : {}),
+                },
+              }
+            : t,
         ),
       });
     } catch (error) {
@@ -87,45 +115,74 @@ export function FreezeTrack({
     }
   }
   function unfreeze() {
+    player.stop();
     const { frozen: _cache, ...source } = track;
     onChange({ ...studio, tracks: studio.tracks.map((t) => (t === track ? source : t)) });
   }
+  function toggleInsert() {
+    if (!track.frozen || !insert) return;
+    player.stop();
+    const updated = {
+      ...track,
+      frozen: { ...track.frozen, nativeInsert: { ...insert, bypass: !insert.bypass } },
+    };
+    onChange({ ...studio, tracks: studio.tracks.map((t) => (t.id === track.id ? updated : t)) });
+  }
   return (
-    <details className="song-locators track-freeze">
-      <summary>
-        <Snowflake size={15} aria-hidden="true" /> Track freeze
-        {track.frozen && <span>{frozen ? 'Frozen' : 'Source changed'}</span>}
-      </summary>
-      <p>
-        {frozen
-          ? 'The arrangement plays the cached instrument through its original mixer strip. Session clips still play their source.'
-          : track.frozen
-            ? 'This source has changed. The arrangement plays it live. Refresh its cached audio or unfreeze.'
-            : 'Cache this track’s arrangement as audio to reduce instrument processing. Its notes, sound design and mixer controls stay editable.'}
-      </p>
-      <strong>{track.name}</strong>
-      {progress !== null ? (
-        <p role="status">
-          Freezing {Math.round(progress * 100)}%{' '}
-          <button type="button" onClick={() => job.current?.abort()}>
-            Cancel freeze
-          </button>
-        </p>
-      ) : (
-        <div className="locator-saved">
-          {!frozen && (
-            <button type="button" disabled={!!reason} onClick={() => void freeze()}>
-              {track.frozen ? 'Refresh freeze' : 'Freeze track'}
-            </button>
-          )}
+    <>
+      <details className="song-locators track-freeze">
+        <summary>
+          <Snowflake size={15} aria-hidden="true" /> Track freeze
           {track.frozen && (
-            <button type="button" onClick={unfreeze}>
-              Unfreeze track
-            </button>
+            <span>{insert ? 'Native insert' : frozen ? 'Frozen' : 'Source changed'}</span>
           )}
-        </div>
-      )}
-      {reason && !frozen && <p>{reason}</p>}
-    </details>
+        </summary>
+        <p>
+          {insert
+            ? 'Use Native track insert below to bypass, replace or remove this track’s processed audio.'
+            : frozen
+              ? 'The arrangement plays the cached instrument through its original mixer strip. Session clips still play their source.'
+              : track.frozen
+                ? 'This source has changed. The arrangement plays it live. Refresh its cached audio or unfreeze.'
+                : 'Cache this track’s arrangement as audio to reduce instrument processing. Its notes, sound design and mixer controls stay editable.'}
+        </p>
+        <strong>{track.name}</strong>
+        {progress !== null ? (
+          <p role="status">
+            Freezing {Math.round(progress * 100)}%{' '}
+            <button type="button" onClick={() => job.current?.abort()}>
+              Cancel freeze
+            </button>
+          </p>
+        ) : (
+          <div className="locator-saved">
+            {!frozen && !insert && (
+              <button type="button" disabled={!!reason} onClick={() => void freeze()}>
+                {track.frozen ? 'Refresh freeze' : 'Freeze track'}
+              </button>
+            )}
+            {track.frozen && !insert && (
+              <button type="button" onClick={unfreeze}>
+                Unfreeze track
+              </button>
+            )}
+          </div>
+        )}
+        {reason && !frozen && <p>{reason}</p>}
+      </details>
+      <TrackInsertControls
+        key={track.id}
+        trackName={track.name}
+        insert={insert}
+        current={frozen}
+        busy={freezing}
+        progress={progress}
+        cancel={() => job.current?.abort()}
+        reason={insertReason}
+        print={(plugin) => void freeze(plugin)}
+        bypass={toggleInsert}
+        remove={unfreeze}
+      />
+    </>
   );
 }

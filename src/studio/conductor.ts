@@ -1,6 +1,6 @@
-import { ArrangementClock } from './tempoClock';
-import {stepBeats} from './arrangementStep';
-import type {StudioState} from './model';
+import { tempoClock } from './tempoClock';
+import { stepBeats } from './arrangementStep';
+import type { StudioState } from './model';
 import type { TempoPoint } from '../timeline/model';
 
 export type TempoMarker = TempoPoint;
@@ -63,16 +63,28 @@ function markers<T extends { beat: number }>(
 }
 export function parseConductor(value: unknown): StudioConductor {
   const v = object(value);
+  const tempo = markers(v.tempo, 'tempo', (p, beat) => ({
+    beat,
+    ...(p.rampTo === undefined
+      ? {}
+      : {
+          rampTo: number(
+            p.rampTo,
+            CONDUCTOR_LIMITS.minBpm,
+            CONDUCTOR_LIMITS.maxBpm,
+            'ramp end tempo',
+          ),
+        }),
+    bpm: number(
+      p.bpm,
+      CONDUCTOR_LIMITS.minBpm,
+      CONDUCTOR_LIMITS.maxBpm,
+      'conductor tempo (10–1,000 BPM)',
+    ),
+  }));
+  if (tempo.at(-1)?.rampTo !== undefined) throw Error('A tempo ramp needs a following marker.');
   return {
-    tempo: markers(v.tempo, 'tempo', (p, beat) => ({
-      beat,
-      bpm: number(
-        p.bpm,
-        CONDUCTOR_LIMITS.minBpm,
-        CONDUCTOR_LIMITS.maxBpm,
-        'conductor tempo (10–1,000 BPM)',
-      ),
-    })),
+    tempo,
     meter: markers(v.meter, 'meter', (p, beat) => {
       const numerator = number(p.numerator, 1, CONDUCTOR_LIMITS.numerator, 'meter numerator', true),
         denominator = number(
@@ -106,7 +118,7 @@ export function parseConductor(value: unknown): StudioConductor {
     }),
     ...(v.endBeat === undefined
       ? {}
-      : { endBeat: number(v.endBeat, Number.MIN_VALUE, CONDUCTOR_LIMITS.beat, 'arrangement end') }),
+      : { endBeat: number(v.endBeat, 0, CONDUCTOR_LIMITS.beat, 'arrangement end') }),
     ...(v.sourcePpq === undefined
       ? {}
       : { sourcePpq: number(v.sourcePpq, 1, 32767, 'source MIDI division', true) }),
@@ -128,26 +140,15 @@ function indexAt<T>(points: T[], x: number, position: (p: T) => number) {
   }
   return lo;
 }
-const tempoIndex = new WeakMap<TempoMarker[], ArrangementClock>();
-function clock(points: TempoMarker[]) {
-  let compiled = tempoIndex.get(points);
-  if (!compiled) {
-    compiled = new ArrangementClock(points);
-    tempoIndex.set(points, compiled);
-  }
-  return compiled;
-}
-/** Integrate a stepped quarter-note tempo map, retaining constant-time legacy timing.
- * Compiled breakpoints are shared by immutable project snapshots during scheduling. */
 export function studioBeatToSeconds(studio: ClockSource, beat: number, bpm: number): number {
   const points = studio.conductor?.tempo;
   if (!points?.length) return (beat * 60) / bpm;
-  return clock(points).secondsAt(beat);
+  return tempoClock(points).secondsAt(beat);
 }
 export function studioSecondsToBeat(studio: ClockSource, seconds: number, bpm: number): number {
   const points = studio.conductor?.tempo;
   if (!points?.length) return (seconds * bpm) / 60;
-  return clock(points).beatAt(seconds);
+  return tempoClock(points).beatAt(seconds);
 }
 const meterIndex = new WeakMap<
   MeterMarker[],
@@ -197,7 +198,7 @@ export function arrangementGridEndBeat(
 ): number {
   const lengths = new Map(studio.scenes.map((s) => [s.id, s.bars]));
   return studio.arrangement.reduce(
-    (sum, step) => sum + stepBeats(step,lengths.get(step.sceneId) ?? 0) * step.repeats,
+    (sum, step) => sum + stepBeats(step, lengths.get(step.sceneId) ?? 0) * step.repeats,
     0,
   );
 }

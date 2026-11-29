@@ -1,3 +1,4 @@
+import { hasTempoRamp, tempoClock } from './tempoClock';
 import { newId } from '../model/types';
 import { groupForTrack, pairTakes, resolvePass } from '../timeline/linkedComp';
 import {
@@ -9,6 +10,7 @@ import {
   TIMELINE_LIMITS,
   type CompSection,
   type TimelineState,
+  type WarpMarker,
 } from '../timeline/model';
 import { studioBeatToSeconds, studioSecondsToBeat } from './conductor';
 import type { StudioState } from './model';
@@ -102,10 +104,33 @@ export function placeAudioSection(
         .filter((b) => b >= targetStart && b <= end)
         .sort((a, b) => a - b)
         .filter((b, i, all) => i === 0 || b - all[i - 1] > tolerance);
-      const warp = beats.map((b) => ({
-        beat: b - targetStart,
-        second: sourceAtBeat(take, toBeat(toTime(b) - shiftSeconds)),
-      }));
+      const read = (b: number) => sourceAtBeat(take, toBeat(toTime(b) - shiftSeconds));
+      const warp: WarpMarker[] = [];
+      const clock = tempoClock(timeline.tempo);
+      const curved = hasTempoRamp(timeline.tempo) || take.warp.some(p => p.tempoRatio !== undefined);
+      const rate = timeline.assets.find(a => a.id === take.assetId)!.sampleRate;
+      // Relocate in elapsed seconds. A natural recording fits the destination
+      // tempo curve exactly. A previously warped passage may need extra anchors.
+      function append(from: number, until: number, depth = 0) {
+        if (warp.length >= TIMELINE_LIMITS.markersPerTake-1)
+          throw Error('This placement needs too many warp markers. Move a shorter excerpt.');
+        const start = read(from), finish = read(until);
+        const ratio = curved ? clock.bpmAt(until, 'left') / clock.bpmAt(from) : 1;
+        const delta = ratio - 1;
+        if (curved && [0.25,0.5,0.75].some(fraction => {
+          const shape = delta ? Math.log1p(delta*fraction)/Math.log1p(delta) : fraction;
+          return Math.abs(start + (finish-start)*shape - read(from + (until-from)*fraction))*rate > 0.15;
+        })) {
+          if (depth >= 28) throw Error('This placement cannot preserve the recorded timing within sample precision. Move a shorter excerpt.');
+          const mid = (from+until)/2;
+          append(from,mid,depth+1);
+          append(mid,until,depth+1);
+        } else {
+          warp.push({beat:from-targetStart, second:start, ...(Math.abs(delta)>1e-12 ? {tempoRatio:ratio} : {})});
+        }
+      }
+      for (let i=0; i+1<beats.length; i++) append(beats[i],beats[i+1]);
+      warp.push({beat:end-targetStart,second:read(end)});
       const reusable =
         !duplicate &&
         !group &&
@@ -115,7 +140,7 @@ export function placeAudioSection(
       const placed = { ...take, id: takeId, startBeat: targetStart, warp };
       takes = reusable ? takes.map((t) => (t.id === take.id ? placed : t)) : [...takes, placed];
     }
-    const section = { id: sectionId, takeId, startBeat: targetStart, endBeat: targetEnd };
+    const section = { ...old, id: sectionId, takeId, startBeat: targetStart, endBeat: targetEnd };
     placements.set(original.id, { section, takeId });
     return { ...original, takes, sections: [...other, section] };
   });

@@ -1,6 +1,7 @@
 import { recordedControl } from '../model/recordedPatch';
 import { useState, useSyncExternalStore } from 'react';
 import { Cable, Radio, Trash2 } from 'lucide-react';
+import { ControllerCheckPanel } from './ControllerCheckPanel';
 import { ReturnPathPanel } from './ReturnPathPanel';
 import { MpeFingerboard } from './MpeFingerboard';
 import { CONTROL_LABELS, CONTROL_TARGETS, type ControlTarget } from '../model/types';
@@ -295,6 +296,7 @@ export function MidiPanel({
         </p>
         {timing.notice && <p role="status">{timing.notice}</p>}
       </details>
+      <ControllerCheckPanel manager={manager} connected={s.status === 'connected'} />
       <ReturnPathPanel manager={manager} />
       <section className="midi-learn">
         <h3>MIDI Learn</h3>

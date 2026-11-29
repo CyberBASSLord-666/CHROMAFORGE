@@ -9,6 +9,8 @@ import { FACTORY_PRESETS } from '../model/presets';
 import type { Patch } from '../model/types';
 import { reportLearnAction } from '../learn/model';
 import { LessonPanelHost } from '../learn/panelHost';
+import { CollectionControls, CollectionTag, useContentCollections } from '../ui/ContentCollections';
+import { collectionMember } from '../model/collections';
 import { Dialog } from '../ui/Dialog';
 import { TRACK_LIMIT, type StudioState } from './model';
 import { studioBarCount, studioBeatToSeconds } from './conductor';
@@ -55,12 +57,14 @@ export function MidiSongImport(props: MidiSongImportProps) {
   const [directLibrary, setDirectLibrary] = useState(false);
   const [listening, setListening] = useState<DemoListening | null>(null);
   const [search, setSearch] = useState('');
-  const matches = gallery.filter((demo) =>
-    [demo.title, demo.style, demo.focus, demo.description]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
-  );
+  const collections = useContentCollections();
+  const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const matches = gallery.filter((demo) => {
+    const key = collectionMember('demo', demo.id);
+    if (collections.members && !collections.members.has(key)) return false;
+    const text = [demo.title, demo.style, demo.focus, demo.description, ...(collections.tags.get(key) ?? [])].join(' ').toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
   const [song, setSong] = useState<Song | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [tempo, setTempo] = useState<'source' | 'current'>('source');
@@ -129,6 +133,8 @@ export function MidiSongImport(props: MidiSongImportProps) {
   }
   function launch(requested?: DemoSong, showLibrary = false) {
     if (busy.current) return;
+    collections.dismiss();
+    collections.setFilter('');
     focused.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     cleanup();
     reset();
@@ -509,6 +515,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                           placeholder="Title, style or instrument"
                         />
                       </label>
+                      <CollectionControls library={collections} />
                       <small role="status">
                         {matches.length} of {gallery.length} songs
                       </small>
@@ -525,6 +532,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                             <p>{demo.description}</p>
                             <p>{demo.focus}</p>
                             <div className="midi-song-actions">
+                              <CollectionTag library={collections} item={{ key: collectionMember('demo', demo.id), name: demo.title }} />
                               <button
                                 type="button"
                                 className="midi-song-primary"
