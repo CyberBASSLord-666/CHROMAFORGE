@@ -25,15 +25,27 @@ async function seek(locator,desc,{back=false,max=200}={}){
   throw Error('Could not keyboard-focus '+desc+'; last focus '+JSON.stringify(await activeInfo()));
 }
 async function spokenCommand(label){
+  const speechPath=join(process.env.RUNNER_TEMP,'orca-debug.log');
+  const before=readFileSync(speechPath,'utf8').length;
   press('ctrl+k');
   const dialog=page.getByRole('dialog',{name:'Find a command'}),search=dialog.getByRole('searchbox',{name:'Search commands'});
   await search.waitFor();
   await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='Search commands');
-  execFileSync('xdotool',['type','--clearmodifiers','--delay','45',label]);
-  await page.waitForTimeout(200);
-  press('Down');
+  // A musician listens for the search field before speaking or typing. AT-SPI
+  // asynchronously switches Orca from browse mode into text-entry mode.
+  let announced=false;
+  for(let i=0;i<60;i++){
+    const lines=readFileSync(speechPath,'utf8').slice(before).split('\n');
+    if(lines.some(l=>l.includes('SPEECH OUTPUT:') && l.includes('Search commands'))){announced=true;break;}
+    await page.waitForTimeout(100);
+  }
+  assert.ok(announced,'Orca must announce the command search entry');
+  await page.waitForTimeout(500);
+  execFileSync('xdotool',['type','--clearmodifiers','--delay','110',label]);
+  assert.equal(await search.inputValue(),label,'Keystrokes must reach OS text-entry mode');
+  press('Tab');
   await page.waitForFunction(text=>document.activeElement?.tagName==='BUTTON' && document.activeElement.textContent.startsWith(text),label);
-  note('Spoken command '+label,{tabs:0,focus:await activeInfo()});
+  note('Spoken command '+label,{tabs:1,focus:await activeInfo()});
   await page.waitForTimeout(900);
   press('Return');await dialog.waitFor({state:'hidden'});
 }
@@ -48,7 +60,7 @@ try{
   await spokenCommand('Record WAV');await button('Finish WAV').waitFor();await page.waitForTimeout(300);
   await spokenCommand('Focus playable keys');
   const key=page.locator('button[data-pitch]').first();const label=await key.getAttribute('aria-label');
-  assert.ok(await key.evaluate(el=>el===document.activeElement));note('Reached first playable key with zero Tabs',{label});
+  assert.ok(await key.evaluate(el=>el===document.activeElement));note('Reached first playable key after one command-result Tab',{label});
   await page.waitForTimeout(900);await hold('Return',700);await page.waitForTimeout(180);
   const first=page.waitForEvent('download');await spokenCommand('Finish WAV');await (await first).saveAs(join(out,'performed.wav'));
   const dialog=page.getByRole('dialog',{name:'Your WAV recording'});await dialog.waitFor();const link=dialog.getByRole('link',{name:'Download WAV',exact:true});
@@ -61,5 +73,5 @@ try{
   const returned=await activeInfo();note('After receipt closed',{focus:returned});
   assert.ok(await key.evaluate(el=>el===document.activeElement),'The original playable key must regain focus after the recording receipt');
   log.pointerEvents=await page.evaluate(()=>window.__qaPointerEvents);assert.equal(log.pointerEvents,0);assert.deepEqual(log.errors,[]);log.outcome='passed';
-}catch(e){log.outcome='failed';log.failure=String(e);console.log(log.failure);process.exitCode=1}
+}catch(e){log.outcome='failed';log.failure=e.stack || String(e);console.log(log.failure);process.exitCode=1}
 finally{log.lastFocus=await activeInfo().catch(()=>null);await page.screenshot({path:join(out,'last-screen.png')}).catch(()=>{});await browser.close();writeFileSync(join(out,'workflow.json'),JSON.stringify(log,null,2))}

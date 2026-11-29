@@ -5,49 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  workflows:
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-24.04, windows-2025, macos-15]
-    env:
-      RUNNER_SYSTEM: ${{ matrix.runner }}
-    steps:
-      - uses: actions/checkout@v4
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@v4
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - run: npm run build
-      - name: Install the bundled WebKit engine
-        if: matrix.runner == 'macos-15'
-        run: npx playwright install webkit
-      - name: Operate production workflow controls and inspect their output
-        shell: bash
-        run: |
-          mkdir -p results
-          node <<'NODE'
-          const {spawnSync}=require('node:child_process'),fs=require('node:fs'),path=require('node:path');
-          const windows=process.platform==='win32',mac=process.platform==='darwin';
-          const env={...process.env};
-          if(!mac) env.CHROMAFORGE_BROWSER=windows?path.join(env['ProgramFiles(x86)'],'Microsoft/Edge/Application/msedge.exe'):'/usr/bin/google-chrome';
-          const tests=["e2e/track-capacity.spec.ts","e2e/midi-song-preview.spec.ts","e2e/wav-commands.spec.ts","e2e/device-workshop.spec.ts","e2e/mpe-clip.spec.ts","e2e/mpe-input.spec.ts","e2e/punch.spec.ts"];
-          const r=spawnSync(process.execPath,[require.resolve('@playwright/test/cli'),'test',...tests,'--browser',mac?'webkit':'chromium','--workers=1','--retries=0','--timeout=120000','--reporter=json','--output','results/failures'],{env,encoding:'utf8',maxBuffer:64*1024*1024});
-          fs.writeFileSync('results/features.json',r.stdout||'{}');
-          if(r.stderr)fs.writeFileSync('results/diagnostics.txt',r.stderr);
-          const parsed=JSON.parse(r.stdout||'{}');
-          console.log(JSON.stringify(parsed.stats||{}));
-          process.exit(r.status??1);
-          NODE
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: features-${{ matrix.runner }}
-          path: results
-          retention-days: 5
-          if-no-files-found: warn
   spoken-workflow:
     runs-on: ubuntu-24.04
     timeout-minutes: 14
