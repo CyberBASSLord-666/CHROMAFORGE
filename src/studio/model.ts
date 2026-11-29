@@ -1,3 +1,4 @@
+import { parseMonitorPatch, type MonitorPatch } from '../native/monitorPatch';
 import { parseDrumRack, trackSampleIds, type DrumRack } from './drumRack';
 import { TRACK_LIMIT } from './trackLimit';
 import { parseFrozenTrack, FREEZE_POOL, type FrozenTrack } from './freeze';
@@ -66,6 +67,7 @@ function parseMidiProgram(raw: unknown): MidiProgram {
   };
 }
 export interface StudioTrack {
+  nativeMonitor?: MonitorPatch;
   drumRack?: DrumRack;
   frozen?: FrozenTrack;
   regions?: LinearRegion[];
@@ -274,6 +276,7 @@ export function parseStudio(value: unknown): StudioState {
     if(t.midiOut!==undefined && kind!=='synth')throw Error('Only melodic phrase tracks can send hardware MIDI.');
     return {
       ...(drumRack.length ? { drumRack } : {}),
+      ...(t.nativeMonitor === undefined ? {} : {nativeMonitor: parseMonitorPatch(t.nativeMonitor)}),
       ...(t.frozen === undefined ? {} : { frozen: parseFrozenTrack(t.frozen) }),
       ...(t.regions === undefined
         ? {}

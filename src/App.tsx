@@ -1,3 +1,5 @@
+import { LiveTrackRackPanel } from './native/LiveTrackRackPanel';
+import { liveTrackRack } from './native/liveTrackRack';
 import type { MidiDeviceProgram } from './devices/program';
 import { collectProjectAudio } from './studio/freeze';
 import { recordedAudition } from './model/recordedPatch';
@@ -336,7 +338,10 @@ export function App({ instrument: i, takeStartupCommand }: {
   useEffect(() => {
     player.setTempo(loop.phrase.bpm);
   }, [player, loop.phrase.bpm]);
-  useEffect(() => () => player.dispose(), [player]);
+  useEffect(() => () => {
+    liveTrackRack(i.audio, player).stop();
+    player.dispose();
+  }, [i.audio, player]);
   const [tele, setTele] = useState({ peak: 0, notes: new Set<number>(), count: 0 });
   const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const notify = useCallback((s: string) => {
@@ -790,6 +795,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     }
   }
   function restore(p: Project, id: string) {
+    liveTrackRack(i.audio, player).stop();
     i.midi.output.studio.disarmAll();
     sessionGeneration.current++;
     drafts.beforeReplace();
@@ -879,6 +885,7 @@ export function App({ instrument: i, takeStartupCommand }: {
   }, [studioMode]);
   function applyMidiSong(result: MidiSongImportResult) {
     if (locked) throw new Error(locked);
+    liveTrackRack(i.audio, player).stop();
     const bpm = i.loop.getSnapshot().phrase.bpm;
     player.stop();
     i.audio.stopAudition();
@@ -1683,12 +1690,22 @@ export function App({ instrument: i, takeStartupCommand }: {
                 studio={studio}
                 onChange={setStudio}
                 onLoadDemo={(next, bpm) => {
+                  liveTrackRack(i.audio, player).stop();
                   if (i.loop.getSnapshot().mode !== 'stopped') i.loop.stop();
                   setStudio(next, { before: i.loop.getSnapshot().phrase.bpm, after: bpm });
                   setSongClipboard(null);
                   i.loop.setTempo(bpm);
                 }}
                 playback={player}
+                nativeRack={
+                  <LiveTrackRackPanel
+                    engine={i.audio}
+                    player={player}
+                    studio={studio}
+                    onChange={setStudio}
+                    startAudio={start}
+                  />
+                }
                 patch={patch}
                 phrase={loop.phrase}
                 startAudio={start}

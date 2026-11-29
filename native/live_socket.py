@@ -45,10 +45,10 @@ def serve_stream(handler):
             handler.connection.settimeout(10)
             protocol.send_text(b'{"ready":true}')
         elif kind == Opcode.TEXT:
-            handler.server.live.transfer(owner, bytes(data), controls=True)
+            handler.server.live.transfer(owner, bytes(data), controls=True, from_socket=True)
             protocol.send_text(b'{"applied":true}')
         else:
-            protocol.send_binary(handler.server.live.transfer(owner, bytes(data)))
+            protocol.send_binary(handler.server.live.transfer(owner, bytes(data), from_socket=True))
 
     try:
         # Let the library verify the handshake and complete its parser state transition.
@@ -98,6 +98,6 @@ def serve_stream(handler):
     finally:
         if owner:
             try:
-                handler.server.live.transfer(owner)
+                handler.server.live.transfer(owner, from_socket=True)
             except LiveError:
                 pass

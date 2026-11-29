@@ -64,6 +64,10 @@ export class SynthEngine {
   private patch: Patch = FACTORY_PRESETS[0];
   private bpm = 120;
   private masterInput?: AudioNode;
+  private ordinaryInput?: GainNode;
+  private ordinaryDry?: GainNode;
+  private rackClock?: () => void;
+  private rackDelay = 0;
   private masterLimiter?: AudioNode;
   private nativeEvent?: (
     event: PerformanceEvent | { type: 'panic' } | { type: 'clearSource'; source: string },
@@ -283,7 +287,11 @@ export class SynthEngine {
       channelCountMode: 'explicit',
     });
     const mix = ctx.createGain();
-    instrument.connect(mix);
+    const ordinary = ctx.createGain(), dry = ctx.createGain();
+    instrument.connect(ordinary);
+    ordinary.connect(dry).connect(mix);
+    this.ordinaryInput = ordinary;
+    this.ordinaryDry = dry;
     mix.connect(limiter);
     ceiling.connect(analyser);
     ceiling.connect(capture);
@@ -298,7 +306,7 @@ export class SynthEngine {
     instrument.port.onmessage = ({ data }: MessageEvent<Snapshot>) => {
       if (epoch !== this.epoch) return;
       this.snapshots.push(data);
-      if (this.snapshots.length > 72) this.snapshots.shift();
+      if (this.snapshots.length > 72 + Math.ceil(48 * this.rackDelay)) this.snapshots.shift();
     };
     capture.port.onmessage = ({ data }) => {
       if (data.type === 'meter') {
@@ -399,7 +407,7 @@ export class SynthEngine {
   click(at = this.now, accented = false) {
     const ctx = this.ctx;
     if (ctx?.state !== 'running') return;
-    const start = Math.max(at, ctx.currentTime);
+    const start = Math.max(at, ctx.currentTime) + this.rackDelay;
     const oscillator = ctx.createOscillator(),
       gain = ctx.createGain();
     oscillator.frequency.value = accented ? 1460 : 980;
@@ -434,9 +442,9 @@ export class SynthEngine {
     const mix = this.masterInput,
       limiter = this.masterLimiter,
       instrument = this.instrument;
-    if (!mix || !limiter || !instrument || node.context !== this.ctx || this.nativeEvent)
+    if (!mix || !limiter || !instrument || node.context !== this.ctx || this.nativeEvent || this.rackClock)
       throw Error('Resume the audio engine and stop the previous native monitor.');
-    if (mode !== 'master') instrument.disconnect(mix);
+    if (mode !== 'master') instrument.disconnect(this.ordinaryInput!);
     mix.disconnect(limiter);
     mix.connect(node, 0, mode === 'played' ? 1 : 0);
     if (mode === 'played') instrument.connect(node);
@@ -450,14 +458,68 @@ export class SynthEngine {
       node.disconnect();
       if (this.ctx?.state !== 'closed' && this.masterInput === mix) {
         mix.connect(limiter);
-        if (mode !== 'master') instrument.connect(mix);
+        if (mode !== 'master') instrument.connect(this.ordinaryInput!);
       }
     };
   }
 
+  /** Studio lanes go to the sum after their per-lane buffers. Everything else
+   * on the musical master (played synth, independent Timeline, monitor input)
+   * takes one equivalent delay. The normal master recorder remains downstream. */
+  attachStudioRackClock(totalFrames: number) {
+    const ctx = this.mixContext,
+      source = this.ordinaryInput!,
+      dry = this.ordinaryDry!,
+      sum = this.masterInput!;
+    if (
+      this.nativeEvent ||
+      this.rackClock ||
+      !Number.isInteger(totalFrames) ||
+      totalFrames < 1 ||
+      totalFrames > ctx.sampleRate * 6
+    )
+      throw Error('Stop the previous native monitor before starting the track rack.');
+    const seconds = totalFrames / ctx.sampleRate,
+      delay = ctx.createDelay(seconds + 1 / ctx.sampleRate),
+      wet = ctx.createGain();
+    delay.delayTime.value = seconds;
+    wet.gain.value = 0;
+    source.connect(delay).connect(wet).connect(sum);
+    const fade = (toWet: boolean) => {
+      const now = ctx.currentTime,
+        at = now + (toWet ? seconds : 0);
+      for (const [param, value] of [
+        [dry.gain, toWet ? 0 : 1],
+        [wet.gain, toWet ? 1 : 0],
+      ] as const) {
+        param.cancelAndHoldAtTime(now);
+        if (toWet) {
+          // Keep ongoing backing audible while the delay fills for the first time.
+          param.linearRampToValueAtTime(1 - value, Math.min(now + 0.004, at));
+          param.setValueAtTime(1 - value, at);
+        }
+        param.linearRampToValueAtTime(value, at + 0.004);
+      }
+    };
+    fade(true);
+    this.rackDelay = seconds;
+    const close = () => {
+      if (this.rackClock !== close) return;
+      this.rackClock = undefined;
+      this.rackDelay = 0;
+      fade(false);
+      setTimeout(() => {
+        source.disconnect(delay);
+        delay.disconnect();
+        wet.disconnect();
+      }, 12);
+    };
+    this.rackClock = close;
+    return { alignedOutput: sum, close };
+  }
   get masterMixInput(): AudioNode {
     if (!this.masterInput) throw Error('Start audio to play a timeline.');
-    return this.masterInput;
+    return this.ordinaryInput!;
   }
   get mixContext() {
     if (!this.ctx || this.ctx.state !== 'running' || !this.masterInput)
@@ -465,7 +527,7 @@ export class SynthEngine {
     return this.ctx;
   }
   createMixStem(onError: (message: string) => void, destination?: AudioNode) {
-    return new MixStem(this.mixContext, destination ?? this.masterInput!, onError, true);
+    return new MixStem(this.mixContext, destination ?? this.masterMixInput, onError, true);
   }
 
   async audition(
@@ -599,7 +661,7 @@ export class SynthEngine {
     const outputTime = clock?.contextTime ?? 0;
     const fallback = Math.max(0, this.now - this.latency);
     const usable = outputTime > 0 && Math.abs(fallback - outputTime) < 0.25;
-    const audibleTime = (usable ? outputTime : fallback) - 0.006;
+    const audibleTime = (usable ? outputTime : fallback) - 0.006 - this.rackDelay;
     while (this.snapshots.length && this.snapshots[0].time <= audibleTime) {
       this.visual = this.snapshots.shift()!.voices;
     }
@@ -693,6 +755,9 @@ export class SynthEngine {
     if (take && !take.stopping) this.requestFinish(take);
     this.ctx = undefined;
     for (const stream of this.printOutputs.keys()) this.closePrintStream(stream);
+    this.rackClock?.();
+    this.ordinaryInput = undefined;
+    this.ordinaryDry = undefined;
     this.masterInput = undefined;
     this.masterLimiter = undefined;
     this.nativeEvent = undefined;

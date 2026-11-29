@@ -173,6 +173,7 @@ export function FreezeTrack({
       <TrackInsertControls
         key={track.id}
         trackName={track.name}
+        monitorEffect={track.nativeMonitor?.effect}
         insert={insert}
         current={frozen}
         busy={freezing}

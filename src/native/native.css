@@ -61,5 +61,11 @@
 }
 .native-live { margin: .75rem 0; }
 .native-live button { margin: .25rem .5rem .25rem 0; min-height: 2.75rem; }
-.native-live dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .75rem; max-width: 30rem; }
-.native-live dd { margin: 0; font-variant-numeric: tabular-nums; }
+.native-live dl, .channel-monitor-readings dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .75rem; max-width: 30rem; }
+.native-live dd, .channel-monitor-readings dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+.native-track-rack fieldset { display: grid; gap: .55rem; margin: .7rem 0; padding: .7rem; min-width: 0; }
+.native-track-rack label { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
+.native-rack-tracks { display:grid; gap:.35rem; max-height:15rem; overflow-y:auto; }
+.native-rack-tracks label { min-height:2rem; }
+.native-track-rack select, .native-track-rack input { max-width:100%; }

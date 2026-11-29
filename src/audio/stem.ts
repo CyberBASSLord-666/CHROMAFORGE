@@ -1,3 +1,4 @@
+import type { LiveTrackGraph } from './liveTrackGraph';
 import { STRING_DEFAULTS } from '../model/types';
 import type { ReturnBus } from './returnBus';
 import type { TrackRoute } from '../studio/routing';
@@ -64,6 +65,38 @@ export class MixStem {
     side: 'A' | 'B';
   };
   private devices?: ChannelDevices;
+  private nativeStage?: { sum: GainNode; dry: GainNode; wet: GainNode; disconnect: () => void };
+  private nativeActive = false;
+  /** Studio pad previews share their track's insert and fader with arrangement playback. */
+  get sampleInput(): AudioNode {
+    return this.input;
+  }
+  attachLiveInsert(graph: LiveTrackGraph, trackId?: string) {
+    if (this.nativeStage) throw Error('This strip already owns a native monitor path.');
+    const ctx = this.ctx,
+      target = this.devices?.input ?? this.level;
+    const sum = ctx.createGain(),
+      dry = ctx.createGain(),
+      wet = ctx.createGain();
+    dry.gain.value = 0;
+    this.input.disconnect(target);
+    this.input.connect(dry).connect(sum);
+    wet.connect(sum);
+    sum.connect(target);
+    this.nativeStage = { sum, dry, wet, disconnect: graph.connect(this.input, wet, trackId) };
+    this.nativeActive = true;
+  }
+  releaseLiveInsert() {
+    const stage = this.nativeStage;
+    if (!stage || !this.nativeActive) return;
+    this.nativeActive = false;
+    const now = this.ctx.currentTime;
+    stage.dry.gain.setValueAtTime(0, now);
+    stage.dry.gain.linearRampToValueAtTime(1, now + 0.004);
+    stage.wet.gain.setValueAtTime(1, now);
+    stage.wet.gain.linearRampToValueAtTime(0, now + 0.004);
+    setTimeout(stage.disconnect, 12);
+  }
   private settings?: ChannelSettings;
   private readonly pan: StereoPannerNode;
   private dryDestination: AudioNode;
@@ -130,8 +163,9 @@ export class MixStem {
     if (!this.devices && settings?.enabled) {
       this.devices = new ChannelDevices(this.ctx, this.level);
       this.devices.set(settings, true);
-      this.input.disconnect();
-      this.input.connect(this.devices.input);
+      const source = this.nativeStage?.sum ?? this.input;
+      source.disconnect(this.level);
+      source.connect(this.devices.input);
     } else if (this.devices) {
       this.devices.set(settings ?? neutralChannel);
     }
@@ -294,7 +328,7 @@ export class MixStem {
       this.send({ type: 'patch', values: { [target]: patch[target] }, source: e.source }, at);
     }
   }
-  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note, pad?: { transpose?: number; choke?: number }) {
+  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note, pad?: { transpose?: number; choke?: number }, destination?: AudioNode) {
     const choke = pad?.choke !== undefined ? (pad.choke ? 'rack-' + pad.choke : undefined) :
       note === 42 || note === 44 || note === 46
         ? 'hat'
@@ -315,7 +349,7 @@ export class MixStem {
       choke,
       strict: note !== undefined,
       note: displayNote,
-    });
+    }, destination);
   }
   sample(
     buffer: AudioBuffer,
@@ -326,6 +360,7 @@ export class MixStem {
     region = buffer.duration,
     rate = 1,
     drum?: { choke?: string; strict: boolean; note?: number },
+    destination = this.sampleInput,
   ) {
     if (this.closed) return;
     if (this.hits.size >= 64) {
@@ -353,7 +388,7 @@ export class MixStem {
       end = start + length;
     source.buffer = buffer;
     source.playbackRate.value = rate;
-    source.connect(gain).connect(this.input);
+    source.connect(gain).connect(destination);
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(velocity, start + edge);
     gain.gain.setValueAtTime(velocity, end - edge);
@@ -419,6 +454,12 @@ export class MixStem {
         this.synth.onprocessorerror = null;
         this.synth.disconnect();
         this.synth.port.close();
+      }
+      if (this.nativeStage) {
+        this.nativeStage.disconnect();
+        this.nativeStage.sum.disconnect();
+        this.nativeStage.dry.disconnect();
+        this.nativeStage.wet.disconnect();
       }
       this.devices?.dispose();
       if (this.cross) {

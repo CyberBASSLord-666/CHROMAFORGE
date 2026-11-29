@@ -1,5 +1,5 @@
 import type { SynthEngine } from '../audio';
-import { localPlugin, openLiveTransport } from './session';
+import { localPlugin, openLiveTransport, loadLiveProcessor, reserveNativeMonitor } from './session';
 
 type Mode = 'off' | 'starting' | 'running';
 interface Status {
@@ -34,13 +34,13 @@ const idle: Status = {
   edits: 0,
   peak: 0,
 };
-const modules = new WeakMap<AudioContext, Promise<void>>();
 class LiveNative {
   private state: Status = idle;
   private listeners = new Set<() => void>();
   private controller?: AbortController;
   private route?: () => void;
   private node?: AudioWorkletNode;
+  private reservation?: ReturnType<typeof reserveNativeMonitor>;
   private session = '';
   private opening?: Promise<{ id: string; latencyFrames: number }>;
   private closing: Promise<unknown> = Promise.resolve();
@@ -105,6 +105,8 @@ class LiveNative {
     if (this.session) this.closing = this.release(this.session);
     else if (this.opening)
       this.closing = this.opening.then(({ id }) => this.release(id)).catch(() => {});
+    this.reservation?.release(this.closing);
+    this.reservation = undefined;
     this.opening = undefined;
     this.session = '';
     this.transport?.terminate();
@@ -136,15 +138,12 @@ class LiveNative {
     this.stopListener = this.engine.onPanic(() => this.stop('Panic cleared the live plug-in.'));
     window.addEventListener('pagehide', this.pagehide);
     try {
+      this.reservation = reserveNativeMonitor(this.engine);
+      const previous = this.reservation.previous;
       await this.engine.start();
+      controller.signal.throwIfAborted();
       const ctx = this.engine.mixContext;
-      let module = modules.get(ctx);
-      if (!module) {
-        module = ctx.audioWorklet.addModule(new URL('./live-processor.js', import.meta.url).href);
-        modules.set(ctx, module);
-        module.catch(() => modules.delete(ctx));
-      }
-      await Promise.all([module, this.closing]);
+      await Promise.all([loadLiveProcessor(ctx), previous, this.closing]);
       controller.signal.throwIfAborted();
       // Complete startup even after Cancel so the leased worker can be released before a restart.
       this.opening = localPlugin('live/start', {

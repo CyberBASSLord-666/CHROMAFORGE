@@ -7,6 +7,7 @@ import { readTrackEffect } from './trackInsert';
 type Effect = Awaited<ReturnType<typeof readTrackEffect>>;
 interface Props {
   trackName: string;
+  monitorEffect?: NativePrint;
   insert?: FrozenTrack['nativeInsert'];
   current: boolean;
   busy: boolean;
@@ -19,6 +20,7 @@ interface Props {
 }
 export function TrackInsertControls({
   trackName,
+  monitorEffect,
   insert,
   current,
   busy,
@@ -34,6 +36,7 @@ export function TrackInsertControls({
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [controlId, setControlId] = useState('');
+  const [recall, setRecall] = useState('');
   const [overrides, setOverrides] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!opened || !hasNativeSession()) return;
@@ -52,6 +55,7 @@ export function TrackInsertControls({
     return () => abort.abort();
   }, [opened, attempt]);
   useEffect(() => {
+    setRecall('');
     setOverrides(insert && insert.plugin.id === effect?.plugin.id ? insert.plugin.parameters : {});
   }, [insert?.plugin, effect]);
   const control = effect?.controls.find((c) => c.id === controlId);
@@ -117,6 +121,23 @@ export function TrackInsertControls({
       ) : (
         <>
           <strong>{effect.plugin.name}</strong>
+          {monitorEffect && monitorEffect.id === effect.plugin.id && (
+            <div className="locator-saved">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setOverrides({ ...monitorEffect.parameters });
+                  setRecall(
+                    'Live channel settings copied. Print the insert to save the processed audio. You can bypass the print separately.',
+                  );
+                }}
+              >
+                Use live channel settings
+              </button>
+              {recall && <p role="status">{recall}</p>}
+            </div>
+          )}
           {control && (
             <div className="locator-saved">
               <label>

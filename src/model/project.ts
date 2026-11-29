@@ -21,7 +21,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
   grooves?: Groove[];
   midiDevices?: MidiDeviceProgram[];
   liveMidiDevice?: string;
@@ -125,7 +125,8 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.version !== 11 &&
     p.version !== 12 &&
     p.version !== 13 &&
-    p.version !== 14
+    p.version !== 14 &&
+    p.version !== 15
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   let rawPatch = p.patch,
@@ -266,6 +267,7 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const hasExpression = (part: Phrase) => part.layers.some((layer) =>
     layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
   );
+  const needsV15 = studio.tracks.some(t => t.nativeMonitor !== undefined);
   const needsV14 = studio.conductor?.tempo.some(p => p.rampTo !== undefined) ||
     timeline.tempo.some(p => p.rampTo !== undefined) ||
     timeline.tracks.some(t => t.takes.some(take => take.warp.some(p => p.tempoRatio !== undefined))) ||
@@ -310,7 +312,7 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     ...(grooves.length ? { grooves } : {}),
     ...(midiDevices.length ? { midiDevices } : {}),
     ...(liveMidiDevice ? { liveMidiDevice } : {}),
-    version: needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
+    version: needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
       ? 11
       : needsV10
         ? 10

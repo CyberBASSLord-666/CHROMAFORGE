@@ -31,6 +31,15 @@ interface Hit {
 // Independent of the sequencer. Only the opt-in Stage allocates queues or reads PCM.
 export class StudioStageFrames {
   private channels = new Map<string, Voices>();
+  private queueLimit = 20;
+  setMonitorDelay(seconds: number) {
+    // The worklet emits up to 48 visual frames/sec. Keep the normal small
+    // queue unless the selected audio effect requires a longer look-back.
+    this.queueLimit = 20 + Math.ceil(48 * Math.min(6, Math.max(0, seconds)));
+    for (const ch of this.channels.values()) {
+      if (ch.waiting.length > this.queueLimit) ch.waiting.splice(0, ch.waiting.length - this.queueLimit);
+    }
+  }
   private hits: Hit[] = [];
   private shapes = new WeakMap<AudioBuffer, Float32Array>();
   push(track: string, frame: VoiceSnapshot) {
@@ -40,7 +49,7 @@ export class StudioStageFrames {
       ch = { waiting: [] };
       this.channels.set(track, ch);
     }
-    if (ch.waiting.length === 20) ch.waiting.shift();
+    if (ch.waiting.length >= this.queueLimit) ch.waiting.shift();
     ch.waiting.push({ time: frame.time, voices: frame.voices.slice(0, 8) });
   }
   drum(track: string, note: number, velocity: number, time: HitTime, buffer: AudioBuffer) {
