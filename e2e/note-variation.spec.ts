@@ -107,7 +107,7 @@ test('a seeded evolving Studio sequence produces identical worklet attacks and v
       constructor(context: BaseAudioContext, name: string, options?: AudioWorkletNodeOptions) {
         super(context, name, options);
         if (name === 'chromaforge-instrument')
-          ports.set(this.port, context instanceof OfflineAudioContext ? 'offline' : 'live');
+          ports.set(this.port, 'startRendering' in context ? 'offline' : 'live');
       }
     };
     const send = MessagePort.prototype.postMessage;

@@ -6,19 +6,9 @@ test('shipped realtime recorder and offline bounce modules preserve every PCM16 
   page,
 }) => {
   test.setTimeout(75000);
-  await page.addInitScript(() => {
-    const urls = { capture: '', bounce: '' };
-    Object.defineProperty(window, 'pcmTestModules', { value: urls });
-    const proto = Object.getPrototypeOf(
-      new OfflineAudioContext(1, 1, 48000).audioWorklet,
-    ) as Worklet;
-    const add = proto.addModule;
-    proto.addModule = function (url, options) {
-      const path = String(url);
-      if (/\/capture-[\w-]+\.js(?:\?|$)/.test(path)) urls.capture = path;
-      if (/\/bounce-processor-[\w-]+\.js(?:\?|$)/.test(path)) urls.bounce = path;
-      return add.call(this, url, options);
-    };
+  const scripts = new Set<string>();
+  page.on('response', response => {
+    if (response.request().resourceType() === 'script' && response.ok()) scripts.add(response.url());
   });
   await page.goto('./');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
@@ -32,10 +22,19 @@ test('shipped realtime recorder and offline bounce modules preserve every PCM16 
     exports.getByRole('button', { name: 'Render WAV', exact: true }).click(),
   ]);
   await dismissWavReceipt(page, file.suggestedFilename());
-  const modules = await page.evaluate(
-    () =>
-      (window as Window & { pcmTestModules: { capture: string; bounce: string } }).pcmTestModules,
-  );
+  // Worklets load outside the page's ordinary network event stream. Resolve
+  // their hashed URLs from the JavaScript actually served with this build.
+  const modules = { capture: '', bounce: '' };
+  for (const url of scripts) {
+    const response = await page.request.get(url);
+    expect(response.ok()).toBe(true);
+    const js = await response.text();
+    const capture = js.match(/["'](capture-[\w-]+\.js)["']/)?.[1];
+    const bounce = js.match(/["'](bounce-processor-[\w-]+\.js)["']/)?.[1];
+    if (capture) modules.capture = new URL(capture, url).href;
+    if (bounce) modules.bounce = new URL(bounce, url).href;
+    if (modules.capture && modules.bounce) break;
+  }
   expect(modules.capture).not.toEqual('');
   expect(modules.bounce).not.toEqual('');
 
