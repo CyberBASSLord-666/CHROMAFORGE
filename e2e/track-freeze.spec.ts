@@ -63,7 +63,7 @@ test('freezing renders one phase-aligned performance, preserves mix and undo, an
           // A MixStem sets an eight-voice limit. The main playable instrument
           // starts asynchronously and uses its own worklet without this option.
           if (args[2]?.processorOptions?.voiceLimit === 8) {
-            const kind = args[0] instanceof OfflineAudioContext ? 'studioOffline' : 'studioLive';
+            const kind = 'startRendering' in args[0] ? 'studioOffline' : 'studioLive';
             metrics.freezeNodes[kind]++;
           } else metrics.freezeNodes.main++;
         }
