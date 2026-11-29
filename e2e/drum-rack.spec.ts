@@ -17,16 +17,26 @@ function tone(hz: number, seconds: number) {
 function soundAt(wav: Buffer, seconds: number, length = 0.15) {
   const rate = wav.readUInt32LE(24), float = wav.readUInt16LE(20) === 3;
   const offset = wav.indexOf('data', 36) + 8, frameSize = wav.readUInt16LE(32);
-  let energy = 0, crossings = 0, previous = 0;
+  let energy = 0, previous = 0;
+  const zeros: number[] = [];
+  let lowReal = 0, lowImag = 0, highReal = 0, highImag = 0;
   const frames = Math.round(length * rate);
   for (let i = 0; i < frames; i++) {
     const p = offset + (Math.round(seconds * rate) + i) * frameSize;
     const sample = float ? wav.readFloatLE(p) : wav.readInt16LE(p) / 32768;
     energy += sample * sample;
-    if (previous <= 0 && sample > 0) crossings++;
+    if (i && previous <= 0 && sample > 0) zeros.push(i - 1 - previous / (sample - previous));
+    const t = 2 * Math.PI * i / rate;
+    lowReal += sample * Math.cos(295 * t); lowImag += sample * Math.sin(295 * t);
+    highReal += sample * Math.cos(713 * t); highImag += sample * Math.sin(713 * t);
     previous = sample;
   }
-  return { rms: Math.sqrt(energy / frames), hz: crossings * rate / frames };
+  return {
+    rms: Math.sqrt(energy / frames),
+    hz: zeros.length > 1 ? (zeros.length - 1) * rate / (zeros.at(-1)! - zeros[0]) : 0,
+    low: 2 * Math.hypot(lowReal, lowImag) / frames,
+    high: 2 * Math.hypot(highReal, highImag) / frames,
+  };
 }
 
 test('independent drum WAV pads play from MIDI and a phone, transfer with the song and print their pitches in master and stem', async ({page, browser}, info) => {
@@ -123,6 +133,9 @@ test('independent drum WAV pads play from MIDI and a phone, transfer with the so
         expect(sound.rms).toBeGreaterThan(0.01);
         expect(Math.abs(sound.hz - [295,713][i])).toBeLessThan(10);
       }
+      // The 1.15-second low sample would still be ringing during the high one.
+      // Group 3 has to choke it, and the +12-semitone pad has to sound at 713 Hz.
+      expect(sounds[1].low).toBeLessThan(sounds[1].high * 0.025);
       metrics[mix] = sounds;
     }
     await writeFile(info.outputPath('drum-rack-audio.json'), JSON.stringify(metrics,null,2));

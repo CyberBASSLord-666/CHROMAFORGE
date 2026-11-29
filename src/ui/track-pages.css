@@ -78,15 +78,22 @@
   padding: 0.4rem;
   border-radius: 0.4rem;
 }
-.organizer-list label {
-  display: flex;
+.track-organizer .organizer-list > label {
+  display: grid;
+  grid-template-columns: 1.2rem minmax(0, 1fr);
+  font-size: 0.875rem;
+  color: var(--ink);
+  padding: 0.25rem;
   align-items: center;
   gap: 0.55rem;
   min-height: 2.3rem;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.organizer-list input[type='checkbox'] {
+.track-organizer .organizer-list input[type='checkbox'] {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
   width: 1.1rem;
   height: 1.1rem;
   flex-shrink: 0;
@@ -94,7 +101,7 @@
 @media (max-width: 650px) {
   .organizer-tools button,
   .track-organizer-body select,
-  .organizer-list label {
+  .track-organizer .organizer-list > label {
     min-height: 44px;
   }
 }

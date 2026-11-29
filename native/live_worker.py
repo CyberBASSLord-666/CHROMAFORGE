@@ -6,7 +6,7 @@ import sys
 
 import numpy as np
 
-from render_worker import InvalidInput, apply_controls, load_chain
+from render_worker import InvalidInput, apply_controls, controls, load_chain
 
 HEADER = struct.Struct("<IH")
 EVENT = struct.Struct("<HBBB")
@@ -18,6 +18,10 @@ class LiveProcessor:
         self.plugins, self.rate, self.frames = plugins, rate, frames
         self.instrument = plugins[0].is_instrument
         self.sequence = 0
+        # Vendor parameter discovery can exceed 100 ms on first access.
+        # Warm Pedalboard's parameter cache before accepting the first live block.
+        for plugin in plugins:
+            controls(plugin)
         apply_controls(plugins, parameters)
         # Prepare buses and let hosts which initially buffer output reach steady state.
         for _ in range(1 + (rate * 2) // frames):

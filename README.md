@@ -8,7 +8,7 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 - **Bend one note in a chord.** Open **MIDI → Per-note expression (MPE)**. Try the fingerboard with touch or a computer keyboard, or connect an expressive controller. Edit pitch, pressure and slide in the phrase editor. [MPE guide](docs/MPE.md)
 - **Build a note processor.** Open **MIDI device workshop** below the phrase editor. Start with Lantern Pulse, preview its generated notes and apply them to a phrase. Save your own devices with your project. [Workshop guide](docs/MIDI-DEVICE-WORKSHOP.md)
-- **Remix Tidal Thread.** Open the five-track demo to hear one voice bend against a held chord. On a Studio drum track, open **Sample drum rack** to play and sequence your own recorded hits.
+- **Remix Tidal Thread.** Open the five-track demo to hear one voice bend against a held chord. On a Studio drum track, open **Sample drum rack** to play and sequence your own recorded hits. [Drum rack walkthrough](docs/SAMPLE-DRUM-RACK.md)
 - **Replace one passage.** Set a punch range in the Timeline recorder. The new take fills the chosen passage while the original remains available. [Punch walkthrough](docs/HANDBOOK.md#replace-one-passage-with-punch-recording)
 - **Arrange larger sessions.** Work with up to 32 Studio tracks and 64 Timeline audio tracks. Find a track by name or move between pages from your phone, tablet or desktop.
 - **Monitor through a desktop plug-in.** The companion supports a live native instrument or effect and a compensated backing path. [Companion setup](docs/NATIVE-PLUGINS.md)

@@ -151,7 +151,8 @@ export function TrackOrganizer<T extends Named>({
   return (
     <details className="track-organizer" onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>Organize tracks</summary>
-      {open && (locked ? <p role="status">{locked}</p> : <Organizer tracks={tracks} apply={apply} />)}
+      {open &&
+        (locked ? <p role="status">{locked}</p> : <Organizer tracks={tracks} apply={apply} />)}
     </details>
   );
 }

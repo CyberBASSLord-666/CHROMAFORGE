@@ -22,7 +22,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Rack type | CHROMAFORGE coverage |
 | --- | --- |
 | Instrument Rack | Layer independently patched Studio tracks and launch a scene. Nested device chains, per-key and velocity zones, and chain selection within one instrument are absent. |
-| Drum Rack | Play up to 16 independently assigned samples, edit timed MIDI hits or a step pattern, and recall the assignments with the song. Per-pad instruments, pad sends/returns and extractable chains remain open. |
+| Drum Rack | Assign up to 16 independent samples on each drum track. Each pad has gain and tuning and can share one of eight choke groups. Play or sequence the kit, freeze it, and render it in masters and stems. Per-pad insert instruments, sends/returns and extractable chains remain open. [Drum rack guide](SAMPLE-DRUM-RACK.md) |
 | Audio Effect Rack | Use sound macros, the patch effects and a channel strip. Parallel audio chains, a configurable device graph and Rack Variations remain gaps. |
 | MIDI Effect Rack | Create serial and parallel MIDI processors in the device workshop. Play pitch, velocity, accent and key-range branches live, or generate and transform a phrase before applying it. Nested rack instances and third-party device formats remain open. |
 

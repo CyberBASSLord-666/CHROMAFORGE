@@ -66,6 +66,11 @@ def serve_stream(handler):
             if not packet:
                 break
             protocol.receive_data(packet)
+            # CLOSE and the last audio block can share a TCP read. The protocol has
+            # already entered closing state and only its close reply remains writable.
+            if protocol.state != State.OPEN:
+                flush()
+                break
             for frame in protocol.events_received():
                 if not isinstance(frame, Frame) or frame.opcode not in (
                     Opcode.TEXT,

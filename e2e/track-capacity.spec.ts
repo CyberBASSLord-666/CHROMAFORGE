@@ -308,6 +308,19 @@ test('64 Timeline tracks remain navigable at 320px, route audio to the last trac
   await expect(
     organize.getByRole('checkbox', { name: '2. Desk return', exact: true }),
   ).toBeChecked();
+  const alignment = await organize
+    .getByRole('checkbox', { name: '2. Desk return', exact: true })
+    .evaluate((checkbox) => {
+      const icon = checkbox.getBoundingClientRect();
+      const label = checkbox.nextElementSibling!.getBoundingClientRect();
+      return {
+        center: Math.abs(icon.y + icon.height / 2 - label.y - label.height / 2),
+        gap: label.x - icon.right,
+      };
+    });
+  expect(alignment.center).toBeLessThanOrEqual(2);
+  expect(alignment.gap).toBeGreaterThan(3);
+  await expect(page.locator('.toast')).toBeHidden({ timeout: 8000 });
   await evidence('timeline-organizer-320px.png', await organize.screenshot(), 'image/png');
   const project = page.getByRole('button', { name: 'Project', exact: true });
   await project.click();

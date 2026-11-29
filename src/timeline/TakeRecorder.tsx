@@ -256,7 +256,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
       (entry.reason ? entry.reason + ' ' : '') +
         entry.asset.name +
         ' added at beat ' +
-        (entry.beat + 1).toFixed(2) +
+        entry.beat.toFixed(2) +
         '.',
     );
   }
@@ -293,7 +293,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
             (j.reason ? j.reason + ' ' : '') +
               j.items.length +
               ' aligned input tracks added at beat ' +
-              (j.beat + 1).toFixed(2) +
+              j.beat.toFixed(2) +
               '.',
           );
         }

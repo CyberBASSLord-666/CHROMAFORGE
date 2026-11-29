@@ -230,10 +230,16 @@ export function App({ instrument: i, takeStartupCommand }: {
     if (!wavOpen && lastWav?.id) setLastWav(null);
   }, [wavOpen, lastWav?.id]);
   const wavButton = useRef<HTMLButtonElement>(null);
+  const commandOrigin = useRef<HTMLElement | null>(null);
+  const finishedTakeOrigins = useRef(new WeakMap<Blob, HTMLElement>());
   function closeWav() {
+    const origin = lastWav && finishedTakeOrigins.current.get(lastWav.blob);
+    if (lastWav) finishedTakeOrigins.current.delete(lastWav.blob);
     setWavOpen(false);
     requestAnimationFrame(() => {
-      if (document.activeElement === document.body && !document.querySelector('dialog[open]'))
+      if (document.querySelector('dialog[open]')) return;
+      if (origin?.isConnected) origin.focus({ preventScroll: true });
+      else if (document.activeElement === document.body)
         wavButton.current?.focus({ preventScroll: true });
     });
   }
@@ -639,12 +645,13 @@ export function App({ instrument: i, takeStartupCommand }: {
   }
   const library = useMemo(() => [...FACTORY_PRESETS, ...shelf], [shelf]),
     cursor = useMemo(() => Math.max(0, library.findIndex((p) => p.id === patch.id)), [library, patch.id]);
-  async function capture() {
+  async function capture(returnFocus?: HTMLElement | null) {
     if (encoding || starting) return;
     try {
       if (i.audio.recording) {
         setEncoding(true);
         const blob = await i.audio.stopRecording();
+        if (returnFocus) finishedTakeOrigins.current.set(blob, returnFocus);
         setRec(false);
         finishCapture(blob);
       } else {
@@ -1105,8 +1112,10 @@ export function App({ instrument: i, takeStartupCommand }: {
   useEffect(() => {
     const openCommands = () => {
       const current = operations.current;
-      if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy)
+      if (!current.panel && !current.learnOpen && !current.wavOpen && !current.takeBusy) {
+        commandOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         setPanel('commands');
+      }
     };
     const key = (e: KeyboardEvent) => {
       const current = operations.current;
@@ -1139,7 +1148,7 @@ export function App({ instrument: i, takeStartupCommand }: {
       label: rec ? 'Finish WAV' : 'Record WAV',
       scope: 'Recording',
       keywords: rec ? 'stop recording download stereo performance' : 'start capture stereo performance',
-      run: () => { void capture(); },
+      run: () => { void capture(commandOrigin.current); },
     }] : []),
     {
       label: 'Focus playable keys',
@@ -1367,7 +1376,7 @@ export function App({ instrument: i, takeStartupCommand }: {
               aria-label="Find a command"
               title="Find a command (Ctrl or Command + K)"
               disabled={takeBusy}
-              onClick={() => setPanel('commands')}
+              onClick={(event) => { commandOrigin.current = event.currentTarget; setPanel('commands'); }}
             >
               <Search size={16} />
               <span>Commands</span>

@@ -37,7 +37,7 @@ async function take(page: Page, bytes: Buffer, name: string) {
   await rec
     .getByLabel('Import timeline audio file')
     .setInputFiles({ name, mimeType: 'audio/wav', buffer: bytes });
-  await expect(rec.getByRole('status')).toContainText('added at beat 1.00');
+  await expect(rec.getByRole('status')).toContainText('added at beat 0.00');
   await expect(rec.getByRole('button', { name: 'Import audio', exact: true })).toBeVisible();
 }
 async function download(page: Page, bits: 'pcm16' | 'pcm24' | 'float32') {
