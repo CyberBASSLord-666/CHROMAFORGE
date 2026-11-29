@@ -12,3 +12,12 @@ For example, on a two-second take, add points at 0 s / 100% / Hold, 0.5 s / 50% 
 Tap or click inside the plot to add a point. Tap an existing handle to select it, or drag it to change time and volume together. Pause playback to draw. A completed drag is one undoable edit.
 
 The time field follows the original audio file. The same sound retains its assigned volume when you warp, move, split or duplicate a section. Select either section to edit its own curve. Each section supports up to 128 points from 0% to 200%, with a project limit of 32,768 Timeline volume points. Track gain and panning apply to the shaped signal. Edits during Timeline playback stop the transport so the next audition starts with the updated curve.
+
+## Edit clips on several audio tracks
+
+1. Open **Timeline → Edit multiple clips**. Under **Choose clips from track**, check the passages you want. Switch tracks and keep selecting. The summary counts all selected clips and tracks.
+2. Choose **Scale existing levels** and enter **50%** to halve the selected clips. Existing swells, holds and fades keep their shape. **Set a constant level** replaces those envelopes with one steady level.
+3. For matching entrances or releases, choose **Replace with edge fades**. For example, type **25** in **Fade in (ms)** and **300** in **Fade out (ms)**. Each selected clip receives its own fade from silence to full level and back. Enter zero for one edge to retain full level there. The two durations together must fit the shortest selected clip. The app measures their endpoints on the playback clock, including tempo changes, and stores the resulting envelope in original source seconds.
+4. Choose **Apply to selected clips**. **Undo timeline edit** restores all previous curves in one step. A multiplier above the supported 200% envelope ceiling or a fade that exceeds a chosen clip leaves the complete selection intact. Master and stem WAVs and portable projects include the edited envelopes.
+
+Track mixer settings, original recordings and other appearances of the same recording keep their own levels. Selecting a clip in a linked microphone group edits the checked channels. Check its partner clips to give both microphones matching fades.

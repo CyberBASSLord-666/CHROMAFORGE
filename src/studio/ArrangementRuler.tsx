@@ -30,6 +30,9 @@ export interface RegionKey {
   id: string;
 }
 const colors = { synth: '#ac9cfb', drums: '#fda372', sample: '#73cee1', audio: '#85d7bb' };
+const clipboardKeys: Readonly<Partial<Record<string, 'copy' | 'cut' | 'paste'>>> = {
+  c: 'copy', x: 'cut', v: 'paste',
+};
 const typeNames = { synth: 'MIDI', drums: 'Drums', sample: 'Sample', audio: 'Audio' };
 const notePreviews = new WeakMap<StudioClip, { beat: number; end: number; note: number }[]>();
 function notesOf(clip: StudioClip) {
@@ -190,7 +193,7 @@ export function ArrangementRuler({
   player,
   cursor,
   onCursor,
-  timeRange, onTimeRange, onVisitEdit,
+  timeRange, onTimeRange, onVisitEdit, onClipboard,
   selected,
   onSelect,
   onMove,
@@ -205,6 +208,7 @@ export function ArrangementRuler({
   onCursor: (b: number) => void;
   timeRange?: { start: number; end: number };
   onTimeRange: (start: number, end: number) => void;
+  onClipboard: (command: 'copy' | 'cut' | 'paste') => void;
   onVisitEdit: (direction: 'previous' | 'next') => void;
   selected: RegionKey | null;
   onSelect: (key: RegionKey) => void;
@@ -381,7 +385,16 @@ export function ArrangementRuler({
             onBlur={() => {
               keyRange.current = null;
             }}
+            aria-keyshortcuts="Control+C Meta+C Control+X Meta+X Control+V Meta+V"
             onKeyDown={(e) => {
+              if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+                const clipboard = clipboardKeys[e.key.toLowerCase()];
+                if (clipboard) {
+                  e.preventDefault();
+                  if (!e.repeat) onClipboard(clipboard);
+                  return;
+                }
+              }
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               e.preventDefault();
               if (e.ctrlKey || e.metaKey) {

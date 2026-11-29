@@ -1,4 +1,6 @@
+import { TempoRampField } from '../ui/TempoRampField';
 import { ClipEnvelopeEditor } from './ClipEnvelopeEditor';
+import { MultiClipEditor } from './MultiClipEditor';
 import { TrackOrganizer } from '../ui/TrackOrganizer';
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Layers3, Redo2, Undo2 } from 'lucide-react';
@@ -103,7 +105,7 @@ function TempoEditor({ s, cursor, edit }: { s: TimelineState; cursor: number; ed
   const doEdit = (data: FormData) => {
     const next = edit(
       () =>
-        changeTempoPoint(s, idx, { beat: num(data, 'Tempo beat'), bpm: num(data, 'Tempo BPM') }),
+        changeTempoPoint(s, idx, { beat: num(data, 'Tempo beat'), bpm: num(data, 'Tempo BPM'), ...(data.get('rampTo') ? {rampTo: Number(data.get('rampTo'))} : {}) }),
       idx === null ? 'Tempo point added.' : 'Tempo point updated.',
       'timeline-tempo-edited',
     );
@@ -118,7 +120,7 @@ function TempoEditor({ s, cursor, edit }: { s: TimelineState; cursor: number; ed
         </small>
       </summary>
       <p>
-        Tempo steps take effect at their beat. Take warp markers stay anchored to the beat grid.
+        Add a later tempo point, then set the opening point’s ramp end BPM for a gradual change. Warp markers follow the beat grid.
       </p>
       <label>
         Tempo point
@@ -129,7 +131,7 @@ function TempoEditor({ s, cursor, edit }: { s: TimelineState; cursor: number; ed
         >
           {s.tempo.map((p, i) => (
             <option key={p.beat} value={i}>
-              Beat {display(p.beat)} · {p.bpm} BPM
+              Beat {display(p.beat)} · {p.bpm}{p.rampTo !== undefined && ' to ' + p.rampTo} BPM
             </option>
           ))}
           <option value="new">New tempo point</option>
@@ -137,7 +139,7 @@ function TempoEditor({ s, cursor, edit }: { s: TimelineState; cursor: number; ed
       </label>
       <form
         className="tl-form"
-        key={String(idx) + '/' + point?.beat + '/' + point?.bpm}
+        key={String(idx) + '/' + JSON.stringify(point)}
         onSubmit={submit(doEdit)}
       >
         <Amount
@@ -152,6 +154,7 @@ function TempoEditor({ s, cursor, edit }: { s: TimelineState; cursor: number; ed
           min={20}
           max={400}
         />
+        <TempoRampField initial={point?.rampTo} min={20} max={400} />
         <button type="submit">{idx === null ? 'Add tempo point' : 'Apply tempo point'}</button>
         {idx !== null && (
           <button type="button" onClick={() => choose('new')}>
@@ -472,6 +475,7 @@ export function TimelineEditor({
         </form>
       </div>
       <TrackOrganizer tracks={s.tracks} apply={(tracks) => onChange({ ...s, tracks })} />
+      <MultiClipEditor timeline={s} playing={playing} commit={onChange} />
       <TimelineLanes
         timeline={s}
         trackId={track?.id}

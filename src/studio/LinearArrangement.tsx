@@ -16,13 +16,15 @@ import {
 } from '../timeline/model';
 import { linkedTimelineSeconds } from '../timeline/dsp';
 import { ArrangementRuler, type DisplayLane, type RegionKey } from './ArrangementRuler';
+import { joinMidiRange } from './consolidateMidi';
+import { ConsolidateRange, type ConsolidateAction } from './ConsolidateRange';
 import { FreezeTrack } from './FreezeTrack';
 import { LocatorBar } from './LocatorBar';
 import { RegionNotes } from './RegionNotes';
 import { audioOnSongGrid, placeAudioSection, songOnAudioGrid } from './arrangeAudio';
 import { arrangementEndBeat, CONDUCTOR_LIMITS, studioSecondsToBeat } from './conductor';
-import { editStudioSongTime } from './songTime';
-import { editTimelineSongTime } from '../timeline/songTime';
+import { copyStudioSongTime, editStudioSongTime, pasteStudioSongTime, type StudioTimeClipboard } from './songTime';
+import { copyTimelineSongTime, editTimelineSongTime, pasteTimelineSongTime, type TimelineTimeClipboard } from '../timeline/songTime';
 import type { SongTimeEdit } from './songTimeEdit';
 import { songEditPoints, editsBeside } from './editPoints';
 import { linearRegionLength, regionsForTrack, setTrackRegions } from './linearRegions';
@@ -30,7 +32,14 @@ import { newTrack, parseStudio, SCENE_LIMIT, TRACK_LIMIT, type StudioState } fro
 import type { StudioPlayback } from './playback';
 import './linear-arrangement.css';
 
+export interface SongClipboard {
+  studio: StudioTimeClipboard;
+  timeline: TimelineTimeClipboard;
+}
+
 export interface ArrangementAudioProps {
+  songClipboard: SongClipboard | null;
+  onSongClipboardChange: (value: SongClipboard) => void;
   timeline: TimelineState;
   onTimelineChange: (next: TimelineState) => void;
   onTimelineUndo?: () => void | 'song';
@@ -44,6 +53,8 @@ export interface ArrangementAudioProps {
   songTimeLock?: string;
   songHistoryHint?: string;
   onFreezeBusyChange?: (busy: boolean) => void;
+  onConsolidateRange?: ConsolidateAction;
+  onConsolidateBusyChange?: (busy: boolean) => void;
 }
 interface Props extends ArrangementAudioProps {
   studio: StudioState;
@@ -144,12 +155,16 @@ export function LinearArrangement({
   onTimelineChange,
   onTimelineUndo,
   onTimelineRedo,
+  songClipboard,
+  onSongClipboardChange,
   onSongTimeChange,
   onSongTimeUndo,
   onSongTimeRedo,
   songTimeLock,
   songHistoryHint,
   onFreezeBusyChange,
+  onConsolidateRange,
+  onConsolidateBusyChange,
   startAudio,
   onEditSource,
 }: Props) {
@@ -159,6 +174,10 @@ export function LinearArrangement({
     [snap, setSnap] = useState(1),
     [message, setMessage] = useState('');
   const [rangeStart, setRangeStart] = useState('0'), [rangeEnd, setRangeEnd] = useState('4');
+  const [clipboardFeedback, setClipboardFeedback] = useState('');
+  useEffect(() => {
+    if (!songClipboard) setClipboardFeedback('');
+  }, [songClipboard]);
   const [loading, setLoading] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const playTask = useRef<symbol | null>(null);
@@ -289,51 +308,62 @@ export function LinearArrangement({
     setRangeStart(String(round(Math.min(start, end))));
     setRangeEnd(String(round(Math.max(start, end))));
   }
+  const clipboardLength = songClipboard ? songClipboard.studio.end - songClipboard.studio.start : 0;
+  const pasteFits = !!songClipboard && cursor <= selectionEnd + 1e-7 &&
+    cursor + clipboardLength <= CONDUCTOR_LIMITS.beat + 1e-7;
+  function changeSongTime(kind: SongTimeEdit['kind'], start: number, end: number) {
+    const nextStudio = editStudioSongTime(studio, kind, start, end);
+    const nextTimeline = editTimelineSongTime(timeline, studio, nextStudio, { kind, start, end }, phrase.bpm);
+    stop();
+    onSongTimeChange({ studio, timeline }, { studio: nextStudio, timeline: nextTimeline });
+  }
   function editTime(kind: SongTimeEdit['kind']) {
-    if (
-      timeLock ||
-      !selection ||
-      startBeat > selectionEnd + 1e-7 ||
-      (kind !== 'insert' && !fitsSong)
-    )
+    if (timeLock || !selection || startBeat > selectionEnd + 1e-7 || (kind !== 'insert' && !fitsSong))
       return;
     try {
-      const edit = { kind, ...selection };
-      const nextStudio = editStudioSongTime(studio, kind, edit.start, edit.end);
-      const nextTimeline = editTimelineSongTime(
-        timeline,
-        studio,
-        nextStudio,
-        edit,
-        phrase.bpm,
-      );
-      stop();
-      onSongTimeChange(
-        { studio, timeline },
-        { studio: nextStudio, timeline: nextTimeline },
-      );
-      const words = {
-        insert: 'Inserted silence',
-        delete: 'Deleted time',
-        duplicate: 'Duplicated time',
-      };
-      setMessage(
-        words[kind] +
-          ' across the song · ' +
-          round(edit.end - edit.start) +
-          ' beats at beat ' +
-          round(kind === 'duplicate' ? edit.end : edit.start) +
-          '.',
-      );
-      reportLearnAction(
-        kind === 'insert'
-          ? 'song-time-inserted'
-          : kind === 'delete'
-            ? 'song-time-deleted'
-            : 'song-time-duplicated',
-      );
+      changeSongTime(kind, startBeat, endBeat);
+      const words = { insert: 'Inserted silence', delete: 'Deleted time', duplicate: 'Duplicated time' };
+      setMessage(words[kind] + ' across the song · ' + round(endBeat - startBeat) +
+        ' beats at beat ' + round(kind === 'duplicate' ? endBeat : startBeat) + '.');
+      reportLearnAction(kind === 'insert' ? 'song-time-inserted' :
+        kind === 'delete' ? 'song-time-deleted' : 'song-time-duplicated');
     } catch (e) {
       fail(e);
+    }
+  }
+  function copyTime(cut: boolean) {
+    if (timeLock || !fitsSong) return;
+    try {
+      const captured: SongClipboard = {
+        studio: copyStudioSongTime(studio, startBeat, endBeat, phrase.bpm),
+        timeline: copyTimelineSongTime(timeline, studio, startBeat, endBeat, phrase.bpm),
+      };
+      if (cut) {
+        changeSongTime('delete', startBeat, endBeat);
+        seek(startBeat);
+      }
+      onSongClipboardChange(captured);
+      setClipboardFeedback((cut ? 'Cut ' : 'Copied ') + round(endBeat - startBeat) +
+        ' beats from all tracks. Choose a song cursor beat, then paste.');
+      reportLearnAction(cut ? 'song-time-cut' : 'song-time-copied');
+    } catch (e) {
+      setClipboardFeedback(e instanceof Error ? e.message : String(e));
+    }
+  }
+  function pasteTime() {
+    if (timeLock || !pasteFits || !songClipboard) return;
+    try {
+      const nextStudio = pasteStudioSongTime(studio, songClipboard.studio, cursor, phrase.bpm);
+      const nextTimeline = pasteTimelineSongTime(timeline, studio, songClipboard.timeline, cursor, phrase.bpm);
+      stop();
+      onSongTimeChange({ studio, timeline }, { studio: nextStudio, timeline: nextTimeline });
+      selectRange(cursor, cursor + clipboardLength);
+      seek(cursor + clipboardLength);
+      setClipboardFeedback('Pasted ' + round(clipboardLength) + ' beats at beat ' + round(cursor) +
+        '. The song cursor is at the end of the pasted passage.');
+      reportLearnAction('song-time-pasted');
+    } catch (e) {
+      setClipboardFeedback(e instanceof Error ? e.message : String(e));
     }
   }
   function seek(v: number) {
@@ -758,6 +788,33 @@ export function LinearArrangement({
             Duplicate time
           </button>
         </div>
+        <div className="arr-time-clipboard" role="group" aria-label="Song clipboard">
+          <p id="song-clipboard-help">
+            {songClipboard
+              ? <>Clipboard holds {round(clipboardLength)} beats from beat {round(songClipboard.studio.start)} to {round(songClipboard.studio.end)}. Paste inserts them at the song cursor, currently beat {round(cursor)}.</>
+              : 'Copy or cut a range across all tracks. Tap the ruler or change Song cursor beat to choose where to paste.'}
+          </p>
+          <div className="arr-actions">
+            <button type="button" disabled={!!timeLock || !fitsSong}
+              title="Keep the selected time in this song’s clipboard" onClick={() => copyTime(false)}>
+              Copy time
+            </button>
+            <button type="button" disabled={!!timeLock || !fitsSong}
+              title="Keep the selected time and close its gap on all tracks" onClick={() => copyTime(true)}>
+              Cut time
+            </button>
+            <button type="button" disabled={!!timeLock || !pasteFits}
+              aria-describedby="song-clipboard-help" title="Insert the clipboard at the song cursor"
+              onClick={pasteTime}>
+              Paste time at cursor
+            </button>
+          </div>
+          {clipboardFeedback && <p role="status">{clipboardFeedback}</p>}
+          {songClipboard && cursor > selectionEnd + 1e-7 &&
+            <p>Place the song cursor at or before beat {round(selectionEnd)} to paste.</p>}
+          {songClipboard && cursor <= selectionEnd + 1e-7 && !pasteFits &&
+            <p>This paste would exceed the song’s beat limit.</p>}
+        </div>
         <div className="arr-actions">
           <button
             type="button"
@@ -779,6 +836,19 @@ export function LinearArrangement({
           </button>
         </div>
         {songHistoryHint && <p>{songHistoryHint}</p>}
+        {onConsolidateRange && (
+          <ConsolidateRange range={fitsSong ? selection : undefined} lanes={lanes}
+            timeline={timeline} lock={timeLock} consolidate={onConsolidateRange}
+            joinMidi={(range, ids) => {
+              const result = joinMidiRange(studio, phrase.bpm, range, ids);
+              commitStudio(result.next);
+              const first = result.targets[0];
+              setChosen({lane: 'studio/' + first.trackId, id: first.regionId});
+              return 'Joined ' + result.targets.length + (result.targets.length === 1 ? ' instrument track' : ' instrument tracks') +
+                ' into “' + result.scene.name + '”. Open Source notes to edit. Undo Studio edit restores the original placements.';
+            }}
+            onBusyChange={onConsolidateBusyChange} />
+        )}
         {timeLock ? (
           <p>{timeLock}</p>
         ) : (
@@ -786,7 +856,7 @@ export function LinearArrangement({
           !fitsSong && (
             <p>
               The song ends at beat {round(selectionEnd)}. Select existing song
-              time to delete or duplicate it.
+              time to copy, cut, delete or duplicate it.
             </p>
           )
         )}
@@ -800,6 +870,10 @@ export function LinearArrangement({
         cursor={cursor}
         timeRange={selection}
         onTimeRange={selectRange}
+        onClipboard={(command) => {
+          if (command === 'paste') pasteTime();
+          else copyTime(command === 'cut');
+        }}
         onVisitEdit={visitEdit}
         onCursor={seek}
         selected={selected}

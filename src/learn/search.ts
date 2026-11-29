@@ -89,8 +89,10 @@ export function helpResults<T>(
 }
 
 export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
+  'Transpose several melodic clips together': 'batch edit MIDI notes across multiple clips transpose semitones octave velocity dynamics note range multi-clip lead harmony',
+  'Copy, cut and paste a passage': 'song time clipboard reuse move copy cut paste insert range tracks selection chorus rearrange cursor',
   'Insert, duplicate and delete song time': 'ripple arrangement time range selection chorus cut shorten move silence audio MIDI undo across all tracks',
-  'Shape the volume of a recording': 'gain envelope breakpoint volume fade ramp hold linear clip automation take comp',
+  'Shape the volume of a recording': 'gain envelope breakpoint volume fade ramp hold linear clip automation take comp batch volume multi-clip fades edit multiple clips cross-track selection',
   'Collect sounds and demos for a set': 'tag label categorize favourites favorites organize set list collection library backup',
   'Print a desktop plug-in to a WAV': 'VST3 VST AU Audio Unit native plugin insert chain companion local offline print freeze render Dexed',
   'Borrow the timing of a drum recording': 'groove extract swing timing humanize velocity attacks audio WAV breakbeat pocket drums accents',
@@ -124,6 +126,7 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
 };
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
   'punch-a-take': 'punch in out replace middle microphone redo passage overdub recording automatic stop',
+  'song-time-clipboard': 'copy cut paste song clipboard time section beat cursor move independent destination',
   'edit-whole-song-time': 'ripple whole arrangement insert silence duplicate delete time all tracks MIDI audio range chorus',
   'mpe-fingerboard': 'mpe per note multidimensional polyphonic expression independent slide bend pressure',
   'build-midi-device': 'programmable custom MIDI workshop device graph generator editor',

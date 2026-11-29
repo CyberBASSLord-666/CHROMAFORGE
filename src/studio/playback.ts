@@ -1,5 +1,5 @@
 import { loadRenderDocument } from './renderDocument';
-import { freezeCurrent } from './freeze';
+import { freezeActive } from './freeze';
 import { openTimelinePCM } from '../timeline/assets';
 import { linearRegionLength, regionAt, type LinearRegion } from './linearRegions';
 import { chaseLayer } from './chase';
@@ -64,6 +64,8 @@ interface StudioAudio {
 export interface RenderOptions {
   /** Cache instrument audio before track gain, pan, inserts and the master limiter. */
   freezeSource?: boolean;
+  /** A reinsertable range goes to its own stereo bus before master look-ahead. */
+  timelineClip?: boolean;
   /** Encoding for a post-limiter stereo mix. All isolated stems retain float headroom. */
   masterPrecision?: WavPrecision;
   /** A new Timeline take ends with its Studio arrangement and effects tail. */
@@ -348,7 +350,7 @@ export class StudioPlayback {
       ? studioTempoMap(this.session, this.tempo)
       : [{ beat: 0, bpm: this.tempo }];
     this.clock = new ArrangementClock(map);
-    this.checkBpm = map.reduce((peak, p) => Math.max(peak, p.bpm), 300);
+    this.checkBpm = map.reduce((peak, p) => Math.max(peak, p.bpm, p.rampTo ?? 0), 300);
     if (this.arranged) {
       this.updateSongEnd();
       this.regionEdges = [
@@ -561,7 +563,7 @@ export class StudioPlayback {
         const t = state.tracks.find((t) => t.id === id),
           old = this.session.tracks.find((t) => t.id === id);
         return (
-          !t || t.frozen?.asset.id !== old?.frozen?.asset.id || !freezeCurrent(state, t, this.tempo)
+          !t || t.frozen?.asset.id !== old?.frozen?.asset.id || !freezeActive(state, t, this.tempo)
         );
       })
     )
@@ -832,6 +834,13 @@ export class StudioPlayback {
     return asset;
   }
   private allowFreeze = true;
+  private offlineFrozen?: Set<string>;
+  private printCutSeconds?: number;
+  private useFrozen(track: StudioTrack) {
+    return this.allowFreeze && (this.offlineFrozen
+      ? this.offlineFrozen.has(track.id)
+      : freezeActive(this.session, track, this.tempo));
+  }
   private frozenBuffers = new Map<string, Promise<AudioBuffer>>();
   private activeFrozen = new Set<string>();
   private async loadFreeze(track: StudioTrack): Promise<AudioBuffer> {
@@ -872,8 +881,7 @@ export class StudioPlayback {
       if (onlyTrack && t.id !== onlyTrack) continue;
       if (
         fromBeat !== undefined &&
-        this.allowFreeze &&
-        freezeCurrent(this.session, t, this.tempo)
+        this.useFrozen(t)
       ) {
         const id = t.frozen!.asset.id,
           buffer = await this.loadFreeze(t);
@@ -1192,7 +1200,7 @@ export class StudioPlayback {
       }
       if (mode === 'arrangement' && this.allowFreeze)
         for (const track of this.session.tracks) {
-          if (!track.frozen || !freezeCurrent(this.session, track, this.tempo)) continue;
+          if (!track.frozen || !this.useFrozen(track)) continue;
           const buffer = this.preparedFrozen.get(track.frozen.asset.id);
           if (!buffer) continue;
           this.activeFrozen.add(track.id);
@@ -1200,6 +1208,7 @@ export class StudioPlayback {
             buffer,
             this.originTime,
             this.clock.secondsAt(startBeat),
+            this.printCutSeconds,
           );
         }
       this.enter(
@@ -1745,7 +1754,10 @@ export class StudioPlayback {
     );
     const duration = window.endSeconds + tail;
     options.signal?.throwIfAborted();
-    const frames = bounceFrames(duration);
+    if (options.timelineClip && (!single || !options.range || tail !== 0))
+      throw Error('Choose one track and a range without an effects tail for a consolidated clip.');
+    const clockFrames = bounceFrames(duration);
+    const frames = options.timelineClip ? Math.round(duration * rate) : clockFrames;
     let offline: OfflineAudioContext;
     try {
       offline = new Context(1, frames, rate);
@@ -1827,6 +1839,7 @@ export class StudioPlayback {
           })),
       };
     }
+    const trackBus = options.timelineClip ? offline.createGain() : limiter;
     let fault = '';
     const virtual: StudioAudio = {
       get now() {
@@ -1834,18 +1847,25 @@ export class StudioPlayback {
       },
       state: 'running',
       mixContext: offline,
-      masterMixInput: raw ?? limiter,
+      masterMixInput: raw ?? trackBus,
       start: async () => {},
       onPanic: () => () => {},
       createMixStem: (_fault, destination) =>
-        new MixStem(offline, destination ?? raw ?? limiter, (message) => {
+        new MixStem(offline, destination ?? raw ?? trackBus, (message) => {
           fault = message;
         }),
     };
     const player = new StudioPlayback(virtual, true);
     player.detectorOnly = keyGroup;
     if(raw)player.sourceScoreEnd=arrangementEndBeat(state);
-    player.allowFreeze = !raw && !options.range;
+    player.allowFreeze = !raw;
+    // A scoped stem/range can have a shorter conductor than the complete score.
+    // Validate the source identity against the original session before scoping.
+    player.offlineFrozen = new Set(state.tracks.filter((track) =>
+      freezeActive(state, track, bpm) && (!options.range || track.frozen?.nativeInsert),
+    ).map((track) => track.id));
+    if (options.range && options.range.end < arrangementEndBeat(state))
+      player.printCutSeconds = window.endSeconds;
     player.offlineEndSeconds = window.endSeconds;
     // Preserve synth envelopes, controller state and ringing effects from before the selection.
     // Trim at the right locator so later notes never bleed into the requested effects tail.
@@ -1875,7 +1895,7 @@ export class StudioPlayback {
     let linear: RenderStream | undefined;
     const takeBus = offline.createGain();
     takeBus.gain.value = single ? 1 : (state.masterGain ?? 1);
-    takeBus.connect(limiter);
+    takeBus.connect(trackBus);
     let takeFrame = 0;
     const queueTakes = async () => {
       if (!linear) return;
@@ -1918,7 +1938,7 @@ export class StudioPlayback {
         single ? 'float32' : (options.masterPrecision ?? 'pcm16'),
         Math.round(window.startSeconds * rate),
       );
-      (raw ?? (single ? limiter : ceiling)).connect(capture.node);
+      (raw ?? (single ? trackBus : ceiling)).connect(capture.node);
       abort();
       await player.playArrangement();
       if (player.automationOutput) {

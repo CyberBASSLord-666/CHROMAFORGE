@@ -1,3 +1,4 @@
+import { ControllerCheck, type ControllerOrigin } from './controllerCheck';
 import { MidiRoundTrip } from './roundTrip';
 import type { ControlTarget, PerformanceEvent } from '../model/types';
 import { reportLearnAction } from '../learn/model';
@@ -91,6 +92,12 @@ const EMBED_HELP =
 /** Owns one selected input. Hooks run synchronously, directly in the MIDI callback. */
 export class MidiManager {
   readonly output = new LocalMidiOutput();
+  readonly controllerCheck = new ControllerCheck();
+  startControllerCheck(origin: ControllerOrigin) {
+    if (this.snapshot.status !== 'connected' || !this.input) return false;
+    this.controllerCheck.start(this.input.id, this.input.name || 'Unnamed MIDI input', origin);
+    return true;
+  }
   readonly roundTrip = new MidiRoundTrip();
   measureReturnPath(inputId: string, outputId: string) {
     const input = this.access?.inputs.get(inputId);
@@ -205,6 +212,7 @@ export class MidiManager {
   }
   restoreSettings(settings: MidiSettings) {
     const checked = parseMidiSettings(settings);
+    this.controllerCheck.stop('MIDI settings were restored');
     this.output.disable();
     this.detach();
     this.settings = checked;
@@ -288,7 +296,10 @@ export class MidiManager {
         this.patch({ inputs });
       return;
     }
-    if (this.input) this.detach();
+    if (this.input) {
+      if (!port) this.controllerCheck.connection(this.input.id, false);
+      this.detach();
+    }
     this.patch({ inputs });
     if (!port) {
       const missing = !!this.settings.selectedId;
@@ -313,6 +324,7 @@ export class MidiManager {
     try {
       await port.open();
       if (this.portEpoch === epoch && this.input === port && !this.disposed) {
+        this.controllerCheck.connection(port.id, true);
         this.patch({
           status: 'connected',
           message: this.snapshot.received ? 'Receiving MIDI.' : WAIT_FOR_INPUT,
@@ -329,6 +341,7 @@ export class MidiManager {
   }
   selectInput(id: string) {
     if (id === this.settings.selectedId) return;
+    this.controllerCheck.stop('A different input was selected');
     this.detach();
     this.settings.selectedId = id;
     this.save();
@@ -399,6 +412,7 @@ export class MidiManager {
     this.pickup.clear();
     this.patch({ learning: null, waitingForPickup: target });
     this.save();
+    if (this.controllerCheck.running) this.controllerCheck.learned(this.input.id, target, channel, cc);
     reportLearnAction('midi-bound');
   }
   updateBinding(
@@ -451,6 +465,7 @@ export class MidiManager {
     }
     const msg = decodeMidi(event.data);
     if (!msg) return;
+    if (this.controllerCheck.running && this.input) this.controllerCheck.receive(this.input.id, msg);
     this.latestActivity = Date.now();
     this.latestChannel = msg.channel;
     // Do not commit UI state on each pitch-wheel or aftertouch sample.
@@ -575,7 +590,10 @@ export class MidiManager {
       return;
     }
     this.hooks.emit({ type: 'automation', source, target: b.target, value: physical });
-    if (physical !== current) reportLearnAction('midi-control-applied');
+    if (physical !== current) {
+      if (this.controllerCheck.running && this.input) this.controllerCheck.moved(this.input.id, b.target);
+      reportLearnAction('midi-control-applied');
+    }
     this.pickup.set(b.target, { physical, output: physical });
     if (this.snapshot.waitingForPickup === b.target) this.patch({ waitingForPickup: null });
   }
@@ -632,6 +650,7 @@ export class MidiManager {
   }
   dispose() {
     this.roundTrip.cancel();
+    this.controllerCheck.stop('The instrument closed');
     this.disposed = true;
     ++this.requestId;
     this.access?.removeEventListener('statechange', this.onStateChange);

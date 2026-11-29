@@ -21,6 +21,17 @@ export const WORKSHOPS: readonly Lesson[] = [
     ],
   },
   {
+    id: 'song-time-clipboard',
+    title: 'Reuse a passage anywhere',
+    group: 'Studio',
+    intro: 'Take a bar from one part of a song and try it somewhere else. Start with the Tidal Thread demo.',
+    steps: [
+      task('Copy the opening bar', 'Stop playback and open Studio → Arrange. In Song time set Song range start beat to 0 and Song range end beat to 4. Choose Copy time. Your original bar stays where it is.', 'song-time-copied', 'arrange'),
+      task('Insert it at another beat', 'Set Song cursor beat to 8 and press Enter, or tap beat 8 on the ruler. Choose Paste time at cursor. Play from beat 8 to hear the opening bar between two later sections, then stop.', 'song-time-pasted', 'arrange'),
+      task('Lift the inserted bar', 'The pasted range is selected. Choose Cut time to pick it up and bring the following music forward. You can now paste it at a different cursor beat, or choose Undo song time edit to keep the longer version.', 'song-time-cut', 'arrange'),
+    ],
+  },
+  {
     id: 'punch-a-take',
     title: 'Replace just one passage',
     group: 'Timeline',

@@ -1,5 +1,20 @@
 # CHROMAFORGE verification
 
+## Version 1.12.0
+
+Verify the unpacked candidate ZIP and retain its SHA-256 with each result. [Local desktop checker and physical controller procedure](docs/PLATFORM-CHECKS.md)
+
+| Workflow | What the check measures |
+| --- | --- |
+| Reuse a passage across MIDI and audio | Recorded landmarks in a real downloaded WAV after cut and repeated paste, recovery from undo/redo, and isolation on project replacement. [Song-time tests](e2e/song-time.spec.ts) |
+| Preserve a rising or falling tempo | The decoded float percussion stem follows the analytic tempo curve. Re-reading standard MIDI tempo events independently checks the elapsed time across the song. [Browser proof](e2e/conductor-acceptance.spec.ts) · [Recording and seek precision](tests/tempo-ramp.test.ts) |
+| Move and reopen a five-track arrangement | An independent clean browser imports the practice score, renders the relocated final section, and inspects every stereo frame. [Late Crest](e2e/late-crest.spec.ts) |
+| Consolidate a range | Failure leaves no partially committed tracks. The tests verify selected source duration and stereo sample placement exported from the saved project. [Domain checks](tests/consolidate-range.test.ts) |
+| Recover a native insert | Two Studio tracks use independent native print data. The Linux companion checks reported plug-in latency against processed PCM; the browser checks bypass, range export and portable playback. [Track browser check](e2e/native-track-insert.spec.ts) · [Native backend](native/test_track_insert.py) |
+| Identify real-device evidence | The guided MIDI report records selected-port events and states which hardware information the operator supplied. Simulated ports remain identified in automated evidence. [Controller checks](tests/controller-check.test.ts) |
+
+The separate candidate evidence names the exact archive, hosts, first attempts and release status. Production promotion uses the existing platform workflow. Desktop Linux coverage alone leaves Windows, macOS, Android and physical controllers unverified on this version.
+
 ## Version 1.11.0
 
 The arrangement tests exercise the same controls a musician uses. They read the downloaded WAV and the source files in the portable project. Counts from different browser runs can cover the same scenario.

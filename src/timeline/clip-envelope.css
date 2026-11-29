@@ -44,3 +44,24 @@
   stroke: var(--ink);
   stroke-width: 9px;
 }
+
+.tl-multi-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 4px;
+  margin-block: 8px;
+}
+.tl-multi-choices label {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  min-height: 44px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.tl-multi-choices input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}

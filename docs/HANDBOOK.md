@@ -22,6 +22,13 @@ The first-run invitation offers **Start first lesson** and **Skip all tutorials*
 2. To compose in a key, choose **Scale rows**, then choose the root and scale. The grid includes written notes outside the scale. An asterisk beside the pitch and “outside scale” in **Add at pitch** identify them. Changing the view preserves every recorded pitch.
 3. Choose **Lower rows** or **Higher rows** for another page of up to 16 pitches. For keyboard-only entry, select **Add at pitch**, choose the pitch, then activate **Add note**. Use the exact start, length and velocity fields to finish the edit. **Chromatic** returns to the ordinary piano roll.
 
+## Transpose several melodic clips together
+
+1. Open **Studio → Session → Edit notes across clips**. Search by track or scene and check the source clips you want to edit. All arrangement placements of each chosen source will use the change.
+2. For example, select a lead and a harmony, enter **12** under **Transpose (semitones)** and **125** under **Note velocity (%)**. This raises both melodies one octave and makes attacks 25% stronger, up to the maximum velocity.
+3. Open **Limit which notes change** to select a pitch range and a range of attack beats. Beats start at zero in each source. A range from 0 to 2 includes notes starting before beat 2.
+4. Check the matching note count and choose **Apply to selected clips**. **Undo Studio edit** restores all the selected sources together. The Session mixer, drum parts and unselected clips keep their settings.
+
 ## Bend one voice in Tidal Thread
 
 **Tidal Thread** is an original 12-bar song at 106 BPM. Its Bending reeds track plays two notes together. The lower reed holds its pitch while the upper reed sweeps into focus. Felt keys, a low bass, answering bells and a swung drum groove accompany them. Try the edit with a mouse, keyboard or touchscreen.
@@ -461,6 +468,33 @@ Drag across the numbered ruler to select a range with a pointer or use the two b
 
 Open **Learn → Make room for a chorus** to practice these commands with live feedback.
 
+## Copy, cut and paste a passage
+
+In **Studio → Arrange → Song time**, you can reuse a passage on all tracks at a different place in the song.
+
+1. Stop playback and drag across the beat ruler or enter the range. For example, **0–4** selects the first bar in 4/4. Choose **Copy time** to keep the original, or **Cut time** to lift it and move the following music earlier.
+2. Tap the ruler at the insertion point, or enter a **Song cursor beat** and press Enter. A cursor at beat **8** will insert your four beats at 8–12. You can also paste at the end of the song.
+3. Choose **Paste time at cursor**. The following music moves later by the length of the passage. The pasted range becomes selected and the cursor moves to its end. Paste again to add another repeat. **Undo song time edit** reverses one cut or paste across MIDI and recorded audio together.
+4. While the ruler itself has keyboard focus, press **Ctrl+C**, **Ctrl+X** or **Ctrl+V** for the same commands (**⌘** on Mac). Arrow keys move the cursor and Shift+arrows select time. These shortcuts affect the current song clipboard. Text fields keep their usual editing shortcuts.
+
+The clipboard stays with this open project while you move between Studio, Timeline and other views. Loading another project or song, or reloading the app, clears it. Saving exports the passages already placed on the ruler. Open **Learn → Reuse a passage anywhere** for a guided exercise.
+
+**Try a later climax.** Open a fresh copy of the Tidal Thread demo. Cut beats **16–24** (Crest), set the cursor to **32** in the shortened song, and paste. Crossing now leads into Crest. In **Studio conductor**, add a **106 BPM** tempo marker at beat **40**. Add a **118 BPM** marker at **32** with **Ramp end BPM** set to **106**. Finally, add a **106 BPM** marker at **24** with **Ramp end BPM** set to **118**. Play from beat 24 to hear Crossing accelerate into Crest and then settle into Safe harbour.
+
+## Consolidate a song range into audio clips
+
+1. In **Studio → Arrange → Song clip editor → Song time**, select beats **0–8** for two bars in 4/4. Expand **Consolidate selected tracks**.
+2. Check the drum, synth or recorded audio tracks you want. Choose **Consolidate range to clips**. Each Timeline lane gets a separate stereo 32-bit float WAV covering the same beats, including any rests.
+3. Choose **Preview clip** to listen or **Download WAV** beside the track you want. The new lanes start muted. Open **Timeline** to trim, warp or unmute a clip. **Undo timeline edit** removes the entire batch.
+4. Use **Project → Export project bundle** to keep the editable sources and all the audio together.
+
+## Join instrument regions as editable MIDI
+
+1. In **Studio → Arrange → Song time**, choose a passage of up to **32 beats**. Enable only melodic instrument tracks in **Consolidate selected tracks**.
+2. Choose **Join as editable MIDI**. The range on each chosen track becomes one region. Original sources stay available in Session.
+3. Expand **Source notes**, choose a note, change **Note number** or **Note duration**, and choose **Apply note edit**. **Undo Studio edit** reverses the note edit first, then the join.
+4. If the range cuts through a held note or pedal, move its edges between notes. Use **Consolidate range to clips** for a passage with loop-crossing notes, linked performance clips, variable notes or patch automation.
+
 ## Shape the volume of a recording
 
 Open **Timeline** and select a recorded comp section. Expand **Clip volume envelope**. A point specifies a time in the original audio file and a volume. For example, to fade the start of a two-second recording:
@@ -469,6 +503,8 @@ Open **Timeline** and select a recorded comp section. Expand **Clip volume envel
 2. Choose **New point** again. Enter a time 0.5 seconds later and a volume of **100**, then choose **Add volume point**. Play the section to hear the fade.
 3. To keep one volume until the next point, use **Hold**. Select a point to change its time, level or curve. Track gain still controls the level of the whole track.
 4. Export a Timeline mix or stem to hear the edit in the file. Moving the section, splitting it or changing its warp anchors keeps each volume change attached to the same moment in the recording.
+
+To change several clips at once, open **Timeline → Edit multiple clips**. Select clips on one track, then choose another track to extend the selection. Under **Change selected clips**, use **Scale existing levels** to keep each envelope shape, **Set a constant level** for one fixed gain, or **Replace with edge fades** to fade the selected clips in and out. One Timeline Undo restores every selected envelope.
 
 ## Collect sounds and demos for a set
 

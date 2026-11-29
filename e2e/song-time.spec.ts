@@ -163,6 +163,87 @@ test('whole-song time moves audible MIDI and the correct recorded samples togeth
   }, null, 2));
 });
 
+test('the song clipboard moves recorded samples and notes to another beat, survives workspace changes, and clears on project replacement', async ({ page }, info) => {
+  test.setTimeout(120000);
+  const setup = score();
+  const project = { name: 'clipboard.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(setup)) };
+  await page.goto('/');
+  await button(page, 'Project').click();
+  await page.getByLabel('Import project JSON').setInputFiles(project);
+  await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
+  const editor = await openArrange(page);
+  const paste = button(editor, 'Paste time at cursor');
+  const cursor = editor.getByRole('spinbutton', { name: 'Song cursor beat', exact: true });
+  const setCursor = async (beat: number) => {
+    await cursor.fill(String(beat));
+    await cursor.press('Enter');
+  };
+  const audio = positionalAudio();
+  await editor.getByLabel('Audio file for arrangement').setInputFiles({ name: 'Beat pitches.wav', mimeType: 'audio/wav', buffer: audio });
+  await expect(button(editor, 'Audio lane Beat pitches')).toBeVisible();
+  await expect(paste).toBeDisabled();
+  const original = await master(page);
+  await button(page,'Learn').click();
+  await button(page,'Start lesson: Reuse a passage anywhere').click();
+  const coach = page.getByRole('region', { name: 'Lesson coach' });
+  await range(editor, 4.5, 6.5);
+  await button(editor, 'Copy time').click();
+  await expect(coach.getByRole('heading', { name: 'Insert it at another beat' })).toBeVisible();
+  await expect(button(editor, 'Undo song time edit')).toBeDisabled();
+  await button(page.getByRole('region', {name: 'Multitrack studio'}), 'Mixer').click();
+  await button(page.getByRole('region', {name: 'Multitrack studio'}), 'Arrange').click();
+  await expect(editor.getByRole('group', { name: 'Song clipboard' })).toContainText('2 beats from beat 4.5 to 6.5');
+
+  await setCursor(1.5);
+  const ruler = button(editor, 'Set song cursor on ruler');
+  await ruler.press('Control+v');
+  await expect(coach.getByRole('heading', { name: 'Lift the inserted bar' })).toBeVisible();
+  await expect(cursor).toHaveValue('3.5');
+  const inserted = await master(page);
+  expect(amplitude(inserted, 2.25, 440)).toBeGreaterThan(0.006);
+  expect(amplitude(inserted, 2.25, 1110)).toBeGreaterThan(0.035);
+  expect(amplitude(inserted, 7.25, 440)).toBeGreaterThan(0.006);
+  await paste.click();
+  const repeated = await master(page);
+  expect(amplitude(repeated, 4.25, 440)).toBeGreaterThan(0.006);
+  expect(amplitude(repeated, 4.25, 1110)).toBeGreaterThan(0.035);
+  await button(editor, 'Undo song time edit').click();
+  await button(editor, 'Undo song time edit').click();
+  expect(checksum(await master(page))).toBe(checksum(original));
+
+  await range(editor, 4.5, 6.5);
+  await button(editor, 'Cut time').click();
+  await expect(coach).toContainText('3 of 3 steps practiced.');
+  const cut = await master(page);
+  expect(amplitude(cut, 4.75, 1210)).toBeGreaterThan(0.035);
+  expect(amplitude(cut, 4.75, 440)).toBeLessThan(0.001);
+  await setCursor(2);
+  await paste.click();
+  const moved = await master(page);
+  expect(moved.length).toBe(original.length);
+  expect(amplitude(moved, 2.75, 1110)).toBeGreaterThan(0.035);
+  expect(amplitude(moved, 2.75, 440)).toBeGreaterThan(0.006);
+  expect(amplitude(moved, 5.25, 440)).toBeLessThan(0.001);
+  await button(editor, 'Undo song time edit').click();
+  expect(checksum(await master(page))).toBe(checksum(cut));
+  await button(editor, 'Redo song time edit').click();
+  expect(checksum(await master(page))).toBe(checksum(moved));
+  await writeFile(info.outputPath('Clipboard-moved-song.wav'), moved);
+  await writeFile(info.outputPath('clipboard-landmarks.json'), JSON.stringify({
+    source: [4.5, 6.5], copyDestination: 1.5, cutDestination: 2,
+    midiHz: 440, audioHz: 1110, sampleAtMovedBeat: 2.75,
+    original: checksum(original), inserted: checksum(inserted),
+    repeated: checksum(repeated), cut: checksum(cut), moved: checksum(moved),
+  }, null, 2));
+  await button(page, 'Project').click();
+  const desk = page.getByRole('dialog', { name: 'Project desk' });
+  await desk.getByLabel('Import project JSON').setInputFiles(project);
+  await button(desk, 'Discard changes').click();
+  await expect(desk).toBeHidden();
+  await expect(paste).toBeDisabled();
+  await expect(editor.getByRole('group', { name: 'Song clipboard' })).toContainText('Copy or cut a range');
+});
+
 test('the song-time lesson credits four completed commands and lets the musician replay it', async ({ page }) => {
   await page.goto('/');
   await button(page, 'Project').click();

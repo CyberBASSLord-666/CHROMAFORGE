@@ -1,3 +1,4 @@
+import { tempoClock } from '../studio/tempoClock';
 import { clipGainAt, preceding, type ClipGainPoint } from './clipEnvelope';
 import {
   beatToSeconds,
@@ -135,6 +136,7 @@ type TakeMap = {
   asset: TimelineAsset;
   points: Point[];
   unity: boolean;
+  curvedPosition?: (frame: number) => number;
   end: number;
   shared?: LinkedGrainPlan;
 };
@@ -161,13 +163,29 @@ function buildMap(s: TimelineState, t: TimelineTake, a: TimelineAsset, rate: num
     x: beatToSeconds(b, s.tempo) * rate,
     y: sourceAtBeat(t, b) * rate,
   }));
+  const clock = tempoClock(s.tempo);
+  const curved = t.warp.some(m => m.tempoRatio !== undefined) || s.tempo.some((m, i) =>
+    m.rampTo !== undefined && m.rampTo !== m.bpm && m.beat < takeEnd(t) && (s.tempo[i+1]?.beat ?? -Infinity) > t.startBeat);
+  const curvedPosition = curved ? (frame: number) => sourceAtBeat(t, clock.beatAt(frame / rate)) * rate : undefined;
+  const delta = points[0].y - points[0].x;
+  const unity = points.every((p, i) => {
+    if (Math.abs(p.y - p.x - delta) >= 0.05) return false;
+    if (!curvedPosition || !i) return true;
+    const mid = (points[i-1].x + p.x) / 2;
+    return Math.abs(curvedPosition(mid) - mid - delta) < 0.05;
+  });
   return {
     asset: a,
     points,
-    unity: points.every((p) => Math.abs(p.y - points[0].y - (p.x - points[0].x)) < 0.05),
+    curvedPosition,
+    unity,
     end: Math.round(points.at(-1)!.x),
   };
 }
+function sourceFrame(map: TakeMap, frame: number) {
+  return map.curvedPosition ? map.curvedPosition(frame) : position(map.points, frame);
+}
+
 // Waveform-similarity overlap-add. Search one shared offset for both channels
 // to preserve stereo phase. Nominal source positions always come from the
 // absolute warp map, so local correlation choices cannot accumulate tempo drift.
@@ -237,7 +255,7 @@ class GrainStream {
     private window: GrainWindow,
   ) {}
   private async nextGrain(frame: number) {
-    const nominal = Math.round(position(this.map.points, frame)),
+    const nominal = Math.round(sourceFrame(this.map, frame)),
       radius = this.tail ? this.window.sweep : 0;
     const source = await this.pool.window(
       this.map.asset,
@@ -272,7 +290,7 @@ class GrainStream {
   }
   async read(start: number, n: number) {
     if (this.map.unity)
-      return this.pool.window(this.map.asset, Math.round(position(this.map.points, start)), n);
+      return this.pool.window(this.map.asset, Math.round(sourceFrame(this.map, start)), n);
     if (this.next !== start) {
       this.grain = undefined;
       this.tail = undefined;
@@ -321,8 +339,8 @@ class LinkedGrainPlan {
     const { hop, sweep } = this.window;
     const end = Math.round(this.map.points.at(-1)!.y);
     for (i++; i <= index; i++) {
-      const last = Math.round(position(this.map.points, this.frame(i - 1))) + previous + hop;
-      const nominal = Math.round(position(this.map.points, this.frame(i)));
+      const last = Math.round(sourceFrame(this.map, this.frame(i - 1))) + previous + hop;
+      const nominal = Math.round(sourceFrame(this.map, this.frame(i)));
       const tail = await this.pool.window(this.map.asset, last, hop);
       if (last + hop > end) for (const ch of tail) ch.fill(0, Math.max(0, end - last));
       const source = await this.pool.window(this.map.asset, nominal - sweep, 2 * sweep + hop);
@@ -346,7 +364,7 @@ class LinkedGrainStream {
   ) {}
   private async samples(index: number, from: number, n: number) {
     const offset = await this.plan.delta(index);
-    const start = Math.round(position(this.map.points, this.plan.frame(index))) + offset + from;
+    const start = Math.round(sourceFrame(this.map, this.plan.frame(index))) + offset + from;
     const source = await this.pool.window(this.map.asset, start, n);
     const remaining = Math.max(0, Math.round(this.map.points.at(-1)!.y) - start);
     if (remaining < n) for (const ch of source) ch.fill(0, remaining);
@@ -419,7 +437,7 @@ function regionGains(region: LaneRegion, first: number, count: number, rate: num
       while (marker < map.length - 2 && map[marker + 1].x <= frame) marker++;
       const a = map[marker], b = map[marker + 1];
       const phase = Math.max(0, Math.min(1, (frame - a.x) / (b.x - a.x)));
-      const second = (a.y + phase * (b.y - a.y)) / rate;
+      const second = (region.map.curvedPosition ? region.map.curvedPosition(frame) : a.y + phase * (b.y - a.y)) / rate;
       if (point === undefined) point = preceding(points, second, (p) => p.second);
       while (point + 1 < points.length && points[point + 1].second <= second) point++;
       gains[offset] = clipGainAt(points, second, point);

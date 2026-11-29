@@ -1,3 +1,4 @@
+import { StudioClipBatchEditor } from './StudioClipBatchEditor';
 import { DrumRackPanel } from './DrumRackPanel';
 import { TrackOrganizer } from '../ui/TrackOrganizer';
 import { clonePatch } from '../model/userInstrument';
@@ -75,7 +76,7 @@ interface Props {
   importSong?: ReactNode;
   importNotes?: string[];
   studio: StudioState;
-  onChange: (state: StudioState) => void;
+  onChange: (state: StudioState, edit?: 'keep-song-length') => void;
   onLoadDemo?: (state: StudioState, bpm: number) => void;
   playback: StudioPlayback;
   patch: Patch;
@@ -720,6 +721,9 @@ export function Studio({
               </tbody>
             </table>
           </div>
+          <StudioClipBatchEditor studio={studio}
+            locked={transport.mode !== 'stopped' || captureMode !== 'idle' || busy || loadingDemo || !!arrangementAudio?.songTimeLock}
+            commit={(next) => onChange(next, 'keep-song-length')} />
           {!studio.tracks.length && (
             <p className="studio-empty">
               Add a synth, drum or sample track to build a scene, or load the

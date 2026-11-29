@@ -1,3 +1,5 @@
+import { midiTempoEvents } from './tempoMidi';
+import { hasTempoRamp } from './tempoClock';
 import { usesMpe, mpeTracks } from '../loop/mpeFile';
 import { LOCATOR_MIDI_TAG } from './locators';
 import { linearRegionLength } from './linearRegions';
@@ -317,6 +319,7 @@ export function encodeArrangementMidi(
   // normal workstation precision even when the imported file had a coarse grid.
   const sourceDivision = state.conductor?.sourcePpq ?? PPQ;
   const division =
+    hasTempoRamp(state.conductor?.tempo ?? []) ||
     state.arrangement.some((step) => step.beats !== undefined) ||
     state.tracks.some((t) => t.regions?.length)
       ? sourceDivision * Math.max(1, Math.ceil(PPQ / sourceDivision))
@@ -520,10 +523,9 @@ export function encodeArrangementMidi(
     );
   for (const warning of warnings) conductor.meta(0, 1, text(warning));
   const markers: { tick: number; type: number; data: number[] }[] = [];
-  for (const p of tempos) {
-    const us = Math.round(60_000_000 / p.bpm);
+  for (const { tick, micros: us } of midiTempoEvents(tempos, division, end)) {
     markers.push({
-      tick: ticks(p.beat),
+      tick,
       type: 0x51,
       data: [us >>> 16, (us >>> 8) & 255, us & 255],
     });

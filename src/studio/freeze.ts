@@ -1,3 +1,4 @@
+import { parseNativePrint, type NativePrint } from '../native/print';
 import { trackSampleIds } from './drumRack';
 import { parseTimelineAsset, type TimelineAsset, type TimelineState } from '../timeline/model';
 import { record, bounded } from '../model/types';
@@ -9,6 +10,7 @@ export interface FrozenTrack {
   asset: TimelineAsset;
   sourceKey: string;
   bpm: number;
+  nativeInsert?: { plugin: NativePrint; latencyFrames: number; bypass: boolean };
 }
 export const FREEZE_SECONDS = 120;
 export const FREEZE_TAIL = 12;
@@ -46,7 +48,25 @@ export function parseFrozenTrack(raw: unknown): FrozenTrack {
     asset.duration > FREEZE_SECONDS
   )
     throw Error('Choose a stereo 44.1 kHz float WAV cache of up to two minutes.');
-  return { asset, sourceKey: v.sourceKey, bpm: bounded(v.bpm, 30, 300, 'freeze tempo') };
+  const frozen: FrozenTrack = {
+    asset,
+    sourceKey: v.sourceKey,
+    bpm: bounded(v.bpm, 30, 300, 'freeze tempo'),
+  };
+  if (v.nativeInsert !== undefined) {
+    const insert = record(v.nativeInsert);
+    const plugin = parseNativePrint(insert.plugin);
+    const latencyFrames = bounded(insert.latencyFrames, 0, 88200, 'native insert delay');
+    if (
+      plugin.kind !== 'effect' ||
+      plugin.tail !== 0 ||
+      !Number.isInteger(latencyFrames) ||
+      typeof insert.bypass !== 'boolean'
+    )
+      throw Error('Invalid native track insert.');
+    frozen.nativeInsert = { plugin, latencyFrames, bypass: insert.bypass };
+  }
+  return frozen;
 }
 function canonical(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonical);
@@ -113,9 +133,10 @@ export function freezeSourceKey(studio: StudioState, track: StudioTrack, bpm: nu
   table.set(track, { bpm, key });
   return key;
 }
-export function freezeRoutingReason(track: StudioTrack) {
+export function freezeRoutingReason(track: StudioTrack, nativeInsert = false) {
   if (track.midiOut) return 'Turn off this track’s external MIDI output before freezing.';
   if (
+    !nativeInsert &&
     track.route &&
     (track.route.group || track.route.echo || track.route.room || track.route.side)
   )
@@ -125,12 +146,20 @@ export function freezeRoutingReason(track: StudioTrack) {
 export function freezeCurrent(studio: StudioState, track: StudioTrack, bpm: number) {
   return (
     !!track.frozen &&
-    !freezeRoutingReason(track) &&
+    !freezeRoutingReason(track, !!track.frozen.nativeInsert) &&
     track.frozen.sourceKey === freezeSourceKey(studio, track, bpm)
   );
 }
-export function freezeReason(studio: StudioState, track: StudioTrack, bpm: number) {
-  const routing = freezeRoutingReason(track);
+export function freezeActive(studio: StudioState, track: StudioTrack, bpm: number) {
+  return !track.frozen?.nativeInsert?.bypass && freezeCurrent(studio, track, bpm);
+}
+export function freezeReason(
+  studio: StudioState,
+  track: StudioTrack,
+  bpm: number,
+  nativeInsert = false,
+) {
+  const routing = freezeRoutingReason(track, nativeInsert);
   if (routing) return routing;
   const hasClips = track.regions
     ? track.regions.length

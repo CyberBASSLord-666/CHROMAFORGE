@@ -34,7 +34,7 @@ export const LEARNING_PATHS: readonly LearningPath[] = [
     title: 'From pattern to song',
     level: 'Intermediate',
     goal: 'Build a two-track arrangement, edit its dynamics and deliver a mix.',
-    lessons: ['pattern-to-song', 'arrange-notes-and-audio', 'edit-whole-song-time', 'automate-phrase', 'mix-and-deliver'],
+    lessons: ['pattern-to-song', 'arrange-notes-and-audio', 'edit-whole-song-time', 'song-time-clipboard', 'automate-phrase', 'mix-and-deliver'],
   },
   {
     id: 'production',

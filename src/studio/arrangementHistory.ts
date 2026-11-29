@@ -170,10 +170,11 @@ export class ArrangementHistory {
     this.publish({ studio, timeline, past: [], future: [] });
   }
 
-  setStudio = (value: StudioState, tempo?: TempoChange) => {
+  setStudio = (value: StudioState, edit?: TempoChange | 'keep-song-length') => {
+    const tempo = typeof edit === 'object' ? edit : undefined;
     const s = this.state;
     if (s.studio === value) return;
-    const studio = tempo ? value : withEditedStudioEnd(s.studio, value);
+    const studio = edit ? value : withEditedStudioEnd(s.studio, value);
     const key = tempo ? undefined : sliderKey(s.studio, studio);
     const now = performance.now();
     const group =

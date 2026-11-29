@@ -182,3 +182,6 @@
 .midi-probe-results { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.4rem .8rem; font-variant-numeric:tabular-nums; }
 .midi-probe-results dt, .midi-probe-results dd { margin:0; }
 .midi-probe-results dd { text-align:right; }
+
+.midi-check-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.6rem 0; }
+.midi-check-readings { padding-inline-start: 1.25rem; line-height: 1.65; }

@@ -2,18 +2,20 @@ import { newId } from '../model/types';
 import { songOnAudioGrid } from '../studio/arrangeAudio';
 import { studioBeatToSeconds } from '../studio/conductor';
 import type { StudioState } from '../studio/model';
+import { hasTempoRamp, spliceTempoMap } from '../studio/tempoClock';
 import type { SongTimeEdit } from '../studio/songTimeEdit';
 import type { CompGroup } from './linkedComp';
 import {
   parseTimeline,
-  sourceAtBeat,
+  sliceTakeWarp,
   takeEnd,
   tempoAtBeat,
   TIMELINE_LIMITS,
   type CompSection,
   type TempoPoint,
+  type TimelineAsset,
   type TimelineState,
-  type TimelineTake,
+  type TimelineTrack,
 } from './model';
 import type { PunchRange } from './punch';
 
@@ -36,19 +38,12 @@ function intersection(first: number, last: number, slice: Slice) {
   return to > from && !coincident(from, to) ? { from, to } : undefined;
 }
 
-function sliceWarp(take: TimelineTake, from: number, to: number) {
-  if (from === take.startBeat && to === takeEnd(take)) return take.warp;
-  const offset = from - take.startBeat;
-  return [
-    { beat: 0, second: sourceAtBeat(take, from) },
-    ...take.warp.flatMap((marker) => {
-      const at = take.startBeat + marker.beat;
-      return at > from && at < to && !coincident(at, from) && !coincident(at, to)
-        ? [{ beat: marker.beat - offset, second: marker.second }]
-        : [];
-    }),
-    { beat: to - from, second: sourceAtBeat(take, to) },
-  ];
+/** Shared ruler to audio clock round-trips can land just outside an exact take
+ * boundary. Anchor the translated position to the cut, keeping source warp intact. */
+function shifted(beat: number, slice: Slice) {
+  if (coincident(beat, slice.from)) return slice.from + slice.shift;
+  if (coincident(beat, slice.to)) return slice.to + slice.shift;
+  return beat + slice.shift;
 }
 
 function rippleTempo(tempo: TempoPoint[], edit: SongTimeEdit, gap: number) {
@@ -153,7 +148,11 @@ function rippleGroups(groups: CompGroup[], links: TakeLinks, slices: Slice[]) {
 
 const captureToken = (id: string) => /^input-take-(.+)-(\d+)$/.exec(id);
 
-function rippleTracks(timeline: TimelineState, slices: Slice[]) {
+function rippleTracks(
+  timeline: Pick<TimelineState, 'tracks'>,
+  slices: Slice[],
+  newIdentities = false,
+) {
   const links: TakeLinks = new Map();
   const capturePrimary = new Map<string, number>();
   const captureClones = new Map<string, Map<number, string>>();
@@ -184,19 +183,23 @@ function rippleTracks(timeline: TimelineState, slices: Slice[]) {
         const range = intersection(take.startBeat, takeEnd(take), slice);
         if (!range) return [];
         let id = take.id;
-        if (capture && splitCaptures.has(capture[1]) && index !== capturePrimary.get(capture[1])) {
+        if (
+          capture &&
+          (newIdentities ||
+            (splitCaptures.has(capture[1]) && index !== capturePrimary.get(capture[1])))
+        ) {
           let family = captureClones.get(capture[1]);
           if (!family) captureClones.set(capture[1], (family = new Map()));
           if (!family.has(index)) family.set(index, newId());
           id = 'input-take-' + family.get(index) + '-' + capture[2];
-        } else if (!capture && pieces.size) id = newId();
+        } else if (!capture && (newIdentities || pieces.size)) id = newId();
         pieces.set(index, id);
         return [
           {
             ...take,
             id,
-            startBeat: range.from + slice.shift,
-            warp: sliceWarp(take, range.from, range.to),
+            startBeat: shifted(range.from, slice),
+            warp: sliceTakeWarp(take, range.from, range.to),
           },
         ];
       });
@@ -219,10 +222,10 @@ function rippleTracks(timeline: TimelineState, slices: Slice[]) {
         if (takeId && range)
           result.push({
             ...section,
-            id: result.length ? newId() : section.id,
+            id: newIdentities || result.length ? newId() : section.id,
             takeId,
-            startBeat: range.from + slice.shift,
-            endBeat: range.to + slice.shift,
+            startBeat: shifted(range.from, slice),
+            endBeat: shifted(range.to, slice),
           });
       });
       return result;
@@ -252,11 +255,11 @@ export function editAudioTime(
     return timeline;
   let gap = end - start;
   if (kind === 'insert' && insertedSeconds !== undefined) {
-    let bpm = timeline.tempo[0].bpm;
-    for (const point of timeline.tempo) {
-      if (point.beat >= start || coincident(point.beat, start)) break;
-      bpm = point.bpm;
-    }
+    // At a step the inserted silence uses the incoming rate; inside a ramp use
+    // the interpolated rate where it was interrupted.
+    const marker = timeline.tempo.findIndex((p) => coincident(p.beat, start));
+    const previous = marker > 0 ? timeline.tempo[marker - 1] : undefined;
+    const bpm = previous?.rampTo ?? previous?.bpm ?? tempoAtBeat(start, timeline.tempo);
     gap = (insertedSeconds * bpm) / 60;
   }
   if (!(gap > 0) || !Number.isFinite(gap)) throw Error('The song-time duration must be positive.');
@@ -288,7 +291,16 @@ export function editAudioTime(
     ...timeline,
     lengthBeats,
     tracks,
-    tempo: rippleTempo(timeline.tempo, edit, gap),
+    tempo: hasTempoRamp(timeline.tempo)
+      ? spliceTempoMap(
+          slices.map((s) => ({
+            points: timeline.tempo,
+            from: s.from,
+            to: s.to,
+            at: s.from + s.shift,
+          })),
+        )
+      : rippleTempo(timeline.tempo, edit, gap),
     punch: timeline.punch && ripplePunch(timeline.punch, edit, gap),
     compGroups: timeline.compGroups && rippleGroups(timeline.compGroups, links, slices),
   });
@@ -309,4 +321,125 @@ export function editTimelineSongTime(
     studioBeatToSeconds(afterStudio, edit.end, bpm) -
     studioBeatToSeconds(afterStudio, edit.start, bpm);
   return editAudioTime(timeline, { kind: edit.kind, start, end }, insertedSeconds);
+}
+
+/** Metadata for a single project's audio lanes; original recordings remain content-addressed.
+ * Clipboard beats start at zero on the source audio clock, independent of the Studio ruler. */
+export interface TimelineTimeClipboard {
+  lengthBeats: number;
+  tempo: TempoPoint[];
+  tracks: TimelineTrack[];
+  assets: TimelineAsset[];
+  groups: CompGroup[];
+}
+
+export function copyTimelineSongTime(
+  timeline: TimelineState,
+  studio: StudioState,
+  start: number,
+  end: number,
+  bpm: number,
+): TimelineTimeClipboard {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start)
+    throw Error('Select a positive song-time range to copy.');
+  const from = songOnAudioGrid(studio, timeline, bpm, start);
+  const to = songOnAudioGrid(studio, timeline, bpm, end);
+  const slices = [{ from, to, shift: -from }];
+  const { tracks, links } = rippleTracks(timeline, slices);
+  const selected = tracks.filter((track) => track.takes.length);
+  const selectedIds = new Set(selected.map((t) => t.id));
+  const sourceAssets = new Set(selected.flatMap((t) => t.takes.map((k) => k.assetId)));
+  const groups = rippleGroups(timeline.compGroups ?? [], links, slices).filter((g) =>
+    g.trackIds.some((id) => selectedIds.has(id)),
+  );
+  return structuredClone({
+    lengthBeats: to - from,
+    tempo: spliceTempoMap([{ points: timeline.tempo, from, to, at: 0 }]),
+    tracks: selected,
+    assets: timeline.assets.filter((asset) => sourceAssets.has(asset.id)),
+    groups,
+  });
+}
+
+export function pasteTimelineSongTime(
+  timeline: TimelineState,
+  beforeStudio: StudioState,
+  clipboard: TimelineTimeClipboard,
+  atBeat: number,
+  bpm: number,
+): TimelineState {
+  if (!Number.isFinite(atBeat) || atBeat < 0)
+    throw Error('Choose a paste position at or after beat zero.');
+  const at = songOnAudioGrid(beforeStudio, timeline, bpm, atBeat);
+  const gap = clipboard.lengthBeats;
+  const lengthBeats = Math.max(at, timeline.lengthBeats) + gap;
+  if (lengthBeats > TIMELINE_LIMITS.lengthBeats)
+    throw Error('The pasted audio Timeline would exceed its maximum length of 65,536 beats.');
+  for (const track of clipboard.tracks)
+    if (!timeline.tracks.some((t) => t.id === track.id))
+      throw Error(
+        'The copied audio track “' + track.name + '” was removed. Restore it or copy a new range.',
+      );
+  for (const group of clipboard.groups) {
+    const current = timeline.compGroups?.find((g) => g.id === group.id);
+    if (!current || !group.trackIds.every((id) => current.trackIds.includes(id)))
+      throw Error(
+        'The copied audio group “' +
+          group.name +
+          '” changed. Restore its linked tracks or copy a new range.',
+      );
+  }
+
+  const keep = [
+    { from: 0, to: at, shift: 0 },
+    { from: at, to: Infinity, shift: gap },
+  ];
+  const kept = rippleTracks(timeline, keep);
+  const clipSlices = [{ from: 0, to: gap, shift: at }];
+  const pasted = rippleTracks(clipboard, clipSlices, true);
+  const tracks = kept.tracks.map((track) => {
+    const material = pasted.tracks.find((t) => t.id === track.id);
+    if (!material) return track;
+    if (track.takes.length + material.takes.length > TIMELINE_LIMITS.takesPerTrack)
+      throw Error(
+        'Pasting would exceed the ' +
+          TIMELINE_LIMITS.takesPerTrack +
+          ' take lanes on ' +
+          track.name +
+          '.',
+      );
+    return {
+      ...track,
+      takes: [...track.takes, ...material.takes],
+      sections: [...track.sections, ...material.sections],
+    };
+  });
+  const pastedGroups = rippleGroups(clipboard.groups, pasted.links, clipSlices);
+  const compGroups = rippleGroups(timeline.compGroups ?? [], kept.links, keep).map((g) => {
+    const copied = pastedGroups.find((group) => group.id === g.id);
+    if (!copied?.passes.length) return g;
+    const passes = [...g.passes, ...copied.passes.map((pass) => ({ ...pass, id: newId() }))];
+    if (passes.length > 64)
+      throw Error('Pasting would exceed the 64 linked passes in ' + g.name + '.');
+    return { ...g, passes };
+  });
+  const assets = [
+    ...timeline.assets,
+    ...clipboard.assets.filter((a) => !timeline.assets.some((b) => b.id === a.id)),
+  ];
+  return parseTimeline({
+    ...timeline,
+    lengthBeats,
+    assets,
+    tracks,
+    compGroups,
+    tempo: spliceTempoMap([
+      { points: timeline.tempo, from: 0, to: at, at: 0 },
+      { points: clipboard.tempo, from: 0, to: gap, at },
+      { points: timeline.tempo, from: at, to: Infinity, at: at + gap },
+    ]),
+    punch:
+      timeline.punch &&
+      ripplePunch(timeline.punch, { kind: 'insert', start: at, end: at + gap }, gap),
+  });
 }

@@ -113,3 +113,22 @@ From the source root, with the companion's Python environment active, run `pytho
 To test the complete browser workflow on Linux, run `npm ci`, `npm run build` and `npx playwright install chromium`. With the companion’s Python environment active, run `python native/test_live_browser.py --dist dist --script scripts/verify-native-live.mjs --evidence native-evidence`. The probe starts real plug-ins, plays a keyboard chord through the studio, exercises live controls and bypass, and checks the downloaded WAV against its recording receipt. Set `CHROMAFORGE_LIVE_TEST_BUFFER=512:3` to test the Responsive buffer. This exercise uses keyboard events and browser audio capture. Physical MIDI and loudspeaker latency require a hardware session.
 
 The optional runtime uses [Spotify Pedalboard](https://github.com/spotify/pedalboard) and the [websockets protocol implementation](https://websockets.readthedocs.io/en/16.0/). The release tests obtain [Dexed](https://github.com/asb2m10/dexed/releases/tag/v1.1.1) and [CHOW Tape Model](https://github.com/Chowdhury-DSP/CHOWTapeModel) from their pinned upstream distributions. Neither plug-in is part of CHROMAFORGE's factory library.
+
+## Print a desktop effect on an individual Studio track
+
+1. Open the desktop companion and choose an **effect** first. Optional serial effects follow that first slot. Open the instrument from the local link the companion prints.
+2. Arrange a Studio synth, drum or sample part. In **Studio → Arrange → Song clip editor**, choose its clip from **Selected song region** and open **Native track insert**.
+3. Choose an **Effect parameter** and set its **Parameter position (%)**. This is the normalized position of the vendor control. Each track keeps its own settings. Choose **Print native insert**.
+4. Play the arrangement or render a master, group, track stem or beat selection. The printed audio enters the same mixer strip as the original instrument. Its track devices, automation, pan, fader, sends and group processing follow the print. The other Studio and Timeline tracks keep their own signals.
+5. A/B the result using **Bypass printed insert** and **Use printed insert**. **Remove printed insert** restores the source. Studio undo restores a removed print. After changing notes, samples, instrument settings, tempo or arrangement length, **Replace printed insert** refreshes a stale result. The source plays until the refresh completes.
+6. Choose **Project → Export project bundle**. It includes every printed WAV and the editable sources. Reopen that bundle in a different browser and the prints will play without the companion. A JSON project alone references locally stored audio. To change the sound of a print, reopen the corresponding desktop effect chain and original vendor program.
+
+Each track can have a different printed chain. To switch the set of installed effects, save a portable bundle and reopen it under the desired companion. Rendering a replacement is explicit. The desktop host streams stereo 44.1 kHz audio through the serial chain, discards its reported sample delay once, and uses extra silent input to recover the final samples. The result is stereo float32. The panel displays the compensated frames. Dynamic latency changes and a mismatched plug-in selection abort the print. Intentional echo, filter phase and room onset remain part of the sound.
+
+The limit is 108 seconds of arrangement plus 12 seconds of source and effect decay, with 96 MiB for shared frozen/printed audio. Beat-range exports crop interior printed audio at the right locator, so later source notes stay out of the selected range. Lengthening a selection to the song end retains its available recorded decay. Session clip launches and live keyboard performance play the original instrument. External MIDI output on a printed track must be disabled.
+
+To reproduce the native track verification with CHOW Tape Model installed, use:
+```sh
+python native/test_track_browser.py --dist dist --effect /path/to/CHOWTapeModel.vst3 --evidence native-track-evidence
+```
+This uses the project's Playwright dependencies and its Chromium browser. Set `CHROMAFORGE_BROWSER` to select an installed Chromium executable. The test prints two differently adjusted effect returns, compares stereo channels, checks bypass and a beat-range render, then imports the bundle into an unauthenticated clean browser and compares the master WAV byte for byte.

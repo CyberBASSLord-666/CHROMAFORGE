@@ -284,6 +284,9 @@ def job(directory):
         if not plugin.is_effect:
             raise InvalidInput("This plug-in plays MIDI. Choose a MIDI performance.")
         audio, rate = read_wave(directory / "input.wav", number(task["tail"], 0, 15, "Tail"))
+        if task["operation"] == "track-insert":
+            from track_insert import print_track
+            return print_track(plugins, audio, rate, task["parameters"], directory / "output.wav")
         apply_controls(plugins, task["parameters"])
         audio = plugin.process(audio, sample_rate=rate)
     for insert in inserts:

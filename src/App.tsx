@@ -37,7 +37,7 @@ import {
   Unplug,
   Waypoints,
 } from 'lucide-react';
-import { version } from '../package.json';
+import { DesktopDownload } from './ui/DesktopDownload';
 import { Instrument } from './instrument';
 import { hasLargeUserShelf, readUserShelf } from './design/presetBank';
 import {
@@ -68,6 +68,8 @@ import { PerformanceNav } from './ui/PerformanceNav';
 import { QuickActions, type WorkspaceAction } from './ui/QuickActions';
 import { projectJSONFile } from './ui/projectTransfer';
 import { StudioExports } from './studio/Exports';
+import type { SongClipboard } from './studio/LinearArrangement';
+import type { ConsolidateRequest } from './studio/consolidateRange';
 import type { BounceRequest } from './studio/bounceToTimeline';
 import { StudioPlayback } from './studio/playback';
 import type { MidiSongImportResult } from './studio/MidiSongImport';
@@ -311,7 +313,9 @@ export function App({ instrument: i, takeStartupCommand }: {
     history.getSnapshot,
   );
   const { setStudio } = history;
+  const [songClipboard, setSongClipboard] = useState<SongClipboard | null>(null);
   const [studioExportBusy, setStudioExportBusy] = useState(false);
+  const [consolidating, setConsolidating] = useState(false);
   const [studioFreezeBusy, setStudioFreezeBusy] = useState(false);
   const timelineControls = useRef<TimelineControls>(null);
   const [timelineFocus, setTimelineFocus] = useState(0);
@@ -684,6 +688,22 @@ export function App({ instrument: i, takeStartupCommand }: {
   const bounceSource = useRef(studio);
   bounceSource.current = studio;
   const renderGeneration = sessionGeneration.current;
+  async function addConsolidatedRange(request: ConsolidateRequest) {
+    const check = () => {
+      request.signal.throwIfAborted();
+      const current = history.getSnapshot();
+      if (sessionGeneration.current !== renderGeneration || current.studio !== studio ||
+          current.timeline !== timeline || i.loop.getSnapshot().phrase.bpm !== loop.phrase.bpm)
+        throw Error('The song changed. Choose its range and tracks again.');
+    };
+    check();
+    const { consolidateRange } = await import('./studio/consolidateRange');
+    return consolidateRange(studio, timeline, loop.phrase.bpm, request,
+      (options) => player.renderArrangement(options), check, (next) => {
+        check();
+        history.setTimeline(next);
+      });
+  }
   async function addBouncedTrack(request: BounceRequest) {
     const source = studio.tracks.find((track) => track.id === request.trackId);
     if (!source) throw Error('Choose an existing Studio track.');
@@ -780,6 +800,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     setGrooves(p.grooves ?? []);
     setDevicePrograms(p.midiDevices ?? []);
     history.restore(p.studio, p.timeline);
+    setSongClipboard(null);
     timelineControls.current?.stop();
     setEditingClip(null);
     setBaseline(exportProject(p));
@@ -864,6 +885,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     if (i.loop.getSnapshot().mode !== 'stopped') i.loop.stop();
     setEditingClip(null);
     setStudio(result.studio, { before: bpm, after: result.bpm });
+    setSongClipboard(null);
     setImportReport({
       tracks: new Set(result.studio.tracks.map((t) => t.id)),
       notes: result.warnings,
@@ -1067,7 +1089,7 @@ export function App({ instrument: i, takeStartupCommand }: {
         );
         setStudio({ ...studio, conductor: { ...studio.conductor, tempo } });
       } else if (linearTop) {
-        const next = changeTempoPoint(timeline, 0, { beat: 0, bpm: value });
+        const next = changeTempoPoint(timeline, 0, { ...timeline.tempo[0], bpm: value });
         timelineControls.current?.stop();
         history.setTimeline(next);
       } else {
@@ -1075,7 +1097,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           !timeline.tracks.length &&
           timeline.tempo.length === 1 &&
           timeline.tempo[0].bpm === loop.phrase.bpm;
-        const next = sync ? changeTempoPoint(timeline, 0, { beat: 0, bpm: value }) : null;
+        const next = sync ? changeTempoPoint(timeline, 0, { ...timeline.tempo[0], bpm: value }) : null;
         i.loop.setTempo(value);
         if (next) history.setTimeline(next);
       }
@@ -1146,7 +1168,7 @@ export function App({ instrument: i, takeStartupCommand }: {
         ? 'Finish or cancel the song export first.'
         : studioFreezeBusy
           ? 'Finish or cancel the track freeze first.'
-          : undefined);
+          : consolidating ? 'Finish or cancel the range consolidation first.' : undefined);
   const clockLock = useRef(locked);
   clockLock.current = locked ?? (panel === 'projects' ? 'Close the project desk before starting external transport.' : undefined);
   useEffect(() => i.midi.inputClock.bind(command => {
@@ -1619,11 +1641,13 @@ export function App({ instrument: i, takeStartupCommand }: {
                   timeline, onTimelineChange: history.setTimeline,
                   onTimelineUndo: canStep('timeline', 'undo') ? () => historyStep('timeline', 'undo') : undefined,
                   onTimelineRedo: canStep('timeline', 'redo') ? () => historyStep('timeline', 'redo') : undefined,
+                  songClipboard, onSongClipboardChange: setSongClipboard,
                   onSongTimeChange: history.setSong,
                   onSongTimeUndo: canStep('song', 'undo') ? () => historyStep('song', 'undo') : undefined,
                   onSongTimeRedo: canStep('song', 'redo') ? () => historyStep('song', 'redo') : undefined,
                   songTimeLock, songHistoryHint: history.songStepBlock('undo') ?? history.songStepBlock('redo'),
                   onFreezeBusyChange: setStudioFreezeBusy,
+                  onConsolidateRange: addConsolidatedRange, onConsolidateBusyChange: setConsolidating,
                 }}
                 midi={i.midi}
                 importNotes={
@@ -1661,6 +1685,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                 onLoadDemo={(next, bpm) => {
                   if (i.loop.getSnapshot().mode !== 'stopped') i.loop.stop();
                   setStudio(next, { before: i.loop.getSnapshot().phrase.bpm, after: bpm });
+                  setSongClipboard(null);
                   i.loop.setTempo(bpm);
                 }}
                 playback={player}
@@ -1952,17 +1977,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                   Back to instrument
                 </button>
                 {import.meta.env.PROD && (
-                  <a
-                    className="release-download"
-                    href={
-                      document.querySelector('meta[name="chromaforge-standalone"]')
-                        ? 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v' +
-                          version
-                        : import.meta.env.BASE_URL + 'CHROMAFORGE-' + version + '.zip'
-                    }
-                  >
-                    <Download size={15} /> Download app, source and guide
-                  </a>
+                  <DesktopDownload><Download size={15} /> Download app, source and guide</DesktopDownload>
                 )}
               </div>
             )}

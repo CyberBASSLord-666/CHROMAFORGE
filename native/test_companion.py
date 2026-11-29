@@ -28,6 +28,7 @@ from companion import ApiError, Companion, FRAMED_EFFECT, MAX_SETTINGS, run_work
 from render_worker import InvalidInput, performance, read_wave
 from test_fixtures import fetch_fixtures
 from test_live import live_blocks_test
+from test_track_insert import track_insert_test
 
 
 def check(truth, message):
@@ -353,11 +354,12 @@ def main():
             live_instrument = live_blocks_test(host, evidence, request)
         with session(work, fixtures / "CHOWTapeModel.vst3") as host:
             effect = effect_tests(host, evidence)
+            track_insert = track_insert_test(host, evidence)
             live_effect = live_blocks_test(host, evidence, request, output_gain_key)
         with session(work, fixtures / "Dexed.vst3", [fixtures / "CHOWTapeModel.vst3"]) as host:
             chain = chain_test(host, evidence)
         program = program_test(work, fixtures / "CHOWTapeModel.vst3", fixtures / "Dexed.vst3")
-        report = {"liveInstrument":live_instrument, "liveEffect":live_effect, "nativeInsertChain": chain, "vendorStateRestore": program, "platform": platform.platform(), "python": platform.python_version(),
+        report = {"alignedStudioTrack":track_insert, "liveInstrument":live_instrument, "liveEffect":live_effect, "nativeInsertChain": chain, "vendorStateRestore": program, "platform": platform.platform(), "python": platform.python_version(),
                   "pedalboard": pedalboard.__version__, "instrument": instrument, "effect": effect}
         if platform.system() == "Darwin":
             with installed_audio_unit(fixtures / "CHOWTapeModel.component") as component:

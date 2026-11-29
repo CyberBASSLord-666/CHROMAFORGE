@@ -304,6 +304,10 @@
 .arr-time h4 {
   font-size: 15px;
 }
+.arr-time-clipboard {
+  display: grid;
+  gap: 7px;
+}
 .arr-time-length {
   align-self: center;
   font: 11px var(--mono);

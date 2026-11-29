@@ -1,3 +1,4 @@
+import { spliceTempoMap } from '../src/studio/tempoClock';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ArrangementClock, arrangementSeconds } from '../src/studio/clock';
@@ -155,4 +156,19 @@ test('a standalone scene in a conductor project still uses the toolbar clock', a
   } finally {
     player.dispose();
   }
+});
+
+test('copying a tempo ramp retains a distinct marker within a nanobeat of the origin', () => {
+  const points = [
+    { beat: 0, bpm: 120, rampTo: 110 },
+    { beat: 5e-10, bpm: 120 },
+    { beat: 2, bpm: 110 },
+  ];
+  const joined = spliceTempoMap([
+    { points, from: 0, to: 0.75, at: 0 },
+    { points, from: 1.25, to: Infinity, at: 0.75 },
+  ]);
+  assert.equal(joined[0].beat, 0);
+  assert.equal(joined[1].beat, 5e-10);
+  assert.equal(joined[0].rampTo, 110);
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines } from 'lucide-react';
-import { version } from '../../package.json';
+import { DesktopDownload } from '../ui/DesktopDownload';
 import type { Phrase } from '../loop/phrase';
 import { readTimelineAudio, inspectTimelineAudio, persistAudioBatch } from '../timeline/assets';
 import { addTimelineTake, newTimelineTrack, type TimelineState } from '../timeline/model';
@@ -51,16 +51,7 @@ function Setup() {
           Go to <strong>Timeline → Native plug-in print</strong>. Open <strong>Live native monitoring</strong> to play, or choose a print source to render a WAV. To bring an existing project to this local address, export its project bundle first.
         </li>
       </ol>
-      <a
-        className="release-download"
-        href={
-          document.querySelector('meta[name="chromaforge-standalone"]')
-            ? 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v' + version
-            : import.meta.env.BASE_URL + 'CHROMAFORGE-' + version + '.zip'
-        }
-      >
-        Download desktop package
-      </a>
+      <DesktopDownload>Download desktop package</DesktopDownload>
     </>
   );
 }
