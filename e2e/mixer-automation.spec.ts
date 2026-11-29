@@ -517,7 +517,7 @@ test('synth and drum tracks apply their own held mutes and reopen clearly in the
 test.describe('touch automation', () => {
   test.use({ hasTouch: true, viewport: { width: 360, height: 640 } });
   test('drag a mixer point on a phone, then set its exact value from the form', async ({
-    page,
+    page, browserName,
   }) => {
     await open(page, true);
     await page.getByRole('button', { name: 'Studio', exact: true }).tap();
@@ -530,17 +530,29 @@ test.describe('touch automation', () => {
     const box = (await svg.boundingBox())!,
       x = (beat: number) => box.x + (box.width * (14 + ((800 - 28) * beat) / 8)) / 800,
       y = (level: number) => box.y + (box.height * (14 + (1 - level) * (180 - 28))) / 180;
-    const cdp = await page.context().newCDPSession(page);
-    for (const [type, b, val] of [
-      ['touchStart', 2, 0.8],
-      ['touchMove', 2.5, 0.7],
-      ['touchMove', 3, 0.6],
-      ['touchEnd', 0, 0],
-    ] as const) {
-      await cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x: x(b), y: y(val) }],
-      });
+    if (browserName === 'chromium') {
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        for (const [type, beat, value] of [
+          ['touchStart', 2, 0.8], ['touchMove', 2.5, 0.7],
+          ['touchMove', 3, 0.6], ['touchEnd', 0, 0],
+        ] as const) {
+          await cdp.send('Input.dispatchTouchEvent', {
+            type, touchPoints: type === 'touchEnd' ? [] : [{ x: x(beat), y: y(value) }],
+          });
+        }
+      } finally {
+        await cdp.detach();
+      }
+    } else {
+      // WebKit provides trusted touch taps and pointer drags through separate
+      // automation APIs. Exercise both at the same phone-sized coordinates.
+      await page.touchscreen.tap(x(2), y(0.8));
+      await expect(panel.getByLabel('Mixer point beat')).toHaveValue('2');
+      await page.mouse.move(x(2), y(0.8));
+      await page.mouse.down();
+      await page.mouse.move(x(3), y(0.6), { steps: 4 });
+      await page.mouse.up();
     }
     await expect(panel.getByLabel('Mixer point beat')).toHaveValue('3');
     await panel.getByLabel('Mixer point value percent').fill('61.235');

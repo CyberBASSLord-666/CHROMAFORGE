@@ -281,18 +281,23 @@ export function App({ instrument: i, takeStartupCommand }: {
   const [learnOpen, setLearnOpen] = useState(false);
   const [handbookQuery, setHandbookQuery] = useState('');
   const [lessonQuery, setLessonQuery] = useState('');
-  function openHelp(query = '') {
+  const guideOrigin = useRef<HTMLElement | null>(null);
+  const changeLessonLibrary = useCallback((open: boolean, origin?: HTMLElement) => {
+    if (open && origin) guideOrigin.current = origin;
+    setLearnOpen(open);
+  }, []);
+  function openHelp(query = '', origin?: HTMLElement | null) {
+    if (origin) guideOrigin.current = origin;
     setLearnOpen(false);
     setHandbookQuery(query);
     setPanel('handbook');
   }
-  function openLessons(query = '') {
+  function openLessons(query = '', origin?: HTMLElement | null) {
+    if (origin) guideOrigin.current = origin;
     setPanel(null);
     setLessonQuery(query);
     setLearnOpen(true);
   }
-  const handbookTrigger = useRef<HTMLButtonElement | null>(null);
-  const learnButton = useRef<HTMLButtonElement>(null);
   const [learnHost, setLearnHost] = useState<HTMLDivElement | null>(null);
   const [studioSection, setStudioSection] = useState<'session' | 'arrange' | 'mixer'>('session');
   const { studio, setStudio, restoreStudio, undoStudio, redoStudio } = useStudioHistory(
@@ -1253,13 +1258,13 @@ export function App({ instrument: i, takeStartupCommand }: {
       label: 'Open interactive lessons',
       scope: 'Learn',
       keywords: 'tutorial help learn replay',
-      run: () => openLessons(),
+      run: () => openLessons('', commandOrigin.current),
     },
     {
       label: 'Read the handbook',
       scope: 'Learn',
       keywords: 'guide search manual help',
-      run: () => openHelp(),
+      run: () => openHelp('', commandOrigin.current),
     },
   ].map((a) => ({
     ...a,
@@ -1342,11 +1347,10 @@ export function App({ instrument: i, takeStartupCommand }: {
             <FolderOpen /> Project <ChevronDown size={13} />
           </button>
           <button
-            ref={learnButton}
             className="help learn-entry"
             aria-label="Learn"
             title="Open tutorials and guides"
-            onClick={() => openLessons()}
+            onClick={(event) => openLessons('', event.currentTarget)}
           >
             <BookOpen size={16} /> Learn
           </button>
@@ -1532,15 +1536,13 @@ export function App({ instrument: i, takeStartupCommand }: {
         <Learning
           libraryOpen={learnOpen}
           initialQuery={lessonQuery}
-          onLibraryChange={setLearnOpen}
+          onLibraryChange={changeLessonLibrary}
+          returnTarget={guideOrigin.current}
           onNavigate={navigateLearn}
           audioRunning={ready}
           hidden={focused}
           panelHost={learnHost}
-          onHandbook={(query) => {
-            handbookTrigger.current = learnButton.current;
-            openHelp(query);
-          }}
+          onHandbook={openHelp}
         />
         {view === 'timeline' && !focused ? (
           <Suspense fallback={loadingPanel}>
@@ -1791,10 +1793,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           <div className="support-links">
             <button onClick={() => setPanel('guide')}>Quick reference &amp; download</button>
             <button
-              onClick={(e) => {
-                handbookTrigger.current = e.currentTarget;
-                openHelp();
-              }}
+              onClick={(event) => openHelp('', event.currentTarget)}
             >
               Musician’s handbook
             </button>
@@ -1808,7 +1807,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           onClose={() => {
             if (panel === 'presets') i.audio.stopAudition();
             if (panel === 'handbook')
-              requestAnimationFrame(() => handbookTrigger.current?.focus({ preventScroll: true }));
+              requestAnimationFrame(() => guideOrigin.current?.focus({ preventScroll: true }));
             setPanel(null);
           }}
         >
@@ -1820,7 +1819,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                 onLearn={openLessons}
               />
             )}
-            {panel === 'commands' && <QuickActions actions={shortcuts} onHelp={openHelp} />}
+            {panel === 'commands' && <QuickActions actions={shortcuts} onHelp={(query) => openHelp(query, commandOrigin.current)} />}
             {panel === 'midi' && <MidiPanel manager={i.midi} recorded={!!patch.recordedBank} />}
             {panel === 'presets' && (
               <PresetManager

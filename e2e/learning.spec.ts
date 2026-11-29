@@ -78,6 +78,24 @@ test('mobile library filters, restores focus on Escape, and keeps skipped steps 
   );
 });
 
+test('keyboard and pointer handbook transitions return to the control that originally opened the guides', async ({ page }) => {
+  await page.goto('/');
+  const handbook = page.getByRole('button', { name: 'Musician’s handbook', exact: true });
+  await handbook.click();
+  await page.getByRole('button', { name: 'Interactive lessons', exact: true }).click();
+  await expect(library(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(handbook).toBeFocused();
+
+  await learn(page).focus();
+  await page.keyboard.press('Enter');
+  await library(page).getByRole('button', { name: /handbook/i }).click();
+  await page.getByRole('button', { name: 'Interactive lessons', exact: true }).click();
+  await expect(library(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(learn(page)).toBeFocused();
+});
+
 test('sound library lesson follows actual filter, favorite and load inside the native instrument dialog', async ({
   page,
 }) => {
