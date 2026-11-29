@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     env:
-      RELEASE_RUN: '46280185492'
-      ZIP_SHA: 'b5de3cc9ddf14c6b52aee99920c864cb26a3e658570bfd916e94499f463b123d'
+      RELEASE_RUN: '46280659319'
+      ZIP_SHA: '5984b9ff51564a75f103f141b0b68d78daf7eb5c69719ff46033f6aa8ebf2f87'
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
