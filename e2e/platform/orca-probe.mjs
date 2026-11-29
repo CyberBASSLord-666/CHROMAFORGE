@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { chromium } from 'playwright';
+const out=process.env.ORCA_EVIDENCE, time=()=>new Date().toISOString();
+const log={sourceZip:process.env.ZIP_SHA, releaseRun:process.env.RELEASE_RUN, events:[], errors:[], pointerEvents:0};
+const press=(key)=>execFileSync('xdotool',['key','--clearmodifiers',key]);
+const hold=async (key,ms)=>{execFileSync('xdotool',['keydown',key]);await new Promise(r=>setTimeout(r,ms));execFileSync('xdotool',['keyup',key]);};
+function note(label,more={}){log.events.push({label,time:time(),...more});console.log(label)}
+const browser=await chromium.launch({executablePath:'/opt/google/chrome/chrome',headless:false,args:['--force-renderer-accessibility=complete','--no-first-run','--no-default-browser-check','--disable-gpu','--disable-dev-shm-usage'],env:{...process.env,PULSE_SINK:'cf_synth'}});
+const page=await browser.newPage({viewport:{width:1360,height:820},acceptDownloads:true});
+page.on('pageerror',e=>log.errors.push(e.message));page.setDefaultTimeout(8000);
+await page.addInitScript(()=>{window.__qaPointerEvents=0;document.addEventListener('pointerdown',()=>window.__qaPointerEvents++,true)});
+const button=(name)=>page.getByRole('button',{name,exact:true});
+const activeInfo=()=>page.evaluate(()=>({node:document.activeElement?.tagName, name:document.activeElement?.getAttribute('aria-label')??document.activeElement?.textContent?.trim().slice(0,80),document:document.hasFocus()}));
+async function seek(locator,desc,{back=false,max=200}={}){
+  const status=await locator.isVisible();assert.ok(status,desc+' visible');
+  for(let i=0;i<=max;i++){
+    if(await locator.evaluate(el=>el===document.activeElement)){note('Focused '+desc,{tabs:i,back,focus:await activeInfo()});await page.waitForTimeout(850);return}
+    if(i===max)break;
+    press(back?'shift+Tab':'Tab');await page.waitForTimeout(55);
+  }
+  throw Error('Could not keyboard-focus '+desc+'; last focus '+JSON.stringify(await activeInfo()));
+}
+try{
+  await page.goto('http://127.0.0.1:4317');await button('Start audio').waitFor();await page.bringToFront();await page.waitForTimeout(900);
+  log.version=browser.version();log.window=execFileSync('xdotool',['getactivewindow','getwindowname'],{encoding:'utf8'}).trim();
+  await seek(button('Learn'),'Learn');press('Return');await button('Close lessons').waitFor();await page.waitForTimeout(600);
+  await seek(page.getByRole('searchbox',{name:'Search lessons'}),'Search lessons');execFileSync('xdotool',['type','--clearmodifiers','--delay','120','WAV']);await page.waitForTimeout(500);
+  assert.equal(await page.getByRole('searchbox',{name:'Search lessons'}).inputValue(),'WAV');
+  await seek(button('Close lessons'),'Close lessons',{back:true,max:30});press('Return');await button('Close lessons').waitFor({state:'hidden'});await page.waitForTimeout(250);assert.ok(await button('Learn').evaluate(e=>e===document.activeElement));note('Lesson opener regained keyboard focus');
+  await seek(button('Start audio'),'Start audio');press('Return');await button('Audio on').waitFor();await page.waitForTimeout(500);
+  await seek(button('Record WAV'),'Record WAV',{back:true});press('Return');await button('Finish WAV').waitFor();await page.waitForTimeout(300);
+  const key=page.locator('button[data-pitch]').first();const label=await key.getAttribute('aria-label');await seek(key,label);await hold('Return',700);await page.waitForTimeout(150);
+  await seek(button('Finish WAV'),'Finish WAV',{back:true});const first=page.waitForEvent('download');press('Return');const firstFile=await first;await firstFile.saveAs(join(out,'performed.wav'));
+  const dialog=page.getByRole('dialog',{name:'Your WAV recording'});await dialog.waitFor();const link=dialog.getByRole('link',{name:'Download WAV',exact:true});
+  await seek(link,'Download WAV');const copy=page.waitForEvent('download');press('Return');await (await copy).saveAs(join(out,'retrieved.wav'));
+  const a=readFileSync(join(out,'performed.wav')),b=readFileSync(join(out,'retrieved.wav'));assert.deepEqual(a,b);assert.equal(a.toString('ascii',0,4),'RIFF');
+  const rate=a.readUInt32LE(24);const channels=a.readUInt16LE(22);assert.equal(a.readUInt16LE(34),16);assert.equal(channels,2);
+  let energy=0,peak=0;for(let i=44;i<a.length;i+=2){const sample=a.readInt16LE(i)/32768;energy+=sample**2;peak=Math.max(peak,Math.abs(sample))}
+  const rms=Math.sqrt(energy/((a.length-44)/2));assert.ok(peak>0.015&&rms>0.001,'Musical output too quiet '+JSON.stringify({peak,rms}));note('Original and retrieved musical WAV match',{rate,channels,frames:(a.length-44)/4,rms,peak,sha256:createHash('sha256').update(a).digest('hex')});
+  log.pointerEvents=await page.evaluate(()=>window.__qaPointerEvents);assert.equal(log.pointerEvents,0);assert.deepEqual(log.errors,[]);log.outcome='passed';
+}catch(e){log.outcome='failed';log.failure=String(e);console.log(log.failure);process.exitCode=1}
+finally{log.lastFocus=await activeInfo().catch(()=>null);await page.screenshot({path:join(out,'last-screen.png')}).catch(()=>{});await browser.close();writeFileSync(join(out,'workflow.json'),JSON.stringify(log,null,2))}

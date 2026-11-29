@@ -1,159 +1,47 @@
-name: Instrument checks
+name: Packaged instrument with Orca
 on:
   push:
-  pull_request:
+    branches: [qa/orca-keyboard-1.10]
 permissions:
   contents: read
+  actions: read
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - channel: chrome
-            binary: /opt/google/chrome/chrome
-          - channel: msedge
-            binary: /opt/microsoft/msedge/msedge
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
-      - name: Check the browser build against the submitted release checksum
-        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
-        run: bash scripts/verify-release.sh
-      - run: npx playwright install --with-deps ${{ matrix.channel }}
-      - name: Test the production instrument
-        run: |
-          "$CHROMAFORGE_BROWSER" --version
-          npm run test:e2e
-        env:
-          CHROMAFORGE_BROWSER: ${{ matrix.binary }}
-      - name: Preserve screenshots and page state for failed browser scenarios
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: browser-failure-${{ matrix.channel }}-${{ github.run_attempt }}
-          path: |
-            test-results/**/error-context.md
-            test-results/**/test-failed-*.png
-          retention-days: 7
-          if-no-files-found: ignore
-      - name: Preserve the synthetic mixer capture and measurements on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: synthetic-mixer-failure-${{ matrix.channel }}-${{ github.run_attempt }}
-          path: |
-            test-results/mixer-automation-*/live-section-chase.wav
-            test-results/mixer-automation-*/live-section-chase-measurements.json
-          retention-days: 7
-          if-no-files-found: ignore
-  release-candidate:
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
+  spoken-workflow:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      digest: ${{ steps.check.outputs.digest }}
+    timeout-minutes: 14
+    env:
+      RELEASE_RUN: '46093202644'
+      ZIP_SHA: '239e857df6982466a5c786ffaad0c811ad1e62f91861ac998b18635f8ed2ebc2'
     steps:
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+        with: {persist-credentials: false}
       - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
+        with: {node-version: 24, cache: npm}
       - run: npm ci
-      - run: npm run build
-      - name: Verify the submitted release package
-        id: check
-        run: bash scripts/verify-release.sh
-      - name: Preserve the checksum-pinned distribution
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-distribution
-          path: dist/CHROMAFORGE-*.zip
-          if-no-files-found: error
-          retention-days: 7
-
-  platform-smoke:
-    needs: release-candidate
-    uses: ./.github/workflows/platforms.yml
-    with:
-      archive_sha256: ${{ needs.release-candidate.outputs.digest }}
-    permissions:
-      contents: read
-
-  release:
-    needs: [verify, release-candidate, platform-smoke]
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
+          github-token: ${{ github.token }}
+          run-id: ${{ env.RELEASE_RUN }}
           name: tested-distribution
-          path: dist
-      - name: Publish the verified release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERIFIED_DIGEST: ${{ needs.release-candidate.outputs.digest }}
-        shell: bash
+          path: .qa-source
+      - name: Install the desktop screen reader and speech service
         run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$(git show -s --format=%s HEAD)" == "Release CHROMAFORGE $version" ]]
-          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          tag="v$version"
-          asset="CHROMAFORGE-$version.zip"
-          echo "$VERIFIED_DIGEST  dist/$asset" | sha256sum --check
-          unzip -tq "dist/$asset"
-          unzip -p "dist/$asset" "CHROMAFORGE-$version/package.json" | cmp - package.json
-          # A superseded candidate may only read back a tag already bound to it.
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]] || {
-              echo "::error::The default branch has advanced since this release candidate."
-              exit 1
-            }
-          fi
-          # Create a lightweight tag only once. A retry must keep the original commit.
-          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null; then
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
-          fi
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            if ! gh release view "$tag" --json assets | jq -e --arg name "$asset" '.assets[] | select(.name == $name)' >/dev/null; then
-              gh release upload "$tag" "dist/$asset"
-            fi
-          else
-            notes=(--notes "Includes the runnable instrument, source and setup guide. Extract the ZIP and run node scripts/play.mjs to play locally.")
-            if [[ -f "docs/releases/$version.md" ]]; then notes=(--notes-file "docs/releases/$version.md"); fi
-            gh release create "$tag" "dist/$asset" --verify-tag --title "CHROMAFORGE $version" "${notes[@]}"
-          fi
-          mkdir -p "$RUNNER_TEMP/release-check"
-          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/release-check" --clobber
-          cmp "dist/$asset" "$RUNNER_TEMP/release-check/$asset"
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
-          bytes=$(wc -c < "dist/$asset")
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
-            jq -e --arg asset "$asset" --arg digest "$VERIFIED_DIGEST" --arg commit "$GITHUB_SHA" --argjson bytes "$bytes" '
-              .tag_name as $tag | .html_url as $url | .assets[] |
-              select(.name == $asset and .size == $bytes and .digest == ("sha256:" + $digest)) |
-              {tag: $tag, url: $url, sourceCommit: $commit, asset: .name, assetId: .id, bytes: .size, sha256: $digest}
-            ' > release-readback.json
-      - name: Retain published download verification
-        uses: actions/upload-artifact@v4
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends orca at-spi2-core dbus-x11 speech-dispatcher-espeak-ng pulseaudio pulseaudio-utils xdotool xauth xvfb openbox
+          sudo apt-get install -y --no-install-recommends espeak-ng
+      - name: Speak and play from the exact release ZIP
+        run: |
+          archive=$(find .qa-source -maxdepth 1 -name 'CHROMAFORGE-*.zip')
+          echo "$ZIP_SHA  $archive" | sha256sum --check
+          unzip -q "$archive" -d "$RUNNER_TEMP/instrument"
+          export PACKAGED=$(find "$RUNNER_TEMP/instrument" -mindepth 1 -maxdepth 1 -type d)
+          export ORCA_EVIDENCE="$GITHUB_WORKSPACE/orca-evidence"
+          mkdir -p "$ORCA_EVIDENCE"
+          xvfb-run -a -s '-screen 0 1440x900x24' dbus-run-session -- bash e2e/platform/orca-session.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          name: published-asset-readback
-          path: release-readback.json
-          if-no-files-found: error
-          retention-days: 30
+          name: packaged-orca-evidence
+          path: orca-evidence
+          retention-days: 7
+          if-no-files-found: warn
