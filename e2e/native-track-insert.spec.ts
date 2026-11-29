@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test as base, type Page } from '@playwright/test';
 import { readFile, writeFile } from 'node:fs/promises';
 import { unzipSync } from 'fflate';
 import { emptyStudio, newTrack } from '../src/studio/model';
@@ -6,6 +6,48 @@ import { FACTORY_PRESETS, makeProject } from '../src/model';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { dismissWavReceipt } from './wav-receipt';
+
+import { startPrintFixture } from './native-print-server';
+
+const test = base.extend<{ insertURL: string }>({
+  insertURL: async ({ baseURL }, use) => {
+    const real = process.env.CHROMAFORGE_NATIVE_INSERT_URL;
+    if (real) {
+      await use(real);
+      return;
+    }
+    const key = 'local_fixture_insert_access_1';
+    const fixture = await startPrintFixture(baseURL!, key, {
+      plugin: {
+        id: 'fixture-gain',
+        name: 'Reference gain',
+        kind: 'effect',
+        parameters: [{ id: 'output_gain', name: 'Output gain', value: 0.5 }],
+      },
+      render(body) {
+        const count = body.readUInt32BE(0);
+        const config = JSON.parse(body.toString('utf8', 4, 4 + count));
+        expect(config.operation).toBe('track-insert');
+        expect(config.id).toBe('fixture-gain');
+        const wav = Buffer.from(body.subarray(4 + count));
+        const gain = Math.pow(10, (config.parameters.output_gain - 0.5) * 3);
+        for (let i = 58; i < wav.length; i += 4) wav.writeFloatLE(wav.readFloatLE(i) * gain, i);
+        return {
+          wav,
+          headers: {
+            'X-Chromaforge-Plugin-Id': 'fixture-gain',
+            'X-Chromaforge-Compensated-Frames': '31',
+          },
+        };
+      },
+    });
+    try {
+      await use(fixture.origin + '/#native=' + key);
+    } finally {
+      await fixture.close();
+    }
+  },
+});
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
 async function arrange(page: Page) {
@@ -42,6 +84,7 @@ function signal(bytes: Buffer) {
 test('two arrangement tracks keep independent native prints, bypass, range and portable sound', async ({
   page,
   browser,
+  insertURL,
 }, info) => {
   test.setTimeout(150000);
   const studio = emptyStudio(),
@@ -88,39 +131,7 @@ test('two arrangement tracks keep independent native prints, bypass, range and p
       JSON.stringify({ time: 0, project: p }),
     );
   }, song);
-  // By default this browser test supplies a deterministic external processor. The same
-  // assertions can instead drive a real companion with CHROMAFORGE_NATIVE_INSERT_URL.
-  const real = process.env.CHROMAFORGE_NATIVE_INSERT_URL;
-  if (!real) {
-    await page.route('**/native/v1/plugin', (r) =>
-      r.fulfill({
-        json: {
-          id: 'fixture-gain',
-          name: 'Reference gain',
-          kind: 'effect',
-          parameters: [{ id: 'output_gain', name: 'Output gain', value: 0.5 }],
-        },
-      }),
-    );
-    await page.route('**/native/v1/render', (r) => {
-      const body = r.request().postDataBuffer()!;
-      const n = body.readUInt32BE(0),
-        config = JSON.parse(body.toString('utf8', 4, 4 + n));
-      expect(config.operation).toBe('track-insert');
-      const wav = Buffer.from(body.subarray(4 + n)),
-        gain = Math.pow(10, (config.parameters.output_gain - 0.5) * 3);
-      for (let i = 58; i < wav.length; i += 4) wav.writeFloatLE(wav.readFloatLE(i) * gain, i);
-      return r.fulfill({
-        body: wav,
-        contentType: 'audio/wav',
-        headers: {
-          'X-Chromaforge-Plugin-Id': 'fixture-gain',
-          'X-Chromaforge-Compensated-Frames': '31',
-        },
-      });
-    });
-  }
-  await page.goto(real || '/#native=local_fixture_insert_access_1');
+  await page.goto(insertURL);
   await arrange(page);
   const dry = await render(page),
     before = signal(dry);
@@ -190,7 +201,7 @@ test('two arrangement tracks keep independent native prints, bypass, range and p
     expect(entries['audio/' + print.asset.id + '.wav']).toBeTruthy();
   }
   const fresh = await browser.newContext({
-    baseURL: real ? new URL(real).origin : info.project.use.baseURL,
+    baseURL: new URL(insertURL).origin,
   });
   try {
     const other = await fresh.newPage();
@@ -213,7 +224,9 @@ test('two arrangement tracks keep independent native prints, bypass, range and p
     info.outputPath('native-track-results.json'),
     JSON.stringify(
       {
-        mode: real ? 'desktop companion' : 'controlled browser processor',
+        mode: process.env.CHROMAFORGE_NATIVE_INSERT_URL
+          ? 'desktop companion'
+          : 'local HTTP processor',
         dry: before,
         oneTrack: soloPrint,
         twoTracks: levels,

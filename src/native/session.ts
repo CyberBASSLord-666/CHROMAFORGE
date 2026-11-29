@@ -42,7 +42,8 @@ export async function localPlugin(
     credentials: 'omit',
     redirect: 'error',
     mode: 'same-origin',
-    referrerPolicy: 'no-referrer',
+    // The companion validates the Origin on writes. Share only the origin with this loopback host.
+    referrerPolicy: 'strict-origin',
   });
   if (!response.ok) {
     const problem = await response.json().catch(() => ({}));
