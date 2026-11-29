@@ -1,3 +1,4 @@
+import { loadRenderDocument } from './renderDocument';
 import { freezeCurrent } from './freeze';
 import { openTimelinePCM } from '../timeline/assets';
 import { regionAt, type LinearRegion } from './linearRegions';
@@ -76,6 +77,8 @@ export interface RenderOptions {
   signal?: AbortSignal;
   onProgress?: (fraction: number) => void;
 }
+class RenderDocumentPolicyError extends Error {}
+
 type Mode = 'scene' | 'arrangement' | 'stopped';
 export interface PlaybackSnapshot {
   mode: Mode;
@@ -1673,43 +1676,51 @@ export class StudioPlayback {
    * for the master and every stem, even when rendering a silent opening scene. */
   async renderArrangement(options: RenderOptions = {}): Promise<Blob> {
     if (this.rendering) throw Error('Another offline export is still running.');
-    // A completed OfflineAudioContext has no close() method. Chromium can keep
-    // its worklet thread, the entire audio graph and its buffers alive as long
-    // as the creating document exists, even after every node is disconnected.
+    options.signal?.throwIfAborted();
+    const snapshot = {
+      state: this.session, bpm: this.tempo, timeline: this.timeline, cached: new Map(this.cached),
+    };
+    // A completed OfflineAudioContext has no close() method. Retire its worklet
+    // execution environment by removing its owning document after each render.
     const frame = document.createElement('iframe');
     frame.hidden = true;
     frame.title = 'Offline audio renderer';
-    document.body.append(frame);
+    this.rendering = true;
     try {
-      let Context = OfflineAudioContext;
-      try {
-        // An embedding policy may forbid access to a descendant document.
-        const owner = frame.contentWindow as (Window & typeof globalThis) | null;
-        if (owner?.OfflineAudioContext) Context = owner.OfflineAudioContext;
-      } catch {
-        // Preserve export in restricted embeddings using their existing audio context.
+      const Context = await loadRenderDocument(frame, options.signal);
+      options.signal?.throwIfAborted();
+      if (Context && Context !== OfflineAudioContext) {
+        try {
+          return await this.renderInContext(options, Context, snapshot);
+        } catch (error) {
+          if (!(error instanceof RenderDocumentPolicyError)) throw error;
+        }
       }
-      return await this.renderInContext(options, Context);
+      // Restrictive embeds can block the child or its worklet module loads.
+      // Retry only child setup failures, before any offline playback begins.
+      frame.remove();
+      options.signal?.throwIfAborted();
+      return await this.renderInContext(options, OfflineAudioContext, snapshot);
     } finally {
       frame.remove();
+      this.rendering = false;
     }
   }
 
   private async renderInContext(
     options: RenderOptions,
     Context: typeof OfflineAudioContext,
+    snapshot: { state: StudioState; bpm: number; timeline?: TimelineState; cached: StudioPlayback['cached'] },
   ): Promise<Blob> {
-    const state = this.session,
-      bpm = this.tempo,
-      rate = BOUNCE_RATE;
+    const { state, bpm, timeline } = snapshot;
+    const rate = BOUNCE_RATE;
     const tail = options.tailSeconds ?? 4;
     if (!Number.isFinite(tail) || tail < 0 || tail > 12)
       throw Error('Choose a render tail between 0 and 12 seconds.');
-    if (!arrangementEndBeat(state) && !linkedTimelineSeconds(this.timeline, true))
+    if (!arrangementEndBeat(state) && !linkedTimelineSeconds(timeline, true))
       throw Error('Add a scene, region or audio take to the arrangement first.');
     if (options.trackId && !state.tracks.some((t) => t.id === options.trackId))
       throw Error('Choose an existing stem.');
-    const timeline = this.timeline;
     const linearDuration =
       options.trackId && options.studioTrackOnlyLength
         ? 0
@@ -1854,7 +1865,7 @@ export class StudioPlayback {
         : scoped,
     );
     player.setTempo(bpm);
-    player.cached = new Map(this.cached);
+    player.cached = new Map(snapshot.cached);
     const abort = () => {
       if (options.signal?.aborted) throw new DOMException('Render cancelled.', 'AbortError');
     };
@@ -1881,7 +1892,6 @@ export class StudioPlayback {
         [...player.stems.values()].map((stem) => stem.confirmQueuedEvents(options.signal)),
       );
     try {
-      this.rendering = true;
       abort();
       options.onProgress?.(0);
       if (timeline && linearDuration && !options.trackId && !options.groupId) {
@@ -1952,6 +1962,12 @@ export class StudioPlayback {
       const wav = await capture.result(options.signal);
       options.onProgress?.(1);
       return wav;
+    } catch (error) {
+      if (!render && Context !== OfflineAudioContext && !options.signal?.aborted &&
+          (!offline.audioWorklet || /securityerror|cross.origin|content security policy|access control|notallowederror/i.test(String(error)))) {
+        throw new RenderDocumentPolicyError(String(error));
+      }
+      throw error;
     } finally {
       options.signal?.removeEventListener('abort', cancelTakes);
       linear?.close();
@@ -1967,7 +1983,6 @@ export class StudioPlayback {
         if (offline.state === 'suspended') void offline.resume().catch(() => {});
         await render.catch(() => {});
       }
-      this.rendering = false;
     }
   }
 

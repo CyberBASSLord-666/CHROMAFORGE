@@ -188,6 +188,7 @@ async function releaseFeatureChecks(base) {
     'e2e/drum-rack.spec.ts',
     'e2e/midi-round-trip.spec.ts',
     'e2e/wav-commands.spec.ts',
+    'e2e/learning.spec.ts',
     'e2e/tidal-thread.spec.ts',
   ];
   const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',

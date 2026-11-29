@@ -15,7 +15,7 @@ async function lesson(p: Page, title: string) {
 test.describe('phone learning', () => {
   test.use({ hasTouch: true, viewport: { width: 320, height: 700 } });
   test('record a real chord, play the file, request a copy and continue to the next path lesson', async ({
-    page,
+    page, browserName,
   }) => {
     await page.goto('/');
     await button(page, 'Learn').tap();
@@ -33,14 +33,29 @@ test.describe('phone learning', () => {
     await pad.scrollIntoViewIfNeeded();
     const box = await pad.boundingBox();
     if (!box) throw Error('Pad not visible');
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
-    });
-    await head(page, 'Finish the take');
-    await page.waitForTimeout(220);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    if (browserName === 'chromium') {
+      const cdp = await page.context().newCDPSession(page);
+      try {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+        });
+        await head(page, 'Finish the take');
+        await page.waitForTimeout(220);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } finally {
+        await cdp.detach();
+      }
+    } else {
+      // WebKit exposes a trusted touch tap. Use the instrument's pedal to hold
+      // that tapped chord while the recording and coach both observe it.
+      const pedal = button(keys, 'Sustain latch');
+      await pedal.tap();
+      await pad.tap();
+      await head(page, 'Finish the take');
+      await page.waitForTimeout(220);
+      await pedal.tap();
+    }
     const [first] = await Promise.all([
       page.waitForEvent('download'),
       button(page, 'Finish WAV').tap(),
