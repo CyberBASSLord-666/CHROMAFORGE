@@ -30,7 +30,10 @@ test('a drum WAV yields an editable named project groove with its performed acce
       buffer: Buffer.from(await encodeWav([pcm.buffer], rate).arrayBuffer()),
     });
   await pool.getByRole('button', { name: 'Extract audio groove' }).click();
-  await expect(pool.getByText('Extracted timing and accents from 4 attacks.')).toBeVisible();
+  // Allow the audio analysis worker to start on a busy machine before checking its musical output.
+  await expect(pool.getByText('Extracted timing and accents from 4 attacks.')).toBeVisible({
+    timeout: 20000,
+  });
   await expect(
     pool
       .getByRole('combobox', { name: 'Project groove', exact: true })

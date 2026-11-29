@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build && node scripts/release.mjs",
+    "build": "node scripts/check-module-paths.mjs && tsc --noEmit && vite build && node scripts/release.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --import tsx --test tests/*.test.*",
     "test:e2e": "playwright test",
