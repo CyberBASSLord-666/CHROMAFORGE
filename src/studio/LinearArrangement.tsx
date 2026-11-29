@@ -17,7 +17,7 @@ import {
 import { linkedTimelineSeconds } from '../timeline/dsp';
 import { ArrangementRuler, type DisplayLane, type RegionKey } from './ArrangementRuler';
 import { joinMidiRange } from './consolidateMidi';
-import { ConsolidateRange, type ConsolidateAction } from './ConsolidateRange';
+import { ConsolidateRange, type ConsolidateAction } from './ConsolidateRangePanel';
 import { FreezeTrack } from './FreezeTrack';
 import { LocatorBar } from './LocatorBar';
 import { RegionNotes } from './RegionNotes';
