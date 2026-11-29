@@ -1673,6 +1673,32 @@ export class StudioPlayback {
    * for the master and every stem, even when rendering a silent opening scene. */
   async renderArrangement(options: RenderOptions = {}): Promise<Blob> {
     if (this.rendering) throw Error('Another offline export is still running.');
+    // A completed OfflineAudioContext has no close() method. Chromium can keep
+    // its worklet thread, the entire audio graph and its buffers alive as long
+    // as the creating document exists, even after every node is disconnected.
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    frame.title = 'Offline audio renderer';
+    document.body.append(frame);
+    try {
+      let Context = OfflineAudioContext;
+      try {
+        // An embedding policy may forbid access to a descendant document.
+        const owner = frame.contentWindow as (Window & typeof globalThis) | null;
+        if (owner?.OfflineAudioContext) Context = owner.OfflineAudioContext;
+      } catch {
+        // Preserve export in restricted embeddings using their existing audio context.
+      }
+      return await this.renderInContext(options, Context);
+    } finally {
+      frame.remove();
+    }
+  }
+
+  private async renderInContext(
+    options: RenderOptions,
+    Context: typeof OfflineAudioContext,
+  ): Promise<Blob> {
     const state = this.session,
       bpm = this.tempo,
       rate = BOUNCE_RATE;
@@ -1710,7 +1736,7 @@ export class StudioPlayback {
     const frames = bounceFrames(duration);
     let offline: OfflineAudioContext;
     try {
-      offline = new OfflineAudioContext(1, frames, rate);
+      offline = new Context(1, frames, rate);
     } catch {
       throw Error(
         'The browser could not allocate this offline audio clock. Shorten the arrangement or close other audio tabs and retry.',

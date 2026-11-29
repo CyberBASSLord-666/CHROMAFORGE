@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { makeProject, FACTORY_PRESETS, defaultControllerSettings } from '../src/model';
 import { emptyStudio, newTrack } from '../src/studio/model';
 import { emptyPhrase } from '../src/loop/phrase';
@@ -291,4 +292,77 @@ test('selected beats retain a ringing note and omit a later attack from the effe
   await page.getByLabel('Render end beat').fill('0.5');
   await expect(page.getByRole('button', { name: 'Render WAV', exact: true })).toBeDisabled();
   await expect(page.getByText('Choose a start before the end, within the song.')).toBeVisible();
+});
+
+test('repeated stereo masters keep identical PCM and retire completed offline worklets', async ({
+  page,
+  browserName,
+}, info) => {
+  await page.addInitScript((project) => {
+    localStorage.setItem('chromaforge.last-session', 'render-lifetime');
+    localStorage.setItem(
+      'chromaforge.session.v1.render-lifetime',
+      JSON.stringify({ time: Date.now(), project }),
+    );
+  }, fixture());
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.locator('.studio-exports summary').click();
+  await page.getByLabel('Effects tail').selectOption('2');
+  const hashes: string[] = [];
+  for (let i = 0; i < 4; i++) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Render WAV', exact: true }).click(),
+    ]);
+    const wav = await readFile((await download.path())!);
+    expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
+    expect(wav.readUInt32LE(40)).toBe(wav.length - 44);
+    hashes.push(createHash('sha256').update(wav).digest('hex'));
+    await dismissWavReceipt(page, download.suggestedFilename());
+    await expect(page.locator('iframe[title="Offline audio renderer"]')).toHaveCount(0);
+  }
+  expect(new Set(hashes).size).toBe(1);
+  // Include detached document heaps. Checking just the main window's prototypes
+  // would omit child-realm contexts and could incorrectly report zero.
+  let counts: Record<string, number> | null = null;
+  if (browserName === 'chromium') {
+    const cdp = await page.context().newCDPSession(page);
+    const chunks: string[] = [];
+    try {
+      await cdp.send('HeapProfiler.collectGarbage');
+      cdp.on('HeapProfiler.addHeapSnapshotChunk', ({ chunk }) => chunks.push(chunk));
+      await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false });
+      const heap = JSON.parse(chunks.join(''));
+      const meta = heap.snapshot.meta;
+      const stride = meta.node_fields.length;
+      const type = meta.node_fields.indexOf('type'),
+        name = meta.node_fields.indexOf('name');
+      const native = meta.node_types[type].indexOf('native');
+      expect(native).toBeGreaterThanOrEqual(0);
+      counts = {
+        OfflineAudioContext: 0,
+        AudioWorkletNode: 0,
+        'blink::AudioWorkletMessagingProxy': 0,
+      };
+      for (let i = 0; i < heap.nodes.length; i += stride) {
+        if (heap.nodes[i + type] !== native) continue;
+        const label = heap.strings[heap.nodes[i + name]];
+        if (Object.hasOwn(counts, label)) counts[label]++;
+      }
+    } finally {
+      await cdp.detach();
+    }
+    expect(Object.values(counts!)).toEqual([0, 0, 0]);
+  }
+  const output = info.outputPath('offline-master-lifetime.json');
+  await writeFile(
+    output,
+    JSON.stringify(
+      { exports: hashes.length, sha256: hashes[0], retainedNativeObjects: counts },
+      null,
+      2,
+    ),
+  );
+  await info.attach('offline-master-lifetime', { path: output, contentType: 'application/json' });
 });
