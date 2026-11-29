@@ -1,185 +1,32 @@
-name: Packaged release rehearsal
+name: Release obsolete private WebKit runners
 on:
   push:
-    branches: [qa/production-workflows-1.10]
+    branches: [qa/retire-superseded-webkit-1.10]
 permissions:
+  actions: write
   contents: read
-env:
-  SOURCE_SHA: a1c1e37e226b204eb7995c73bfaeced1a4beb20a
 jobs:
-  package:
+  retire-proven-failures:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      sha256: ${{ steps.bundle.outputs.sha256 }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SOURCE_SHA }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - run: npm run build
-      - id: bundle
-        shell: python
-        run: |
-          import glob,hashlib,os
-          [file]=glob.glob("dist/CHROMAFORGE-*.zip")
-          digest=hashlib.file_digest(open(file,"rb"),"sha256").hexdigest()
-          print(file,digest)
-          with open(os.environ["GITHUB_OUTPUT"],"a") as f: print("sha256="+digest,file=f)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rehearsed-distribution
-          path: dist/CHROMAFORGE-*.zip
-          compression-level: 0
-          retention-days: 5
-  export-probe:
-    needs: package
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, ubuntu-24.04]
+    timeout-minutes: 3
     env:
-      EXPECTED_SHA: ${{ needs.package.outputs.sha256 }}
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SOURCE_SHA }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with: {name: rehearsed-distribution, path: .qa-archive}
-      - name: Install the bundled WebKit engine
-        if: matrix.runner == 'macos-15'
-        run: npx playwright install webkit
-      - name: Operate the packaged recording, expression, editor and song workflows
-        shell: python
+      - name: Stop only the three superseded rehearsals after all other jobs finished
+        shell: bash
         run: |
-          import hashlib,json,os,socket,subprocess,sys,tempfile,time,urllib.request,zipfile
-          from pathlib import Path
-          [file]=Path(".qa-archive").glob("*.zip")
-          assert hashlib.file_digest(file.open("rb"),"sha256").hexdigest()==os.environ["EXPECTED_SHA"]
-          tmp=Path(tempfile.mkdtemp())
-          with zipfile.ZipFile(file) as z:
-            assert z.testzip() is None
-            for name in z.namelist():
-              assert name.startswith(file.stem+"/") and "\\" not in name and ".." not in Path(name).parts
-            z.extractall(tmp)
-          port=socket.socket();port.bind(("127.0.0.1",0));num=port.getsockname()[1];port.close()
-          base=f"http://127.0.0.1:{num}"
-          env=dict(os.environ,CHROMAFORGE_URL=base)
-          osname=sys.platform
-          browser="webkit" if osname=="darwin" else "chromium"
-          if osname=="win32":env["CHROMAFORGE_BROWSER"]=str(Path(os.environ["ProgramFiles(x86)"])/"Microsoft"/"Edge"/"Application"/"msedge.exe")
-          if osname=="linux":env["CHROMAFORGE_BROWSER"]="/usr/bin/google-chrome"
-          product=tmp/file.stem
-          process=subprocess.Popen(["node",str(product/"scripts"/"play.mjs")],env=dict(os.environ,PORT=str(num)),cwd=product)
-          results=Path("results");results.mkdir(exist_ok=True)
-          try:
-            for attempt in range(100):
-              try:
-                with urllib.request.urlopen(base,timeout=2) as r: assert b'chromaforge-standalone' in r.read()
-                break
-              except OSError:
-                time.sleep(.2)
-            else: raise Exception("Standalone launcher did not start")
-            cli=subprocess.check_output(["node","-p","require.resolve('@playwright/test/cli')"],text=True).strip()
-            specs=['e2e/returns-and-display.spec.ts:297']
-            for path in specs: assert Path(path.split(":")[0]).is_file(),path
-            proc=subprocess.run(["node",cli,"test",*specs,"--browser",browser,"--workers=1","--retries=0","--timeout=35000","--reporter=json","--output","results/failures"],env=env,stdout=(results/"features.json").open("wb"),stderr=(results/"diagnostics.txt").open("wb"),timeout=900)
-            data=json.loads((results/"features.json").read_text(encoding="utf8"))
-            stats=data["stats"]; print(json.dumps(stats))
-            (results/"package.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"sha256":os.environ["EXPECTED_SHA"],"platform":osname,"engine":browser,"specs":specs}))
-            assert proc.returncode==0 and stats["expected"]>=len(specs) and not (stats["skipped"] or stats["unexpected"] or stats["flaky"])
-          finally:
-            process.terminate()
-            process.wait(timeout=10)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: export-diagnostic-${{ matrix.runner }}
-          path: results
-          retention-days: 5
-  acceptance:
-    needs: [package, export-probe]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {runner: macos-15, group: studio-1}
-          - {runner: macos-15, group: studio-2}
-          - {runner: macos-15, group: studio-3}
-          - {runner: windows-2025, group: release}
-          - {runner: ubuntu-24.04, group: release}
-    env:
-      SUITE_GROUP: ${{ matrix.group }}
-      EXPECTED_SHA: ${{ needs.package.outputs.sha256 }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.SOURCE_SHA }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with: {node-version: 24, cache: npm}
-      - run: npm ci
-      - uses: actions/download-artifact@v4
-        with: {name: rehearsed-distribution, path: .qa-archive}
-      - name: Install the bundled WebKit engine
-        if: matrix.runner == 'macos-15'
-        run: npx playwright install webkit
-      - name: Operate the packaged recording, expression, editor and song workflows
-        shell: python
-        run: |
-          import hashlib,json,os,socket,subprocess,sys,tempfile,time,urllib.request,zipfile
-          from pathlib import Path
-          [file]=Path(".qa-archive").glob("*.zip")
-          assert hashlib.file_digest(file.open("rb"),"sha256").hexdigest()==os.environ["EXPECTED_SHA"]
-          tmp=Path(tempfile.mkdtemp())
-          with zipfile.ZipFile(file) as z:
-            assert z.testzip() is None
-            for name in z.namelist():
-              assert name.startswith(file.stem+"/") and "\\" not in name and ".." not in Path(name).parts
-            z.extractall(tmp)
-          port=socket.socket();port.bind(("127.0.0.1",0));num=port.getsockname()[1];port.close()
-          base=f"http://127.0.0.1:{num}"
-          env=dict(os.environ,CHROMAFORGE_URL=base)
-          osname=sys.platform
-          browser="webkit" if osname=="darwin" else "chromium"
-          if osname=="win32":env["CHROMAFORGE_BROWSER"]=str(Path(os.environ["ProgramFiles(x86)"])/"Microsoft"/"Edge"/"Application"/"msedge.exe")
-          if osname=="linux":env["CHROMAFORGE_BROWSER"]="/usr/bin/google-chrome"
-          product=tmp/file.stem
-          process=subprocess.Popen(["node",str(product/"scripts"/"play.mjs")],env=dict(os.environ,PORT=str(num)),cwd=product)
-          results=Path("results");results.mkdir(exist_ok=True)
-          try:
-            for attempt in range(100):
-              try:
-                with urllib.request.urlopen(base,timeout=2) as r: assert b'chromaforge-standalone' in r.read()
-                break
-              except OSError:
-                time.sleep(.2)
-            else: raise Exception("Standalone launcher did not start")
-            cli=subprocess.check_output(["node","-p","require.resolve('@playwright/test/cli')"],text=True).strip()
-            specs={"release": ["e2e/borrowed-daylight.spec.ts", "e2e/device-workshop.spec.ts", "e2e/drum-rack.spec.ts", "e2e/glasshouse.spec.ts", "e2e/linear-arrangement.spec.ts", "e2e/master-levels.spec.ts", "e2e/midi-round-trip.spec.ts", "e2e/midi-song-preview.spec.ts", "e2e/mpe-clip.spec.ts", "e2e/mpe-input.spec.ts", "e2e/multisample-performance.spec.ts", "e2e/native-print.spec.ts", "e2e/note-variation.spec.ts", "e2e/pcm16-worklets.spec.ts", "e2e/punch.spec.ts", "e2e/recordings-library.spec.ts", "e2e/reference-picture.spec.ts", "e2e/returns-and-display.spec.ts", "e2e/sample-browser.spec.ts", "e2e/saved-searches.spec.ts", "e2e/stage-modal.spec.ts", "e2e/startup-shortcuts.spec.ts", "e2e/tidal-thread.spec.ts", "e2e/track-capacity.spec.ts", "e2e/track-freeze.spec.ts", "e2e/user-instrument-render.spec.ts", "e2e/user-multisample.spec.ts", "e2e/wav-commands.spec.ts", "e2e/wav-groove.spec.ts"], "studio-1": ["e2e/borrowed-daylight.spec.ts", "e2e/demo-library.spec.ts", "e2e/fm-conductor.spec.ts", "e2e/group-sidechain.spec.ts", "e2e/linear-arrangement.spec.ts", "e2e/master-levels.spec.ts", "e2e/midi-song-import.spec.ts", "e2e/mixer-automation.spec.ts", "e2e/multisample-performance.spec.ts", "e2e/pcm16-worklets.spec.ts", "e2e/recordings-library.spec.ts", "e2e/sample-browser.spec.ts", "e2e/scala-tuning.spec.ts", "e2e/stage-modal.spec.ts", "e2e/studio-export-precision.spec.ts", "e2e/tidal-thread.spec.ts", "e2e/track-capacity.spec.ts", "e2e/user-multisample.spec.ts", "e2e/wavetable.spec.ts"], "studio-2": ["e2e/channel-devices.spec.ts", "e2e/device-workshop.spec.ts", "e2e/glass-voltage.spec.ts", "e2e/learning-workshops.spec.ts", "e2e/long-song-export.spec.ts", "e2e/midi-held-scenes.spec.ts", "e2e/midi-song-learning.spec.ts", "e2e/mpe-clip.spec.ts", "e2e/native-print.spec.ts", "e2e/physical-string.spec.ts", "e2e/reference-picture.spec.ts", "e2e/sample-slices.spec.ts", "e2e/scene-capture.spec.ts", "e2e/startup-shortcuts.spec.ts", "e2e/studio-hardware-midi.spec.ts", "e2e/timed-percussion.spec.ts", "e2e/track-freeze.spec.ts", "e2e/wav-commands.spec.ts", "e2e/wire-weather.spec.ts"], "studio-3": ["e2e/conductor-acceptance.spec.ts", "e2e/drum-rack.spec.ts", "e2e/glasshouse.spec.ts", "e2e/learning.spec.ts", "e2e/loop-audition.spec.ts", "e2e/midi-round-trip.spec.ts", "e2e/midi-song-preview.spec.ts", "e2e/mpe-input.spec.ts", "e2e/note-variation.spec.ts", "e2e/punch.spec.ts", "e2e/returns-and-display.spec.ts", "e2e/saved-searches.spec.ts", "e2e/song-export.spec.ts", "e2e/studio-audio.spec.ts", "e2e/studio-timeline-bounce.spec.ts", "e2e/timeline-mix.spec.ts", "e2e/user-instrument-render.spec.ts", "e2e/wav-groove.spec.ts"]}[os.environ["SUITE_GROUP"]]
-            for path in specs: assert Path(path).is_file(),path
-            proc=subprocess.run(["node",cli,"test",*specs,"--browser",browser,"--workers=1","--retries=0","--timeout=90000","--reporter=json","--output","results/failures"],env=env,stdout=(results/"features.json").open("wb"),stderr=(results/"diagnostics.txt").open("wb"),timeout=900)
-            data=json.loads((results/"features.json").read_text(encoding="utf8"))
-            stats=data["stats"]; print(json.dumps(stats))
-            (results/"package.json").write_text(json.dumps({"source":os.environ["SOURCE_SHA"],"sha256":os.environ["EXPECTED_SHA"],"platform":osname,"engine":browser,"specs":specs}))
-            assert proc.returncode==0 and stats["expected"]>=len(specs) and not (stats["skipped"] or stats["unexpected"] or stats["flaky"])
-          finally:
-            process.terminate()
-            process.wait(timeout=10)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: features-${{ matrix.runner }}-${{ matrix.group }}
-          path: results
-          retention-days: 5
+          set -euo pipefail
+          while read -r id expected; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id")
+            jq -e --arg sha "$expected" '.head_sha==$sha and .head_branch=="qa/production-workflows-1.10" and .event=="push"' <<< "$run" >/dev/null
+            if [[ $(jq -r .status <<< "$run") == completed ]]; then continue; fi
+            remaining=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq '[.jobs[]|select(.status!="completed")|.name]')
+            if jq -e '.==["acceptance (macos-15)"]' <<< "$remaining" >/dev/null; then
+              gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$id/cancel"
+              echo "Stopped redundant WebKit execution $id"
+            fi
+          done <<'REHEARSALS'
+          46280124603 7909adc509eb144df75e16057023d6adfcc96163
+          46280470378 442de43e6169e14156d6ecd423ff7d855c56a72f
+          46280620887 8a74f7ec4920edc4105115df1017df43b96dac4c
+          REHEARSALS
