@@ -268,7 +268,7 @@ test('comp, warp and tempo lessons credit edits that actually change an imported
   await startLesson('Fit a performance to the beat');
   await timeline.locator('summary').filter({ hasText: 'Warp markers' }).click();
   await timeline.getByLabel('Take-relative beat').fill('1.25');
-  await timeline.getByLabel('Source seconds').fill('0.5');
+  await timeline.getByRole('spinbutton', { name: 'Source seconds', exact: true }).fill('0.5');
   await timeline.getByRole('button', { name: 'Add warp marker' }).click();
   await expect(coach(page).getByRole('heading', { name: 'Change the tempo map' })).toBeVisible();
   await timeline.locator('summary').filter({ hasText: 'Tempo map' }).click();
