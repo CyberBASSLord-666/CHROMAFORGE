@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 14
     env:
-      RELEASE_RUN: '46093202644'
-      ZIP_SHA: '239e857df6982466a5c786ffaad0c811ad1e62f91861ac998b18635f8ed2ebc2'
+      RELEASE_RUN: '46279244421'
+      ZIP_SHA: '0f1a6bcd93c7db892b998eb2b1bc06da2baeef4cb8589e1650b4c2e172269607'
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -22,7 +22,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ env.RELEASE_RUN }}
-          name: tested-distribution
+          name: rehearsed-distribution
           path: .qa-source
       - name: Install the desktop screen reader and speech service
         run: |
