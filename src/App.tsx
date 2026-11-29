@@ -1,3 +1,4 @@
+import type { MidiDeviceProgram } from './devices/program';
 import { collectProjectAudio } from './studio/freeze';
 import { recordedAudition } from './model/recordedPatch';
 import type { WavPrecision } from './audio/wav';
@@ -102,6 +103,7 @@ import {
   storeSessionAsync,
   type SessionEntry,
 } from './ui/Sessions';
+const DeviceWorkshop = lazy(() => import('./devices/DeviceWorkshop').then((m) => ({ default: m.DeviceWorkshop })));
 const Recordings = lazy(() =>
   import('./ui/Recordings').then((module) => ({ default: module.Recordings })),
 );
@@ -248,6 +250,8 @@ export function App({ instrument: i, takeStartupCommand }: {
   const [controller, setController] = useState<KeyboardSettings>(
     () => i.initialSession?.project.controller ?? defaultControllerSettings(),
   );
+  const liveMidiDevice = useSyncExternalStore(i.liveDevices.subscribe, i.liveDevices.getSnapshot)?.id;
+  const [devicePrograms, setDevicePrograms] = useState<MidiDeviceProgram[]>(() => i.initialSession?.project.midiDevices ?? []);
   const [grooves, setGrooves] = useState<Groove[]>(() => i.initialSession?.project.grooves ?? []);
   const [shelf, setShelf] = useState<Patch[]>(() => {
     try {
@@ -361,6 +365,8 @@ export function App({ instrument: i, takeStartupCommand }: {
       { order: arp.order, division: arp.division, octaves: arp.octaves, gate: arp.gate },
       timeline,
       grooves,
+      devicePrograms,
+      liveMidiDevice,
     );
   const [baseline, setBaseline] = useState(() => serializeProject(pack()));
   const draftKey = useMemo(
@@ -372,9 +378,12 @@ export function App({ instrument: i, takeStartupCommand }: {
       studio,
       timeline,
       grooves,
+      devicePrograms,
+      liveMidiDevice,
       loop.phrase,
       loop.pending,
       midi.bindings,
+      midi.mpe,
       midi.channel,
       midi.selectedId,
       arp.order,
@@ -751,6 +760,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     setName(p.name);
     setController(p.controller);
     setGrooves(p.grooves ?? []);
+    setDevicePrograms(p.midiDevices ?? []);
     restoreStudio(p.studio);
     resetTimeline(p.timeline);
     timelineControls.current?.stop();
@@ -1119,6 +1129,34 @@ export function App({ instrument: i, takeStartupCommand }: {
     return () => window.removeEventListener('keydown', key);
   }, [notify, takeStartupCommand]);
   const shortcuts: WorkspaceAction[] = [
+    ...(!ready && !preparingAudio && !takeBusy ? [{
+      label: audio === 'suspended' || audio === 'interrupted' ? 'Resume audio' : 'Start audio',
+      scope: 'Performance',
+      keywords: 'enable sound engine play hear',
+      run: () => { void start().catch(() => {}); },
+    }] : []),
+    ...(!encoding && !starting && !takeBusy ? [{
+      label: rec ? 'Finish WAV' : 'Record WAV',
+      scope: 'Recording',
+      keywords: rec ? 'stop recording download stereo performance' : 'start capture stereo performance',
+      run: () => { void capture(); },
+    }] : []),
+    {
+      label: 'Focus playable keys',
+      scope: 'Performance',
+      keywords: 'jump piano pads keyboard play note focus',
+      run: () => {
+        if (!document.getElementById('performance-keys')) setView('perform');
+        requestAnimationFrame(() => {
+          const key = document.querySelector<HTMLButtonElement>(
+            '#performance-keys button[data-pitch], #performance-keys button[data-pad]',
+          );
+          const disclosure = key?.closest('details');
+          if (disclosure) disclosure.open = true;
+          key?.focus();
+        });
+      },
+    },
     { label: 'Open recordings', scope: 'Project', keywords: 'WAV history takes previews downloads exports recordings', run: () => setRecordingsOpen(true) },
     {
       label: 'Play the instrument',
@@ -1708,6 +1746,10 @@ export function App({ instrument: i, takeStartupCommand }: {
                 <div id="learn-piano-roll">
                   <PhraseEditor looper={i.loop} notify={notify} grooves={grooves} onGroovesChange={setGrooves} audio={i.audio} patch={patch} />
                 </div>
+                <Suspense fallback={loadingPanel}>
+                  <DeviceWorkshop key={resetKey} instrument={i} looper={i.loop} audio={i.audio} patch={patch} programs={devicePrograms}
+                    onProgramsChange={setDevicePrograms} notify={notify} />
+                </Suspense>
                 <ClipSources
                   onImportSong={openSongImport}
                   onPanic={subscribeToPanic}

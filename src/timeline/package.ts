@@ -1,3 +1,5 @@
+import { TRACK_LIMIT } from '../studio/trackLimit';
+import { TIMELINE_LIMITS } from './model';
 import { collectProjectAudio } from '../studio/freeze';
 import {storedZip} from '../audio/storedZip';
 import {
@@ -32,7 +34,7 @@ function byteProgress(total: number, options: PackageTransferOptions) {
 export const MAX_PACKAGE_BYTES = 2 * 1024 ** 3;
 const MANIFEST = 'manifest.json',
   DOCUMENT = 'project.json',
-  MAX_AUDIO_MEMBERS = 128 + 8, // Timeline sources plus one freeze print per Studio track.
+  MAX_AUDIO_MEMBERS = TIMELINE_LIMITS.assets + TRACK_LIMIT, // Timeline sources plus one freeze print per Studio track.
   LIMIT_ENTRIES = MAX_AUDIO_MEMBERS + 2,
   VERSION = 1;
 const encoder = new TextEncoder(),

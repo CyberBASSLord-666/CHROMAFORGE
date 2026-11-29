@@ -10,10 +10,26 @@ export interface MidiBinding {
   pickup: boolean;
 }
 
+export type MpeMode = 'standard' | 'lower' | 'upper' | 'auto';
+export interface MpeSettings {
+  mode: MpeMode;
+  members: number;
+  memberRange: number;
+  managerRange: number;
+}
+export const DEFAULT_MPE: Readonly<MpeSettings> = {mode: 'standard', members: 15, memberRange: 48, managerRange: 2};
+export function parseMpeSettings(v: unknown): MpeSettings {
+  if (!record(v) || !['standard','lower','upper','auto'].includes(v.mode as string) ||
+      !integer(v.members,1,15) || !integer(v.memberRange,0,96) || !integer(v.managerRange,0,96))
+    throw Error('Invalid MPE zone or pitch bend range.');
+  return {mode:v.mode as MpeMode,members:v.members,memberRange:v.memberRange,managerRange:v.managerRange};
+}
+
 export interface MidiProfile {
   id: string;
   name: string;
   bindings: MidiBinding[];
+  mpe?: MpeSettings;
 }
 
 export interface MidiSettings {
@@ -99,7 +115,7 @@ export function parseMidiSettings(value: unknown): MidiSettings {
         pickup: b.pickup,
       };
     });
-    return { id: p.id, name: p.name, bindings };
+    return { id: p.id, name: p.name, bindings, ...(p.mpe === undefined ? {} : {mpe: parseMpeSettings(p.mpe)}) };
   });
   return { version: 1, selectedId: value.selectedId, channel: value.channel, profiles };
 }

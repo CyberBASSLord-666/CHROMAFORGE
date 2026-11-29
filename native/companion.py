@@ -16,6 +16,7 @@ import tempfile
 import threading
 import time
 import webbrowser
+from live_host import LiveHost, LiveError
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -87,6 +88,11 @@ class Companion(ThreadingHTTPServer):
         self.expected_host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.expected_host}"
         self.render_lock = threading.Lock()
+        self.live = LiveHost(selection)
+
+    def server_close(self):
+        self.live.close()
+        super().server_close()
 
     def get_request(self):
         connection, address = super().get_request()
@@ -168,7 +174,7 @@ class Handler(BaseHTTPRequestHandler):
             mime = {".js": "text/javascript", ".css": "text/css", ".wav": "audio/wav",
                     ".flac": "audio/flac", ".mid": "audio/midi"}.get(local.suffix)
             self.send_file(local, mime or mimetypes.guess_type(local.name)[0] or "application/octet-stream")
-        except ApiError as exc:
+        except (ApiError, LiveError) as exc:
             self.send_json(exc.status, {"error": exc.message})
         except (ClientGone, BrokenPipeError, ConnectionResetError, ConnectionAbortedError, TimeoutError):
             self.close_connection = True
@@ -181,6 +187,30 @@ class Handler(BaseHTTPRequestHandler):
             raise ApiError(401, "Open the session link from the companion terminal to reconnect.")
         if route == "/native/v1/plugin" and self.command in ("GET", "HEAD"):
             self.send_json(200, self.server.manifest)
+            return
+        if route in ("/native/v1/live/start", "/native/v1/live/block", "/native/v1/live/stop"):
+            if self.command != "POST":
+                raise ApiError(405, "Use POST for live monitoring.")
+            action = route.rsplit("/", 1)[1]
+            sizes = self.headers.get_all("Content-Length") or []
+            if self.headers.get("Transfer-Encoding") or len(sizes) != 1 or not sizes[0].isdigit():
+                raise ApiError(411, "A known request size is required.")
+            size = int(sizes[0])
+            if size > (MAX_SETTINGS if action == "start" else 65536):
+                raise ApiError(413, "Live message is too large.")
+            body = self.rfile.read(size)
+            if len(body) != size:
+                raise ApiError(400, "Incomplete live message.")
+            key = self.headers.get("X-Chromaforge-Live", "")
+            if action == "start":
+                self.send_json(200, self.server.live.start(parse_json(body)))
+            elif action == "stop":
+                self.server.live.transfer(key)
+                self.send_json(200, {"stopped": True})
+            else:
+                reply = self.server.live.transfer(key, body)
+                self.headers_for(200, "application/octet-stream", len(reply))
+                self.wfile.write(reply)
             return
         if route != "/native/v1/render":
             raise ApiError(404, "Unknown companion operation.")

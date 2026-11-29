@@ -7,8 +7,11 @@ const sharpNames = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A'
 export const noteName = (n: number) => sharpNames[n % 12] + (Math.floor(n / 12) - 1);
 export const bounded = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 export const snapped = (v: number, grid: number) => (grid ? Math.round(v / grid) * grid : v);
-export type NoteValues = { variation?:NoteVariation; start: number; length: number; pitch: number; velocity: number };
+export type ExpressionDimension = 'pitch' | 'pressure' | 'slide';
+export type NotePoint = { index: number; beat: number; offset: number; dimension: ExpressionDimension; value: number };
+export type NoteValues = { expression?: NotePoint[]; variation?:NoteVariation; start: number; length: number; pitch: number; velocity: number };
 export type EditorNote = NoteValues & {
+  expression: NotePoint[];
   key: string;
   source: string;
   id: string;
@@ -19,14 +22,27 @@ export type EditorNote = NoteValues & {
 export function collectNotes(layer: Layer): EditorNote[] {
   const result: EditorNote[] = [],
     held = new Map<string, EditorNote>(),
+    latched = new Map<string, Map<string, EditorNote>>(),
+    pedal = new Set<string>(),
     uses = new Map<string, number>();
   layer.events.forEach(({ event: e, beat }, ix) => {
+    if (e.type === 'sustain') {
+      if (e.value >= 0.5) pedal.add(e.source);
+      else { pedal.delete(e.source); latched.delete(e.source); }
+      return;
+    }
+    if (e.type === 'noteExpression') {
+      const n = held.get(JSON.stringify([e.source, e.id])) ?? latched.get(e.source)?.get(e.id);
+      if (n) n.expression.push({ index: ix, beat, offset: beat - n.start, dimension: e.dimension, value: e.value });
+      return;
+    }
     if (e.type !== 'noteOn' && e.type !== 'noteOff') return;
     const identity = JSON.stringify([e.source, e.id]);
     if (e.type === 'noteOn') {
       const count = uses.get(identity) ?? 0;
       uses.set(identity, count + 1);
-      const note = {
+      const note: EditorNote = {
+        expression: [],
         source: e.source,
         id: e.id,
         ...(layer.events[ix].variation?{variation:layer.events[ix].variation}:{}),
@@ -46,6 +62,11 @@ export function collectNotes(layer: Layer): EditorNote[] {
         note.off = ix;
         note.length = beat - note.start;
         held.delete(identity);
+        if (pedal.has(e.source)) {
+          const heldByPedal = latched.get(e.source) ?? new Map();
+          heldByPedal.set(e.id, note);
+          latched.set(e.source, heldByPedal);
+        }
       }
     }
   });
@@ -75,6 +96,10 @@ export function createNote(layer: Layer, values: NoteValues, beats: number, sour
       ...(values.variation?{variation:values.variation}:{}),
       event: { type: 'noteOn', source, id, note: values.pitch, velocity: values.velocity },
     },
+    ...(values.expression ?? []).filter((point) => point.offset <= values.length).map((point): TimedEvent => ({
+      beat: values.start + point.offset,
+      event: { type: 'noteExpression', id, source, note: values.pitch, dimension: point.dimension, value: point.value },
+    })),
     {
       beat: Math.min(beats * 2, values.start + values.length),
       event: { type: 'noteOff', source, id, note: values.pitch },
@@ -119,6 +144,14 @@ export function updateNotes(
       beat: v.start,
       event: { type: 'noteOn', source: n.source, id, note: v.pitch, velocity: v.velocity },
     };
+    for (const point of n.expression ?? []) {
+      const offset = point.offset > n.length ? v.length + point.offset - n.length
+        : n.length ? point.offset * v.length / n.length : 0;
+      events[point.index] = {
+        beat: Math.min(beats * 2, v.start + offset),
+        event: { type: 'noteExpression', id, source: n.source, note: v.pitch, dimension: point.dimension, value: point.value },
+      };
+    }
     events[n.off] = {
       beat:
         v.start === n.start && v.length === n.length
@@ -130,7 +163,8 @@ export function updateNotes(
   return changed ? { ...layer, events } : layer;
 }
 export function deleteNote(layer: Layer, n: EditorNote): Layer {
-  return { ...layer, events: layer.events.filter((_, i) => i !== n.on && i !== n.off) };
+  const removed = new Set([n.on, n.off, ...(n.expression ?? []).map((p) => p.index)]);
+  return { ...layer, events: layer.events.filter((_, i) => !removed.has(i)) };
 }
 export const LANE_LABELS = {
   ...CONTROL_LABELS,

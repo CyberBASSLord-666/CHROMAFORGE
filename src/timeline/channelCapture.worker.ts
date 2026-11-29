@@ -28,6 +28,7 @@ let used = 0,
   startUs = 0,
   lastMeter = 0,
   lateFrames = 0;
+let punchEnd = false;
 let recording = false,
   closed = false;
 let minimumLag = Infinity;
@@ -116,7 +117,7 @@ function consume(frame: DeviceFrame) {
     used += length;
     if (used === BLOCK) flush();
     if (frames >= maxFrames) {
-      finish('The take reached the available size or duration limit.');
+      finish(punchEnd ? 'Punch-out reached.' : 'The take reached the available size or duration limit.');
       return;
     }
   }
@@ -152,6 +153,7 @@ self.onmessage = ({ data }) => {
   if (data.type === 'record') {
     indices = data.indices;
     maxFrames = data.maxFrames;
+    punchEnd = false;
     credits = 8;
     used = 0;
     frames = 0;
@@ -159,6 +161,11 @@ self.onmessage = ({ data }) => {
     lateFrames = 0;
     buffers = [];
     recording = true;
+  }
+  if (data.type === 'punch-end' && recording && data.frame <= maxFrames) {
+    punchEnd = true;
+    maxFrames = data.frame;
+    if (frames >= maxFrames) finish('Punch-out reached.');
   }
   if (data.type === 'stop') finish(data.reason);
   if (data.type === 'close') {

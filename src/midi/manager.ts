@@ -3,7 +3,11 @@ import { reportLearnAction } from '../learn/model';
 import { decodeMidi, type ChannelMessage } from './protocol';
 import { LocalMidiOutput } from './output';
 import { MidiClockInput } from './clock';
+import { MpeReceiver, type ZoneInfo } from './mpe';
 import {
+  DEFAULT_MPE,
+  type MpeSettings,
+  parseMpeSettings,
   defaultMidiSettings,
   parseMidiSettings,
   type MidiBinding,
@@ -29,6 +33,8 @@ export interface MidiSnapshot {
   selectedId: string | null;
   deviceName: string;
   channel: number;
+  mpe: MpeSettings;
+  zones: ZoneInfo[];
   bindings: ReadonlyArray<MidiBinding>;
   learning: ControlTarget | null;
   waitingForPickup: ControlTarget | null;
@@ -41,6 +47,7 @@ export interface MidiSnapshot {
 }
 
 interface Hooks {
+  audioReady?: () => boolean;
   emit: (event: PerformanceEvent) => void;
   getControl: (target: ControlTarget) => number;
   releaseSource: (source: string) => void;
@@ -94,6 +101,7 @@ export class MidiManager {
   }
   private readonly hooks: Hooks;
   private readonly env: Environment;
+  private readonly mpe: MpeReceiver;
   private settings = defaultMidiSettings();
   private access?: MIDIAccess;
   private input?: MIDIInput;
@@ -114,6 +122,8 @@ export class MidiManager {
     selectedId: null,
     deviceName: '',
     channel: 0,
+    mpe: { ...DEFAULT_MPE },
+    zones: [],
     bindings: [],
     learning: null,
     waitingForPickup: null,
@@ -128,6 +138,16 @@ export class MidiManager {
   constructor(hooks: Hooks, env = browserEnvironment()) {
     this.hooks = hooks;
     this.env = env;
+    this.mpe = new MpeReceiver({
+      emit: (event) => {
+        if (event.type === 'noteOn' || event.type === 'noteOff') this.emitNote(event);
+        else if (event.type !== 'noteExpression' || !this.routedNotes.has(event.id))
+          this.hooks.emit(event);
+      },
+      clear: (source) => { this.padRoute?.stop(); this.hooks.releaseSource(source); },
+      changed: () => this.refreshSettings(),
+      cc: (source, channel, cc, value) => this.control(source,channel,cc,value),
+    });
     try {
       const saved = env.storage?.getItem(STORAGE_KEY);
       if (saved) this.settings = parseMidiSettings(JSON.parse(saved));
@@ -155,6 +175,8 @@ export class MidiManager {
     this.patch({
       selectedId: this.settings.selectedId,
       channel: this.settings.channel,
+      mpe: profile?.mpe ?? DEFAULT_MPE,
+      zones: this.mpe.describe(),
       deviceName: this.input?.name || profile?.name || '',
       bindings: (profile?.bindings ?? []).map((b) => ({ ...b })),
     });
@@ -274,6 +296,8 @@ export class MidiManager {
     }
     const epoch = ++this.portEpoch;
     this.input = port;
+    this.mpe.configure(port.id,this.profile()?.mpe ?? DEFAULT_MPE);
+    this.refreshSettings();
     this.patch({
       status: 'opening',
       deviceName: port.name || 'Unnamed MIDI input',
@@ -303,6 +327,25 @@ export class MidiManager {
     this.settings.selectedId = id;
     this.save();
     if (this.access) void this.scan();
+  }
+  setMpe(change: Partial<MpeSettings>) {
+    if (!this.settings.selectedId) return;
+    const mpe = parseMpeSettings({...(this.profile()?.mpe ?? DEFAULT_MPE),...change});
+    let profile = this.profile();
+    if (!profile) {
+      if (this.settings.profiles.length >= 128) {
+        this.patch({storageWarning:'The MIDI device profile limit has been reached.'});
+        return;
+      }
+      profile = {id:this.settings.selectedId,name:this.input?.name ?? this.settings.selectedId,bindings:[]};
+      this.settings.profiles.push(profile);
+    }
+    this.resetPerformance();
+    if (mpe.mode === 'standard') delete profile.mpe;
+    else profile.mpe = mpe;
+    this.mpe.configure(this.settings.selectedId,mpe);
+    this.patch({learning:null});
+    this.save();
   }
   setChannel(channel: number) {
     if (
@@ -414,6 +457,7 @@ export class MidiManager {
       });
       this.activityTimer = setTimeout(this.refreshActivity, 130);
     }
+    if (this.mpe.handle(msg)) return;
     if (this.settings.channel && this.settings.channel !== msg.channel) return;
     this.usedChannels.add(msg.channel);
     this.route(msg);
@@ -485,23 +529,26 @@ export class MidiManager {
           emit({ type, source, value: 0 });
         this.resetPickup();
       } else if (msg.cc < 120) {
-        if (this.snapshot.learning) {
-          const target = this.snapshot.learning;
-          this.bind(msg.channel, msg.cc, target);
-          const binding = this.profile()?.bindings.find((b) => b.target === target);
-          if (binding) this.pickup.set(target, { physical: this.physical(binding, msg.value) });
-        } else {
-          const binding = this.profile()?.bindings.find(
-            (b) => b.cc === msg.cc && b.channel === msg.channel,
-          );
-          if (binding) this.applyBinding(source, binding, msg.value);
-          else if (msg.cc === 1) emit({ type: 'mod', source, value: msg.value / 127 });
-        }
+        this.control(source,msg.channel,msg.cc,msg.value);
       }
     } else if (msg.kind === 'polyPressure') {
       emit({ type: 'pressure', source, note: msg.note, value: msg.value });
     } else if (msg.kind === 'pressure' || msg.kind === 'bend') {
       emit({ type: msg.kind, source, value: msg.value });
+    }
+  }
+  private control(source: string,channel: number,cc: number,value: number) {
+    if (this.snapshot.learning) {
+      const target = this.snapshot.learning;
+      this.bind(channel, cc, target);
+      const binding = this.profile()?.bindings.find((b) => b.target === target);
+      if (binding) this.pickup.set(target, { physical: this.physical(binding, value) });
+    } else {
+      const binding = this.profile()?.bindings.find(
+        (b) => b.cc === cc && b.channel === channel,
+      );
+      if (binding) this.applyBinding(source, binding, value);
+      else if (cc === 1) this.hooks.emit({ type: 'mod', source, value: value / 127 });
     }
   }
   private physical(b: MidiBinding, raw: number) {
@@ -542,7 +589,14 @@ export class MidiManager {
     this.hooks.releaseSource(source);
     this.usedChannels.delete(channel);
   }
+  playFingerboard(event: PerformanceEvent) {
+    if (event.source !== 'virtual:mpe-fingerboard' || this.hooks.audioReady?.() === false) return false;
+    this.hooks.emit(event);
+    return true;
+  }
+  releaseFingerboard() { this.hooks.releaseSource('virtual:mpe-fingerboard'); }
   resetPerformance() {
+    this.mpe.clearPerformance();
     for (const channel of this.usedChannels) this.flush(channel);
     this.resetPickup();
   }
@@ -552,6 +606,7 @@ export class MidiManager {
     ++this.portEpoch;
     const port = this.input;
     this.input = undefined;
+    this.mpe.configure('', DEFAULT_MPE);
     if (port) {
       port.removeEventListener('midimessage', this.onMessage);
       if (close) void port.close().catch(() => {});
@@ -565,6 +620,7 @@ export class MidiManager {
       received: false,
       lastActivity: 0,
       lastChannel: null,
+      zones: [],
     });
   }
   dispose() {

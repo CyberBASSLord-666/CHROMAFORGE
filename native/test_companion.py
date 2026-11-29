@@ -27,6 +27,7 @@ import pedalboard
 from companion import ApiError, Companion, FRAMED_EFFECT, MAX_SETTINGS, run_worker
 from render_worker import InvalidInput, performance, read_wave
 from test_fixtures import fetch_fixtures
+from test_live import live_blocks_test
 
 
 def check(truth, message):
@@ -349,17 +350,25 @@ def main():
             interrupted_requests(host)
             instrument = instrument_tests(host, evidence)
             consecutive_render_test(host)
+            live_instrument = live_blocks_test(host, evidence, request)
         with session(work, fixtures / "CHOWTapeModel.vst3") as host:
             effect = effect_tests(host, evidence)
+            live_effect = live_blocks_test(host, evidence, request)
         with session(work, fixtures / "Dexed.vst3", [fixtures / "CHOWTapeModel.vst3"]) as host:
             chain = chain_test(host, evidence)
         program = program_test(work, fixtures / "CHOWTapeModel.vst3", fixtures / "Dexed.vst3")
-        report = {"nativeInsertChain": chain, "vendorStateRestore": program, "platform": platform.platform(), "python": platform.python_version(),
+        report = {"liveInstrument":live_instrument, "liveEffect":live_effect, "nativeInsertChain": chain, "vendorStateRestore": program, "platform": platform.platform(), "python": platform.python_version(),
                   "pedalboard": pedalboard.__version__, "instrument": instrument, "effect": effect}
         if platform.system() == "Darwin":
             with installed_audio_unit(fixtures / "CHOWTapeModel.component") as component:
                 with session(work, component) as host:
                     report["audioUnit"] = effect_tests(host, evidence, "native-au")
+        if os.environ.get("CHROMAFORGE_LIVE_BROWSER_TEST"):
+            native = Path(__file__).resolve().parent
+            subprocess.run([sys.executable, str(native / "test_live_browser.py"), "--dist",
+                            str(native.parent / "dist"), "--fixtures", str(fixtures),
+                            "--evidence", str(evidence), "--script",
+                            os.environ["CHROMAFORGE_LIVE_BROWSER_TEST"]], check=True)
         report_text = json.dumps(report, indent=2, allow_nan=False)
         (evidence / "native-plugin-verification.json").write_text(report_text + "\n", encoding="utf-8")
         print(report_text)

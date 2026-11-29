@@ -1,3 +1,4 @@
+import { mpeParts, mpeWindowReader } from './mpeImport';
 import { LOCATOR_LIMIT, LOCATOR_MIDI_TAG } from '../studio/locators';
 import type { MeterMarker } from '../studio/conductor';
 import type { SceneBoundary } from '../studio/continuity';
@@ -26,6 +27,8 @@ export type MidiMessage = {
   value?: number;
 };
 export interface MidiPart {
+  mpeEvents?: TimedEvent[];
+  mpeManager?: number;
   index?: number;
   port?: number;
   automationCCs?: number[];
@@ -133,7 +136,7 @@ export function readMidi(bytes: Uint8Array): ParsedMidiSong {
               .filter(
                 ([, cc, target]) =>
                   Object.hasOwn(EXPORT_CC, target) &&
-                  EXPORT_CC[target as ControlTarget] === Number(cc),
+                  (EXPORT_CC[target as ControlTarget] === Number(cc) || (target === 'cutoff' && Number(cc) === 14)),
               )
               .map(([, cc]) => Number(cc));
         }
@@ -224,7 +227,7 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
   );
   const layers: Layer[] = [];
   let remaining = MAX_EVENTS;
-  for (const [index, part] of song.parts.entries()) {
+  for (const [index, part] of mpeParts(song.parts).entries()) {
     const reader = midiTrackWindowReader(part, index);
     const window = reader(
       start,
@@ -248,6 +251,7 @@ export function importMidiWindow(song: MidiSong, startBar: number, bars: Bars): 
  * and held-key queues across consecutive scenes. Boundary cleanup never changes
  * the file-side state needed by the following window. */
 export function midiTrackWindowReader(part: MidiPart, pi: number) {
+  if(part.mpeEvents)return mpeWindowReader(part,pi);
   type Attack = Extract<PerformanceEvent, { type: 'noteOn' }>;
   const down = new Map<number, { notes: Attack[]; next: number }>();
   const latched = new Map<number, Attack[]>();

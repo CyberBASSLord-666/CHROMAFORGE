@@ -1,7 +1,7 @@
 import type { StudioTrack } from '../studio/model';
 import type { MidiDestination } from '../studio/midiDestination';
 import { MidiOutputHub, type OutputScope } from './outputHub';
-import { resetMidiChannel, TrackOutputState, type TrackMidiEvent } from './trackOutputState';
+import { resetOutput, setupMpeOutput, TrackOutputState, type TrackMidiEvent } from './trackOutputState';
 type Packet = { at: number; event: TrackMidiEvent };
 type Lease = { owner: symbol; port: MIDIOutput; scope: OutputScope; ready: boolean };
 type Lane = {
@@ -15,16 +15,23 @@ type Lane = {
 };
 type Status = { state: 'armed' | 'opening' | 'off'; message: string };
 const closed: Status = { state: 'off', message: 'Hardware is disarmed.' };
-const fresh = () => new TrackOutputState();
+const fresh = (route: MidiDestination, bendRange: number) => new TrackOutputState(!!route.mpe, bendRange);
 const unassigned: MidiDestination = { portId: '', portName: '', channel: 1 };
 const same = (a: MidiDestination, b: MidiDestination) =>
-  a.portId === b.portId && a.channel === b.channel;
+  a.portId === b.portId && a.channel === b.channel && !!a.mpe === !!b.mpe;
+const overlaps = (a: MidiDestination, b: MidiDestination) =>
+  a.portId === b.portId && (a.mpe || b.mpe || a.channel === b.channel);
 /** Only Studio's arrangement scheduler feeds these lanes. Incoming MIDI and
  * Session/live gestures have no path back to arrangement outputs. */
 export class StudioMidiOutput {
   private ports = new Map<string, MIDIOutput>();
   private lanes = new Map<string, Lane>();
   private conflicts = { id: '', channel: 0 };
+  private markLost(lane: Lane) {
+    if (lane.route.mpe) {
+      for (let channel = 1; channel <= 16; channel++) this.hub.markLost(lane.route.portId, channel);
+    } else this.hub.markLost(lane.route.portId, lane.route.channel);
+  }
   private state: Record<string, Status> = {};
   private listeners = new Set<() => void>();
   private running = false;
@@ -44,14 +51,14 @@ export class StudioMidiOutput {
     this.ports = ports;
     for (const [id, lane] of this.lanes)
       if (lane.lease && ports.get(lane.route.portId) !== lane.lease.port) {
-        if (lane.lease.ready) this.hub.markLost(lane.route.portId, lane.route.channel);
+        if (lane.lease.ready) this.markLost(lane);
         this.disarm(id, 'Output disconnected. Reconnect it and arm the track again.');
       }
   }
   reserveLocal(id: string, channel: number) {
     this.conflicts = { id, channel };
     for (const [key, lane] of this.lanes)
-      if (lane.lease && lane.route.portId === id && lane.route.channel === channel)
+      if (lane.lease && lane.route.portId === id && (lane.route.mpe || lane.route.channel === channel))
         this.disarm(key, 'Local keyboard output now uses this channel. Choose another channel.');
   }
   setTracks(tracks: StudioTrack[], mutedGroups: readonly string[] = []) {
@@ -71,8 +78,8 @@ export class StudioMidiOutput {
         this.lanes.set(id, {
           route,
           silent,
-          live: fresh(),
-          planned: fresh(),
+          live: fresh(route, track.patch.bendRange),
+          planned: fresh(route, track.patch.bendRange),
           future: [],
           blocked: false,
         });
@@ -80,6 +87,8 @@ export class StudioMidiOutput {
       }
       if (!same(old.route, route)) this.disarm(id);
       old.route = route;
+      old.live.mpe = old.planned.mpe = !!route.mpe;
+      old.live.bendRange = old.planned.bendRange = track.patch.bendRange;
       if (silent !== old.silent) {
         old.silent = silent;
         if (old.lease?.ready) this.refresh(id, old);
@@ -97,7 +106,7 @@ export class StudioMidiOutput {
   private write(lane: Lane, bytes: number[], at?: number) {
     const lease = lane.lease;
     if (!lease?.ready) return;
-    lease.scope.send([bytes[0] | (lane.route.channel - 1), ...bytes.slice(1)], at);
+    lease.scope.send([bytes[0] | (lane.route.mpe ? 0 : lane.route.channel - 1), ...bytes.slice(1)], at);
   }
   private advance(l: Lane) {
     const now = this.hub.now();
@@ -113,7 +122,7 @@ export class StudioMidiOutput {
     try {
       this.advance(l);
       l.lease?.scope.clear();
-      resetMidiChannel((b) => this.write(l, b));
+      resetOutput((b) => this.write(l, b), !!l.route.mpe);
       l.planned = l.live.copy();
       if (l.silent) return;
       l.live.chase((b) => this.write(l, b));
@@ -134,11 +143,11 @@ export class StudioMidiOutput {
       });
       return;
     }
-    const reserved = this.conflicts.id === portId && this.conflicts.channel === channel;
+    const reserved = this.conflicts.id === portId && (l.route.mpe || this.conflicts.channel === channel);
     if (
       reserved ||
       Array.from(this.lanes.values()).some(
-        (other) => other !== l && other.lease && same(other.route, l.route),
+        (other) => other !== l && other.lease && overlaps(other.route, l.route),
       )
     ) {
       this.publish(id, {
@@ -172,11 +181,12 @@ export class StudioMidiOutput {
       }
       if (port.state !== 'connected' || this.ports.get(portId) !== port) throw Error('offline');
       lease.ready = true;
+      if (l.route.mpe) setupMpeOutput(b => this.write(l, b));
       if (this.running) this.refresh(id, l);
       if (l.lease === lease)
         this.publish(id, {
           state: 'armed',
-          message: 'Armed · ' + l.route.portName + ' · channel ' + channel,
+          message: 'Armed · ' + l.route.portName + (l.route.mpe ? ' · MPE lower zone' : ' · channel ' + channel),
         });
     } catch {
       if (l.lease === lease)
@@ -191,9 +201,9 @@ export class StudioMidiOutput {
     if (l && lease) {
       try {
         lease.scope.clear();
-        if (lease.ready) resetMidiChannel((b) => this.write(l, b));
+        if (lease.ready) resetOutput((b) => this.write(l, b), !!l.route.mpe);
       } catch {
-        this.hub.markLost(l.route.portId, l.route.channel);
+        this.markLost(l);
       }
       l.lease = undefined;
       this.hub.close(lease.port, lease.owner);
@@ -220,8 +230,8 @@ export class StudioMidiOutput {
       this.disarm(id, e instanceof Error ? e.message : 'Hardware scheduling failed.');
       l.blocked = true;
       l.future = [];
-      l.live = fresh();
-      l.planned = fresh();
+      l.live = fresh(l.route, l.live.bendRange);
+      l.planned = fresh(l.route, l.live.bendRange);
     }
   }
   cutAt(id: string, at: number) {
@@ -251,13 +261,13 @@ export class StudioMidiOutput {
       if (wasRunning && l.lease?.ready) {
         try {
           l.lease.scope.clear();
-          resetMidiChannel((b) => this.write(l, b));
+          resetOutput((b) => this.write(l, b), !!l.route.mpe);
         } catch {
           this.disarm(id, 'MIDI output disconnected. Reconnect and arm again.');
         }
       }
-      l.live = fresh();
-      l.planned = fresh();
+      l.live = fresh(l.route, l.live.bendRange);
+      l.planned = fresh(l.route, l.live.bendRange);
       l.future = [];
       l.blocked = false;
     }

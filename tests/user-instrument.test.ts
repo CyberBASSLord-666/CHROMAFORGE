@@ -401,3 +401,15 @@ test('custom preset audition finds actually playable layers, bypasses completely
   assert.equal(sequence[0].note, 36);
   assert.equal(sequence.at(-1)?.note, 55);
 });
+
+test('a full Studio restores 33 independently named sample instruments from pooled PCM', () => {
+  const instrument = (i: number) => applyUserInstrument(patch, { ...make(), name: 'Prepared keys ' + i });
+  const studio = emptyStudio();
+  studio.tracks = Array.from({ length: 32 }, (_, i) => newTrack('synth', 'Take ' + (i+1), instrument(i)));
+  const project = makeProject('Prepared orchestra', instrument(32), emptyPhrase(), defaultMidiSettings(), undefined, studio);
+  const text = exportProject(project);
+  assert.equal(JSON.parse(text).sampleInstruments.length, 33);
+  const restored = parseProject(text);
+  assert.equal(restored.version, 12);
+  assert.deepEqual(restored, project);
+});

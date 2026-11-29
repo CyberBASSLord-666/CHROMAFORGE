@@ -63,6 +63,7 @@ export function parsePhrase(value: unknown): Phrase {
     const beats = phrase.bars * 4;
     const notes = new Map<string, number>();
     const sustained = new Set<string>();
+    const pedalHeld = new Map<string, {source:string; note:number}>();
     const events = layer.events
       .map((item) => {
         if (!item || !Number.isFinite(item.beat) || item.beat < 0 || item.beat > beats * 2)
@@ -79,17 +80,27 @@ export function parsePhrase(value: unknown): Phrase {
     for (const { event } of events) {
       if (event.type === 'sustain') {
         if (event.value >= 0.5) sustained.add(event.source);
-        else sustained.delete(event.source);
+        else {
+          sustained.delete(event.source);
+          for (const [key,n] of pedalHeld) if (n.source === event.source) pedalHeld.delete(key);
+        }
+      }
+      if (event.type === 'noteExpression') {
+        const key = JSON.stringify([event.source,event.id]);
+        if (notes.get(key) !== event.note && pedalHeld.get(key)?.note !== event.note)
+          throw Error('Per-note expression must belong to a sounding note.');
       }
       if (event.type === 'noteOn' || event.type === 'noteOff') {
         const key = JSON.stringify([event.source, event.id]);
         if (event.type === 'noteOn') {
           if (notes.has(key)) throw new Error('Overlapping loop note identifier');
+          pedalHeld.delete(key);
           notes.set(key, event.note);
         } else {
           if (notes.get(key) !== event.note)
             throw new Error('Loop contains an unmatched note release');
           notes.delete(key);
+          if (sustained.has(event.source)) pedalHeld.set(key,{source:event.source,note:event.note});
         }
       }
     }

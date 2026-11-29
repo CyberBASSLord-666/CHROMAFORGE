@@ -33,6 +33,7 @@ export function phraseFingerprint(p: Phrase): string {
       'velocity' in e ? e.velocity : null,
       'value' in e ? e.value : null,
       'target' in e ? e.target : null,
+      ...('dimension' in e ? [e.dimension] : []),
     ]),
   ]);
   const hash = new Sha256();

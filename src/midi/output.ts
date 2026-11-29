@@ -189,7 +189,7 @@ export class LocalMidiOutput {
   }
   send(e: PerformanceEvent) {
     const port = this.active;
-    if (!port || e.source !== 'keys' || e.type === 'automation') return;
+    if (!port || e.source !== 'keys' || e.type === 'automation' || e.type === 'noteExpression' || e.type === 'zoneExpression') return;
     const ch = this.state.channel - 1;
     let bytes: number[];
     switch (e.type) {

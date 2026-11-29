@@ -116,3 +116,14 @@ test('Studio Stage follows arranged mixer level and the master latch at the audi
   assert.equal(stage.frame(1, s, 7).length, 0);
   assert.equal(stage.frame(1, s)[0].level, 0.8);
 });
+
+test('all 32 track gains and pans can be automated alongside the master and crossfader', () => {
+  const trackIds = new Set(Array.from({ length: 32 }, (_, index) => 'strip-' + (index + 1)));
+  const points = [{ beat: 0, value: 0.5, curve: 'hold' }];
+  const lanes = [
+    ...Array.from(trackIds).flatMap(trackId => ['gain', 'pan'].map(target => ({ target, trackId, points }))),
+    ...['masterGain', 'crossfader'].map(target => ({ target, points })),
+  ];
+  assert.deepEqual(parseMixLanes(lanes, trackIds), lanes);
+  assert.throws(() => parseMixLanes([...lanes, lanes[0]], trackIds));
+});

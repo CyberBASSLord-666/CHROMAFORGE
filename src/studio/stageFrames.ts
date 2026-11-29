@@ -1,3 +1,4 @@
+import { TRACK_LIMIT } from './trackLimit';
 import { crossfadeGain, defaultRouting } from './routing';
 import { mixValueAt, type MixTarget } from './mixAutomation';
 import type { LightVoice } from '../stage/filaments';
@@ -35,7 +36,7 @@ export class StudioStageFrames {
   push(track: string, frame: VoiceSnapshot) {
     let ch = this.channels.get(track);
     if (!ch) {
-      if (this.channels.size >= 8) return;
+      if (this.channels.size >= TRACK_LIMIT) return;
       ch = { waiting: [] };
       this.channels.set(track, ch);
     }

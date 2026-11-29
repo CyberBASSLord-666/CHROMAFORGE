@@ -157,7 +157,7 @@ export function StudioExports({
       : undefined;
   const bounceReason =
     timeline && timeline.tracks.length >= TIMELINE_LIMITS.tracks
-      ? 'Timeline already has 16 tracks.'
+      ? `Timeline already has ${TIMELINE_LIMITS.tracks} tracks.`
       : studioSeconds + tail > MAX_BOUNCE_SECONDS
         ? bounceDurationLimit
         : '';

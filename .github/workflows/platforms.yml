@@ -32,7 +32,19 @@ jobs:
         with:
           name: tested-distribution
           path: .platform-input
+      - uses: actions/setup-node@v4
+        if: matrix.runner == 'ubuntu-24.04'
+        with:
+          node-version: 24
+          cache: npm
+      - if: matrix.runner == 'ubuntu-24.04'
+        run: npm ci
+      - if: matrix.runner == 'ubuntu-24.04'
+        run: npx --no-install playwright install --with-deps chrome
       - name: Load native plug-ins and inspect the audio rendered by the packaged companion
+        env:
+          EXPECT_NATIVE_BROWSER: ${{ matrix.runner == 'ubuntu-24.04' && '1' || '0' }}
+          CHROMAFORGE_BROWSER: ${{ matrix.runner == 'ubuntu-24.04' && '/opt/google/chrome/chrome' || '' }}
         run: python e2e/platform/native-release.py
       - uses: actions/upload-artifact@v4
         if: always()

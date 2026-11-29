@@ -59,3 +59,19 @@ test('drum lights use sampled PCM, actual onset and the time a hit is choked by 
   hit.end = 5.6;
   assert.deepEqual(queue.frame(5.61, state), []);
 });
+
+test('the final Studio track reaches the Stage at full session capacity and follows solo and mute', () => {
+  const state = demoStudio();
+  const template = state.tracks[0];
+  state.masterGain = 1;
+  state.tracks = Array.from({ length: 32 }, (_, i) => ({
+    ...template, id: 'channel-' + i, gain: 1, solo: i === 31, mute: false,
+  }));
+  const stage = new StudioStageFrames();
+  state.tracks.forEach((track, i) => stage.push(track.id, { time: 0.2, voices: [voice(32 + i)] }));
+  assert.deepEqual(stage.frame(0.21, state), [voice(63)]);
+  state.tracks[31].mute = true;
+  assert.deepEqual(stage.frame(0.22, state), []);
+  state.tracks[31].solo = false;
+  assert.equal(stage.frame(0.23, state).length, 16);
+});

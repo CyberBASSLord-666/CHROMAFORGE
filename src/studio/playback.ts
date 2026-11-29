@@ -849,12 +849,12 @@ export class StudioPlayback {
         if (c?.kind === 'drums' && c.hits) for (const hit of c.hits) drumNotes.add(hit.note);
       }
     }
-    if (recorded.size)
-      await Promise.all(
-        [...recorded].map(([id, source]) =>
-          prepareRecordedBank(this.engine.mixContext, id, source),
-        ),
-      );
+    const banks = [...recorded];
+    for (let i = 0; i < banks.length; i += 4) {
+      await Promise.all(banks.slice(i, i + 4).map(([id, source]) =>
+        prepareRecordedBank(this.engine.mixContext, id, source),
+      ));
+    }
     if (drumNotes.size) {
       const bank = this.drumBank();
       for (const note of drumNotes) bank.sample(note);
@@ -1217,9 +1217,13 @@ export class StudioPlayback {
     }
     this.slots.delete(track.id);
     if (!clip) return;
-    const stem = this.strip(track, at);
-    if (old && !linkedIn && clip.kind === 'synth') stem.setPatch(track.patch, this.timeAt(at));
-    if (clip.kind === 'drums') this.drumBank();
+    const pattern = makePattern(clip, this.scene(sceneId).bars, this.checkBpm, { arranged, linkedIn });
+    // Empty launch slots still report their position. They need no audio graph.
+    if (pattern.items.length) {
+      const stem = this.strip(track, at);
+      if (old && !linkedIn && clip.kind === 'synth') stem.setPatch(track.patch, this.timeAt(at));
+      if (clip.kind === 'drums') this.drumBank();
+    }
     this.slots.set(track.id, {
       trackId: track.id,
       sceneId,
@@ -1228,7 +1232,7 @@ export class StudioPlayback {
       arranged,
       fromArrangement,
       start: at,
-      pattern: makePattern(clip, this.scene(sceneId).bars, this.checkBpm, { arranged, linkedIn }),
+      pattern,
     });
   }
   private releaseSlot(id: string, beat: number, natural = false) {
@@ -1493,7 +1497,7 @@ export class StudioPlayback {
         for (const stem of this.stems.values()) stem.setTempo(mark.bpm, at);
       });
     for (const slot of this.slots.values()) {
-      if (onlyTrack && onlyTrack !== slot.trackId) continue;
+      if (!slot.pattern.items.length || (onlyTrack && onlyTrack !== slot.trackId)) continue;
       const stem = this.stems.get(slot.trackId)!;
       const { length, span, items } = slot.pattern;
       const first = Math.max(0, Math.ceil((from - slot.start - span - EPS) / length));

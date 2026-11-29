@@ -246,8 +246,7 @@ def open_plugin(path, name=None):
             raise fallback
 
 
-def job(directory):
-    task = json.loads((directory / "task.json").read_text(encoding="utf-8"))
+def load_chain(task):
     plugin = open_plugin(task["path"], task.get("name"))
     if task.get("preset"):
         plugin.load_preset(task["preset"])
@@ -258,6 +257,13 @@ def job(directory):
     plugins = [plugin, *inserts]
     if task.get("program"):
         restore_program(plugins, paths, Path(task["program"]))
+    return plugins, paths
+
+
+def job(directory):
+    task = json.loads((directory / "task.json").read_text(encoding="utf-8"))
+    plugins, paths = load_chain(task)
+    plugin, *inserts = plugins
     if task["operation"] == "prepare":
         if task.get("edit"):
             edit_plugins(plugins)

@@ -261,3 +261,9 @@
 .pe-variation-fields label{display:grid;gap:4px;font-size:12px;}
 .pe-variation-fields input,.pe-variation-fields select{min-width:0;max-width:100%;width:100%;}
 .pe-variation-body output{display:block;margin:6px 0;font:12px/1.45 var(--mono);}
+
+.note-expression { margin-block: .65rem; padding: .55rem .7rem; border: 1px solid var(--line, #59605d); border-radius: 8px; min-width: 0; }
+.note-expression summary { cursor: pointer; font-weight: 600; }
+.note-expression label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; max-width: 100%; }
+.note-expression select, .note-expression input { max-width: 100%; }
+.note-expression-chart { display: block; width: 100%; height: 64px; margin: .5rem 0; background: rgba(0,0,0,.22); }

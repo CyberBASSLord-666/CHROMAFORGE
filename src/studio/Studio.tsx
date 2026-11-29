@@ -5,6 +5,7 @@ import {MixAutomationEditor} from './MixAutomationEditor';
 import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
 import { nativeDemos } from './nativeDemos';
+import { useTrackPages } from '../ui/TrackPages';
 import { RoutingPanel, TrackRouting } from './RoutingPanel';
 import type { MidiManager } from '../midi/manager';
 import { FactorySoundSelect } from '../design/FactorySoundSelect';
@@ -211,6 +212,7 @@ export function Studio({
   }, []);
   const track = studio.tracks.find((t) => t.id === trackId) ?? studio.tracks[0],
     scene = studio.scenes.find((s) => s.id === sceneId) ?? studio.scenes[0];
+  const trackPages = useTrackPages(studio.tracks, track?.id, 'Studio');
   const clip = track?.clips[scene.id];
   const sceneIndex = studio.scenes.indexOf(scene);
   const [drumBeat, setDrumBeat] = useState(0);
@@ -525,6 +527,7 @@ export function Studio({
           </button>
         </div>
       </div>
+      {view !== 'arrange' && trackPages.controls}
       <SceneCapturePanel studio={studio} player={playback} bpm={phrase.bpm} commit={onChange} />
       {!!importNotes?.length && (
         <details className="studio-import-notes">
@@ -648,7 +651,7 @@ export function Studio({
                 </tr>
               </thead>
               <tbody>
-                {studio.tracks.map((t) => {
+                {trackPages.visible.map((t) => {
                   const Icon = icons[t.kind];
                   return (
                     <tr key={t.id} data-kind={t.kind}>
@@ -1217,7 +1220,7 @@ export function Studio({
           )}
           <RoutingPanel studio={studio} change={onChange} />
           <div className="studio-strips">
-            {studio.tracks.map((t) => {
+            {trackPages.visible.map((t) => {
               const Icon = icons[t.kind];
               return (
                 <article className="studio-strip" data-kind={t.kind} key={t.id}>

@@ -8,6 +8,8 @@ import { fileStem } from '../ui/Sessions';
 import { hasNativeSession, localPlugin } from './session';
 import { nativePerformance } from './performance';
 import { parseNativePrint, type NativePrint } from './print';
+import { LiveNativePanel } from './LiveNativePanel';
+import type { SynthEngine } from '../audio';
 import './native.css';
 
 interface Plugin {
@@ -19,6 +21,7 @@ interface Plugin {
 }
 type Result = { wav: Blob; name: string; settings: NativePrint };
 interface Props {
+  engine: SynthEngine;
   phrase: Phrase;
   timeline: TimelineState;
   cursor: number;
@@ -253,6 +256,7 @@ export function NativePrintPanel(props: Props) {
               {plugin.kind === 'effect' ? 'Audio effect' : 'MIDI instrument'} · Local desktop
               companion
             </p>
+            <LiveNativePanel engine={props.engine} kind={plugin.kind} parameters={parameters} />
             <fieldset disabled={busy} className="native-controls">
               <label>
                 Print source

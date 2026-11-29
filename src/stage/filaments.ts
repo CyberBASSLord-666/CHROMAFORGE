@@ -2,6 +2,8 @@
  * schedules synth events or owns any part of the performance clock. */
 export interface LightVoice {
   bend?: number;
+  slide?: number;
+  pressure?: number;
   note: number;
   velocity: number;
   level: number;
@@ -190,12 +192,12 @@ export function drawFilaments(
     const register = Math.max(-3, Math.min(3, (pitch - 60) / 12));
     // Bound the total work at high polyphony while retaining every pitch.
     const n = Math.max(2, Math.min(quality === 'low' ? 3 : 6, Math.floor(24 / voices.length)));
-    ctx.strokeStyle = hueColor(hue, 64, 1);
+    ctx.strokeStyle = hueColor(hue, 64 + 10 * (voice.pressure ?? 0), 1);
     ctx.globalAlpha = clamp01(voice.level * (0.42 + voice.velocity * 0.58));
     ctx.beginPath();
-    ctx.lineWidth = 1.05 + 0.7 * voice.velocity;
+    ctx.lineWidth = 1.05 + 0.7 * voice.velocity + 0.5 * (voice.pressure ?? 0);
     for (let j = 0; j < n; j++) {
-      trace(mix(-0.63, 0.61, pc / 11) + j * 0.031, 2, register);
+      trace(mix(-0.63, 0.61, pc / 11) + j * 0.031 + (voice.slide ?? 0) * 0.17, 2, register);
     }
     ctx.stroke();
 

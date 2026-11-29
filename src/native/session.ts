@@ -20,7 +20,7 @@ export function claimNativeSession() {
 }
 export const hasNativeSession = () => Boolean(bearer);
 export async function localPlugin(
-  path: 'plugin' | 'render',
+  path: 'plugin' | 'render' | 'live/start' | 'live/block' | 'live/stop',
   options: RequestInit,
 ): Promise<Response> {
   if (!bearer) throw Error('Open the local address printed by the desktop companion.');

@@ -72,11 +72,12 @@ export function rulesForLayer(layer: Layer) {
   const config = layer.variation ?? DEFAULT_LAYER;
   for (const item of layer.events) {
     const event = item.event;
-    if (event.type !== 'noteOn' && event.type !== 'noteOff') continue;
+    if (event.type !== 'noteOn' && event.type !== 'noteOff' && event.type !== 'noteExpression') continue;
     const key = JSON.stringify([event.source, event.id]);
     if (event.type === 'noteOn') {
       const count = occurrences.get(key) ?? 0;
       occurrences.set(key, count + 1);
+      held.delete(key);
       if (!item.variation) continue;
       const rule = {
         salt:
@@ -89,10 +90,8 @@ export function rulesForLayer(layer: Layer) {
       byEvent.set(item, rule);
     } else {
       const rule = held.get(key);
-      if (rule) {
-        byEvent.set(item, rule);
-        held.delete(key);
-      }
+      // Curves on a pedal-held note retain the attack's decision until this ID is reused.
+      if (rule) byEvent.set(item, rule);
     }
   }
   plans.set(layer, byEvent);

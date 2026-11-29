@@ -157,9 +157,14 @@ export interface Patch {
   mappings: Record<Macro, MacroMapping>;
   visual: VisualConfig;
 }
+export const MPE_SLIDE_CENTER = 64 / 127;
+export const EXPRESSION_DIMENSIONS = ['pitch', 'pressure', 'slide'] as const;
+export type ExpressionDimension = (typeof EXPRESSION_DIMENSIONS)[number];
 export type PerformanceEvent =
   | { type: 'noteOn'; id: string; source: string; note: number; velocity: number }
   | { type: 'noteOff'; id: string; source: string; note: number }
+  | { type: 'noteExpression'; id: string; source: string; note: number; dimension: ExpressionDimension; value: number }
+  | { type: 'zoneExpression'; source: string; note?: undefined; dimension: ExpressionDimension; value: number }
   | {
       [K in 'sustain' | 'bend' | 'mod' | 'pressure']: {
         type: K;
@@ -169,6 +174,19 @@ export type PerformanceEvent =
       };
     }['sustain' | 'bend' | 'mod' | 'pressure']
   | { type: 'automation'; source: string; target: ControlTarget; value: number };
+
+export type ControlEvent = Exclude<PerformanceEvent, { type: 'noteOn' | 'noteOff' }>;
+export function expressionKey(e: ControlEvent): string {
+  if (e.type === 'noteExpression') return JSON.stringify([e.source,e.type,e.id,e.dimension]);
+  if (e.type === 'zoneExpression') return JSON.stringify([e.source,e.type,e.dimension]);
+  return JSON.stringify([e.source,e.type,e.type === 'automation' ? e.target : e.note ?? '']);
+}
+export function neutralValue(e: ControlEvent): number {
+  return (e.type === 'noteExpression' || e.type === 'zoneExpression') && e.dimension === 'slide' ? MPE_SLIDE_CENTER : 0;
+}
+export function needsNote(e: PerformanceEvent): boolean {
+  return e.type === 'noteExpression' || (e.type === 'pressure' && e.note !== undefined);
+}
 
 export const record = (v: unknown): Record<string, unknown> => {
   if (typeof v !== 'object' || v === null || Array.isArray(v))
@@ -210,6 +228,13 @@ export function parsePerformanceEvent(input: unknown): PerformanceEvent {
     return type === 'noteOn'
       ? { type, id, note, source, velocity: bounded(raw.velocity, 0, 1, 'velocity') }
       : { type, id, note, source };
+  }
+  if (type === 'noteExpression' || type === 'zoneExpression') {
+    const dimension = choice(raw.dimension, EXPRESSION_DIMENSIONS, 'expression dimension');
+    const value = dimension === 'pitch' ? bounded(raw.value, -96, 96, 'pitch in semitones')
+      : bounded(raw.value, 0, 1, dimension);
+    return type === 'zoneExpression' ? { type, source, dimension, value }
+      : { type, source, dimension, value, id: textField(raw.id, 'note ID', maxEventKeyLength), note: noteNumber() };
   }
   if (type === 'automation') {
     if (!isControlTarget(raw.target)) throw new Error('Unknown automation target');

@@ -1,6 +1,6 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 30 replayable lessons with 85 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 33 replayable lessons with 94 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 

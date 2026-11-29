@@ -168,3 +168,13 @@
 .midi-output .midi-routing { margin-block: 12px; }
 .midi-panel label.clock-checkbox {display:flex;align-items:center;gap:8px;min-height:42px;color:#ececf0;}
 .midi-panel .clock-checkbox input {width:18px;height:18px;accent-color:var(--lime,#b5ef69);}
+
+.mpe-board {
+  margin: 14px 0 0; padding: 10px; min-width: 0; border: 1px solid #45454d; border-radius: 8px;
+}
+.mpe-board legend { font-size: .9rem; font-weight: 650; }
+.mpe-keys { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; }
+.mpe-keys button { min-width:0; height:64px; padding: 0; touch-action:none; user-select:none; }
+.mpe-keys button[aria-pressed='true'] { background:#37502e; color:white; }
+.mpe-keys small { color:#c9c7d0; font-size:.7em; }
+.mpe-board output { display:block; min-height:1.3em; color:#d9f4a9; font-size:.8rem; }

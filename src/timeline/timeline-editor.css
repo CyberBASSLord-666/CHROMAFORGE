@@ -213,6 +213,14 @@
   position: relative;
   overflow: hidden;
 }
+.tl-punch-band {
+  position: absolute;
+  inset-block: 0;
+  border-inline: 2px solid #fcaa9d;
+  border-bottom: 3px double #fcaa9d;
+  background: repeating-linear-gradient(135deg, #fcaa9d1a 0 2px, transparent 2px 7px);
+  pointer-events: none;
+}
 .tl-ruler > div > span {
   position: absolute;
   top: 4px;

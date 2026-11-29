@@ -271,6 +271,7 @@ export function TimelineWorkspace({
         }
         playing={active}
         onTake={attach}
+        onPunchChange={(punch) => onChange({ ...timeline, punch })}
         timeline={timeline}
         onTakeGroup={(items, at, groupId) => {
           const next = placeInputGroup(timeline, items, at, groupId);
@@ -385,7 +386,7 @@ export function TimelineWorkspace({
         position={() => beatToSeconds(position(),timeline.tempo)} maxSeconds={beatToSeconds(timeline.lengthBeats,timeline.tempo)}
         seek={(sec) => { if (active) stop(); const b=secondsToBeat(sec,timeline.tempo); setCursor(b); setBeat(b); }}
         change={(picture) => { if(active)stop(); const next={...timeline}; if(picture)next.picture=picture;else delete next.picture; onChange(next); }}/>
-      <NativePrintPanel phrase={phrase} timeline={timeline} cursor={time} disabled={active || busy}
+      <NativePrintPanel engine={engine} phrase={phrase} timeline={timeline} cursor={time} disabled={active || busy}
         onWavReady={onWavReady} onPlace={(next, track) => { onChange(next); setTrack(track); }} />
       <ProjectAudio assets={timeline.assets} notify={notify} onWavReady={onWavReady} />
     </section>

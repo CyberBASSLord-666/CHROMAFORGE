@@ -1,3 +1,4 @@
+import { TRACK_LIMIT } from './trackLimit';
 import { bounded, record } from '../model/types';
 import type { StudioState } from './model';
 import type { ArrangementClock } from './tempoClock';
@@ -15,7 +16,7 @@ export interface MixPoint {
 export interface MixLane extends MixAddress {
   points: MixPoint[];
 }
-export const MIX_LIMITS = { beat: 32768, lanes: 18, points: 512, total: 4096 } as const;
+export const MIX_LIMITS = { beat: 32768, lanes: TRACK_LIMIT * 2 + 2, points: 512, total: 4096 } as const;
 export const mixRange = (target: MixTarget): [number, number] =>
   target === 'pan' ? [-1, 1] : [0, target === 'masterGain' ? 1.5 : 1];
 export function mixKey({ target, trackId }: MixAddress) {
@@ -23,7 +24,7 @@ export function mixKey({ target, trackId }: MixAddress) {
 }
 export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
   if (!Array.isArray(raw) || raw.length > MIX_LIMITS.lanes)
-    throw Error('Studio supports up to 18 mixer automation lanes.');
+    throw Error(`Studio supports up to ${MIX_LIMITS.lanes} mixer automation lanes.`);
   const addresses = new Set<string>();
   let total = 0;
   return raw.map((value) => {

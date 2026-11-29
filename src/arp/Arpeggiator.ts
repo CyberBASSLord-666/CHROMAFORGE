@@ -1,9 +1,9 @@
-import type { PerformanceEvent } from '../model/types';
+import type { ExpressionDimension, PerformanceEvent } from '../model/types';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from './settings';
 
 type On = Extract<PerformanceEvent, { type: 'noteOn' }>;
 type SourceState = { bend: number; mod: number; pressure: number; pedal: boolean };
-type Key = { input: On; bus: string; down: boolean; force: number; preview: boolean };
+type Key = { input: On; bus: string; down: boolean; force: number; preview: boolean; dimensions: Map<ExpressionDimension, number> };
 interface ArpIO {
   now(): number;
   ready(): boolean;
@@ -29,6 +29,7 @@ export class Arpeggiator {
   private previewEnd = 0;
   private keys = new Map<string, Key>();
   private expression = new Map<string, SourceState>();
+  private zoneControls = new Map<string, Map<ExpressionDimension,number>>();
   private pending: Delivery[] = [];
   private sounding = new Map<string, On>();
   private pattern: { key: Key; note: number }[] = [];
@@ -122,6 +123,8 @@ export class Arpeggiator {
     return { bend: source.bend, mod: source.mod, pressure: Math.max(key.force, source.pressure) };
   }
   private sendState(key: Key, now: number) {
+    for (const [dimension,value] of this.zoneControls.get(key.input.source) ?? [])
+      this.submit({type:'zoneExpression',source:key.bus,dimension,value},now,key.preview);
     for (const [type, value] of Object.entries(this.expressionFor(key)) as [
       'bend' | 'mod' | 'pressure',
       number,
@@ -208,6 +211,8 @@ export class Arpeggiator {
         at,
         key.preview,
       );
+      for (const [dimension,value] of key.dimensions)
+        this.submit({type:'noteExpression',source,id,note,dimension,value},at,key.preview);
       this.submit({ type: 'noteOff', source, id, note }, at + dt * this.settings.gate, key.preview);
       this.next += dt;
     }
@@ -238,6 +243,7 @@ export class Arpeggiator {
         bus: 'arp-' + ++this.serial,
         down: true,
         force: 0,
+        dimensions: new Map(),
         preview: src === PREVIEW_SOURCE,
       };
       this.keys.set(id, key);
@@ -249,6 +255,24 @@ export class Arpeggiator {
       if (key) {
         key.down = false;
         if (!this.expression.get(src)?.pedal) this.remove([key], now);
+      }
+    } else if (event.type === 'zoneExpression') {
+      if (!this.zoneControls.has(src) && this.zoneControls.size >= 128)
+        this.zoneControls.delete(this.zoneControls.keys().next().value!);
+      const state = this.zoneControls.get(src) ?? new Map<ExpressionDimension,number>();
+      state.set(event.dimension,event.value);
+      this.zoneControls.set(src,state);
+      for (const key of this.keys.values()) if (key.input.source === src)
+        this.submit({...event,source:key.bus},now,key.preview);
+    } else if (event.type === 'noteExpression') {
+      const key = this.keys.get(keyId(event));
+      if (key) {
+        key.dimensions.set(event.dimension,event.value);
+        const send = (on: On,at:number) => this.submit({...event,source:on.source,id:on.id,note:on.note},at,key.preview);
+        const current = this.sounding.get(key.bus);
+        if (current) send(current,now);
+        for (const item of [...this.pending])
+          if (item.event.type === 'noteOn' && item.event.source === key.bus) send(item.event,item.at);
       }
     } else {
       const source = this.expression.get(src) ?? neutral();
@@ -295,6 +319,7 @@ export class Arpeggiator {
       now,
     );
     this.expression.delete(source);
+    this.zoneControls.delete(source);
     if (source === PREVIEW_SOURCE && this.previewEnd) {
       this.previewEnd = 0;
       this.publish();
@@ -327,6 +352,7 @@ export class Arpeggiator {
     this.keys.clear();
     this.pattern = [];
     this.expression.clear();
+    this.zoneControls.clear();
     this.pending = [];
     this.sounding.clear();
     this.haltTimer();

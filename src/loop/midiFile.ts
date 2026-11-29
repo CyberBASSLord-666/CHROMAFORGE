@@ -1,3 +1,4 @@
+import { usesMpe, mpeTracks } from './mpeFile';
 import { rulesForLayer, variedEvent, phraseHasVariableNotes } from './noteVariation';
 import type { PerformanceEvent } from '../model/types';
 import { parsePhrase, type Phrase } from './phrase';
@@ -61,7 +62,7 @@ export function encodeMidiFile(input: Phrase, bendRange = 2): Uint8Array<ArrayBu
   if (!parts.length && !automation.length && !phraseHasVariableNotes(phrase))
     throw new Error('Record a phrase before exporting MIDI.');
   for (const part of parts) {
-    splitUnisons(part);
+    if (!usesMpe(part.events)) splitUnisons(part);
     end = Math.max(end, part.events.at(-1)!.tick);
   }
   const conductor = conductorTrack('CHROMAFORGE', phrase.bpm);
@@ -86,6 +87,18 @@ export function encodeMidiFile(input: Phrase, bendRange = 2): Uint8Array<ArrayBu
   let laneIndex = 0,
     fileSize = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
   for (const part of parts) {
+    if (usesMpe(part.events)) {
+      const port = Math.max(automation.length ? 1 : 0, Math.ceil(laneIndex/melodicChannels.length));
+      const tracks = mpeTracks(part.events,port,'Layer '+part.layer+' - '+partName(part.source),bendRange);
+      laneIndex = (port + tracks.length) * melodicChannels.length;
+      for(const t of tracks) {
+        const chunk=t.finish(end);
+        fileSize += chunk.length;
+        if(fileSize > 16*1024*1024) throw Error('The expanded MIDI performance exceeds 16 MiB.');
+        chunks.push(chunk);
+      }
+      continue;
+    }
     const bends = part.events.some(({ event }) => event.type === 'bend');
     for (let lane = 0; lane < part.lanes.length; lane++) {
       const port = Math.floor(laneIndex / melodicChannels.length);

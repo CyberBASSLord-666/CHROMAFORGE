@@ -4,7 +4,7 @@ import { previewMidiSong, buildStudioSong } from '../src/composer/songImport';
 import { Track, PPQ, finishMidi, ascii, conductorTrack } from '../src/loop/smf';
 import { noteSpans } from '../src/loop/phrase';
 import { FACTORY_PRESETS } from '../src/model/presets';
-import { parseStudio, type StudioTrack } from '../src/studio/model';
+import { parseStudio, TRACK_LIMIT, type StudioTrack } from '../src/studio/model';
 const tick = (beat: number) => Math.round(beat * PPQ);
 function msg(t: Track, beat: number, ...bytes: number[]) {
   t.event(tick(beat), bytes);
@@ -182,13 +182,13 @@ test('all playable GM programs have usable factory voices; selection validation 
   assert.equal(p.tempo, 125);
   assert.equal(p.tempoChanges, 1);
   assert.ok(p.nonFourFour);
-  assert.throws(() => buildStudioSong(p, p.parts.slice(0, 9), 125), /one to eight/);
+  assert.throws(() => buildStudioSong(p, p.parts.slice(0, TRACK_LIMIT + 1), 125), /distinct parts/);
   assert.throws(() => buildStudioSong(p, [p.parts[0], p.parts[0]], 125), /distinct/);
   assert.throws(
     () => buildStudioSong(p, [{ ...p.parts[0], patchId: 'no-such-voice' }], 125),
     /factory sound/,
   );
-  assert.equal(buildStudioSong(p, p.parts.slice(0, 8), 125).studio.tracks.length, 8);
+  assert.equal(buildStudioSong(p, p.parts.slice(0, TRACK_LIMIT), 125).studio.tracks.length, TRACK_LIMIT);
   for (const bars of [3, 5, 127, 254, 255, 256]) {
     const t = new Track();
     msg(t, 0, 0x90, 52, 80);

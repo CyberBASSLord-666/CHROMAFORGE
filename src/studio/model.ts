@@ -1,3 +1,4 @@
+import { TRACK_LIMIT } from './trackLimit';
 import { parseFrozenTrack, FREEZE_POOL, type FrozenTrack } from './freeze';
 import { parseLocators, type SongLocator } from './locators';
 import { clonePatch } from '../model/userInstrument';
@@ -103,8 +104,8 @@ export interface StudioState {
   arrangement: ArrangementStep[];
   assets: StudioAsset[];
 }
-export const TRACK_LIMIT = 8,
-  SCENE_LIMIT = 32,
+export { TRACK_LIMIT };
+export const SCENE_LIMIT = 32,
   ARRANGEMENT_LIMIT = 64;
 export const ASSET_BYTES = 2 * 1024 * 1024,
   ASSET_POOL_CHARS = 4 * 1024 * 1024,
