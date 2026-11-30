@@ -273,7 +273,12 @@ test('two mapped layers sound together in a live take and a restored Studio mast
   await expect(desk).toBeHidden();
   await button(page,'Studio').click();
   const panel=page.locator('.studio-exports');
-  await panel.locator('summary').click();
-  const master=await recording(page,button(page,'Render WAV'));
+  if (!(await panel.evaluate(el => (el as HTMLDetailsElement).open)))
+    await panel.locator('summary').click();
+  await expect(panel).toHaveJSProperty('open', true);
+  const render=panel.getByRole('button', {name:'Render WAV',exact:true});
+  await expect(render).toBeVisible();
+  await expect(render).toBeEnabled();
+  const master=await recording(page,render);
   for (const hz of [327,719]) expect(master(hz,0,0.5),'offline shared attack '+hz).toBeGreaterThan(0.002);
 });
