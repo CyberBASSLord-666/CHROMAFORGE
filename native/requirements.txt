@@ -1,2 +1,0 @@
-pedalboard==0.9.26
-websockets==16.0
