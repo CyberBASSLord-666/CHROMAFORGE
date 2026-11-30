@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ChordControls, ScaleControls } from './PitchControls';
 import { NODE_NAMES, PHRASE_INPUT, type DeviceNode, type MidiDeviceProgram } from './program';
 
 function NumberField({ label, value, min, max, step = 'any', onChange }: { label: string; value: number; min: number; max: number; step?: number | 'any'; onChange: (n: number) => void }) {
@@ -39,6 +40,17 @@ function PatternField({ node, onChange }: { node: Extract<DeviceNode, { kind: 's
 function Parameters({ node, change }: { node: DeviceNode; change: (n: DeviceNode) => void }) {
   switch (node.kind) {
     case 'merge': return null;
+    case 'scale': return <ScaleControls node={node} change={change} />;
+    case 'chord': return <ChordControls node={node} change={change} />;
+    case 'random': return <>
+      <NumberField label="Pitch change chance (%)" value={node.chance} min={0} max={100} step={1} onChange={chance => change({ ...node, chance })} />
+      <NumberField label="Maximum shift (semitones)" value={node.range} min={1} max={24} step={1} onChange={range => change({ ...node, range })} />
+      <label>Shift direction<select value={node.direction} onChange={e => change({ ...node, direction: e.target.value as typeof node.direction })}>
+        <option value="both">Up or down</option><option value="up">Up</option><option value="down">Down</option>
+      </select></label>
+      <NumberField label="Random seed" value={node.seed} min={0} max={65535} step={1} onChange={seed => change({ ...node, seed })} />
+      <small>Play the same keys in the same order with the same seed to repeat a variation. Enabling the device again restarts the sequence.</small>
+    </>;
     case 'transpose': return <NumberField label="Semitones" value={node.semitones} min={-48} max={48} step={1} onChange={semitones => change({ ...node, semitones })} />;
     case 'velocity': return <NumberField label="Velocity gain" value={node.gain} min={0} max={2} onChange={gain => change({ ...node, gain })} />;
     case 'gate': return <NumberField label="Length multiplier" value={node.ratio} min={0.05} max={4} onChange={ratio => change({ ...node, ratio })} />;

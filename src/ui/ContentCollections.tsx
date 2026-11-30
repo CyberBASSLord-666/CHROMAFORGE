@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Tags } from 'lucide-react';
+import { reportLearnAction } from '../learn/model';
 import {
   watchCollections,
   MAX_COLLECTION_BYTES,
@@ -134,7 +135,8 @@ export function CollectionControls({ library }: { library: Library }) {
     [err, setErr] = useState('');
   const managed = rows.find((c) => c.id === manage);
   const soundCount = managed?.members.filter((member) => member.startsWith('sound:')).length ?? 0;
-  const demoCount = (managed?.members.length ?? 0) - soundCount;
+  const demoCount = managed?.members.filter((member) => member.startsWith('demo:')).length ?? 0;
+  const recordingCount = (managed?.members.length ?? 0) - soundCount - demoCount;
   const inFlight = useRef(false);
   useEffect(() => {
     if (open) heading.current?.focus();
@@ -261,7 +263,9 @@ export function CollectionControls({ library }: { library: Library }) {
                             : r.members.filter((k) => k !== editing.key),
                         }),
                         (checked ? 'Added to ' : 'Removed from ') + row.name + '.',
-                      ).finally(() => setPendingMember(null));
+                      ).then((saved) => {
+                        if (saved && checked && editing.key.startsWith('recording:')) reportLearnAction('recording-tagged');
+                      }).finally(() => setPendingMember(null));
                     }}
                   />
                   {row.name}
@@ -286,6 +290,7 @@ export function CollectionControls({ library }: { library: Library }) {
                     : 'Created ' + clean + '.',
                 )
               ) {
+                if (editing?.key.startsWith('recording:')) reportLearnAction('recording-tagged');
                 setName('');
                 setManage(id);
               }
@@ -322,6 +327,7 @@ export function CollectionControls({ library }: { library: Library }) {
                   <p className="cf-collections-count">
                     {soundCount} {soundCount === 1 ? 'sound' : 'sounds'} · {demoCount}{' '}
                     {demoCount === 1 ? 'demo' : 'demos'}
+                    {recordingCount > 0 && ' · ' + recordingCount + (recordingCount === 1 ? ' recording' : ' recordings')}
                   </p>
                   <label>
                     Collection name
@@ -350,7 +356,7 @@ export function CollectionControls({ library }: { library: Library }) {
                   {deleting && (
                     <div role="group" aria-label="Confirm collection deletion">
                       <p>
-                        Remove “{managed.name}” from your library? Its sounds and demos stay
+                        Remove “{managed.name}” from your library? Its sounds, demos and recordings stay
                         available.
                       </p>
                       <button
@@ -371,7 +377,7 @@ export function CollectionControls({ library }: { library: Library }) {
               <summary>Transfer collections</summary>
               <p>
                 The file keeps collection names and item assignments. Transfer your sounds
-                separately with Preset bank backup.
+                with Preset bank backup. For audio, use Back up recording in Project → Recordings.
               </p>
               <button
                 type="button"

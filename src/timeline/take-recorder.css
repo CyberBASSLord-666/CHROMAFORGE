@@ -181,3 +181,10 @@
 .take-punch fieldset { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; min-inline-size: 0; padding: 0; border: 0; }
 .take-punch label { display: grid; gap: .25rem; }
 .take-punch input { width: 7rem; max-width: 100%; }
+
+.cable-calibration { border-top: 1px solid #414350; padding-top: 10px; }
+.cable-calibration summary { cursor: pointer; font-weight: 600; }
+.cable-calibration label { display: inline-grid; gap: 5px; max-width: 100%; margin: 4px 12px 6px 0; }
+.cable-calibration select { min-width: 0; max-width: 100%; }
+.cable-calibration p { margin-block: 8px; }
+.cable-calibration p:empty { display: none; }

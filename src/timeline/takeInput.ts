@@ -12,6 +12,8 @@ export interface InputTap {
   availableChannels: number;
   routingNotice?: string;
   sampleRate: number;
+  deviceId?: string;
+  sharedPlaybackClock?: boolean;
   label: string;
   record: (
     handlers: CaptureHandlers,
@@ -44,6 +46,7 @@ export function takeError(error: unknown) {
 }
 export async function openTakeInput(options: {
   source: RecordingSource;
+  playbackContext?: AudioContext;
   deviceId: string;
   signal: AbortSignal;
   getPrintStream?: () => MediaStream | Promise<MediaStream>;
@@ -70,7 +73,7 @@ export async function openTakeInput(options: {
       'This page’s permissions policy blocks microphone input. Open CHROMAFORGE in a standalone tab, or allow microphone access in the embedding page.',
     );
   signal.throwIfAborted();
-  const ctx = new AudioContext({ latencyHint: 'interactive' });
+  const ctx = options.playbackContext ?? new AudioContext({ latencyHint: 'interactive' });
   let stream: MediaStream | undefined,
     node: AudioWorkletNode | undefined,
     input: MediaStreamAudioSourceNode | undefined;
@@ -104,7 +107,6 @@ export async function openTakeInput(options: {
     clearTimeout(starting);
     signal.removeEventListener('abort', close);
     listeners.abort();
-    ctx.onstatechange = null;
     releaseRaw();
     input?.disconnect();
     if (node) {
@@ -114,7 +116,7 @@ export async function openTakeInput(options: {
       node.port.close();
     }
     if (stream) release(stream);
-    void ctx.close().catch(() => {});
+    if (!options.playbackContext) void ctx.close().catch(() => {});
   }
   function done(reason: string) {
     clearTimeout(starting);
@@ -174,7 +176,12 @@ export async function openTakeInput(options: {
     const track = s.getAudioTracks()[0];
     if (!track || track.readyState !== 'live')
       throw Error('The input stopped before it could be armed.');
-    const settings = track.getSettings().channelCount;
+    const actual = track.getSettings();
+    if (options.playbackContext && (actual.deviceId !== options.deviceId ||
+        actual.echoCancellation || actual.noiseSuppression || actual.autoGainControl)) {
+      throw Error('The named raw input used for calibration is unavailable. Restore the same device and settings or clear the measured delay checkbox.');
+    }
+    const settings = actual.channelCount;
     const negotiated = Number.isInteger(settings) && settings! > 0 ? settings! : MAX_INPUT_CHANNELS;
     let observed = 0,
       observedRate = 0,
@@ -227,7 +234,7 @@ export async function openTakeInput(options: {
       }) => { readable: ReadableStream };
     };
     if (
-      source === 'mic' &&
+      source === 'mic' && !options.playbackContext &&
       negotiated > 2 &&
       globals.MediaStreamTrackProcessor &&
       typeof Worker === 'function'
@@ -310,11 +317,16 @@ export async function openTakeInput(options: {
       },
       { signal: listeners.signal },
     );
-    ctx.onstatechange = () => {
+    if (options.playbackContext) {
+      ctx.addEventListener('sinkchange', () => interrupt('The calibrated playback output changed. Complete audio blocks were retained.'), { signal: listeners.signal });
+    }
+    ctx.addEventListener('statechange', () => {
       if (ctx.state !== 'running')
         interrupt('Audio processing was interrupted. Complete audio blocks were retained.');
-    };
+    }, { signal: listeners.signal });
     return {
+      sharedPlaybackClock: !!options.playbackContext,
+      deviceId: actual.deviceId,
       channels,
       availableChannels,
       routingNotice,

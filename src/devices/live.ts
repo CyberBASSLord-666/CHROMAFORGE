@@ -1,22 +1,25 @@
 import type { PerformanceEvent } from '../model/types';
 import { parseMidiDevice, PHRASE_INPUT, type MidiDeviceProgram } from './program';
-import { immediateNode, processKey, type ImmediateNode, type KeyValue } from './operators';
+import { keyProcessors, processKey, type ImmediateNode, type KeyValue } from './operators';
 
 const MAX_PATHS = 16;
 export function liveDevicePlan(input: MidiDeviceProgram): ImmediateNode[][] {
   const program = parseMidiDevice(input);
   const used = new Set([program.output]);
   for (const node of [...program.nodes].reverse()) if (used.has(node.id)) {
-    if (!immediateNode(node))
-      throw Error('Live playing supports pitch, key range, velocity, accent and layered inputs. Use Preview output and Apply to phrase for delay, length or step sequence nodes.');
     node.inputs.forEach(id => used.add(id));
   }
   const paths = new Map<string, ImmediateNode[][]>([[PHRASE_INPUT, [[]]]]);
   for (const node of program.nodes) {
-    if (!used.has(node.id) || !immediateNode(node)) continue;
+    if (!used.has(node.id)) continue;
+    const processors = keyProcessors(node);
+    if (!processors)
+      throw Error('Live playing supports pitch, scale, chords, random pitch, range, velocity, accent and layering. Use Preview output and Apply to phrase for delay, length or step sequence nodes.');
     const incoming = node.inputs.flatMap(id => paths.get(id)!);
-    if (incoming.length > MAX_PATHS) throw Error('Live devices support up to 16 output branches per played key.');
-    paths.set(node.id, incoming.map(branch => node.kind === 'merge' ? branch : [...branch, node]));
+    if (incoming.length * processors.length > MAX_PATHS)
+      throw Error('Live devices support up to 16 output branches per played key.');
+    paths.set(node.id, incoming.flatMap(branch => processors.map(processor =>
+      processor.kind === 'merge' ? branch : [...branch, processor])));
   }
   return paths.get(program.output)!;
 }
@@ -32,6 +35,7 @@ export class LiveDeviceRouter {
   private program: MidiDeviceProgram | null = null;
   private paths: ImmediateNode[][] = [];
   private serial = 0;
+  private attack = 0;
   private ports = new Map<string, Port>();
   private listeners = new Set<() => void>();
   private lastAt = 0;
@@ -53,7 +57,7 @@ export class LiveDeviceRouter {
     for (const listener of this.listeners) listener();
   }
   release(source: string) { this.ports.delete(source); }
-  clear() { this.ports.clear(); }
+  clear() { this.ports.clear(); this.attack = 0; }
   route(event: PerformanceEvent, at: number, bpm: number, transportBeat: number | null, emit: Emit) {
     if (!this.program) { emit(event); return; }
     this.beat += Math.max(0, at - this.lastAt) * this.tempo / 60;
@@ -79,10 +83,11 @@ export class LiveDeviceRouter {
         }
       }
       const voices: Voice[] = [];
+      const attack = this.attack++;
       for (const branch of this.paths) {
         let key: KeyValue | null = { pitch: event.note, velocity: event.velocity };
         for (const node of branch) {
-          key = processKey(node, key, transportBeat ?? this.beat);
+          key = processKey(node, key, transportBeat ?? this.beat, attack);
           if (!key) break;
         }
         if (!key) continue;

@@ -306,3 +306,70 @@ test('make a melody and drum arrangement from a blank project, then add and expo
   expect(bytes.toString('ascii', 0, 4)).toBe('MThd');
   await expect(coach(page)).toContainText('4 of 4 steps practiced.');
 });
+
+test('a keyboard player practices both take backup and drum-pad tone using the same real WAV', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  page.on('download', () => page.bringToFront());
+  await page.goto('/');
+  await button(page, 'Start audio').click();
+  await button(page, 'Record WAV').click();
+  await page.keyboard.down('g');
+  try {
+    await expect(page.getByTestId('synth-voice-count')).toHaveText('1 voice');
+    await page.waitForTimeout(250);
+  } finally {
+    await page.keyboard.up('g');
+  }
+  const [take] = await Promise.all([page.waitForEvent('download'), button(page, 'Finish WAV').click()]);
+  const wav = await readFile((await take.path())!);
+  expect(wav.toString('ascii', 8, 12)).toBe('WAVE');
+  const receipt = page.getByRole('dialog', { name: 'Your WAV recording' });
+  await expect(receipt.getByText(/You can reopen this recording from Project/i)).toBeVisible();
+  await button(receipt, 'Close dialog').click();
+
+  await lesson(page, 'Back up a WAV with its collection');
+  await button(coach(page), 'Show Recordings').click();
+  const shelf = page.getByRole('dialog', { name: 'Recordings', exact: true });
+  const hint = shelf.getByRole('complementary', { name: 'Current lesson step' });
+  await expect(hint).toContainText('Give the take a collection');
+  await shelf.getByRole('button', { name: /^Collections for / }).press('Enter');
+  await shelf.getByLabel('New collection name').fill('Drum practice');
+  await button(shelf, 'Create and add item').click();
+  await expect(hint).toContainText('Keep a portable copy');
+  await button(shelf, 'Done with collections').click();
+  const [backup] = await Promise.all([page.waitForEvent('download'), shelf.getByRole('button', { name: /^Back up / }).press('Enter')]);
+  await expect(hint).toContainText('Restore and verify the take');
+  await shelf.getByText('Move a recording to another browser', { exact: true }).click();
+  await shelf.getByLabel('Import recording backup').setInputFiles((await backup.path())!);
+  await expect(hint).toContainText('3 of 3 steps practiced.');
+  await button(shelf, 'Close dialog').click();
+
+  await lesson(page, 'Pan and filter one drum pad');
+  await button(coach(page), 'Show Session').click();
+  await page.getByLabel('New track type').selectOption('drums');
+  await button(page, 'Add track').click();
+  const rack = page.locator('details.drum-rack');
+  await rack.locator(':scope > summary').click();
+  await rack.getByLabel('Drum pad MIDI key').selectOption('38');
+  const pad = button(rack, 'Play drum pad 38');
+  // A factory pad does not complete the custom sample lesson.
+  await pad.press('Space');
+  await head(page, 'Hear the original sample');
+  await rack.getByLabel('Load drum pad sample file').setInputFiles({ name: 'Practice.wav', mimeType: 'audio/wav', buffer: wav });
+  const pan = rack.getByLabel('Pad pan (%)', { exact: true });
+  await expect(pan).toBeVisible();
+  await pad.press('Space');
+  await head(page, 'Move the hit to one side');
+  await pan.fill('-65');
+  await pan.press('Enter');
+  await head(page, 'Soften the attack');
+  await rack.getByLabel('Enable pad low-pass filter').check();
+  await head(page, 'Soften the attack');
+  const cutoff = rack.getByLabel('Pad cutoff (Hz)', { exact: true });
+  await cutoff.fill('900');
+  await cutoff.press('Enter');
+  await head(page, 'Hear the shaped pad');
+  await pad.press('Space');
+  await expect(coach(page)).toContainText('4 of 4 steps practiced.');
+});

@@ -62,6 +62,7 @@ import {
 } from './model';
 import type { ReactNode } from 'react';
 import { MicrophoneTake, SampleEditor, PeakMeter } from './Sampler';
+import { DrumTranscription } from './DrumTranscription';
 import { TimedDrumEditor } from './TimedDrumEditor';
 import { StudioConductor, songPositionText } from './StudioConductor';
 import { arrangementEndBeat, studioBarCount } from './conductor';
@@ -186,6 +187,7 @@ export function Studio({
         shown.mode !== next.mode ||
         shown.sceneId !== next.sceneId ||
         shown.queuedSceneId !== next.queuedSceneId ||
+        shown.queuedSlot !== next.queuedSlot ||
         shown.bar !== next.bar ||
         shown.arrangementIndex !== next.arrangementIndex ||
         shown.error !== next.error ||
@@ -452,6 +454,7 @@ export function Studio({
   const hasSong = arrangementEndBeat(studio) > 0 || linkedTimelineSeconds(arrangementAudio?.timeline) > 0;
   const liveScene = studio.scenes.find((s) => s.id === transport.sceneId);
   const queued = studio.scenes.find((s) => s.id === transport.queuedSceneId);
+  const queuedTrack = studio.tracks.find(t => t.id === transport.queuedSlot?.trackId);
   function editMixer(t: StudioTrack, edits: Partial<StudioTrack>) {
     changeTrack(t.id, edits);
     if ('devices' in edits) reportLearnAction('devices-edited');
@@ -525,7 +528,9 @@ export function Studio({
               {liveScene.name} · Bar {transport.bar}
             </span>
           )}
-          {queued && <span>Queued · {queued.name}</span>}
+          {queuedTrack && transport.queuedSlot
+            ? <span>Queued · {transport.queuedSlot.kind==='stop'?'Stop '+queuedTrack.name:queuedTrack.name+' in '+queued?.name}</span>
+            : queued && <span>Queued · {queued.name}</span>}
           <button
             onClick={() => playback.stop()}
             disabled={transport.mode === 'stopped'}
@@ -622,6 +627,16 @@ export function Studio({
               ›
             </button>
           </div>
+          <DrumTranscription key={scene.id + '/' + scene.bars + '/' + phrase.bpm}
+            bpm={phrase.bpm} beats={scene.bars * 4} scene={scene.name} full={studio.tracks.length >= TRACK_LIMIT}
+            player={playback} commit={(clip, name) => {
+              if (studio.tracks.length >= TRACK_LIMIT) return;
+              const next = newTrack('drums', name.slice(0, 96), patch);
+              next.clips[scene.id] = clip;
+              onChange({ ...studio, tracks: [...studio.tracks, next] });
+              setTrackId(next.id);
+              notify('Added ' + next.name + ' to ' + scene.name + '.');
+            }} />
           <div className="studio-grid-scroll">
             <table className="studio-grid">
               <thead>
@@ -676,6 +691,17 @@ export function Studio({
                         >
                           <Icon size={15} />
                           {t.name}
+                        </button>
+                        <button
+                          aria-label={'Stop '+t.name+' on next bar'}
+                          title="Stop this track on the next bar; other clips keep playing"
+                          disabled={busy || transport.mode !== 'scene' || (!transport.activeClips[t.id] && queuedTrack?.id !== t.id)}
+                          onClick={() => {
+                            try { playback.stopClip(t.id); }
+                            catch (error) { notify(errorMessage(error)); }
+                          }}
+                        >
+                          <Square size={12} /> Stop clip
                         </button>
                       </th>
                       {studio.scenes.map((s) => {
@@ -1298,7 +1324,7 @@ export function Studio({
                       Solo
                     </button>
                   </div>
-                  <ChannelStrip name={t.name} value={t.devices} change={devices=>editMixer(t,{devices})} />
+                  <ChannelStrip name={t.name} sampleRate={playback.sampleRate} value={t.devices} change={devices=>editMixer(t,{devices})} />
                   <TrackRouting name={t.name} value={t.route} routing={studio.routing} change={route=>editMixer(t,{route})} />
                 </article>
               );

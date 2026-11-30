@@ -122,3 +122,75 @@ test('capture an actual bar-quantized Session performance, replay/export its aud
   await button('Undo Studio edit').click();
   await expect(len(2)).toHaveValue(ending);
 });
+
+test('capture independent clip launches and a per-track stop from Session into arrangement MIDI', async ({
+  page,
+}) => {
+  const studio = emptyStudio();
+  studio.scenes = [
+    { id: 'first', name: 'First', bars: 1 },
+    { id: 'answer', name: 'Reply', bars: 1 },
+  ];
+  for (const [name, scene, note] of [
+    ['Kick', 'first', 36],
+    ['Snare', 'answer', 38],
+  ] as const) {
+    const track = newTrack('drums', name, FACTORY_PRESETS[0]);
+    track.id = name.toLowerCase();
+    track.clips[scene] = {
+      kind: 'drums',
+      beats: 4,
+      hits: [0, 1, 2, 3].map((beat) => ({ beat, note, velocity: 96 })),
+    };
+    studio.tracks.push(track);
+  }
+  const project = makeProject(
+    'Two independent slots',
+    FACTORY_PRESETS[0],
+    { ...emptyPhrase(), bpm: 120 },
+    defaultMidiSettings(),
+    undefined,
+    studio,
+  );
+  await page.addInitScript((p) => {
+    localStorage.setItem('chromaforge.last-session', 'slot-capture');
+    localStorage.setItem(
+      'chromaforge.session.v1.slot-capture',
+      JSON.stringify({ project: p, time: Date.now() }),
+    );
+  }, project);
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  const region = page.getByRole('region', { name: 'Multitrack studio' });
+  const button = (name: string) => region.getByRole('button', { name, exact: true });
+  const capture = region.locator('.scene-capture');
+  await capture.locator('summary').click();
+  await button('Arm scene capture').click();
+  const kick = button('Launch Kick in First'),
+    snare = button('Launch Snare in Reply');
+  await kick.click();
+  await expect(kick.locator('..')).toHaveClass(/is-playing/);
+  await snare.click();
+  await expect(snare.locator('..')).toHaveClass(/is-playing/);
+  await button('Stop Kick on next bar').click();
+  await expect(kick.locator('..')).not.toHaveClass(/is-playing/);
+  await expect(snare.locator('..')).toHaveClass(/is-playing/);
+  await button('Finish scene capture').click();
+  await expect(capture.getByRole('status')).toContainText('3 slot/scene actions');
+  await button('Append captured take').click();
+  await button('Arrange').click();
+  const exp = page.locator('.studio-exports');
+  await exp.locator('summary').click();
+  await exp.getByLabel('File to export').selectOption('midi');
+  const midi = readMidi(
+    (await download(page, exp.getByRole('button', { name: 'Export arrangement MIDI' }))).bytes,
+  );
+  const notes = midi.parts.flatMap((p) => p.messages).filter((m) => m.kind === 9 && m.b > 0);
+  expect(notes.filter((m) => m.a === 36).map((m) => m.beat)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  expect(
+    notes
+      .filter((m) => m.a === 38)
+      .map((m) => m.beat)
+      .slice(0, 5),
+  ).toEqual([4, 5, 6, 7, 8]);
+});

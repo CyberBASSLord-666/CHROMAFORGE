@@ -59,8 +59,19 @@ def verify(fixtures):
         if "--plugin" not in help_text or "--insert" not in help_text:
             raise ValueError("Desktop launcher did not open the shipped companion.")
         subprocess.run([sys.executable, str(native / "test_picker.py")], check=True, cwd=root)
+        packages = ["-r", str(requirements)]
+        test_separator = sys.platform.startswith("linux")
+        if test_separator:
+            packages.extend(["-r", str(native / "requirements-separation.txt")])
         subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
-                        "-r", str(requirements)], check=True, cwd=root)
+                        *packages], check=True, cwd=root)
+        if test_separator:
+            # Missing optional libraries must fail this release check, even though the
+            # standalone contributor test suite permits skipping when they are absent.
+            subprocess.run([sys.executable, "-c", "from separate_stems import libraries; libraries(inference=True)"],
+                           check=True, cwd=native)
+            subprocess.run([sys.executable, "-m", "unittest", "-v", "test_stem_separation"],
+                           check=True, cwd=native)
         fixture_args = ["--fixtures", str(fixtures.resolve())] if fixtures else ["--fetch-fixtures"]
         env = {**os.environ, "CHROMAFORGE_NATIVE_EVIDENCE": str(evidence)}
         if os.environ.get("EXPECT_NATIVE_BROWSER") == "1":
@@ -81,6 +92,7 @@ def verify(fixtures):
         "os": platform.platform(),
         "machine": platform.machine(),
         "python": platform.python_version(),
+        "separatorRegressionsTested": test_separator,
         "status": "passed",
     }
     (evidence / "packaged-companion.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

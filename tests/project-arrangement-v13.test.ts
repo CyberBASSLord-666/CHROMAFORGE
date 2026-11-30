@@ -34,6 +34,12 @@ test('each v13 musical field survives portable JSON and plain older projects ret
     assert.equal(project.version,13);
     assert.deepEqual(parseProject(serializeProject(project)),project);
   }
+  audio.tracks[0].sections[0].panEnvelope = [
+    {second: 0, pan: -1, curve: 'linear'}, {second: 1, pan: 1, curve: 'hold'},
+  ];
+  const panned = parseProject({...ordinary, timeline:audio});
+  assert.equal(panned.version, 16);
+  assert.deepEqual(parseProject(serializeProject(panned)), panned);
   assert.equal(parseProject(serializeProject(ordinary)).version,previous);
-  assert.throws(() => parseProject({...ordinary,version:16}),/Unsupported/);
+  assert.throws(() => parseProject({...ordinary,version:17}),/Unsupported/);
 });

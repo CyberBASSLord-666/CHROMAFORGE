@@ -6,7 +6,8 @@ import type { Patch } from '../model/types';
 import {
   applyUserInstrument,
   importUserSample,
-  matchedUserZone,
+  matchedUserZones,
+  USER_LAYER_LIMIT,
   USER_INSTRUMENT_BYTES,
   USER_SAMPLE_LIMIT,
   USER_ZONE_LIMIT,
@@ -38,6 +39,7 @@ type Props = {
   audition?: AuditionSampleNote;
   stopAudition?: () => void;
 };
+const layerNumbers = Array.from({ length: USER_LAYER_LIMIT }, (_, i) => i + 1);
 const keys = Array.from({ length: 128 }, (_, key) => (
   <option value={key} key={key}>
     {noteName(key)} · {key}
@@ -116,6 +118,7 @@ function InstrumentDialog({
   const [discard, setDiscard] = useState(false);
   const add = useRef<HTMLInputElement>(null),
     alternate = useRef<HTMLInputElement>(null),
+    stack = useRef<HTMLInputElement>(null),
     opener = useRef<HTMLInputElement>(null);
   const alive = useRef(true),
     locked = useRef(false),
@@ -131,14 +134,16 @@ function InstrumentDialog({
   const dirty = bank !== applied.current;
   const active = Math.min(index, Math.max(0, bank.zones.length - 1)),
     zone = bank.zones[active];
-  const match =
+  const matches =
     Number.isInteger(velocity) && velocity >= 1 && velocity <= 127
-      ? matchedUserZone(bank, key, velocity)
-      : undefined;
+      ? matchedUserZones(bank, key, velocity)
+      : [];
+  const freeLayer = layerNumbers.find((n) => !bank.zones.some((z) => (z.layer ?? 1) === n));
   const shadow = zone
     ? bank.zones.findIndex(
         (other, i) =>
           i < active &&
+          (other.layer ?? 1) === (zone.layer ?? 1) &&
           other.root === zone.root &&
           other.lowKey <= zone.lowKey &&
           other.highKey >= zone.highKey &&
@@ -184,7 +189,7 @@ function InstrumentDialog({
       if (alive.current) setBusy(false);
     }
   }
-  function readWavs(files: File[], asAlternates: boolean) {
+  function readWavs(files: File[], asAlternates: boolean, layer = 1) {
     if (!files.length) return;
     void run(async () => {
       if (files.length + bank.samples.length > USER_SAMPLE_LIMIT)
@@ -210,7 +215,7 @@ function InstrumentDialog({
           i === active ? { ...z, sampleIds: [...z.sampleIds, ...incoming.map((s) => s.id)] } : z,
         );
       } else {
-        zones = [...bank.zones, ...incoming.map(zoneFromFilename)];
+        zones = [...bank.zones, ...incoming.map((sample) => ({ ...zoneFromFilename(sample), ...(layer > 1 ? { layer } : {}) }))];
         select(bank.zones.length);
         adjustTest(zones[bank.zones.length]);
       }
@@ -218,7 +223,9 @@ function InstrumentDialog({
       setNotice(
         asAlternates
           ? 'Alternate takes added. Repeated notes cycle through these recordings.'
-          : 'Recordings added. Check each root key and velocity range, then choose Use instrument.',
+          : layer > 1
+            ? 'Added layer ' + layer + '. Play a key covered by both layers to hear them together.'
+            : 'Recordings added. Check each root key and velocity range, then choose Use instrument.',
       );
       reportLearnAction('user-samples-added');
     });
@@ -285,7 +292,7 @@ function InstrumentDialog({
     }
   }
   function listen() {
-    if (!audition || !match || !Number.isInteger(velocity) || velocity < 1 || velocity > 127)
+    if (!audition || !matches.length || !Number.isInteger(velocity) || velocity < 1 || velocity > 127)
       return;
     void run(async () => {
       await audition(applyUserInstrument(patch, bank), key, velocity);
@@ -317,6 +324,11 @@ function InstrumentDialog({
               <Plus size={15} />
               Add WAVs as zones
             </button>
+            {zone && (
+              <button type="button" onClick={() => stack.current?.click()} disabled={!freeLayer || bank.zones.length >= USER_ZONE_LIMIT}>
+                Add WAVs as new layer
+              </button>
+            )}
             <button type="button" onClick={() => opener.current?.click()}>
               Open instrument file
             </button>
@@ -332,6 +344,15 @@ function InstrumentDialog({
               const files = Array.from(e.target.files ?? []);
               e.target.value = '';
               readWavs(files, false);
+            }}
+          />
+          <input
+            hidden type="file" multiple accept=".wav,audio/wav,audio/x-wav"
+            aria-label="Layer WAV files" ref={stack}
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = '';
+              if (freeLayer) readWavs(files, false, freeLayer);
             }}
           />
           <input
@@ -396,12 +417,17 @@ function InstrumentDialog({
               </li>
               <li>
                 Use <b>Root key</b> for the pitch you recorded. Set the lowest and highest keys
-                where it should play. Over a shared range the nearest recorded pitch wins.
+                where it should play. Within one layer the nearest recorded pitch wins.
               </li>
               <li>
                 For dynamics, add a gentle and a firm take as separate zones. Give them velocity
                 ranges 1–63 and 64–127. Filenames such as <b>Bell_C4_v1-63.wav</b> set those bounds
                 automatically.
+              </li>
+              <li>
+                To hear two recordings at once, choose <b>Add WAVs as new layer</b>. Try a short
+                bell on layer 1 and a sustained string on layer 2. Each layer has its own
+                key and velocity map. Lower either zone's level to balance them.
               </li>
               <li>
                 For variation on repeated notes, select a zone and choose <b>Add alternate takes</b>
@@ -432,6 +458,12 @@ function InstrumentDialog({
                 </select>
               </label>
               <div className="si-grid">
+                <label>
+                  Playback layer
+                  <select value={zone.layer ?? 1} onChange={(e) => editZone({ layer: Number(e.target.value) })}>
+                    {layerNumbers.map((n) => <option key={n} value={n}>Layer {n}</option>)}
+                  </select>
+                </label>
                 <Pitch label="Root key" value={zone.root} change={(root) => editZone({ root })} />
                 <Pitch
                   label="Lowest key"
@@ -457,12 +489,13 @@ function InstrumentDialog({
               <ZonePlayback
                 zone={zone}
                 sample={sourceSamples.get(zone.sampleIds[0])!}
+                shortestFrames={Math.min(...zone.sampleIds.map((id) => sourceSamples.get(id)!.frames))}
                 change={editZone}
               />
               {shadow >= 0 && (
                 <p role="status">
                   Zone {shadow + 1} plays first throughout this zone. Give this zone a different key
-                  or velocity range, or group repeats under Add alternate takes.
+                  or velocity range, or choose another playback layer to hear both.
                 </p>
               )}
               <ul className="si-takes" aria-label="Recordings in this zone">
@@ -534,22 +567,18 @@ function InstrumentDialog({
                   <Velocity label="Test velocity" value={velocity} change={setVelocity} />
                 </div>
                 <p aria-live="polite">
-                  {match
-                    ? 'Zone ' +
-                      (bank.zones.indexOf(match) + 1) +
-                      ' · ' +
-                      sourceSamples.get(match.sampleIds[0])?.name +
-                      (match.sampleIds.length > 1
-                        ? ' · ' + match.sampleIds.length + ' alternating takes'
-                        : '')
-                    : 'No zone plays this key and velocity.'}
+                  {matches.length ? matches.map((z) =>
+                    'Zone ' + (bank.zones.indexOf(z) + 1) + ' · ' + sourceSamples.get(z.sampleIds[0])?.name +
+                    ' · layer ' + (z.layer ?? 1) +
+                    (z.sampleIds.length > 1 ? ' · ' + z.sampleIds.length + ' alternating takes' : '')
+                  ).join(' + ') : 'No zone plays this key and velocity.'}
                 </p>
                 {audition && (
                   <button
                     type="button"
                     onClick={listen}
                     disabled={
-                      !match || !Number.isInteger(velocity) || velocity < 1 || velocity > 127
+                      !matches.length || !Number.isInteger(velocity) || velocity < 1 || velocity > 127
                     }
                   >
                     <Headphones size={15} />

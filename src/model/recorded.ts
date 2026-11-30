@@ -1,9 +1,11 @@
-import type { UserInstrument } from './userInstrument';
+import type { UserInstrument, UserZone } from './userInstrument';
 import catalog from './recordedCatalog.json' with { type: 'json' };
 import studioRoomKit from './studioRoomKit.json' with { type: 'json' };
 import pitchedBanks from './pitchedRecordedBanks.json' with { type: 'json' };
 
-export interface RecordedZone {
+export interface RecordedZone extends Pick<UserZone,
+  'start' | 'end' | 'gainDb' | 'loop' | 'layer' | 'loopStart' | 'loopEnd' | 'loopMode'
+> {
   root: number;
   lowVelocity: number;
   highVelocity: number;

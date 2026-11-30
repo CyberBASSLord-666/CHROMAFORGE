@@ -1,4 +1,4 @@
-export type CollectionKind = 'sound' | 'demo';
+export type CollectionKind = 'sound' | 'demo' | 'recording';
 export type CollectionMember = `${CollectionKind}:${string}`;
 export interface ContentCollection {
   id: string;
@@ -46,7 +46,7 @@ function validated(input: unknown): ContentCollection[] {
     for (const member of row.members) {
       if (
         !validText(member, 102) ||
-        !/^(?:sound|demo):\S/u.test(member) ||
+        !/^(?:sound|demo|recording):\S/u.test(member) ||
         keys.has(member as CollectionMember)
       )
         throw Error('The collections file contains an invalid or repeated item.');
@@ -63,12 +63,19 @@ export function decodeCollections(raw: string): ContentCollection[] {
   } catch {
     throw Error('The collections file contains unreadable JSON.');
   }
-  if (parsed?.format !== format || parsed?.version !== 1)
-    throw Error('Choose a CHROMAFORGE collections file (version 1).');
-  return validated(parsed.collections);
+  if (parsed?.format !== format || ![1, 2].includes(parsed?.version))
+    throw Error('Choose a CHROMAFORGE collections file (version 1 or 2).');
+  const rows = validated(parsed.collections);
+  if (parsed.version === 1 && collectionVersion(rows) > 1)
+    throw Error('Recording assignments require collections version 2.');
+  return rows;
+}
+function collectionVersion(rows: ContentCollection[]) {
+  return rows.some((row) => row.members.some((key) => key.startsWith('recording:'))) ? 2 : 1;
 }
 export function encodeCollections(rows: ContentCollection[]) {
-  const raw = JSON.stringify({ format, version: 1, collections: validated(rows) });
+  const collections = validated(rows);
+  const raw = JSON.stringify({ format, version: collectionVersion(collections), collections });
   if (new Blob([raw]).size > MAX_COLLECTION_BYTES)
     throw Error('Collections files must fit within 3 MiB.');
   return raw;

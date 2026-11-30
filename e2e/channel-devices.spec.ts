@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { makeProject, FACTORY_PRESETS, defaultControllerSettings } from '../src/model';
+import {
+  makeProject,
+  serializeProject,
+  FACTORY_PRESETS,
+  defaultControllerSettings,
+} from '../src/model';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyPhrase } from '../src/loop/phrase';
 import { emptyStudio, newTrack } from '../src/studio/model';
@@ -55,17 +60,39 @@ async function render(page: Page) {
   ]);
   await dismissWavReceipt(page, file.suggestedFilename());
   const data = await readFile((await file.path())!);
+  return stereoEnergy(data, false);
+}
+
+function stereoEnergy(data: Buffer, findOnset: boolean) {
+  const fmt = data.readUInt16LE(20),
+    bits = data.readUInt16LE(34),
+    rate = data.readUInt32LE(24);
+  const bytes = bits / 8,
+    start = data.indexOf('data', 36) + 8;
+  expect(data.readUInt16LE(22)).toBe(2);
+  expect(start).toBeGreaterThanOrEqual(44);
+  const value = (i: number, c: number) =>
+    fmt === 3
+      ? data.readFloatLE(start + (2 * i + c) * bytes)
+      : data.readIntLE(start + (2 * i + c) * bytes, bytes) / 2 ** (bits - 1);
+  const frames = (data.length - start) / (2 * bytes);
+  let onset = 0;
+  if (findOnset) {
+    while (onset < frames && Math.max(Math.abs(value(onset, 0)), Math.abs(value(onset, 1))) < 0.002)
+      onset++;
+    expect(onset + 0.8 * rate).toBeLessThan(frames);
+  }
   let mid = 0,
     side = 0;
-  const rate = data.readUInt32LE(24);
-  for (let i = Math.floor(rate * 0.35); i < Math.floor(rate * 0.85); i++) {
-    const l = data.readInt16LE(44 + 4 * i),
-      r = data.readInt16LE(46 + 4 * i);
+  for (let i = onset + Math.floor(rate * 0.35); i < onset + Math.floor(rate * 0.8); i++) {
+    const l = value(i, 0),
+      r = value(i, 1);
     mid += (l + r) ** 2;
     side += (l - r) ** 2;
   }
   return { mid: Math.sqrt(mid), side: Math.sqrt(side) };
 }
+
 test('channel EQ, width, dynamics and bypass change the rendered stereo signal', async ({
   page,
 }) => {
@@ -112,4 +139,76 @@ test('channel EQ, width, dynamics and bypass change the rendered stereo signal',
   for (let n = 0; n < 12; n++) await page.keyboard.press('ArrowRight');
   const lifted = await render(page);
   expect(lifted.mid / compressed.mid).toBeCloseTo(10 ** (6 / 20), 1);
+});
+
+test('editable parametric bands shape real stereo playback, mixer and isolated WAVs once before and after freeze', async ({
+  page,
+}) => {
+  test.setTimeout(100000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  await page
+    .getByLabel('Import project JSON')
+    .setInputFiles({
+      name: 'Stereo.chromaforge.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(serializeProject(stereoFixture())),
+    });
+  await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'Mixer', exact: true }).click();
+  await page.getByLabel('Channel devices for Test signal').click();
+  await page.getByLabel('Parametric EQ on Test signal').click();
+  const eq = page.getByRole('region', { name: 'Parametric equalizer for Test signal' });
+  const box = page.locator('.studio-exports');
+  await box.locator('summary').click();
+  await box.getByLabel('Effects tail').selectOption('0');
+  const dry = await render(page);
+  const setBand = async (freq: number, db: number) => {
+    await eq.getByRole('button', { name: 'Add EQ band' }).click();
+    for (const [field, v] of [
+      ['Frequency value', freq],
+      ['Gain value', db],
+    ] as const) {
+      const n = eq.getByRole('spinbutton', { name: field });
+      await n.fill(String(v));
+      await n.press('Enter');
+      await expect(n).toHaveValue(String(v));
+    }
+  };
+  await setBand(80, 9);
+  await setBand(7000, -8);
+  await expect(eq.getByRole('img', { name: /Equalizer response/ })).toBeVisible();
+  const wet = await render(page);
+  expect(wet.mid / dry.mid).toBeCloseTo(10 ** (9 / 20), 1);
+  expect(wet.side / dry.side).toBeCloseTo(10 ** (-8 / 20), 1);
+  await eq.getByLabel('Bypass band').check();
+  const bypass = await render(page);
+  expect(bypass.side / dry.side).toBeCloseTo(1, 1);
+  await eq.getByLabel('Bypass band').uncheck();
+  await box.getByLabel('File to export').selectOption('track');
+  const stem = await render(page);
+  expect(stem.mid / stem.side).toBeCloseTo(wet.mid / wet.side, 1);
+  await box.getByLabel('File to export').selectOption('master');
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const freeze = page.locator('.track-freeze');
+  await freeze.locator('summary').click();
+  await freeze.getByRole('button', { name: 'Freeze track', exact: true }).click();
+  await expect(freeze.getByRole('button', { name: 'Unfreeze track', exact: true })).toBeEnabled({
+    timeout: 30000,
+  });
+  const frozen = await render(page);
+  expect(frozen.mid / wet.mid).toBeCloseTo(1, 2);
+  expect(frozen.side / wet.side).toBeCloseTo(1, 2);
+  await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
+  await page.getByRole('button', { name: 'Play arrangement', exact: true }).click();
+  await expect(page.getByText('Arrangement live', { exact: true })).toBeVisible();
+  await page.waitForTimeout(1100);
+  const [live] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Finish WAV', exact: true }).click(),
+  ]);
+  const heard = stereoEnergy(await readFile((await live.path())!), true);
+  expect(heard.mid / heard.side / (wet.mid / wet.side)).toBeCloseTo(1, 1);
 });

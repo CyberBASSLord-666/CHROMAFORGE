@@ -1,10 +1,18 @@
 import type { StudioAsset, StudioState, StudioTrack } from './model';
 
 export const MAX_DRUM_PADS = 16;
+export interface DrumPadFilter {
+  enabled: boolean;
+  cutoff: number;
+  resonance: number;
+}
+export const DEFAULT_PAD_FILTER: Readonly<DrumPadFilter> = { enabled: true, cutoff: 5000, resonance: -3 };
 export interface DrumPad {
   note: number;
   assetId: string;
   gain: number;
+  pan?: number;
+  filter?: DrumPadFilter;
   transpose?: number;
   choke?: number;
 }
@@ -23,8 +31,17 @@ export function parseDrumRack(value: unknown, assets: Set<string>): DrumRack {
       throw Error('Pad tuning must be a whole number between −24 and 24 semitones.');
     if (raw.choke !== undefined && (!Number.isInteger(raw.choke) || raw.choke < 0 || raw.choke > 8))
       throw Error('Choose no choke, factory behavior, or a choke group from 1 to 8.');
+    if (raw.pan !== undefined && (!Number.isFinite(raw.pan) || Math.abs(raw.pan) > 1))
+      throw Error('Drum pad pan must be between −1 and 1.');
+    const filter = raw.filter;
+    if (filter !== undefined && (!filter || typeof filter.enabled !== 'boolean' ||
+        !Number.isFinite(filter.cutoff) || filter.cutoff < 20 || filter.cutoff > 20000 ||
+        !Number.isFinite(filter.resonance) || filter.resonance < -3 || filter.resonance > 18))
+      throw Error('Choose a pad filter cutoff from 20 to 20000 Hz and resonance from −3 to 18 dB.');
     used.add(raw.note);
     return { note: raw.note, assetId: raw.assetId, gain: raw.gain,
+      ...(raw.pan ? { pan: raw.pan } : {}),
+      ...(filter ? { filter: { enabled: filter.enabled, cutoff: filter.cutoff, resonance: filter.resonance } } : {}),
       ...(raw.transpose ? { transpose: raw.transpose } : {}), ...(raw.choke !== undefined ? { choke: raw.choke } : {}) };
   });
   return pads.sort((a, b) => a.note - b.note);

@@ -1,6 +1,17 @@
 import { LEARNING_PATHS } from './paths';
 
 export type LearnAction =
+  | 'recording-tagged'
+  | 'recording-backup-requested'
+  | 'recording-backup-restored'
+  | 'custom-drum-pad-played'
+  | 'drum-pad-panned'
+  | 'drum-pad-cutoff-edited'
+  | 'shaped-drum-pad-played'
+  | 'take-processed'
+  | 'passage-exported'
+  | 'passage-opened'
+  | 'mixer-envelope-edited'
   | 'song-time-copied'
   | 'song-time-cut'
   | 'song-time-pasted'
@@ -82,6 +93,7 @@ export type LearnAction =
   | 'envelope-edited';
 
 export type LearnDestination =
+  | 'recordings'
   | 'performance'
   | 'presets'
   | 'design'

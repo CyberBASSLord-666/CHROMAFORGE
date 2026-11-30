@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
+import { directIconImports } from './scripts/icon-imports.mjs';
 export default defineConfig({
+  plugins: [directIconImports()],
   base: './',
   esbuild: { jsx: 'automatic' },
   build: {

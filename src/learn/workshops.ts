@@ -9,6 +9,39 @@ const task = (
 
 export const WORKSHOPS: readonly Lesson[] = [
   {
+    id: 'reverse-a-take',
+    title: 'Reverse part of a recording',
+    group: 'Timeline',
+    intro: 'Turn a cymbal or piano ending into a swell while keeping your original performance.',
+    steps: [
+      task('Bring in a short recording', 'In Timeline, import a WAV with a clear attack and a fading tail. Select its track and take. The start and end fields initially cover the whole take.', 'timeline-imported', 'timeline'),
+      task('Reverse the tail', 'Set Range start beat and Range end beat inside the take. Open Process selected audio, choose Reverse and press Apply to a copy. The take lanes now hold both versions.', 'take-processed', 'timeline'),
+      task('Listen to the result', 'Choose Export timeline WAV and play the file in the recording window. The reversed passage should swell toward its loudest sound. Download WAV saves the audio. Undo timeline edit restores the earlier edit.', 'timeline-exported', 'timeline'),
+    ],
+  },
+  {
+    id: 'move-a-passage',
+    title: 'Move a chorus between projects',
+    group: 'Studio',
+    intro: 'Carry a range of instruments and recorded takes to a second song. Practice with a saved copy of your song.',
+    steps: [
+      task('Choose the chorus', 'Stop playback. In Studio → Arrange → Song time, enter the first and last beats of the chorus and choose Copy time.', 'song-time-copied', 'arrange'),
+      task('Pack its sounds', 'Open Exchange a passage between projects and choose Download passage. The file carries the source notes and the recordings they use.', 'passage-exported', 'arrange'),
+      task('Open it in the second song', 'In a saved destination song, return to Studio → Arrange → Song time. Choose Open passage file and select the downloaded file. You can also practice in the same song.', 'passage-opened', 'arrange'),
+      task('Place the chorus', 'Set Song cursor beat to the insertion point and choose Paste time at cursor. The incoming parts appear on their own tracks. Undo song time edit removes the entire insertion.', 'song-time-pasted', 'arrange'),
+    ],
+  },
+  {
+    id: 'draw-mix-movement',
+    title: 'Bring an echo into the mix',
+    group: 'Studio',
+    intro: 'Raise a send through one passage so the echoes grow toward the next downbeat. Try a demo with a repeating part.',
+    steps: [
+      task('Draw an echo send', 'Stop the song. In Studio → Arrange, open Arrangement mixer automation. Choose the repeating track’s Echo send lane, set the grid to one beat and turn on Draw a continuous gesture. Drag from low to high. With a keyboard, enter a beat and value and choose Add mixer point instead.', 'mixer-envelope-edited', 'arrange'),
+      task('Hear the transition', 'Play the arrangement from its beginning. Listen for the dry notes gaining echoes as playback crosses your points. Stop and try a gentler slope or reduce the Echo return level.', 'studio-arrangement-played', 'arrange'),
+    ],
+  },
+  {
     id: 'edit-whole-song-time',
     title: 'Make room for a chorus',
     group: 'Studio',
@@ -46,10 +79,10 @@ export const WORKSHOPS: readonly Lesson[] = [
     id: 'build-midi-device',
     title: 'Build a phrase with a MIDI device',
     group: 'Create',
-    intro: 'Generate editable notes, hear them and save the device for later.',
+    intro: 'Generate editable notes, try a scale or a one-key chord, and save the device for later.',
     steps: [
       task('Preview a pattern', 'Below the phrase editor, open MIDI device workshop. Select Lantern Pulse and choose Preview output. Listen to output auditions the notes with your current patch.', 'device-previewed', 'piano-roll'),
-      task('Put the notes in a phrase', 'Use a blank practice phrase or choose the input layer you want to change. Choose Apply to phrase. Undo phrase edit restores the previous version.', 'device-applied', 'piano-roll'),
+      task('Put the notes in a phrase', 'Use a blank practice phrase or choose the input layer you want to change. Choose Apply to phrase. Undo phrase edit restores the previous version. For one-key chords, choose One-key Minor Seventh and enable it under Play a device live. Dorian Drift combines random pitch with a D Dorian scale.', 'device-applied', 'piano-roll'),
       task('Keep the device', 'Choose Save device to project, or Update project device for a saved device. Save the project to keep your device with the song.', 'device-saved', 'piano-roll'),
     ],
   },
@@ -128,7 +161,7 @@ export const WORKSHOPS: readonly Lesson[] = [
     intro: 'Map a WAV to the keyboard, audition a velocity layer and play your own instrument.',
     steps: [
       task('Add a recorded note', 'In Sound design, open the Oscillators or Sound source tab. Choose Build a sample instrument, then Add WAVs as zones and pick a short WAV, or choose Open Kiln Bells example. A pitch in the filename, such as Bell_C4.wav, sets the root key.', 'user-samples-added', 'design'),
-      task('Listen to a mapped note', 'Set Root key to the pitch you recorded. Choose a Test key and Test velocity within that zone, then Listen to mapped note. Try a different key to hear the recording shift pitch.', 'user-zone-auditioned', 'design'),
+      task('Listen to a mapped note', 'Set Root key to the pitch you recorded. Choose a Test key and Test velocity within that zone, then Listen to mapped note. Try a different key to hear the recording shift pitch. To hear two sounds together, add a second recording with Add WAVs as new layer and audition their shared key.', 'user-zone-auditioned', 'design'),
       task('Use the instrument', 'Name the instrument and choose Use instrument. Close the editor and play your MIDI or onscreen keyboard. In Project, Save project keeps the audio with the song.', 'user-instrument-applied', 'design'),
     ],
   },
@@ -334,6 +367,29 @@ export const WORKSHOPS: readonly Lesson[] = [
         'project-saved',
         'projects',
       ),
+    ],
+  },
+  {
+    id: 'transfer-recording-collection',
+    title: 'Back up a WAV with its collection',
+    group: 'Connect & share',
+    intro: 'Keep your original audio and its labels together. Have a finished WAV ready in Project → Recordings; you can practice the restore in this browser.',
+    steps: [
+      task('Give the take a collection', 'Choose Show Recordings. If the shelf is empty, close it and make a short take with Record WAV and Finish WAV. Beside the take choose Collections for, enter a new name such as Practice set and choose Create and add item, or check an unassigned group.', 'recording-tagged', 'recordings'),
+      task('Keep a portable copy', 'Choose Done with collections. Beside your tagged take, tap the archive button or Tab to Back up and press Enter. Find the .chromatake file in Downloads. It carries both the WAV and its collection names.', 'recording-backup-requested', 'recordings'),
+      task('Restore and verify the take', 'Open Move a recording to another browser and choose Import recording backup. Select the .chromatake file you just saved. Practice here to verify the existing take, or repeat these steps on your other device. Filter by collection to find the WAV.', 'recording-backup-restored', 'recordings'),
+    ],
+  },
+  {
+    id: 'shape-a-drum-pad',
+    title: 'Pan and filter one drum pad',
+    group: 'Studio',
+    intro: 'Move a hit to one side and soften its bright attack. Use headphones or stereo speakers and a short WAV, such as a snare or a clap.',
+    steps: [
+      task('Hear the original sample', 'In Studio → Session, stop playback. Select a Drums track, or choose Drums under New track type and Add track. Open Sample drum rack. Select MIDI key 38, choose Load pad sample and pick your short WAV. Tap pad 38 or Tab to it and press Space.', 'custom-drum-pad-played', 'session'),
+      task('Move the hit to one side', 'For that sample, set Pad pan (%) to −65 for left or +65 for right. Press Enter or tap outside the field to apply. Play the pad again and listen to where it sits.', 'drum-pad-panned', 'session'),
+      task('Soften the attack', 'Check Enable pad low-pass filter. Set Pad cutoff (Hz) to 900 and press Enter or tap outside the field. The filter reduces frequencies above the cutoff, which can soften the bright edge of a snare.', 'drum-pad-cutoff-edited', 'session'),
+      task('Hear the shaped pad', 'Play that same pad again with its pan off center and its filter on. Listen for the softer attack on one side. Afterward, center the pan and switch off the filter whenever you want to compare the original.', 'shaped-drum-pad-played', 'session'),
     ],
   },
 ];

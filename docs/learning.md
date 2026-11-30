@@ -1,6 +1,6 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 35 replayable lessons with 101 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 40 replayable lessons with 117 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 
@@ -35,3 +35,8 @@ The two controller lessons require MIDI hardware for live input and mapping. Use
 **Bend a single note in a chord** teaches the MPE fingerboard in Controller performance. **Build a phrase with a MIDI device** introduces Lantern Pulse in Sound design and production. **Replace just one passage** practices punch-in and punch-out in Recording and comping. Each lesson can be replayed without clearing earlier progress.
 
 To practice a cross-track edit, open **Make room for a chorus** in the **From pattern to song** path. The four steps are credited when insert, duplicate, delete and undo each change the song. You can skip or replay the exercise from Learn.
+
+## Two short lessons for recordings and drums
+
+- Search **Learn** for **Back up a WAV with its collection** or **chromatake**. Choose **Show Recordings** to open the shelf and reach the coach inside it. Tag a take, request the backup and choose **Import recording backup** to check the downloaded file. You can practice all three steps on one device. To transfer it, open the file from **Project → Recordings** on the destination device. Each browser tracks its own lesson progress.
+- Search **Learn** for **Pan and filter one drum pad** or **snare cutoff**. Select a Drums track in **Studio → Session**, load a short WAV on a pad and play it. Move its pan, enable the low-pass filter, lower the cutoff and play the pad again. On a touchscreen, tap outside a number field to apply it. On a keyboard, press Enter to apply the edit and Space on a pad to audition it.

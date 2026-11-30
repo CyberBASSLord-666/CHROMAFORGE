@@ -1,6 +1,8 @@
+import type { InsertTarget, SendTarget } from '../studio/mixTargets';
 import type { LiveTrackGraph } from './liveTrackGraph';
 import { STRING_DEFAULTS } from '../model/types';
 import type { ReturnBus } from './returnBus';
+import type { DrumPad } from '../studio/drumRack';
 import type { TrackRoute } from '../studio/routing';
 import type { StageFeed } from '../studio/stageFrames';
 import { ChannelDevices } from './channelDevices';
@@ -39,8 +41,18 @@ interface Hit {
   choke?: string;
   source: AudioBufferSourceNode;
   gain: GainNode;
+  filter?: BiquadFilterNode;
+  pan?: StereoPannerNode;
   start: number;
   end: number;
+}
+
+function disconnectHit(hit: Hit) {
+  hit.source.onended = null;
+  hit.source.disconnect();
+  hit.filter?.disconnect();
+  hit.pan?.disconnect();
+  hit.gain.disconnect();
 }
 
 const crossCurves = { A: crossCurve('A'), B: crossCurve('B') };
@@ -137,14 +149,15 @@ export class MixStem {
       }
     }
   }
-  setRouting(bus: ReturnBus, route: TrackRoute) {
+  private sendBases?: [number, number];
+  setRouting(bus: ReturnBus, route: TrackRoute, forceSends = false) {
     const next = bus.group(route);
     if (this.dryDestination !== next) {
       this.pan.disconnect(this.dryDestination);
       this.pan.connect(next);
       this.dryDestination = next;
     }
-    if (!this.echoSend && !this.roomSend && !route.echo && !route.room) return;
+    if (!forceSends && !this.echoSend && !this.roomSend && !route.echo && !route.room) return;
     if (!this.echoSend || !this.roomSend) {
       this.echoSend = this.ctx.createGain();
       this.roomSend = this.ctx.createGain();
@@ -154,8 +167,22 @@ export class MixStem {
       this.pan.connect(this.roomSend).connect(bus.room);
     }
     const gain = bus.sendLevel(route);
-    this.echoSend.gain.setTargetAtTime(route.echo * gain, this.ctx.currentTime, 0.006);
-    this.roomSend.gain.setTargetAtTime(route.room * gain, this.ctx.currentTime, 0.006);
+    const echo = route.echo * gain,
+      room = route.room * gain;
+    if (this.sendBases?.[0] !== echo)
+      this.echoSend.gain.setTargetAtTime(echo, this.ctx.currentTime, 0.006);
+    if (this.sendBases?.[1] !== room)
+      this.roomSend.gain.setTargetAtTime(room, this.ctx.currentTime, 0.006);
+    this.sendBases = [echo, room];
+  }
+  sendParam(target: SendTarget) {
+    return (target === 'echoSend' ? this.echoSend : this.roomSend)?.gain;
+  }
+  get widthParams() {
+    return this.devices?.widthParams ?? [];
+  }
+  insertParam(target: Exclude<InsertTarget, 'width'>) {
+    return this.devices?.automationParam(target);
   }
   private setDevices(settings?: ChannelSettings) {
     if (this.settings === settings) return;
@@ -328,7 +355,7 @@ export class MixStem {
       this.send({ type: 'patch', values: { [target]: patch[target] }, source: e.source }, at);
     }
   }
-  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note, pad?: { transpose?: number; choke?: number }, destination?: AudioNode) {
+  percussion(buffer: AudioBuffer, at: number, level: number, note?: number, displayNote = note, pad?: Pick<DrumPad, 'transpose' | 'choke' | 'pan' | 'filter'>, destination?: AudioNode) {
     const choke = pad?.choke !== undefined ? (pad.choke ? 'rack-' + pad.choke : undefined) :
       note === 42 || note === 44 || note === 46
         ? 'hat'
@@ -345,8 +372,9 @@ export class MixStem {
         h.end = end;
       }
     }
-    this.sample(buffer, at, level, Infinity, 0, buffer.duration, 2 ** ((pad?.transpose ?? 0) / 12), {
+    return this.sample(buffer, at, level, Infinity, 0, buffer.duration, 2 ** ((pad?.transpose ?? 0) / 12), {
       choke,
+      pad,
       strict: note !== undefined,
       note: displayNote,
     }, destination);
@@ -359,16 +387,16 @@ export class MixStem {
     offset = 0,
     region = buffer.duration,
     rate = 1,
-    drum?: { choke?: string; strict: boolean; note?: number },
+    drum?: { choke?: string; strict: boolean; note?: number; pad?: Pick<DrumPad, 'filter' | 'pan'> },
     destination = this.sampleInput,
+    loop = false,
   ) {
     if (this.closed) return;
     if (this.hits.size >= 64) {
       // Offline render checkpoints can precede main-thread ended callbacks.
       for (const hit of this.hits)
         if (hit.end <= this.ctx.currentTime) {
-          hit.source.disconnect();
-          hit.gain.disconnect();
+          disconnectHit(hit);
           this.hits.delete(hit);
         }
       if (this.hits.size >= 64) {
@@ -380,7 +408,7 @@ export class MixStem {
       }
     }
     const start = Math.max(this.ctx.currentTime, at),
-      length = Math.min((buffer.duration - offset) / rate, region / rate, duration);
+      length = Math.min(loop ? Infinity : (buffer.duration - offset) / rate, region / rate, duration);
     if (length <= 0.001) return;
     const source = this.ctx.createBufferSource(),
       gain = this.ctx.createGain();
@@ -388,21 +416,38 @@ export class MixStem {
       end = start + length;
     source.buffer = buffer;
     source.playbackRate.value = rate;
-    source.connect(gain).connect(destination);
+    if (loop) source.loop = true;
+    // Shape the individual hit before its choke envelope, track inserts and sends.
+    // An unprocessed pad takes the original direct path for exact legacy playback.
+    const hit: Hit = { source, gain, start, end, choke: drum?.choke };
+    let shaped: AudioNode = source;
+    const filter = drum?.pad?.filter;
+    if (filter?.enabled) {
+      hit.filter = this.ctx.createBiquadFilter();
+      hit.filter.type = 'lowpass';
+      hit.filter.frequency.value = Math.min(filter.cutoff, this.ctx.sampleRate / 2);
+      hit.filter.Q.value = filter.resonance;
+      shaped = shaped.connect(hit.filter);
+    }
+    if (drum?.pad?.pan) {
+      hit.pan = this.ctx.createStereoPanner();
+      hit.pan.pan.value = drum.pad.pan;
+      shaped = shaped.connect(hit.pan);
+    }
+    shaped.connect(gain).connect(destination);
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(velocity, start + edge);
     gain.gain.setValueAtTime(velocity, end - edge);
     gain.gain.linearRampToValueAtTime(0, end);
-    const hit = { source, gain, start, end, choke: drum?.choke };
     this.hits.add(hit);
     source.onended = () => {
       this.hits.delete(hit);
-      source.disconnect();
-      gain.disconnect();
+      disconnectHit(hit);
     };
     source.start(start, offset);
     source.stop(end);
     if (this.stage && drum?.note !== undefined) this.stage.drum(drum.note, velocity, hit, buffer);
+    return source;
   }
   private frozenSource?: AudioBufferSourceNode;
   playFrozen(buffer: AudioBuffer, at: number, offset: number, endSeconds = buffer.duration) {
@@ -442,10 +487,8 @@ export class MixStem {
     const disconnect = () => {
       this.stopFrozen();
       for (const hit of this.hits) {
-        hit.source.onended = null;
         hit.source.stop();
-        hit.source.disconnect();
-        hit.gain.disconnect();
+        disconnectHit(hit);
       }
       this.hits.clear();
       if (this.synth) {

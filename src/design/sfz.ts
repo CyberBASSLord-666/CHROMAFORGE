@@ -3,6 +3,8 @@ import {
   importUserSample,
   matchedUserZone,
   parseUserInstrument,
+  samplePlaybackFrames,
+  USER_LAYER_LIMIT,
   USER_INSTRUMENT_BYTES,
   USER_SAMPLE_LIMIT,
   USER_ZONE_LIMIT,
@@ -19,6 +21,8 @@ const supported = new Set(
   ),
 );
 type Opcodes = Record<string, string>;
+// Ordinary SFZ players ignore the optional layer comment on our <group> headers.
+const origins = new WeakMap<Opcodes, { group: number; layer?: number }>();
 type LocalFile = Blob & { name: string; webkitRelativePath?: string };
 const maxMapBytes = 512 * 1024;
 function safePath(path: string) {
@@ -44,7 +48,7 @@ export function parseSfzMap(source: string): Opcodes[] {
     scope: Opcodes = {},
     current = '',
     prefix = '';
-  let number = 0;
+  let number = 0, groupIndex = 0, layer: number | undefined;
   for (const raw of source
     .replace(/^\uFEFF/, '')
     .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' '))
@@ -72,14 +76,20 @@ export function parseSfzMap(source: string): Opcodes[] {
         } else if (current === 'global') {
           global = {};
           group = {};
+          groupIndex++;
+          layer = undefined;
           scope = global;
         } else if (current === 'group') {
+          groupIndex++;
+          const hint = /\/\/\s*CHROMAFORGE layer (\d+)\s*$/.exec(raw);
+          layer = hint ? numeric(hint[1], 1, 1, USER_LAYER_LIMIT, 'layer') : undefined;
           group = {};
           scope = group;
         } else if (current === 'region') {
           if (regions.length >= USER_ZONE_LIMIT * USER_SAMPLE_LIMIT)
             throw Error('The SFZ has too many regions.');
           scope = { ...global, ...group };
+          origins.set(scope, { group: groupIndex, layer });
           regions.push(scope);
         } else throw Error('Unsupported SFZ header <' + current + '> at line ' + number + '.');
         continue;
@@ -100,7 +110,8 @@ export function parseSfzMap(source: string): Opcodes[] {
   if (!regions.length) throw Error('The SFZ map needs at least one <region>.');
   return regions.map((region, index) => {
     if (!region.sample) throw Error('SFZ region ' + (index + 1) + ' has no sample.');
-    return { ...region, sample: (prefix ? prefix + '/' : '') + safePath(region.sample) };
+    region.sample = (prefix ? prefix + '/' : '') + safePath(region.sample);
+    return region;
   });
 }
 function numeric(
@@ -156,23 +167,17 @@ function resolveFile(path: string, selected: LocalFile[], exactPaths: boolean) {
     );
   return eligible[0];
 }
-function zoneFor(op: Opcodes, sample: UserSample) {
+function zoneFor(op: Opcodes, sample: UserSample): UserZone {
   const frames = sample.frames;
   const offset = numeric(op.offset, 0, 0, frames - 2, 'offset');
   const last = numeric(op.end, frames - 1, offset + 1, frames - 1, 'end');
-  const loop = op.loop_mode === 'loop_sustain';
-  if (op.loop_mode && !['loop_sustain', 'no_loop'].includes(op.loop_mode))
-    throw Error('Unsupported SFZ loop_mode: ' + op.loop_mode + '. Use no_loop or loop_sustain.');
-  if (op.loop_start !== undefined || op.loop_end !== undefined) {
-    if (
-      !loop ||
-      numeric(op.loop_start, 0, 0, frames - 1, 'loop_start') !== offset ||
-      numeric(op.loop_end, frames - 1, 0, frames - 1, 'loop_end') !== last
-    )
-      throw Error('SFZ sustain-loop bounds must match the region trim.');
-  } else if (loop && (offset !== 0 || last !== frames - 1)) {
-    throw Error('Specify loop_start and loop_end for a trimmed SFZ sustain loop.');
-  }
+  const loop = op.loop_mode === 'loop_sustain' || op.loop_mode === 'loop_continuous';
+  if (op.loop_mode && !loop && op.loop_mode !== 'no_loop')
+    throw Error('Unsupported SFZ loop_mode: ' + op.loop_mode + '.');
+  if (!loop && (op.loop_start !== undefined || op.loop_end !== undefined))
+    throw Error('Choose a loop_mode before setting SFZ loop bounds.');
+  const loopStart = numeric(op.loop_start, offset, offset, last - 1, 'loop_start');
+  const loopEnd = numeric(op.loop_end, last, loopStart + 1, last, 'loop_end');
   const lowKey = pitch(op.lokey, 0),
     highKey = pitch(op.hikey, 127);
   const lowVelocity = Math.max(1, numeric(op.lovel, 1, 0, 127, 'lovel'));
@@ -186,6 +191,9 @@ function zoneFor(op: Opcodes, sample: UserSample) {
     ...(offset ? { start: offset / frames } : {}),
     ...(last < frames - 1 ? { end: (last + 1) / frames } : {}),
     ...(loop ? { loop: true } : {}),
+    ...(loopStart === offset ? {} : { loopStart: loopStart / frames }),
+    ...(loopEnd === last ? {} : { loopEnd: (loopEnd + 1) / frames }),
+    ...(op.loop_mode === 'loop_continuous' ? { loopMode: 'continuous' as const } : {}),
     gainDb: numeric(op.volume, 0, -48, 12, 'volume', false),
     sampleIds: [sample.id],
   };
@@ -205,6 +213,26 @@ async function hasEmbeddedLoop(file: LocalFile) {
   }
   return false;
 }
+type Step = { frames: number; positions: ReturnType<typeof samplePlaybackFrames> };
+type Sequence = { zone: UserZone; group: number; steps: Step[] };
+
+// Find shared normalized bounds that re-export to the original frame positions of
+// every alternate, even when their WAVs have different lengths.
+function sharedBounds(steps: Step[]) {
+  const start = Math.max(...steps.map((s) => s.positions.start / s.frames));
+  const end = Math.min(...steps.map((s) => (s.positions.end + 1) / s.frames));
+  const loopStart = Math.max(...steps.map((s) => s.positions.loopStart / s.frames));
+  const loopEnd = Math.min(...steps.map((s) => (s.positions.loopEnd + 1) / s.frames));
+  const bounds = { start, end, loopStart, loopEnd };
+  if (start >= end || loopStart >= loopEnd) return;
+  for (const { frames, positions } of steps) {
+    const got = samplePlaybackFrames(bounds, frames);
+    if (got.start !== positions.start || got.end !== positions.end ||
+        got.loopStart !== positions.loopStart || got.loopEnd !== positions.loopEnd) return;
+  }
+  return bounds;
+}
+
 export async function importSfz(
   map: LocalFile,
   recordings: LocalFile[],
@@ -216,8 +244,9 @@ export async function importSfz(
   const decoded = new Map<LocalFile, UserSample>();
   const resolved = new Map<LocalFile, string>();
   const embedded = new Map<LocalFile, boolean>();
-  const zones: UserZone[] = [],
-    sequences = new Map<string, { zone: UserZone; length: number }>();
+  const zones: UserZone[] = [];
+  const preferredLayers = new Map<UserZone, number>();
+  const sequences = new Map<string, Sequence[]>();
   let size = 0;
   for (const op of regions) {
     const file = resolveFile(op.sample, recordings, options.exactPaths === true);
@@ -240,7 +269,7 @@ export async function importSfz(
     }
     if (
       embedded.get(file) &&
-      (!op.loop_mode || (op.loop_mode === 'loop_sustain' && (!op.loop_start || !op.loop_end)))
+      (!op.loop_mode || (op.loop_mode !== 'no_loop' && (op.loop_start === undefined || op.loop_end === undefined)))
     )
       throw Error(
         'This SFZ uses a loop embedded in ' +
@@ -250,52 +279,49 @@ export async function importSfz(
     const z = zoneFor(op, take);
     const length = numeric(op.seq_length, 1, 1, USER_SAMPLE_LIMIT, 'seq_length');
     const position = numeric(op.seq_position, 1, 1, length, 'seq_position');
-    const key = [z.root, z.lowKey, z.highKey, z.lowVelocity, z.highVelocity].join('/');
+    const origin = origins.get(op)!;
     if (length === 1) {
       zones.push(z);
+      if (origin.layer) preferredLayers.set(z, origin.layer);
     } else {
-      const sequence = sequences.get(key);
-      if (sequence) {
-        const base = sequence.zone;
-        if (
-          sequence.length !== length ||
-          base.sampleIds[position - 1] ||
-          base.loop !== z.loop ||
-          base.gainDb !== z.gainDb ||
-          Math.abs((base.start ?? 0) - (z.start ?? 0)) > 1 / take.frames ||
-          Math.abs((base.end ?? 1) - (z.end ?? 1)) > 1 / take.frames
-        )
-          throw Error(
-            'SFZ round-robin steps must have distinct positions and matching playback settings.',
-          );
-        base.sampleIds[position - 1] = take.id;
-      } else {
+      const key = [z.root, z.lowKey, z.highKey, z.lowVelocity, z.highVelocity, length,
+        z.loop ?? false, z.loopMode ?? '', z.gainDb, origin.layer ?? 0].join('/');
+      const candidates = sequences.get(key) ?? [];
+      const step = { frames: take.frames, positions: samplePlaybackFrames(z, take.frames) };
+      // SFZ permits two distinct alternation groups over the same notes. A matching group
+      // header disambiguates interleaved sequences; flat maps pair equal positions in order.
+      const open = candidates.filter((candidate) => !candidate.zone.sampleIds[position - 1]);
+      open.sort((a, b) => Number(b.group === origin.group) - Number(a.group === origin.group));
+      let joined = false;
+      for (const sequence of open) {
+        const steps = [...sequence.steps, step];
+        const bounds = sharedBounds(steps);
+        if (!bounds) continue;
+        sequence.zone.start = bounds.start;
+        sequence.zone.end = bounds.end;
+        if (z.loop) {
+          sequence.zone.loopStart = bounds.loopStart;
+          sequence.zone.loopEnd = bounds.loopEnd;
+        }
+        sequence.zone.sampleIds[position - 1] = take.id;
+        sequence.steps.push(step);
+        joined = true;
+        break;
+      }
+      if (!joined) {
         z.sampleIds = Array<string>(length).fill('');
         z.sampleIds[position - 1] = take.id;
-        sequences.set(key, { zone: z, length });
+        candidates.push({ zone: z, group: origin.group, steps: [step] });
+        sequences.set(key, candidates);
         zones.push(z);
+        if (origin.layer) preferredLayers.set(z, origin.layer);
       }
     }
     if (zones.length > USER_ZONE_LIMIT) throw Error('An SFZ instrument can use up to 64 zones.');
   }
   if (zones.some((z) => z.sampleIds.includes('')))
     throw Error('The SFZ round-robin sequence is missing a position.');
-  if (
-    zones.some((z, i) =>
-      zones
-        .slice(0, i)
-        .some(
-          (o) =>
-            z.lowKey <= o.highKey &&
-            z.highKey >= o.lowKey &&
-            z.lowVelocity <= o.highVelocity &&
-            z.highVelocity >= o.lowVelocity,
-        ),
-    )
-  )
-    throw Error(
-      'This SFZ layers multiple simultaneous regions on the same key and velocity. Use non-overlapping zones or a round-robin sequence.',
-    );
+  assignLayers(zones, preferredLayers);
   return parseUserInstrument({
     name: map.name.replace(/\.sfz$/i, '').slice(0, 96) || 'Imported SFZ',
     samples: [...decoded.values()],
@@ -303,13 +329,76 @@ export async function importSfz(
   });
 }
 
-// Resolve nearest-root overlaps into mutually exclusive regions for SFZ players, which otherwise layer all matches.
-function ranges(bank: UserInstrument) {
+function overlaps(a: UserZone, b: UserZone) {
+  return a.lowKey <= b.highKey && b.lowKey <= a.highKey &&
+    a.lowVelocity <= b.highVelocity && b.lowVelocity <= a.highVelocity;
+}
+
+function assignLayers(zones: UserZone[], preferred: Map<UserZone, number>) {
+  const lanes: UserZone[][] = Array.from({ length: USER_LAYER_LIMIT }, () => []);
+  // Preserve our own layer numbers and the file order of straightforward third-party maps.
+  const ordered = [...zones].sort((a, b) => Number(preferred.has(b)) - Number(preferred.has(a)));
+  for (const zone of ordered) {
+    const available = (lane: UserZone[]) => lane.every((other) => !overlaps(other, zone));
+    let lane = (preferred.get(zone) ?? 1) - 1;
+    if (!available(lanes[lane])) lane = lanes.findIndex(available);
+    if (lane < 0) {
+      // File order can need nine greedy lanes for a map that actually fits eight. Find a
+      // compatible assignment before rejecting it. Bound the work for untrusted input.
+      const coloring = fitOverlappingRegions(zones);
+      zones.forEach((z, i) => { z.layer = coloring[i]; });
+      return;
+    }
+    zone.layer = lane + 1;
+    lanes[lane].push(zone);
+  }
+}
+
+function fitOverlappingRegions(zones: UserZone[]): number[] {
+  const neighbors = zones.map((zone, i) =>
+    zones.flatMap((other, j) => i !== j && overlaps(zone, other) ? [j] : []));
+  const colors = zones.map(() => 0);
+  let remainingSearch = 4096;
+
+  // Prefer the most constrained unassigned region. Trying only one unused color skips
+  // equivalent assignments (e.g. permuting all eight labels for nine overlapping zones).
+  function fit(assigned: number, used: number): boolean {
+    if (assigned === zones.length) return true;
+    if (--remainingSearch < 0)
+      throw Error('The SFZ overlap pattern is too complex to map automatically. Split it into smaller instruments.');
+    let choice = -1;
+    let blocked = new Set<number>();
+    for (let i = 0; i < zones.length; i++) {
+      if (colors[i]) continue;
+      const unavailable = new Set(neighbors[i].map((j) => colors[j]).filter(Boolean));
+      if (unavailable.size === USER_LAYER_LIMIT) return false;
+      if (choice < 0 || unavailable.size > blocked.size ||
+          (unavailable.size === blocked.size && neighbors[i].length > neighbors[choice].length)) {
+        choice = i;
+        blocked = unavailable;
+      }
+    }
+    for (let layer = 1; layer <= Math.min(used + 1, USER_LAYER_LIMIT); layer++) {
+      if (blocked.has(layer)) continue;
+      colors[choice] = layer;
+      if (fit(assigned + 1, Math.max(used, layer))) return true;
+    }
+    colors[choice] = 0;
+    return false;
+  }
+
+  if (!fit(0, 0)) throw Error('This SFZ mapping exceeds the eight available simultaneous sample layers.');
+  return colors;
+}
+
+interface Part { zone: UserZone; lowKey: number; highKey: number; lovel: number; hivel: number }
+
+// Resolve nearest-root overlaps within each layer. Independent layers remain concurrent SFZ regions.
+function layerRanges(zones: UserZone[], parts: Part[]) {
   const edges = [
-    ...new Set([1, 128, ...bank.zones.flatMap((z) => [z.lowVelocity, z.highVelocity + 1])]),
+    ...new Set([1, 128, ...zones.flatMap((z) => [z.lowVelocity, z.highVelocity + 1])]),
   ].sort((a, b) => a - b);
-  const parts: { zone: UserZone; lowKey: number; highKey: number; lovel: number; hivel: number }[] =
-    [];
+  const bank = { zones };
   for (let i = 0; i < edges.length - 1; ++i) {
     const lovel = edges[i],
       hivel = edges[i + 1] - 1;
@@ -324,6 +413,13 @@ function ranges(bank: UserInstrument) {
       if (prev) prev.hivel = hivel;
       else parts.push({ zone: z, lowKey: lo, highKey: key - 1, lovel, hivel });
     }
+  }
+}
+function ranges(bank: UserInstrument) {
+  const parts: Part[] = [];
+  const layers = [...new Set(bank.zones.map((z) => z.layer ?? 1))].sort((a, b) => a - b);
+  for (const layer of layers) {
+    layerRanges(bank.zones.filter((z) => (z.layer ?? 1) === layer), parts);
   }
   if (parts.length > USER_ZONE_LIMIT)
     throw Error(
@@ -371,15 +467,17 @@ export function exportSfz(instrument: UserInstrument) {
     lines = ['// CHROMAFORGE sample instrument'];
   const entry = (name: string, bytes: Uint8Array<ArrayBuffer>) =>
     entries.push({ name, data: new Blob([bytes]), crc: crc32(bytes) });
+  let previousLayer = 0;
   for (const part of ranges(bank)) {
     const { zone, lowKey, highKey, lovel, hivel } = part;
+    const layer = zone.layer ?? 1;
+    if (layer !== previousLayer) {
+      lines.push('<group> // CHROMAFORGE layer ' + layer);
+      previousLayer = layer;
+    }
     for (const [i, id] of zone.sampleIds.entries()) {
       const frames = takes.get(id)!.frames;
-      const offset = Math.min(frames - 2, Math.floor((zone.start ?? 0) * frames + 1e-9));
-      const end = Math.max(
-        offset + 1,
-        Math.min(frames - 1, Math.ceil((zone.end ?? 1) * frames - 1e-9) - 1),
-      );
+      const { start: offset, end, loopStart, loopEnd } = samplePlaybackFrames(zone, frames);
       const options = [
         '<region>',
         'lokey=' + lowKey,
@@ -390,9 +488,9 @@ export function exportSfz(instrument: UserInstrument) {
         'volume=' + (zone.gainDb ?? 0),
         'offset=' + offset,
         'end=' + end,
-        'loop_mode=' + (zone.loop ? 'loop_sustain' : 'no_loop'),
+        'loop_mode=' + (zone.loopMode === 'continuous' ? 'loop_continuous' : zone.loop ? 'loop_sustain' : 'no_loop'),
       ];
-      if (zone.loop) options.push('loop_start=' + offset, 'loop_end=' + end);
+      if (zone.loop) options.push('loop_start=' + loopStart, 'loop_end=' + loopEnd);
       if (zone.sampleIds.length > 1)
         options.push('seq_length=' + zone.sampleIds.length, 'seq_position=' + (i + 1));
       lines.push([...options, 'sample=' + paths.get(id)!].join(' '));

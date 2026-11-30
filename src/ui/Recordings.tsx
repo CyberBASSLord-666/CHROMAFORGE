@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FileAudio2, Pencil, Trash2 } from 'lucide-react';
+import { Archive, FileAudio2, Pencil, Trash2 } from 'lucide-react';
 import { Dialog } from './Dialog';
+import { LessonPanelHost } from '../learn/panelHost';
+import { reportLearnAction } from '../learn/model';
+import { CollectionControls, CollectionTag, useContentCollections } from './ContentCollections';
+import { collectionMember, updateCollections } from '../model/collections';
+import { download } from './Sessions';
+import { exportRecordingBackup, importRecordingBackup, MAX_RECORDING_BACKUP_BYTES, removeRecordingMemberships } from './recordingTransfer';
 import { WavReceipt } from './WavReceipt';
 import { SavedSearches } from './SavedSearches';
 import {
@@ -9,6 +15,7 @@ import {
   loadRecording,
   RECORDING_LIMIT,
   renameRecording,
+  recordingIdentity,
   watchRecordings,
   type RecordingEntry,
   type SavedWav,
@@ -30,6 +37,7 @@ function size(bytes: number) {
 export function Recordings({ onClose }: { onClose: () => void }) {
   const [rows, setRows] = useState<RecordingEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const collections = useContentCollections();
   const [query, setQuery] = useState('');
   const [preview, setPreview] = useState<SavedWav | null>(null);
   const [error, setError] = useState('');
@@ -92,7 +100,7 @@ export function Recordings({ onClose }: { onClose: () => void }) {
     try {
       await task();
     } catch (e) {
-      if (mounted.current) setError(errorText(e));
+      if (mounted.current) { setStatus(''); setError(errorText(e)); }
     } finally {
       inFlight.current = false;
       if (mounted.current) setBusy(false);
@@ -113,6 +121,13 @@ export function Recordings({ onClose }: { onClose: () => void }) {
   async function commit(row: RecordingEntry) {
     if (edit?.mode === 'delete') {
       await deleteRecording(row.id);
+      const id = recordingIdentity(row);
+      if (id) {
+        try { await updateCollections((current) => removeRecordingMemberships(current, id)); }
+        catch (error) {
+          throw Error('The WAV was deleted. Could not update its collection assignments. ' + errorText(error));
+        }
+      }
       if (mounted.current) setStatus('Deleted ' + row.name + ' from this browser.');
     } else {
       const name = await renameRecording(row.id, draft);
@@ -123,13 +138,18 @@ export function Recordings({ onClose }: { onClose: () => void }) {
     await refresh();
     returnFocus();
   }
-  const needle = query.trim().toLocaleLowerCase();
-  const results = rows.filter((r) =>
-    [r.name, r.project, r.source].some((s) => s.toLocaleLowerCase().includes(needle)),
-  );
+  const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const results = rows.filter((row) => {
+    const id = recordingIdentity(row), key = id && collectionMember('recording', id);
+    if (collections.members && (!key || !collections.members.has(key))) return false;
+    const tags = key ? collections.tags.get(key) ?? [] : [];
+    const text = [row.name, row.project, row.source, ...tags].join(' ').toLocaleLowerCase();
+    return words.every((word) => text.includes(word));
+  });
   return (
     <>
       <Dialog title="Recordings" onClose={onClose}>
+        <LessonPanelHost />
         <div className="recording-library">
           <p>
             Live takes and WAV exports saved in this browser. Open a recording to listen, check its
@@ -141,17 +161,45 @@ export function Recordings({ onClose }: { onClose: () => void }) {
               type="search"
               ref={search}
               value={query}
-              placeholder="Filename, project or source"
+              placeholder="Filename, project, source or collection"
               onChange={(event) => {
                 setQuery(event.target.value);
                 setEdit(null);
               }}
             />
           </label>
-          <SavedSearches library="recordings" filters={{ query }} onApply={(saved) => {
+          <CollectionControls library={collections} />
+          <SavedSearches library="recordings" filters={{ query, collectionId: collections.filter }} onApply={(saved) => {
             setQuery(saved.query);
+            const selected = collections.rows.find((row) => row.id === saved.collectionId);
+            collections.setFilter(selected?.id ?? '');
             setEdit(null);
           }} />
+          <details className="recording-transfer">
+            <summary>Move a recording to another browser</summary>
+            <p>Choose the archive button beside a take to save its original WAV and named collections together.
+              On the other device, open Project → Recordings and import the .chromatake file here.
+              Backups support WAVs up to 256 MiB. Open any recording and choose Download WAV to keep the audio on its own.</p>
+            <label>Import recording backup
+              <input type="file" accept=".chromatake" disabled={busy} onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                void perform(async () => {
+                  setStatus('Checking recording backup…');
+                  const { entry, added, collectionCount } = await importRecordingBackup(file);
+                  if (collectionCount > 0) reportLearnAction('recording-backup-restored');
+                  if (!mounted.current) return;
+                  setQuery('');
+                  collections.setFilter('');
+                  setEdit(null);
+                  await refresh();
+                  setStatus((added ? 'Restored ' : 'Found existing ') + entry.name + ' · ' +
+                    collectionCount + (collectionCount === 1 ? ' collection.' : ' collections.'));
+                });
+              }} />
+            </label>
+          </details>
           {!loading && (
             <small>
               {rows.length} of {RECORDING_LIMIT} recordings ·{' '}
@@ -181,11 +229,14 @@ export function Recordings({ onClose }: { onClose: () => void }) {
             </p>
           )}
           {!!rows.length && !results.length && (
-            <p>No matching recordings. Try the project name or clear your search.</p>
+            <p>No matching recordings. Try another name, search or collection.</p>
           )}
           <ul aria-label="Saved recordings">
-            {results.map((row) => (
-              <li key={row.id}>
+            {results.map((row) => {
+              const id = recordingIdentity(row);
+              const key = id ? collectionMember('recording', id) : undefined;
+              const names = key ? collections.tags.get(key) : undefined;
+              return <li key={row.id}>
                 <div className="recording-row">
                   <button
                     type="button"
@@ -218,6 +269,7 @@ export function Recordings({ onClose }: { onClose: () => void }) {
                           .filter(Boolean)
                           .join(' · ')}
                       </small>
+                      {!!names?.length && <small>{names.join(' · ')}</small>}
                       <small id={'when-' + row.id}>
                         {row.finishedAt
                           ? new Date(row.finishedAt).toLocaleString()
@@ -226,6 +278,20 @@ export function Recordings({ onClose }: { onClose: () => void }) {
                     </span>
                   </button>
                   <div className="recording-tools">
+                    {key && <CollectionTag library={collections} item={{ key, name: row.name }} />}
+                    <button type="button" aria-label={'Back up ' + row.name}
+                      title={row.size > MAX_RECORDING_BACKUP_BYTES ? 'For WAVs over 256 MiB, open the recording and choose Download WAV' : 'Back up recording with its collections'}
+                      disabled={busy || row.size > MAX_RECORDING_BACKUP_BYTES || !id}
+                      onClick={() => void perform(async () => {
+                        setStatus('Preparing recording backup…');
+                        const backup = await exportRecordingBackup(row);
+                        if (!mounted.current) return;
+                        download(backup.blob, backup.name);
+                        if (backup.collectionCount > 0) reportLearnAction('recording-backup-requested');
+                        setStatus('Recording backup download requested for ' + row.name + '.');
+                      })}>
+                      <Archive size={16} aria-hidden="true" />
+                    </button>
                     <button
                       type="button"
                       title="Rename recording"
@@ -298,8 +364,8 @@ export function Recordings({ onClose }: { onClose: () => void }) {
                     </div>
                   </form>
                 )}
-              </li>
-            ))}
+              </li>;
+            })}
           </ul>
         </div>
       </Dialog>

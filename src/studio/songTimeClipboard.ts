@@ -4,6 +4,7 @@ import { REGION_END_LIMIT, REGION_MIN_LENGTH } from './linearRegions';
 import { parseLocators } from './locators';
 import { mixKey, parseMixLanes, type MixLane } from './mixAutomation';
 import {
+  TRACK_LIMIT, parseStudio,
   ASSET_LIMIT,
   ASSET_POOL_CHARS,
   SCENE_LIMIT,
@@ -20,6 +21,7 @@ import {
   shifted,
   type Slice,
 } from './songTimeSlices';
+import { defaultRouting, parseRouting } from './routing';
 import { hasTempoRamp, spliceTempoMap } from './tempoClock';
 
 export interface StudioTimeClipboard {
@@ -66,13 +68,19 @@ export function copyStudioSongTime(
       scenes.add(r.sceneId);
       if (clip.kind === 'sample') assets.add(clip.assetId);
     }
-    // Instruments, effects and routing continue to belong to the destination track.
-    // Only time-varying clip data and the static mixer baseline enter the clipboard.
+    // Local paste keeps its destination channel. A portable paste also needs the
+    // source channel's playable instrument, rack recordings and mixer settings.
+    const includeSound = regions.length || studio.automation?.some((lane) => lane.trackId === track.id);
+    if (includeSound) for (const pad of track.drumRack ?? []) assets.add(pad.assetId);
     return {
       id: track.id,
       name: track.name,
       kind: track.kind,
       patch: track.patch,
+      ...(includeSound && track.drumRack ? { drumRack: structuredClone(track.drumRack) } : {}),
+      ...(track.devices ? { devices: { ...track.devices } } : {}),
+      ...(track.route ? { route: { ...track.route } } : {}),
+      ...(track.midiProgram ? { midiProgram: { ...track.midiProgram } } : {}),
       gain: track.gain,
       pan: track.pan,
       mute: track.mute,
@@ -120,20 +128,23 @@ function sameClipData(a: unknown, b: unknown): boolean {
 
 /** Reuse compatible sources, recover removed sources, and allocate a new scene
  * for a changed slot so pasting never overwrites the musician's Session work. */
-function recoverSources(studio: StudioState, captured: StudioState) {
+function recoverSources(studio: StudioState, captured: StudioState, portable: boolean) {
   const tracks = studio.tracks.map((track) => ({ ...track, clips: { ...track.clips } }));
   const byTrack = new Map(tracks.map((track) => [track.id, track]));
   for (const source of captured.tracks) {
     if (!source.regions?.length && !captured.automation?.some((l) => l.trackId === source.id))
       continue;
-    if (byTrack.get(source.id)?.kind !== source.kind) {
+    if ((!portable || byTrack.has(source.id)) && byTrack.get(source.id)?.kind !== source.kind) {
       throw Error('Restore the original “' + source.name + '” track before pasting this passage.');
     }
   }
 
   const assets = [...studio.assets];
   const byAsset = new Map<string, string>();
+  const clipSamples = new Set(captured.tracks.flatMap((track) =>
+    Object.values(track.clips).flatMap((clip) => clip.kind === 'sample' ? [clip.assetId] : [])));
   for (const source of captured.assets) {
+    if (!portable && !clipSamples.has(source.id)) continue;
     const same = assets.find((a) => a.id === source.id);
     const match =
       same?.data === source.data && same.mime === source.mime
@@ -154,6 +165,25 @@ function recoverSources(studio: StudioState, captured: StudioState) {
     throw Error(
       'The clipboard audio would exceed the Studio sample pool. Free unused samples first.',
     );
+
+  let routing = studio.routing;
+  if (portable) {
+    for (const track of captured.tracks) {
+      if (byTrack.has(track.id)) continue;
+      if (tracks.length >= TRACK_LIMIT) throw Error('Free a Studio track before pasting the passage.');
+      const next = {
+        ...track, clips: {}, regions: [],
+        ...(track.drumRack ? { drumRack: track.drumRack.map((pad) => ({ ...pad, assetId: byAsset.get(pad.assetId)! })) } : {}),
+      };
+      tracks.push(next);
+      byTrack.set(next.id, next);
+    }
+    if (captured.routing) {
+      const mixer = studio.routing ?? (studio.tracks.length ? defaultRouting : { ...captured.routing, groups: [] });
+      const extra = captured.routing.groups.filter((group) => !mixer.groups.some((current) => current.id === group.id));
+      routing = parseRouting({ ...mixer, groups: [...mixer.groups, ...extra] });
+    }
+  }
 
   const scenes = [...studio.scenes];
   const byScene = new Map<string, string>();
@@ -198,7 +228,7 @@ function recoverSources(studio: StudioState, captured: StudioState) {
       regions: track.regions!.map((r) => ({ ...r, sceneId: byScene.get(r.sceneId)! })),
     })),
   };
-  return { destination: { ...studio, assets, scenes, tracks }, source };
+  return { destination: { ...studio, assets, scenes, tracks, ...(routing ? { routing } : {}) }, source };
 }
 
 export function pasteStudioSongTime(
@@ -206,6 +236,7 @@ export function pasteStudioSongTime(
   clipboard: StudioTimeClipboard,
   at: number,
   bpm: number,
+  portable = false,
 ): StudioState {
   const length = clipboard.end - clipboard.start;
   checkRange(at, at + length);
@@ -217,7 +248,7 @@ export function pasteStudioSongTime(
         ? at + length
         : oldEnd;
   if (requiredEnd > REGION_END_LIMIT) throw Error('The edited song exceeds 32,768 beats.');
-  const { destination, source } = recoverSources(studio, clipboard.source);
+  const { destination, source } = recoverSources(studio, clipboard.source, portable);
   const slices: Slice[] = [
     { from: 0, to: at, at: 0 },
     { from: clipboard.start, to: clipboard.end, at, source, detached: true },
@@ -272,7 +303,7 @@ export function pasteStudioSongTime(
           ...(studio.conductor?.endBeat === undefined ? {} : { endBeat: requiredEnd }),
         })
       : undefined;
-  return {
+  const result = {
     ...destination,
     tracks,
     scenes,
@@ -281,4 +312,5 @@ export function pasteStudioSongTime(
     ...(automation.length ? { automation } : {}),
     ...(conductor ? { conductor } : {}),
   };
+  return portable ? parseStudio(result) : result;
 }

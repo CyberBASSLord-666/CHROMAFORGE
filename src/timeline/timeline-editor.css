@@ -360,3 +360,7 @@
   color: #a7ccb4;
   font-size: 0.76rem;
 }
+
+.tl-take-audition { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-block: 10px; }
+.tl-take-audition small, .tl-take-audition p { color: var(--muted); overflow-wrap: anywhere; }
+.tl-take-audition p { flex-basis: 100%; margin: 0; font-variant-numeric: tabular-nums; }

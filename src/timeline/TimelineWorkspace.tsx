@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Headphones, Pause, Play, Rewind, Download } from 'lucide-react';
+import { TakeAudition } from './takeAudition';
 import { TimelinePlayer, exportTimeline } from './render';
 import { placeInputGroup } from './inputRouting';
 import { PicturePanel } from './PicturePanel';
@@ -16,6 +17,7 @@ import { NativePrintPanel } from '../native/NativePrintPanel';
 import type { Phrase } from '../loop/phrase';
 import { ProjectAudio } from './ProjectAudio';
 import { TakeRecorder } from './TakeRecorder';
+import { AlignedStemsPanel } from './AlignedStemsPanel';
 import { TimelineEditor } from './TimelineEditor';
 import {
   addTimelineTake,
@@ -82,6 +84,8 @@ export function TimelineWorkspace({
   const transportRoot = useRef<HTMLElement>(null);
   const subscribePanic = useCallback((handler: () => void) => engine.onPanic(handler), [engine]);
   const [player] = useState(() => new TimelinePlayer(engine));
+  const [audition] = useState(() => new TakeAudition(engine, startAudio));
+  const auditionStatus = useSyncExternalStore(audition.subscribe, audition.getSnapshot);
   const status = useSyncExternalStore(player.subscribe, player.getSnapshot);
   const active = status.state !== 'stopped';
   const [trackId, setTrack] = useState<string | null>(null);
@@ -92,6 +96,7 @@ export function TimelineWorkspace({
     [bounce, setBounce] = useState<number | null>(null),
     [format, setFormat] = useState('mix'),
     [precision, setPrecision] = useState<WavPrecision>('pcm16');
+  const [stemBusy, setStemBusy] = useState(false);
   const [message, setMessage] = useState('');
   const bounceTask = useRef<AbortController | null>(null),
     begin = useRef(0);
@@ -106,21 +111,36 @@ export function TimelineWorkspace({
   );
   const onBusy = useCallback(
     (value: boolean) => {
+      if (value) audition.stop();
       setBusy(value);
       onBusyChange(value);
     },
-    [onBusyChange],
+    [onBusyChange, audition],
   );
   useEffect(
     () => () => {
       ++begin.current;
       bounceTask.current?.abort();
       player.dispose();
+      audition.dispose();
       onBusyChange(false);
       onPlayChange(false);
     },
-    [player, onBusyChange, onPlayChange],
+    [player, audition, onBusyChange, onPlayChange],
   );
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) audition.stop(); };
+    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') audition.stop(); };
+    window.addEventListener('keydown', escape);
+    window.addEventListener('blur', audition.stop);
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      window.removeEventListener('keydown', escape);
+      window.removeEventListener('blur', audition.stop);
+      document.removeEventListener('visibilitychange', hidden);
+    };
+  }, [audition]);
+  useEffect(() => { audition.stop(); }, [audition, timeline]);
   const wasPlaying = useRef(false);
   useEffect(() => {
     onPlayChange(active);
@@ -151,6 +171,7 @@ export function TimelineWorkspace({
     if (cursor > timeline.lengthBeats) setCursor(timeline.lengthBeats);
   }, [cursor, timeline.lengthBeats]);
   function stop() {
+    audition.stop();
     wasPlaying.current = false;
     ++begin.current;
     const wasActive = player.getSnapshot().state !== 'stopped';
@@ -159,6 +180,7 @@ export function TimelineWorkspace({
     if (wasActive) setCursor(Math.max(0, Math.min(timeline.lengthBeats, heard)));
   }
   async function toggle() {
+    audition.stop();
     if (busy) return;
     if (active) {
       stop();
@@ -260,34 +282,41 @@ export function TimelineWorkspace({
           </button>
         </div>
       </div>
-      <TakeRecorder
-        bpm={tempoAtBeat(time, timeline.tempo)}
-        getBeat={position}
-        getBeatBefore={(elapsed) =>
-          secondsToBeat(
-            Math.max(0, beatToSeconds(position(), timeline.tempo) - elapsed),
-            timeline.tempo,
-          )
-        }
-        playing={active}
-        onTake={attach}
-        onPunchChange={(punch) => onChange({ ...timeline, punch })}
-        timeline={timeline}
-        onTakeGroup={(items, at, groupId) => {
-          const next = placeInputGroup(timeline, items, at, groupId);
-          onChange(next);
-          const first = next.tracks.find((t) =>
-            t.takes.some((k) => k.id === 'input-take-' + groupId + '-0'),
-          );
-          if (first) setTrack(first.id);
-          setCursor(at);
-        }}
-        onBusyChange={onBusy}
-        notify={notify}
-        getPrintStream={() => engine.openPrintStream()}
-        onPanic={subscribePanic}
-        releasePrintStream={(stream) => engine.closePrintStream(stream)}
-      />
+      <fieldset className="linear-editor-lock" disabled={stemBusy}>
+        <TakeRecorder
+          bpm={tempoAtBeat(time, timeline.tempo)}
+          getBeat={position}
+          getBeatBefore={(elapsed) =>
+            secondsToBeat(
+              Math.max(0, beatToSeconds(position(), timeline.tempo) - elapsed),
+              timeline.tempo,
+            )
+          }
+          playing={active}
+          onTake={attach}
+          onPunchChange={(punch) => onChange({ ...timeline, punch })}
+          timeline={timeline}
+          onTakeGroup={(items, at, groupId) => {
+            const next = placeInputGroup(timeline, items, at, groupId);
+            onChange(next);
+            const first = next.tracks.find((t) =>
+              t.takes.some((k) => k.id === 'input-take-' + groupId + '-0'),
+            );
+            if (first) setTrack(first.id);
+            setCursor(at);
+          }}
+          onBusyChange={onBusy}
+          notify={notify}
+          getCalibrationContext={async () => { await startAudio(); return engine.mixContext; }}
+          getCalibrationDestination={() => engine.calibrationInput}
+          getPrintStream={() => engine.openPrintStream()}
+          onPanic={subscribePanic}
+          releasePrintStream={(stream) => engine.closePrintStream(stream)}
+        />
+      </fieldset>
+      <AlignedStemsPanel timeline={timeline} beat={time} disabled={active || busy || bounce !== null}
+        onBusy={(v) => { setStemBusy(v); onBusy(v); }}
+        onPlace={(next, trackId) => { onChange(next); setTrack(trackId); }} />
       <details className="rack play-along">
         <summary>Play along on the virtual keyboard</summary>
         {keyboard}
@@ -299,10 +328,23 @@ export function TimelineWorkspace({
             if (active) stop();
             onChange(next);
           }}
+          auditionStatus={auditionStatus}
+          onStopAudition={audition.stop}
+          onAudition={(take, at) => {
+            if (busy) return;
+            if (active || player.getSnapshot().state !== 'stopped') stop();
+            else ++begin.current;
+            if (audition.getSnapshot().state === 'idle') beforePlay();
+            const asset = timeline.assets.find(a => a.id === take.assetId);
+            if (!asset) return;
+            try { audition.play(take, asset, at); }
+            catch (error) { audition.stop(); notify((error as Error).message); }
+          }}
           selectedTrackId={selected?.id ?? null}
-          onSelectTrack={setTrack}
+          onSelectTrack={(id) => { audition.stop(); setTrack(id); }}
           cursorBeat={time}
           onSeek={(b) => {
+            audition.stop();
             if (active) stop();
             setCursor(b);
             setBeat(b);

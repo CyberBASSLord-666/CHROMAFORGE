@@ -44,8 +44,8 @@ export function SfzExchange({ instrument, run, opened, notify }: Props) {
       <summary>SFZ instrument exchange</summary>
       <p>
         Open an SFZ map, then select its local WAVs. Use its folder when recordings are in different
-        directories. Import supports key and velocity ranges, root pitch, gain, trim, sustain loops
-        and ordered round robins.
+        directories. Import supports key and velocity ranges, root pitch, gain, trim, up to eight simultaneous layers, separate loop
+        bounds, sustain or continuous loops, and ordered round robins.
       </p>
       <div className="si-actions">
         <button type="button" onClick={() => sfz.current?.click()}>

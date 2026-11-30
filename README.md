@@ -1,6 +1,8 @@
 # CHROMAFORGE
 
-**New in 1.15.0** — Open two full-length instrumental sessions, play their recorded acoustic instruments, and download the mapped piano, double bass and drum packs. [Songs, samples and WAV downloads](docs/releases/1.15.0.md)
+**New in 1.16.0** — Take a chorus into another project with its recordings, turn individual drum hits into editable notes, automate the mix, and shape a take while keeping its original. The optional [desktop stem separator](docs/STEM-SEPARATION.md) turns a mixed recording into four aligned audio tracks. Five new workshops cover a reversed swell, an echo build, a chorus transfer, a tagged WAV backup and shaping a drum pad. [Workflows and downloads](docs/releases/1.16.0.md)
+
+**Songs and acoustic instruments** — Open two full-length instrumental sessions, play their recorded acoustic instruments, and download the mapped piano, double bass and drum packs. [Songs, samples and WAV downloads](docs/releases/1.15.0.md)
 
 **In 1.14.0** — Preview a finished recording before downloading it, or save a selected passage from a Timeline take as a WAV at its original sample rate and precision. [Recording and sample export guide](docs/releases/1.14.0.md)
 
@@ -61,7 +63,7 @@ Select **Studio → Mixer → Live track effects** in the desktop companion. Ass
 
 To record a complete audio take, open **Timeline**. Choose a recording source and select **Enable input**, then use **Record take** and **Finish take**. **Instrument output** records CHROMAFORGE directly. **Microphone / line input** uses a browser-authorized input. With a supported multichannel interface, arm individual mono channels or stereo pairs. The resulting equal-length WAVs become editable tracks together.
 
-Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 35 lessons and five guided courses include building a keyboard instrument from your WAVs, playing a recorded guitar with touch or velocity, making a WAV on a phone, mapping a controller, building a two-track song, comping and exporting stems. Search the handbook for “no sound”, “download my WAV” or the name of a control. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
+Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or action. For guided practice, open **Learn** at any time. Its 40 lessons and five guided courses include backing up a tagged WAV, panning and filtering a drum pad, building a keyboard instrument from your WAVs, playing a recorded guitar with touch or velocity, making a WAV on a phone, mapping a controller, building a two-track song, comping and exporting stems. Search the handbook for “no sound”, “download my WAV” or the name of a control. The lessons can be skipped, resumed or replayed. The searchable in-app handbook also works offline in the packaged build. [First-song walkthrough](docs/HANDBOOK.md#make-a-first-song) · [Timeline recording guide](docs/HANDBOOK.md#record-a-take-on-the-audio-timeline) · [Learning controls](docs/learning.md)
 
 ## Find the right workspace
 

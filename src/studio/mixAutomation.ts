@@ -3,29 +3,31 @@ import { bounded, record } from '../model/types';
 import type { StudioState } from './model';
 import type { ArrangementClock } from './tempoClock';
 
-export type MixTarget = 'gain' | 'pan' | 'masterGain' | 'crossfader';
-export interface MixAddress {
-  target: MixTarget;
-  trackId?: string;
-}
+import { mixBase, mixControls, mixTargets, type MixTarget, type MixAddress } from './mixTargets';
+export { mixBase, type MixTarget, type MixAddress } from './mixTargets';
+
 export interface MixPoint {
   beat: number;
   value: number;
   /** End value of an incoming ramp when a time edit splices two different levels. */
   incomingValue?: number;
-  curve: 'hold' | 'linear';
+  curve: 'hold' | 'linear' | 'exponential';
 }
 export interface MixLane extends MixAddress {
   points: MixPoint[];
 }
 export const MIX_LIMITS = {
   beat: 32768,
-  lanes: TRACK_LIMIT * 2 + 2,
+  lanes:
+    TRACK_LIMIT * mixTargets.filter((t) => mixControls[t].scope === 'track').length +
+    mixTargets.filter((t) => mixControls[t].scope === 'global').length,
   points: 512,
   total: 4096,
 } as const;
-export const mixRange = (target: MixTarget): [number, number] =>
-  target === 'pan' ? [-1, 1] : [0, target === 'masterGain' ? 1.5 : 1];
+export const mixRange = (target: MixTarget): [number, number] => [
+  mixControls[target].min,
+  mixControls[target].max,
+];
 export function mixKey({ target, trackId }: MixAddress) {
   return target + '/' + (trackId ?? '');
 }
@@ -36,11 +38,11 @@ export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
   let total = 0;
   return raw.map((value) => {
     const l = record(value),
-      target = l.target;
-    if (target !== 'gain' && target !== 'pan' && target !== 'masterGain' && target !== 'crossfader')
+      target = l.target as MixTarget;
+    if (typeof target !== 'string' || !Object.hasOwn(mixControls, target))
       throw Error('Unknown mixer automation target.');
     let trackId: string | undefined;
-    if (target === 'gain' || target === 'pan') {
+    if (mixControls[target].scope === 'track') {
       if (typeof l.trackId !== 'string' || !trackIds.has(l.trackId))
         throw Error('Mixer automation refers to a missing track.');
       trackId = l.trackId;
@@ -63,7 +65,7 @@ export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
         beat = bounded(v.beat, 0, MIX_LIMITS.beat, 'mixer point beat');
       if (beat <= prior) throw Error('Mixer points must have distinct beats in ascending order.');
       prior = beat;
-      if (v.curve !== 'hold' && v.curve !== 'linear')
+      if (v.curve !== 'hold' && v.curve !== 'linear' && v.curve !== 'exponential')
         throw Error('Invalid mixer point interpolation.');
       return {
         beat,
@@ -103,12 +105,6 @@ export function editMixPoint(
   }
   return { ...studio, automation: parseMixLanes(next, new Set(studio.tracks.map((t) => t.id))) };
 }
-export function mixBase(studio: StudioState, addr: MixAddress) {
-  if (addr.target === 'masterGain') return studio.masterGain;
-  if (addr.target === 'crossfader') return studio.routing?.crossfader ?? 0.5;
-  const track = studio.tracks.find((t) => t.id === addr.trackId);
-  return addr.target === 'pan' ? (track?.pan ?? 0) : (track?.gain ?? 1);
-}
 function pointIndex(points: MixPoint[], beat: number) {
   let lo = 0,
     hi = points.length;
@@ -119,13 +115,26 @@ function pointIndex(points: MixPoint[], beat: number) {
   }
   return lo - 1;
 }
+/** Signed log-domain interpolation preserves the exact curve on seeks and time edits,
+ * including bipolar pan/EQ lanes and true zero endpoints. */
+function interpolate(a: MixPoint, b: MixPoint, beat: number) {
+  const end = b.incomingValue ?? b.value;
+  const fraction = (beat - a.beat) / (b.beat - a.beat);
+  if (fraction === 0) return a.value;
+  if (fraction === 1) return end;
+  if (a.curve === 'exponential') {
+    const startLog = Math.asinh(a.value / 0.05);
+    return 0.05 * Math.sinh(startLog + fraction * (Math.asinh(end / 0.05) - startLog));
+  }
+  return a.value + fraction * (end - a.value);
+}
 export function mixValueAt(points: MixPoint[], beat: number, base: number) {
   const i = pointIndex(points, beat),
     a = points[i],
     b = points[i + 1];
   if (!a) return base;
   if (!b || a.curve === 'hold') return a.value;
-  return a.value + (((b.incomingValue ?? b.value) - a.value) * (beat - a.beat)) / (b.beat - a.beat);
+  return interpolate(a, b, beat);
 }
 /** Native automation events follow the musical beat grid, including tempo
  * changes inside a ramp. On seek, chase the exact value of an in-flight ramp. */
@@ -138,38 +147,151 @@ export function scheduleMixLane(
   clock: ArrangementClock,
   at: (beat: number) => number,
   scale = 1,
+  convert?: (value: number) => number,
 ) {
+  const native = (value: number) => scale * (convert ? convert(value) : value);
   const start = at(from),
     points = lane.points;
   param.cancelAndHoldAtTime(start);
-  param.setValueAtTime(scale * mixValueAt(points, Math.min(from, until), base), start);
+  param.setValueAtTime(native(mixValueAt(points, Math.min(from, until), base)), start);
   let i = pointIndex(points, from) + 1,
     left = from;
   while (i < points.length && left < until) {
     const point = points[i],
       prev = points[i - 1],
       end = Math.min(point.beat, until);
-    if (prev?.curve === 'linear') {
+    if (prev && prev.curve !== 'hold') {
       const ramp = (beat: number) =>
-        param.linearRampToValueAtTime(
-          scale *
-            (prev.value +
-              (((point.incomingValue ?? point.value) - prev.value) * (beat - prev.beat)) /
-                (point.beat - prev.beat)),
-          at(beat),
-        );
+        param.linearRampToValueAtTime(native(interpolate(prev, point, beat)), at(beat));
+      // Native linear segments avoid exponentialRamp's positive-only restriction.
+      // Griding against original endpoints keeps seeks and range exports consistent.
+      const segments = prev.curve === 'exponential' || convert ? 48 : 1;
+      let step = Math.max(
+        1,
+        Math.floor(((left - prev.beat) / (point.beat - prev.beat)) * segments) + 1,
+      );
+      const through = (beat: number) => {
+        for (; step < segments; step++) {
+          const split = prev.beat + ((point.beat - prev.beat) * step) / segments;
+          if (split >= beat) break;
+          ramp(split);
+        }
+        ramp(beat);
+        if (step < segments && prev.beat + ((point.beat - prev.beat) * step) / segments === beat)
+          step++;
+      };
       clock.changes(left, end, (mark) => {
-        if (mark.beat > left) ramp(mark.beat);
+        if (mark.beat > left) through(mark.beat);
       });
-      ramp(end);
+      through(end);
       if (
         point.beat <= until &&
         point.incomingValue !== undefined &&
         point.incomingValue !== point.value
       )
-        param.setValueAtTime(scale * point.value, at(point.beat));
-    } else if (point.beat <= until) param.setValueAtTime(scale * point.value, at(point.beat));
+        param.setValueAtTime(native(point.value), at(point.beat));
+    } else if (point.beat <= until) param.setValueAtTime(native(point.value), at(point.beat));
     left = end;
     i++;
   }
+}
+
+/** The delay node measures seconds. Its musical division can hold while its
+ * duration changes under a tempo ramp, including before or after the envelope. */
+export function scheduleEchoDivision(
+  param: AudioParam,
+  lane: MixLane,
+  base: number,
+  from: number,
+  until: number,
+  clock: ArrangementClock,
+  at: (beat: number) => number,
+) {
+  const points = lane.points;
+  let last = (60 * mixValueAt(points, from, base)) / clock.bpmAt(from);
+  param.cancelAndHoldAtTime(at(from));
+  param.setValueAtTime(last, at(from));
+  let left = from;
+  for (let i = pointIndex(points, from); left < until; i++) {
+    const a = points[i],
+      b = points[i + 1],
+      end = Math.min(until, b?.beat ?? until);
+    const valueAt = (beat: number) =>
+      a && b && a.curve !== 'hold' ? interpolate(a, b, beat) : (a?.value ?? base);
+    const writeAt = (beat: number) => {
+      const value = valueAt(beat),
+        before = (60 * value) / clock.bpmAt(beat, 'left'),
+        after = (60 * value) / clock.bpmAt(beat);
+      if (before !== last) param.linearRampToValueAtTime(before, at(beat));
+      // Anchor each side of a tempo change; a later linear ramp must never
+      // reach backward through a section that previously held a fixed delay.
+      else param.setValueAtTime(before, at(beat));
+      if (after !== before) param.setValueAtTime(after, at(beat));
+      last = after;
+    };
+    const divisions = a?.curve === 'exponential' && b ? 48 : 1;
+    let step =
+      divisions > 1
+        ? Math.max(1, Math.floor(((left - a.beat) / (b.beat - a.beat)) * divisions) + 1)
+        : 1;
+    const through = (beat: number) => {
+      while (step < divisions) {
+        const split = a.beat + ((b.beat - a.beat) * step) / divisions;
+        if (split >= beat) break;
+        writeAt(split);
+        step++;
+      }
+      writeAt(beat);
+      if (step < divisions && a.beat + ((b.beat - a.beat) * step) / divisions === beat) step++;
+    };
+    clock.changes(left, end, (mark) => {
+      if (mark.beat > left) through(mark.beat);
+    });
+    through(end);
+    if (b && b.beat === end) {
+      const after = (60 * b.value) / clock.bpmAt(end);
+      if (after !== last) param.setValueAtTime(after, at(end));
+      last = after;
+    }
+    left = end;
+  }
+}
+
+/** Commit one drawing or recorded fader pass. Only points inside the written
+ * range are replaced. A split into a pre-existing ramp preserves its incoming
+ * level right up to the first written beat. */
+export function writeMixGesture(
+  studio: StudioState,
+  address: MixAddress,
+  captured: MixPoint[],
+): StudioState {
+  if (!captured.length) return studio;
+  const points = [...new Map(captured.map((p) => [p.beat, p])).values()].sort(
+    (a, b) => a.beat - b.beat,
+  );
+  const key = mixKey(address);
+  const lanes = studio.automation ?? [];
+  const original = lanes.find((l) => mixKey(l) === key)?.points ?? [];
+  const first = points[0],
+    last = points[points.length - 1];
+  const before = pointIndex(original, first.beat);
+  const prior = original[original[before]?.beat === first.beat ? before - 1 : before];
+  if (prior && prior.curve !== 'hold') {
+    const exact = original.find((p) => p.beat === first.beat);
+    const incoming =
+      exact?.incomingValue ?? mixValueAt(original, first.beat, mixBase(studio, address));
+    if (incoming !== first.value) points[0] = { ...first, incomingValue: incoming };
+  }
+  const next = [
+    ...original.filter((p) => p.beat < first.beat),
+    ...points,
+    ...original.filter((p) => p.beat > last.beat),
+  ];
+  return {
+    ...studio,
+    automation: parseMixLanes(
+      [...lanes.filter((l) => mixKey(l) !== key), { ...address, points: next }],
+      new Set(studio.tracks.map((t) => t.id)),
+    ),
+  };
 }

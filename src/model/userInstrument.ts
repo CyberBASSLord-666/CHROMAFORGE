@@ -2,6 +2,7 @@ import { readWavLayout } from '../audio/wavInfo';
 import { pcm16Code } from '../audio/wav';
 import { Sha256 } from '../timeline/digest';
 import { changeInstrumentSource } from './recordedPatch';
+import { samplePlaybackFrames, USER_LAYER_LIMIT } from './sampleZone';
 import { bool, bounded, newId, record, textField, type Patch } from './types';
 
 export interface UserSample {
@@ -24,6 +25,13 @@ export interface UserZone {
   end?: number;
   gainDb?: number;
   loop?: boolean;
+  /** Simultaneously playable mapping lanes. Existing instruments use layer 1. */
+  layer?: number;
+  /** Bounds within the whole recording, with an exclusive normalized end. */
+  loopStart?: number;
+  loopEnd?: number;
+  /** With no mode override the loop ends on note/pedal release. */
+  loopMode?: 'continuous';
 }
 export interface UserInstrument {
   name: string;
@@ -91,8 +99,8 @@ export function parseUserInstrument(input: unknown): UserInstrument {
     if (bytes > USER_INSTRUMENT_BYTES) throw Error('The recordings exceed 4 MiB of mono PCM.');
     return canonicalSample(s, frames);
   });
-  const keys = new Set(samples.map((s) => s.id));
-  if (keys.size !== samples.length) throw Error('Each recording needs a unique ID.');
+  const recordings = new Map(samples.map((sample) => [sample.id, sample]));
+  if (recordings.size !== samples.length) throw Error('Each recording needs a unique ID.');
   const zones = raw.zones.map((item): UserZone => {
     const z = record(item);
     const root = integer(z.root, 0, 127, 'root note');
@@ -107,13 +115,28 @@ export function parseUserInstrument(input: unknown): UserInstrument {
     )
       throw Error('Choose at least one recording for each zone.');
     const sampleIds = z.sampleIds.map(sampleId);
-    if (sampleIds.some((id) => !keys.has(id))) throw Error('A zone refers to a missing recording.');
+    if (sampleIds.some((id) => !recordings.has(id))) throw Error('A zone refers to a missing recording.');
     if (new Set(sampleIds).size !== sampleIds.length) throw Error('Duplicate recording in a zone.');
     const start = z.start === undefined ? 0 : bounded(z.start, 0, 1, 'sample start');
     const end = z.end === undefined ? 1 : bounded(z.end, 0, 1, 'sample end');
     if (start >= end) throw Error('The sample end must follow its start.');
     const gainDb = z.gainDb === undefined ? 0 : bounded(z.gainDb, -48, 12, 'sample gain');
     const loop = z.loop === undefined ? false : bool(z.loop, 'sample loop');
+    const layer = z.layer === undefined ? 1 : integer(z.layer, 1, USER_LAYER_LIMIT, 'sample layer');
+    if (z.loopMode !== undefined && z.loopMode !== 'continuous')
+      throw Error('Choose sustain or continuous sample looping.');
+    if (!loop && (z.loopMode !== undefined || z.loopStart !== undefined || z.loopEnd !== undefined))
+      throw Error('Enable the sample loop before setting its bounds or release mode.');
+    const loopStart = z.loopStart === undefined ? start : bounded(z.loopStart, start, end, 'loop start');
+    const loopEnd = z.loopEnd === undefined ? end : bounded(z.loopEnd, start, end, 'loop end');
+    if (loopStart >= loopEnd) throw Error('The loop end must follow its start.');
+    if (loopStart !== start || loopEnd !== end) {
+      for (const id of sampleIds) {
+        const positions = samplePlaybackFrames({ start, end, loopStart, loopEnd }, recordings.get(id)!.frames);
+        if (positions.loopEnd <= positions.loopStart)
+          throw Error('The loop needs at least two frames in every alternate recording.');
+      }
+    }
     Object.freeze(sampleIds);
     return Object.freeze({
       root,
@@ -126,6 +149,10 @@ export function parseUserInstrument(input: unknown): UserInstrument {
       ...(end === 1 ? {} : { end }),
       ...(gainDb === 0 ? {} : { gainDb }),
       ...(loop ? { loop } : {}),
+      ...(layer === 1 ? {} : { layer }),
+      ...(loopStart === start ? {} : { loopStart }),
+      ...(loopEnd === end ? {} : { loopEnd }),
+      ...(z.loopMode === 'continuous' ? { loopMode: 'continuous' as const } : {}),
     });
   });
   const bank = { name, samples, zones };
@@ -153,10 +180,16 @@ export function parseUserInstrument(input: unknown): UserInstrument {
   ids.set(bank, 'user-sample-' + hash.finish());
   return bank;
 }
+// Check canonical zones so explicit legacy defaults keep their original file version.
+export function needsExtendedSampler(bank?: UserInstrument) {
+  return bank?.zones.some(zone => zone.layer !== undefined || zone.loopStart !== undefined ||
+    zone.loopEnd !== undefined || zone.loopMode !== undefined) ?? false;
+}
+
 export function userInstrumentId(bank: UserInstrument) {
   return ids.get(parseUserInstrument(bank))!;
 }
-export { matchedUserZone } from './sampleZone';
+export { matchedUserZone, matchedUserZones, samplePlaybackFrames, USER_LAYER_LIMIT } from './sampleZone';
 /** Preserve immutable PCM through editor, track and capture snapshots. */
 export function clonePatch(patch: Patch): Patch {
   if (!patch.userInstrument) return structuredClone(patch);

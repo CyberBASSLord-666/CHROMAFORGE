@@ -459,6 +459,7 @@ export const DESTINATION_LABELS: Record<LearnDestination, string> = {
   loop: 'Phrase looper',
   midi: 'MIDI connections',
   projects: 'Project desk',
+  recordings: 'Recordings',
   'piano-roll': 'Phrase editor',
   capture: 'Capture last take',
   'midi-song': 'MIDI song importer',

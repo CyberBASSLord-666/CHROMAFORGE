@@ -26,3 +26,10 @@ Each Studio drum track can replace up to 16 different MIDI keys with independent
 - Stop the Studio transport before replacing pad sounds. **Studio Undo** restores previous pad and pattern edits.
 - Per source, use mono or stereo files up to 15 seconds and 2 MiB. WAV works across the supported desktop browsers. Other displayed formats use the browser's audio decoder. The Studio pool holds up to 128 unique sources and 4 MiB of encoded data (about 3 MiB of original audio). The 64 MiB decoded-audio budget is shared with other Studio samples.
 - Use **Project → Export JSON** to carry the drum track, source audio and assignments to another browser. For a project containing separately stored Timeline recordings or frozen Studio prints, use the portable project package to carry those recordings too.
+
+## Position and filter one pad
+
+1. Choose a custom pad or load a sample. Set **Pad pan (%)** to −75 for the left side or +75 for the right. A value of 0 keeps its original stereo position.
+2. Check **Enable pad low-pass filter** and enter **1200** under **Pad cutoff (Hz)**. Play the pad to hear the high frequencies soften. Increase **Pad resonance (dB)** to hear the frequency around the cutoff stand out.
+3. Uncheck the filter to compare it with the original sound. Switching it on restores the last cutoff and resonance. Other pads using the same source keep their own settings.
+4. Sequence the pads and render the song, an individual stem or a frozen track. Pad processing happens before the track mixer and is included in each of those recordings.

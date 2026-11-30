@@ -23,15 +23,15 @@ export function SceneCapturePanel({
   return (
     <details className="scene-capture">
       <summary>
-        Capture scene launches{' '}
+        Capture scene and clip launches{' '}
         {state.mode !== 'idle' && (
           <strong>{state.mode === 'review' ? 'Take ready' : state.mode}</strong>
         )}
       </summary>
       <p>
-        Arm while stopped, then launch whole scenes. Stop to review and append the take to Arrange.
-        Clip launches and mixer moves are outside this recording. Set the sounds and mix before
-        arming.
+        Arm while stopped. Launch a whole scene or press Play on one clip. Add another track’s clip
+        while the first keeps looping. Stop clip drops just that track on the next bar. Finish the
+        take and append it to Arrange to edit the captured parts on the timeline.
       </p>
       <div className="studio-actions">
         {state.mode === 'idle' && (
@@ -81,15 +81,17 @@ export function SceneCapturePanel({
       </div>
       <p role="status">
         {state.mode === 'armed'
-          ? 'Armed · launch a scene to start.'
+          ? 'Armed · launch a scene or a clip to start.'
           : state.mode === 'recording'
             ? state.message ||
-              'Recording · ' + state.launches + ' scene launch' + (state.launches === 1 ? '' : 'es')
+              'Recording · ' + state.launches + (state.launches === 1 ? ' action' : ' actions')
             : state.mode === 'review'
               ? notice ||
                 'Take ready · ' +
                   state.launches +
-                  ' launches · ' +
+                  (state.take!.launches.some((p) => p.trackId)
+                    ? ' slot/scene actions · '
+                    : ' launches · ') +
                   Number(state.take!.end.toFixed(3)) +
                   ' beats.' +
                   (state.message ? ' ' + state.message : '')

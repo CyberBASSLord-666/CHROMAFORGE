@@ -84,10 +84,10 @@ test('completed engine actions reach current observers and cleanup detaches them
 });
 
 test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
-  assert.equal(LESSONS.length, 35);
+  assert.equal(LESSONS.length, 40);
   assert.equal(
     LESSONS.reduce((n, l) => n + l.steps.length, 0),
-    101,
+    117,
   );
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const lesson of LESSONS) {
@@ -146,6 +146,8 @@ test('search ranks task phrases, partial terms and aliases and omits misses', as
     })).map((x) => x.id);
   assert.equal(find('how do I save a WAV on my phone')[0], 'phone-first-wav');
   assert.equal(find('mîxdown')[0], 'mix-and-deliver');
+  assert.equal(find('chromatake')[0], 'transfer-recording-collection');
+  assert.equal(find('snare cutoff')[0], 'shape-a-drum-pad');
   assert.ok(find('usb fader').includes('controller-expression'));
   assert.ok(find('microphone').includes('timeline-record'));
   assert.deepEqual(find('unmatchable87813'), []);
@@ -170,5 +172,27 @@ test('the handbook distinguishes missing downloads from browsing, renaming and m
     ['recording levels', recordings],
   ]) {
     assert.equal(helpResults(chapters, query, (chapter) => chapter)[0]?.title, expected, query);
+  }
+});
+
+test('the two recording and drum lessons leave all 38 prior lessons intact and require their own actions', () => {
+  const additions = ['shape-a-drum-pad', 'transfer-recording-collection'];
+  const oldCatalog = LESSONS.filter((lesson) => !additions.includes(lesson.id));
+  assert.equal(oldCatalog.length, 38);
+  assert.equal(oldCatalog.reduce((sum, lesson) => sum + lesson.steps.length, 0), 110);
+  let previous = advanceLearn(blankLearnState(), { type: 'begin', id: 'first-note' }, oldCatalog);
+  previous = advanceLearn(previous, { type: 'report', action: 'audio-ready' }, oldCatalog);
+  assert.deepEqual(parseLearnState(JSON.stringify(previous), LESSONS), previous);
+  for (const id of additions) {
+    const actions = LESSONS.find((lesson) => lesson.id === id)!.steps.map((step) => step.action);
+    let state = evolve(previous, { type: 'begin', id });
+    assert.equal(evolve(state, { type: 'report', action: 'wav-requested' }), state);
+    assert.equal(evolve(state, { type: 'report', action: actions[1] }), state);
+    for (const action of actions) state = evolve(state, { type: 'report', action });
+    assert.ok(state.runs[id].learned.every(Boolean));
+    const replay = evolve(state, { type: 'begin', id, replay: true }, { type: 'skip' });
+    assert.deepEqual(replay.runs[id].learned, actions.map(() => true));
+    assert.equal(replay.runs[id].marks[0], 'skipped');
+    assert.deepEqual(replay.runs['first-note'], previous.runs['first-note']);
   }
 });

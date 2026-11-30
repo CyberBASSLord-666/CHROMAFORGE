@@ -1,8 +1,9 @@
+import { ParametricEqPanel } from './ParametricEqPanel';
 import { useId } from 'react';
 import { neutralChannel, type ChannelSettings } from './channelSettings';
 import './channel-strip.css';
 
-type Field = Exclude<keyof ChannelSettings, 'enabled' | 'compressor'>;
+type Field = Exclude<keyof ChannelSettings, 'enabled' | 'compressor' | 'parametric'>;
 type Spec = [Field, string, number, number, number, string];
 const tone: Spec[] = [
   ['low', 'Low shelf · 160 Hz', -18, 18, 0.5, 'dB'],
@@ -22,9 +23,11 @@ const dynamics: Spec[] = [
 export function ChannelStrip({
   name,
   value,
+  sampleRate,
   change,
 }: {
   name: string;
+  sampleRate: number;
   value?: ChannelSettings;
   change: (v?: ChannelSettings) => void;
 }) {
@@ -59,6 +62,11 @@ export function ChannelStrip({
         <legend>EQ &amp; width</legend>
         {sliders(tone)}
       </fieldset>
+      <ParametricEqPanel name={name} rate={sampleRate} bands={state.parametric} bypassed={!state.enabled}
+        change={bands=>{
+          const {parametric: _old, ...rest}=state;
+          change(bands.length?{...rest,parametric:bands}:rest);
+        }}/>
       <label className="channel-switch">
         <input
           type="checkbox"

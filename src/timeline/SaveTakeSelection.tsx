@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { download, fileStem } from '../ui/Sessions';
 import { selectionWav } from './assets';
-import { sourceAtBeat, takeEnd, type TimelineAsset, type TimelineTake } from './model';
+import { selectedSourceFrames } from './processTake';
+import { type TimelineAsset, type TimelineTake } from './model';
 
 export function SaveTakeSelection({
   asset,
@@ -30,29 +31,8 @@ export function SaveTakeSelection({
     if (request.current) return;
     const job = new AbortController();
     request.current = job;
-    const start = Number(startBeat),
-      end = Number(endBeat);
     try {
-      if (
-        !startBeat.trim() ||
-        !endBeat.trim() ||
-        !Number.isFinite(start) ||
-        !Number.isFinite(end) ||
-        start < take.startBeat ||
-        end > takeEnd(take) ||
-        end <= start
-      ) {
-        throw Error('Choose a range inside the selected take, with the end after the start.');
-      }
-      const frame = (beat: number) =>
-        Math.min(
-          asset.frames,
-          Math.max(0, Math.round(sourceAtBeat(take, beat) * asset.sampleRate)),
-        );
-      const firstFrame = frame(start),
-        endFrame = frame(end);
-      if (endFrame <= firstFrame)
-        throw Error('Widen the selection to include at least one source frame.');
+      const [firstFrame, endFrame] = selectedSourceFrames(asset, take, startBeat, endBeat);
       setBusy(true);
       const wav = await selectionWav(asset, firstFrame, endFrame, job.signal);
       if (job.signal.aborted) return;

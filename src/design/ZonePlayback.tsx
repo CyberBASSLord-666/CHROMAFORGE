@@ -14,7 +14,15 @@ function envelope(sample: UserSample) {
   }
   return peaks;
 }
-function TrimWave({ sample, start, end }: { sample: UserSample; start: number; end: number }) {
+function TrimWave({
+  sample, start, end, loopStart, loopEnd,
+}: {
+  sample: UserSample;
+  start: number;
+  end: number;
+  loopStart?: number;
+  loopEnd?: number;
+}) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const peaks = useMemo(() => envelope(sample), [sample]);
   useEffect(() => {
@@ -32,10 +40,16 @@ function TrimWave({ sample, start, end }: { sample: UserSample; start: number; e
       const h = Math.max(1, peaks[i] * 58);
       ctx.fillRect(i * 3, (height - h) / 2, 2, h);
     }
+    if (loopStart !== undefined && loopEnd !== undefined) {
+      ctx.strokeStyle = '#ffc477';
+      ctx.setLineDash([4, 3]);
+      ctx.strokeRect(loopStart * width + 0.5, 3.5, (loopEnd - loopStart) * width - 1, height - 7);
+      ctx.setLineDash([]);
+    }
     ctx.fillStyle = '#e6f6f0';
     for (const edge of [start, end])
       ctx.fillRect(Math.min(width - 2, Math.round(edge * width)), 0, 2, height);
-  }, [peaks, start, end]);
+  }, [peaks, start, end, loopStart, loopEnd]);
   return (
     <canvas
       ref={canvas}
@@ -56,20 +70,36 @@ function TrimWave({ sample, start, end }: { sample: UserSample; start: number; e
 export function ZonePlayback({
   zone,
   sample,
+  shortestFrames,
   change,
 }: {
   zone: UserZone;
   sample: UserSample;
+  shortestFrames: number;
   change: (settings: Partial<UserZone>) => void;
 }) {
   const start = zone.start ?? 0,
     end = zone.end ?? 1,
     gain = zone.gainDb ?? 0;
   const percent = (v: number) => Math.round(v * 1000) / 10;
+  const loopStart = zone.loopStart ?? start;
+  const loopEnd = zone.loopEnd ?? end;
+  const minimumLoop = Math.max(0.001, 2 / shortestFrames);
+  const canAdjustLoop = end - start > minimumLoop;
+  function changeTrim(nextStart: number, nextEnd: number) {
+    const left = Math.max(nextStart, loopStart);
+    const right = Math.min(nextEnd, loopEnd);
+    const keepLoopBounds = zone.loop && right - left >= minimumLoop;
+    change({
+      start: nextStart, end: nextEnd,
+      loopStart: keepLoopBounds && zone.loopStart !== undefined && left > nextStart ? left : undefined,
+      loopEnd: keepLoopBounds && zone.loopEnd !== undefined && right < nextEnd ? right : undefined,
+    });
+  }
   return (
     <fieldset className="si-test si-playback">
       <legend>Zone playback</legend>
-      <TrimWave sample={sample} start={start} end={end} />
+      <TrimWave sample={sample} start={start} end={end} loopStart={zone.loop ? loopStart : undefined} loopEnd={zone.loop ? loopEnd : undefined} />
       <div className="si-grid">
         <label>
           Trim start · {percent(start)}%
@@ -81,7 +111,7 @@ export function ZonePlayback({
             max={Math.max(0, percent(end) - 0.1)}
             value={percent(start)}
             aria-valuetext={percent(start) + ' percent'}
-            onChange={(e) => change({ start: Number(e.target.value) / 100 })}
+            onChange={(e) => changeTrim(Number(e.target.value) / 100, end)}
           />
         </label>
         <label>
@@ -94,7 +124,7 @@ export function ZonePlayback({
             max={100}
             value={percent(end)}
             aria-valuetext={percent(end) + ' percent'}
-            onChange={(e) => change({ end: Number(e.target.value) / 100 })}
+            onChange={(e) => changeTrim(start, Number(e.target.value) / 100)}
           />
         </label>
         <label>
@@ -115,10 +145,40 @@ export function ZonePlayback({
         <input
           type="checkbox"
           checked={zone.loop ?? false}
-          onChange={(e) => change({ loop: e.target.checked })}
+          onChange={(e) => change({ loop: e.target.checked, loopStart: undefined, loopEnd: undefined, loopMode: undefined })}
         />
         Loop while held
       </label>
+      {zone.loop && (
+        <>
+          <div className="si-grid">
+            <label>
+              Loop start · {percent(loopStart)}%
+              <input aria-label="Loop start" type="range" step="any" min={start}
+                max={Math.max(start, loopEnd - minimumLoop)} value={loopStart}
+                disabled={!canAdjustLoop} aria-valuetext={percent(loopStart) + ' percent'}
+                onChange={(e) => change({ loopStart: Number(e.target.value) })} />
+            </label>
+            <label>
+              Loop end · {percent(loopEnd)}%
+              <input aria-label="Loop end" type="range" step="any"
+                min={Math.min(end, loopStart + minimumLoop)} max={end} value={loopEnd}
+                disabled={!canAdjustLoop} aria-valuetext={percent(loopEnd) + ' percent'}
+                onChange={(e) => change({ loopEnd: Number(e.target.value) })} />
+            </label>
+            <label>
+              After key or pedal release
+              <select value={zone.loopMode ?? 'sustain'} onChange={(e) => change({
+                loopMode: e.target.value === 'continuous' ? 'continuous' : undefined,
+              })}>
+                <option value="sustain">Play the recorded tail</option>
+                <option value="continuous">Keep looping during release</option>
+              </select>
+            </label>
+          </div>
+          <p>The first pass plays the attack before the loop. The dashed outline marks the part that repeats.</p>
+        </>
+      )}
       <p>These settings apply to every take in this zone. The waveform shows the first take.</p>
     </fieldset>
   );

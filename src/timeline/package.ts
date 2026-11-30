@@ -1,5 +1,5 @@
 import { TRACK_LIMIT } from '../studio/trackLimit';
-import { TIMELINE_LIMITS } from './model';
+import { TIMELINE_LIMITS, type TimelineAsset } from './model';
 import { collectProjectAudio } from '../studio/freeze';
 import {storedZip} from '../audio/storedZip';
 import {
@@ -33,7 +33,6 @@ function byteProgress(total: number, options: PackageTransferOptions) {
 }
 export const MAX_PACKAGE_BYTES = 2 * 1024 ** 3;
 const MANIFEST = 'manifest.json',
-  DOCUMENT = 'project.json',
   MAX_AUDIO_MEMBERS = TIMELINE_LIMITS.assets + TRACK_LIMIT, // Timeline sources plus one freeze print per Studio track.
   LIMIT_ENTRIES = MAX_AUDIO_MEMBERS + 2,
   VERSION = 1;
@@ -82,7 +81,7 @@ const metaEntry = (name: string, data: string): Entry => {
 };
 
 const buildZip = (entries:Entry[]) => storedZip(entries, MAX_PACKAGE_BYTES, 'The portable project exceeds 2 GiB.');
-async function readZip(file: Blob, signal?: AbortSignal) {
+async function readZip(file: Blob, documentName: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
   sig(
     file.size >= 22 && file.size <= MAX_PACKAGE_BYTES,
@@ -142,7 +141,7 @@ async function readZip(file: Blob, signal?: AbortSignal) {
     sig(
       !names.has(name) &&
         (name === MANIFEST ||
-          name === DOCUMENT ||
+          name === documentName ||
           /^audio\/[0-9a-f]{64}\.wav$/.test(name)),
       'Unexpected or duplicate project package member.',
     );
@@ -156,7 +155,7 @@ async function readZip(file: Blob, signal?: AbortSignal) {
     p += 46 + n + extra + comment;
   }
   sig(
-    p === dirSize && names.has(MANIFEST) && names.has(DOCUMENT),
+    p === dirSize && names.has(MANIFEST) && names.has(documentName),
     'Incomplete package directory.',
   );
   central.sort((a, b) => a.offset - b.offset);
@@ -203,11 +202,17 @@ export async function exportProjectPackage(
   project: Project,
   options: PackageTransferOptions = {},
 ): Promise<Blob> {
+  return exportAudioPackage('project', exportProject(project), collectProjectAudio(project), options);
+}
+
+export async function exportAudioPackage(
+  kind: 'project' | 'passage', json: string, assets: TimelineAsset[], options: PackageTransferOptions = {},
+): Promise<Blob> {
   options.signal?.throwIfAborted();
   options.onProgress?.(0);
   options.signal?.throwIfAborted();
-  const document = new Blob([exportProject(project)]);
-  const assets = collectProjectAudio(project);
+  const document = new Blob([json]);
+  sig(document.size <= MAX_SAMPLED_PROJECT_BYTES, 'The portable document exceeds 64 MiB.');
   const progress = byteProgress(
     document.size + assets.reduce((n, a) => n + a.bytes, 0),
     options,
@@ -233,15 +238,15 @@ export async function exportProjectPackage(
     files.push({ name: audioPath(asset.id), crc: sum.crc, data: local.blob });
   }
   const manifest = {
-    format: 'chromaforge.package',
+    format: kind === 'project' ? 'chromaforge.package' : 'chromaforge.passage',
     version: VERSION,
-    projectSha256: docSum.digest,
+    [kind === 'project' ? 'projectSha256' : 'passageSha256']: docSum.digest,
     audio: assets.map((a) => a.id),
   };
   options.signal?.throwIfAborted();
   const result = buildZip([
     metaEntry(MANIFEST, JSON.stringify(manifest)),
-    { name: DOCUMENT, data: document, crc: docSum.crc },
+    { name: kind + '.json', data: document, crc: docSum.crc },
     ...files,
   ]);
   options.onProgress?.(1);
@@ -260,19 +265,26 @@ export async function importProjectPackage(
   file: Blob,
   options: PackageTransferOptions = {},
 ): Promise<Project> {
+  return importAudioPackage<Project>('project', file, parseProject, collectProjectAudio, options);
+}
+
+export async function importAudioPackage<T>(
+  kind: 'project' | 'passage', file: Blob, parse: (json: string) => T,
+  audioRefs: (value: T) => TimelineAsset[], options: PackageTransferOptions = {},
+): Promise<T> {
   options.signal?.throwIfAborted();
   options.onProgress?.(0);
   options.signal?.throwIfAborted();
-  const entries = await readZip(file, options.signal),
+  const entries = await readZip(file, kind + '.json', options.signal),
     m = JSON.parse(decoder.decode(await small(entries.get(MANIFEST)!, 32768)));
   sig(
-    m?.format === 'chromaforge.package' &&
+    m?.format === (kind === 'project' ? 'chromaforge.package' : 'chromaforge.passage') &&
       m.version === VERSION &&
       Array.isArray(m.audio) &&
       m.audio.length <= MAX_AUDIO_MEMBERS,
-    'Unsupported portable project manifest.',
+    'Unsupported portable ' + kind + ' manifest.',
   );
-  const docEntry = entries.get(DOCUMENT)!;
+  const docEntry = entries.get(kind + '.json')!;
   sig(
     docEntry.data.size > 0 && docEntry.data.size <= MAX_SAMPLED_PROJECT_BYTES,
     'Oversized project metadata.',
@@ -287,11 +299,11 @@ export async function importProjectPackage(
   const doc = new Uint8Array(docEntry.data.size);
   const docSum = await scanMember(docEntry.data, options.signal, progress, doc);
   sig(
-    docSum.crc === docEntry.crc && docSum.digest === m.projectSha256,
+    docSum.crc === docEntry.crc && docSum.digest === m[kind === 'project' ? 'projectSha256' : 'passageSha256'],
     'Project document integrity check failed.',
   );
-  const project = parseProject(decoder.decode(doc)),
-    refs = collectProjectAudio(project);
+  const project = parse(decoder.decode(doc)),
+    refs = audioRefs(project);
   sig(
     entries.size === refs.length + 2 &&
       JSON.stringify(refs.map((a) => a.id)) === JSON.stringify(m.audio),

@@ -101,3 +101,12 @@
     display: none;
   }
 }
+
+.recording-transfer summary { cursor: pointer; }
+.recording-transfer[open] { display: grid; gap: .5rem; }
+.recording-transfer input { max-width: 100%; }
+@media (max-width: 520px) {
+  .recording-row { flex-wrap: wrap; }
+  .recording-row .recording-open { flex-basis: 100%; }
+  .recording-tools { margin-inline-start: auto; }
+}

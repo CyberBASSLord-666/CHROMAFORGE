@@ -153,3 +153,108 @@ test('warped stereo section gains follow original source seconds through tempo c
     assert.ok(Math.abs(a[0][0] - b[0][0] * clipGainAt(points, source)) < 1e-7);
   }
 });
+
+test('source-time pan accepts ordered bipolar points, comp edits, tempo warps and independent copies', async () => {
+  const { clipPanAt, parseClipPanEnvelope, editClipPanPoint } = await import(
+    '../src/timeline/clipEnvelope'
+  );
+  const pan = parseClipPanEnvelope(
+    [
+      { second: 0.25, pan: -1, curve: 'hold' },
+      { second: 0.6, pan: -0.8, curve: 'linear' },
+      { second: 1.4, pan: 0.8, curve: 'hold' },
+    ],
+    3,
+  );
+  assert.equal(clipPanAt([], 1), 0);
+  assert.equal(clipPanAt(pan, 0), -1);
+  assert.equal(clipPanAt(pan, 0.59), -1);
+  assert.ok(Math.abs(clipPanAt(pan, 1)) < 1e-12);
+  assert.equal(clipPanAt(pan, 2), 0.8);
+  for (const invalid of [-1.01, 1.01, '0', NaN, Infinity, undefined])
+    assert.throws(() => parseClipPanEnvelope([{ second: 0, pan: invalid, curve: 'hold' }], 3));
+  assert.throws(() => parseClipPanEnvelope([pan[1], pan[0]], 3));
+  assert.throws(() => editClipPanPoint(pan, null, pan[2], 3));
+  assert.throws(() => parseClipPanEnvelope(new Array(129).fill(pan[1]), 3));
+  assert.deepEqual(editClipPanPoint(pan, 1, null, 3), [pan[0], pan[2]]);
+
+  const s = fixture();
+  s.tracks[0].sections[0].panEnvelope = pan;
+  for (const state of [
+    parseTimeline(s),
+    changeComp(s, 'track', 'take', 1.2, 3.8, 'comp'),
+    moveTimelineTake(s, 'track', 'take', 1.4),
+    placeAudioSection(s, 'track', s.tracks[0].sections[0], 4.5, 6, true).timeline,
+  ]) {
+    for (const section of state.tracks[0].sections) assert.deepEqual(section.panEnvelope, pan);
+  }
+  const split = { ...s, tracks: [splitSection(s.tracks[0], 'comp', 1.877)] };
+  const dry = parseTimeline(s);
+  delete dry.tracks[0].sections[0].panEnvelope;
+  const trackPan = 0.2;
+  s.tracks[0].pan = trackPan;
+  split.tracks[0].pan = trackPan;
+  const open: OpenPCM = async () => ({
+    readFrames: async (start, count) =>
+      [0.24, -0.11].map((amp) =>
+        Float32Array.from({ length: count }, (_, i) => amp * Math.sin((start + i) * 0.03)),
+      ),
+  });
+  const render = (state: TimelineState, track?: string) =>
+    new TimelineMixer(state, rate, open, track).read(rate, 2 * rate);
+  const [base, wet, stem] = await Promise.all([render(dry), render(s), render(split, 'track')]);
+  assert.deepEqual(stem, wet);
+  let energy = 0;
+  for (let i = 0; i < 2 * rate; i++) {
+    const t = i / rate,
+      source = t < 1 ? 0.25 + 0.5 * t : 0.75 + (t - 1) * 1.5;
+    const p = Math.min(1, trackPan + clipPanAt(pan, source));
+    const a = ((p < 0 ? 1 + p : p) * Math.PI) / 2,
+      l = base[0][i],
+      r = base[1][i];
+    const expected =
+      p < 0 ? [l + r * Math.cos(a), r * Math.sin(a)] : [l * Math.cos(a), r + l * Math.sin(a)];
+    for (let ch = 0; ch < 2; ch++) assert.ok(Math.abs(wet[ch][i] - expected[ch]) < 1e-7);
+    energy += wet[1][i] ** 2;
+  }
+  assert.ok(energy > 10);
+  const mixed = parseTimeline(split);
+  delete mixed.tracks[0].sections[1].panEnvelope;
+  mixed.tracks[0].pan = 0;
+  const saved = new TimelineMixer(mixed, rate, open);
+  const [late, reference] = await Promise.all([
+    saved.read(2 * rate, 1024),
+    new TimelineMixer(dry, rate, open).read(2 * rate, 1024),
+  ]);
+  assert.deepEqual(late, reference);
+});
+
+test('mono equal-power and stereo balance envelopes preserve the selected pan law at every frame', async () => {
+  for (const channels of [1, 2] as const) {
+    const s = fixture(),
+      t = s.tracks[0],
+      c = t.sections[0];
+    s.assets[0].channels = channels;
+    s.assets[0].bytes = s.assets[0].frames * channels * 2 + 44;
+    t.panLaw = channels === 2 ? 'constant-power-balance' : undefined;
+    t.pan = 0.5;
+    c.panEnvelope = [{ second: 0, pan: 1, curve: 'hold' }];
+    const open: OpenPCM = async () => ({
+      readFrames: async (_start, n) =>
+        Array.from({ length: channels }, (_, ch) => new Float32Array(n).fill(ch ? -0.15 : 0.25)),
+    });
+    const [l, r] = await new TimelineMixer(s, rate, open).read(Math.round(1.7 * rate), 1234);
+    assert.ok(l.every((n) => n === 0));
+    assert.ok(r.every((n) => (channels === 2 ? n < -0.01 : n > 0.01)));
+    c.panEnvelope[0].pan = -0.5; // Clip movement is relative to the fixed track position.
+    const [centerL, centerR] = await new TimelineMixer(s, rate, open).read(
+      Math.round(1.7 * rate),
+      1234,
+    );
+    for (let i = 0; i < l.length; i++) {
+      assert.ok(Math.abs(centerR[i] * Math.SQRT2 - r[i]) < 1e-7);
+      if (channels === 1) assert.equal(centerL[i], centerR[i]);
+      else assert.ok(centerL[i] > 0.01);
+    }
+  }
+});

@@ -517,6 +517,10 @@ export class SynthEngine {
     this.rackClock = close;
     return { alignedOutput: sum, close };
   }
+  /** Same master path as Timeline playback, including its dynamics lookahead. */
+  get calibrationInput(): AudioNode | undefined {
+    return this.nativeEvent || this.rackClock || this.recording ? undefined : this.ordinaryInput;
+  }
   get masterMixInput(): AudioNode {
     if (!this.masterInput) throw Error('Start audio to play a timeline.');
     return this.ordinaryInput!;

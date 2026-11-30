@@ -211,3 +211,69 @@ test('opens an SFZ with local WAVs, reports unsupported mappings, and delivers a
   );
   expect(Buffer.from(files['samples/01-bell.wav'])).toEqual(tone('bell.wav', 440).buffer);
 });
+
+test('two mapped layers sound together in a live take and a restored Studio master', async ({page}) => {
+  const { FACTORY_PRESETS, makeProject } = await import('../src/model');
+  const { applyUserInstrument } = await import('../src/model/userInstrument');
+  const { readInstrumentFile } = await import('../src/design/instrumentFiles');
+  const { defaultMidiSettings } = await import('../src/midi/settings');
+  const { emptyPhrase } = await import('../src/loop/phrase');
+  const { emptyStudio, newTrack } = await import('../src/studio/model');
+  await page.goto('./');
+  const editor = await openEditor(page);
+  await editor.getByLabel('Zone WAV files').setInputFiles(tone('Body_A3.wav', 327));
+  await expect(editor.getByLabel('Playback layer')).toHaveValue('1');
+  await editor.getByLabel('Layer WAV files').setInputFiles(tone('Air_A3.wav', 719));
+  await expect(editor.getByLabel('Playback layer')).toHaveValue('2');
+  await expect(editor.locator('[aria-live="polite"]')).toContainText(/Body_A3.wav.*layer 1.*Air_A3.wav.*layer 2/);
+  await editor.getByLabel('Loop while held').check();
+  await editor.getByLabel('After key or pedal release').selectOption('continuous');
+  await editor.getByLabel('Loop start', {exact:true}).fill('0.2');
+  await editor.getByLabel('Loop end', {exact:true}).fill('0.75');
+  const [file] = await Promise.all([page.waitForEvent('download'), editor.getByRole('button',{name:'Download instrument',exact:true}).click()]);
+  const instrument = await readInstrumentFile(new Blob([new Uint8Array(await readFile((await file.path())!))]));
+  expect(instrument.zones[1]).toMatchObject({layer:2,loop:true,loopMode:'continuous',loopStart:0.2,loopEnd:0.75});
+  await editor.getByRole('button', {name:'Use instrument',exact:true}).click();
+  await expect(editor.getByRole('status')).toContainText('Instrument applied');
+  await button(page,'Close dialog').click();
+  await button(page,'Performance').click();
+  await button(page,'Record WAV').click();
+  await page.keyboard.down('h');
+  await expect(page.getByTestId('synth-voice-count')).toHaveText('1 voice');
+  await page.waitForTimeout(430);
+  await page.keyboard.up('h');
+  const live = await recording(page,button(page,'Finish WAV'));
+  for (const hz of [327,719]) expect(live(hz),'live shared attack '+hz).toBeGreaterThan(0.002);
+
+  const patch = applyUserInstrument(FACTORY_PRESETS[0],instrument);
+  const phrase = emptyPhrase();
+  phrase.bars=1;
+  phrase.layers=[{id:'stack',events:[
+    {beat:0,event:{type:'noteOn',source:'keys',note:57,id:'n',velocity:.85}},
+    {beat:1,event:{type:'noteOff',source:'keys',note:57,id:'n'}},
+  ]}];
+  const studio=emptyStudio(), scene=studio.scenes[0];
+  scene.bars=1;
+  const track = newTrack('synth','Two-layer tone',patch);
+  track.clips[scene.id]={kind:'synth',phrase};
+  studio.tracks=[track];
+  studio.arrangement=[{id:'scene',sceneId:scene.id,repeats:1}];
+  const project=makeProject('Sample layers',patch,phrase,defaultMidiSettings(),undefined,studio);
+  await button(page, 'Project').click();
+  const desk = page.getByRole('dialog', { name: 'Project desk' });
+  await desk.getByLabel('Import project JSON').setInputFiles({
+    name: 'Layered sampler.chromaforge.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project)),
+  });
+  await Promise.race([
+    desk.waitFor({ state: 'hidden' }),
+    desk.getByRole('button', { name: 'Discard changes' }).waitFor({ state: 'visible' }),
+  ]);
+  if (await desk.isVisible()) await desk.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(desk).toBeHidden();
+  await button(page,'Studio').click();
+  const panel=page.locator('.studio-exports');
+  await panel.locator('summary').click();
+  const master=await recording(page,button(page,'Render WAV'));
+  for (const hz of [327,719]) expect(master(hz,0,0.5),'offline shared attack '+hz).toBeGreaterThan(0.002);
+});

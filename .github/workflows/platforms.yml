@@ -68,7 +68,7 @@ jobs:
             runner: macos-15
             browser: webkit
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 27
+    timeout-minutes: 34
     env:
       PLATFORM_BROWSER: ${{ matrix.browser }}
       DISTRIBUTION_DIR: .platform-input

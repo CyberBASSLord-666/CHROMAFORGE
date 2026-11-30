@@ -16,6 +16,13 @@ Open **MIDI device workshop** below the phrase editor on the performance screen.
 3. Open the transpose processor and set **Semitones** to 12. Press Enter, then choose **Update project device** to apply the change to subsequent notes. A change of device releases previous keys. **Turn off live device** returns the keyboard to its ordinary sound.
 4. Start phrase recording to capture the generated notes. Playback reads the recorded output directly. Saving or exporting the project stores which device is active.
 
+## Shape the pitches you play
+
+1. Choose **One-key Minor Seventh** and enable it under **Play a device live**. Play C to hear C, E♭, G and B♭. Open **Chord harmonizer**, choose **Major triad**, then **Update project device**. Playing C now sounds C, E and G. Enter `-12 0 7` in **Intervals in semitones** for an octave below the played key plus a fifth above it.
+2. Choose **Dorian Drift**. Enable it and repeat a note. **Random pitch** gives each attack a 50% chance to move up or down by one to five semitones. The following **Scale and pitch map** snaps the result to D Dorian. Raising the chance to 100% always attempts a shift. A following scale can bring the result back to the played note. Set a seed, then re-enable the device to replay the same variation from the start.
+3. For your own keyboard layout choose **Start from a phrase**, add **Scale and pitch map**, and select **Custom map**. With C as root, set **Map D♭** to E or **Mute**. Each D♭ key now plays E in the same C-based octave or stays silent. Changing the root transposes the whole pattern. **Chromatic** plays each key unchanged.
+4. To print a result, select an existing layer, choose **Preview output**, then **Apply to phrase**. You can edit each generated chord voice and each pitch independently. Download the phrase as MIDI or play it while recording a WAV.
+
 ## Build a parallel phrase effect
 
 1. Record a layer or use the Lantern Pulse phrase. Choose **Answering Fifths** and select that layer as its input.
@@ -30,6 +37,9 @@ Open **MIDI device workshop** below the phrase editor on the performance screen.
 | --- | --- |
 | Layer inputs | Play all connected branches together. |
 | Transpose | Shift pitches by up to four octaves either way. Pitches outside MIDI 0–127 are omitted. |
+| Scale and pitch map | Snap to the nearest note of the selected scale. Use a custom 12-key map for chromatic remapping or muting. |
+| Random pitch | Choose the chance, maximum shift, direction and repeatable seed. Outputs stay within MIDI range. |
+| Chord harmonizer | Play one to six signed intervals from each key. Notes outside MIDI range are omitted. |
 | Velocity gain | Multiply attack velocity from 0 to 2. A gain of 0 removes an attack. |
 | Key range | Keep only notes between two MIDI pitches. |
 | Rhythmic accent | Cycle through up to 32 gains at a tempo-synced beat interval. |
@@ -37,7 +47,7 @@ Open **MIDI device workshop** below the phrase editor on the performance screen.
 | Note length | Multiply the note and expression duration from 0.05 to 4. |
 | Step sequence | Repeat up to 32 MIDI pitches and rests at the chosen step length, gate and velocity. |
 
-A device supports 16 nodes. A project stores up to 32 devices. Live playing supports transpose, range, velocity, rhythmic accent and parallel layers, with up to 16 branches per input note. The phrase renderer also supports delay, duration and step sequencing. It checks the resulting note and expression count before changing the phrase.
+A device supports 16 nodes. A project stores up to 32 devices. Live playing supports scale, random pitch, chord harmonizer, transpose, range, velocity, rhythmic accent and parallel layers, with up to 16 branches per input note. The phrase renderer also supports delay, duration and step sequencing. It checks the resulting note and expression count before changing the phrase.
 
 For a silent result, inspect **Device output**, check the key range and choose a populated input layer. To start with an empty layer, route a **Step sequence** to the output. The file format stores these musical operations and parameters. Arbitrary scripts, compiled DSP, graphical audio-rate patching and third-party binary devices use different host capabilities.
 ## Write a device as JSON
@@ -65,6 +75,9 @@ Node and device identifiers accept one to 64 letters, digits, underscores or hyp
 | --- | --- |
 | `merge` | No additional fields |
 | `transpose` | Integer `semitones` from −48 to 48 |
+| `scale` | Pitch class `root` (0–11), a named `scale`, `Chromatic` or `Custom map`, and twelve root-relative `map` entries (0–11 or `null` to mute) |
+| `random` | Integer `chance` (0–100%), `range` (1–24 semitones), `direction` (`up`, `down` or `both`), and integer `seed` (0–65535) |
+| `chord` | One to six distinct `intervals` in semitones (−24 to 24) |
 | `velocity` | `gain` from 0 to 2 |
 | `range` | Integer MIDI notes `low` and `high` in ascending order (inclusive) |
 | `accent` | `step` from 0.125 to 8 beats, `levels` with one to 32 gains from 0 to 2 |

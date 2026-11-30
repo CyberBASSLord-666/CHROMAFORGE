@@ -203,3 +203,76 @@ test('a full browser store leaves the WAV downloadable and retries the same take
   await expect(shelf.getByRole('button', { name: 'Open ' + longName + '.wav' })).toBeVisible();
   expect(await shelf.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test('a named recording collection transfers its exact playable WAV to an empty browser', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  const take = await capture(page, 'd');
+  await openLibrary(page);
+  const shelf = library(page);
+  await shelf.getByRole('button', { name: 'Collections for ' + take.name }).click();
+  await shelf.getByLabel('New collection name').fill('Friday set');
+  await shelf.getByRole('button', { name: 'Create and add item' }).click();
+  await expect(shelf.getByRole('checkbox', { name: 'Friday set' })).toBeChecked();
+  await shelf.getByRole('button', { name: 'Done with collections' }).click();
+  await shelf.getByRole('button', { name: 'Rename ' + take.name, exact: true }).click();
+  await shelf.getByLabel('Recording name').fill('Quiet bridge');
+  await shelf.getByRole('button', { name: 'Save name' }).click();
+  await expect(shelf.getByRole('status')).toHaveText('Renamed to Quiet bridge.wav.');
+  await expect(shelf.getByRole('button', { name: 'Open Quiet bridge.wav', exact: true })).toBeVisible();
+  await page.reload();
+  await openLibrary(page);
+  await shelf.getByLabel('Filter by collection').selectOption({ label: 'Friday set' });
+  await shelf.getByRole('searchbox', { name: 'Search recordings' }).fill('bridge friday');
+  const row = shelf.getByRole('listitem');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('button', { name: 'Open Quiet bridge.wav' })).toBeVisible();
+  expect(await shelf.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBeTruthy();
+  const [backup] = await Promise.all([
+    page.waitForEvent('download'), row.getByRole('button', { name: 'Back up Quiet bridge.wav' }).click(),
+  ]);
+  expect(backup.suggestedFilename()).toMatch(/^Quiet[ _]bridge\.chromatake$/);
+  const url = page.url();
+  const path = test.info().outputPath('Quiet bridge.chromatake');
+  await backup.saveAs(path);
+  expect(await backup.failure()).toBeNull();
+  // The destination needs only the downloaded file. Close the source profile and
+  // release its renderer before starting the instrument on the second device.
+  await page.context().close();
+  const remote = await browser.newContext();
+  try {
+    const target = await remote.newPage();
+    target.on('download', () => target.bringToFront());
+    await target.goto(url);
+    await openLibrary(target);
+    const imported = library(target);
+    await imported.getByText('Move a recording to another browser', { exact: true }).click();
+    const picker = imported.getByLabel('Import recording backup');
+    const tampered = Buffer.from(await readFile(path));
+    tampered[tampered.length - 1] ^= 1;
+    await picker.setInputFiles({ name: 'damaged.chromatake', mimeType: 'application/octet-stream', buffer: tampered });
+    await expect(imported.getByRole('alert')).toContainText('checksum');
+    await expect(imported.getByRole('listitem')).toHaveCount(0);
+    await picker.setInputFiles(path);
+    await expect(imported.getByText('Restored Quiet bridge.wav · 1 collection.')).toBeVisible();
+    await picker.setInputFiles(path);
+    await expect(imported.getByText('Found existing Quiet bridge.wav · 1 collection.')).toBeVisible();
+    await target.reload();
+    await openLibrary(target);
+    await imported.getByLabel('Filter by collection').selectOption({ label: 'Friday set' });
+    await expect(imported.getByRole('listitem')).toHaveCount(1);
+    await imported.getByRole('button', { name: 'Open Quiet bridge.wav', exact: true }).click();
+    const player = receipt(target).getByLabel('WAV recording preview');
+    await player.evaluate((audio: HTMLAudioElement) => audio.play());
+    await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.currentTime)).toBeGreaterThan(.025);
+    const link = receipt(target).getByRole('link', { name: 'Download WAV', exact: true });
+    await expect(link).toHaveAttribute('download', 'Quiet bridge.wav');
+    const wav = await downloaded(target, link);
+    expect(wav.name).toMatch(/^Quiet[ _]bridge\.wav$/);
+    expect(wav.hash).toBe(take.hash);
+  } finally {
+    await remote.close();
+  }
+});

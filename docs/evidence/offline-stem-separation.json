@@ -1,0 +1,186 @@
+{
+  "source": "https://github.com/sigsep/sigsep-mus-db/releases/download/v0.4.0/MUSDB18-7-STEMS.zip",
+  "archiveSha256": "365f66acffc57282e474a4c24b32afec3678258c50b8d45646ac849b0a287df3",
+  "modelDoi": "10.5281/zenodo.6513062",
+  "modelArchiveSha256": "cfd324e014bee62510a8a6c85bad254158b198a3cbb02d329c55ea835a718a89",
+  "metric": "Joint stereo zero-mean SI-SDR, no delay fitting, exact sum of independent reference tracks. Source-only SFZ excerpts normalized to equal RMS before mixing.",
+  "runtime": {
+    "python": "3.12.14",
+    "onnxruntime": "1.32.0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "soundfile": "0.13.1",
+    "soxr": "1.0.0",
+    "provider": "CPUExecutionProvider",
+    "os": "Linux"
+  },
+  "excerpts": {
+    "Cristina Vane - So Easy": {
+      "drums": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": 0.549,
+        "estimateSiSdrDb": 12.609,
+        "improvementDb": 12.06,
+        "wavSha256": "51ab5b70bdf93bcd338228bc8d18d717faf9290fd037d6d1d3f2cea7f5f89f9f"
+      },
+      "bass": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -10.073,
+        "estimateSiSdrDb": 0.478,
+        "improvementDb": 10.55,
+        "wavSha256": "c5cd015a7c19fe87a042f7246e333b85fcb1eb65732d50c14bfa6d128ddbd7e9"
+      },
+      "other": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -8.649,
+        "estimateSiSdrDb": 2.69,
+        "improvementDb": 11.339,
+        "wavSha256": "5f1bb212e96693e6ed860d76f227fd57b2888d6d005dcdd622e970cfa61a795f"
+      },
+      "vocals": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -4.912,
+        "estimateSiSdrDb": 16.319,
+        "improvementDb": 21.231,
+        "wavSha256": "0c4662658fbbe8b24a1797ace7b3915047f527e732a0cc6f0fb0557324201eab"
+      }
+    },
+    "Louis Cressy Band - Good Time": {
+      "drums": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -4.321,
+        "estimateSiSdrDb": 8.256,
+        "improvementDb": 12.577,
+        "wavSha256": "4bb53fc8283137d694217fb28a34937af30d5895ac3f17d99422f35aff42a3f6"
+      },
+      "bass": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -7.783,
+        "estimateSiSdrDb": 8.211,
+        "improvementDb": 15.993,
+        "wavSha256": "a7db07008a35a374274808bb61ec49dd9457296be159074ccc7c8308278a7b26"
+      },
+      "other": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -1.943,
+        "estimateSiSdrDb": 8.605,
+        "improvementDb": 10.548,
+        "wavSha256": "8ee755f24a4fe3966e7e422413b1e16c26ffa060f91a6239140967b68f5d4c21"
+      },
+      "vocals": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -5.76,
+        "estimateSiSdrDb": 10.37,
+        "improvementDb": 16.13,
+        "wavSha256": "0dc253914ce81b41b67662e4a059c552d66657b810e2171a1598b9bbe372846d"
+      }
+    },
+    "Secretariat - Borderline": {
+      "drums": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -10.201,
+        "estimateSiSdrDb": 2.646,
+        "improvementDb": 12.846,
+        "wavSha256": "b04eb8079843df203f24d6c894d722db601df7a5c383b40d7c601ef03704b787"
+      },
+      "bass": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -9.509,
+        "estimateSiSdrDb": 3.768,
+        "improvementDb": 13.277,
+        "wavSha256": "cc93d73a9ca552e7f5ddf3c1a6079c3c5fd9c6982a31ab0267ab73506269623c"
+      },
+      "other": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -1.222,
+        "estimateSiSdrDb": 6.255,
+        "improvementDb": 7.476,
+        "wavSha256": "d248b4afb05e5135fc6ba7766bbb2c66b7cf506782a410c8be67bc817aaa5609"
+      },
+      "vocals": {
+        "frames": 300032,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -2.468,
+        "estimateSiSdrDb": 9.236,
+        "improvementDb": 11.704,
+        "wavSha256": "da8c9f8f01ffd06cf2bd4b319ab433ab16541e03026f2b91a684a498fd515f7d"
+      }
+    },
+    "Original acoustic trio": {
+      "drums": {
+        "frames": 379260,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -2.941,
+        "estimateSiSdrDb": 0.318,
+        "improvementDb": 3.259,
+        "wavSha256": "50749d46aa44239a9c8239dc494887580c1d7def68859d70c9b2320dfc5af993"
+      },
+      "bass": {
+        "frames": 379260,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -2.939,
+        "estimateSiSdrDb": -4.576,
+        "improvementDb": -1.637,
+        "wavSha256": "e970bf1a1aab27776dc2c92565a0e6393a2d7fbc3c221dbde8b3c86238f8e6d2"
+      },
+      "other": {
+        "frames": 379260,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "mixtureSiSdrDb": -3.049,
+        "estimateSiSdrDb": 13.007,
+        "improvementDb": 16.056,
+        "wavSha256": "6d0aac129c48d0bea4f0001ac5c8fae22930f485a51a4063b155cb70d078c83a"
+      },
+      "vocals": {
+        "frames": 379260,
+        "sampleRate": 44100,
+        "channels": 2,
+        "subtype": "FLOAT",
+        "wavSha256": "ef454f953e923131e41bc06c2e89f5315b35777516b387427b70e83f32a03c4c",
+        "reference": "No singing in this acoustic trio",
+        "outputRmsDbFS": -70.659
+      }
+    }
+  }
+}

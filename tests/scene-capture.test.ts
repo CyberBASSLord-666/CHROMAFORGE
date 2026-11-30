@@ -256,3 +256,115 @@ test('a coarse source MIDI grid expands by an integer multiple for captured frac
   assert.ok(midi.ppq >= 960);
   assert.ok(Math.abs(midi.beats - 0.126) <= 0.5 / midi.ppq);
 });
+
+test('independent slot take keeps untouched tracks running across stops, same-cell retriggers and whole-scene overrides', () => {
+  const studio = makeStudio();
+  const drums = studio.tracks[0];
+  drums.id = 'kit';
+  const keys = newTrack('synth', 'Keys', FACTORY_PRESETS[0]);
+  keys.id = 'keys';
+  const layer = {
+    id: 'keys',
+    events: [
+      { beat: 0, event: { type: 'sustain' as const, source: 'keys', value: 1 } },
+      {
+        beat: 0,
+        event: { type: 'noteOn' as const, id: 'long', source: 'keys', note: 60, velocity: 0.8 },
+      },
+      { beat: 7, event: { type: 'noteOff' as const, id: 'long', source: 'keys', note: 60 } },
+      { beat: 7.5, event: { type: 'sustain' as const, source: 'keys', value: 0 } },
+    ],
+  };
+  keys.clips.a = {
+    kind: 'synth',
+    phrase: {
+      bars: 2,
+      bpm: 120,
+      quantize: 'off',
+      countIn: false,
+      metronome: false,
+      layers: [layer],
+    },
+  };
+  studio.tracks.push(keys);
+  const capture = new SceneCapture();
+  capture.arm();
+  capture.launched('a', 0, 120, 'keys');
+  capture.launched('a', 4, 120, 'kit');
+  capture.launched('b', 4, 120, 'kit'); // last choice for this track wins
+  capture.launched('a', 4, 120, 'keys', true);
+  capture.launched('b', 8, 120, 'kit'); // an explicit restart, even when the cell is unchanged
+  capture.launched('a', 12, 120, 'keys');
+  capture.launched('b', 12, 120); // all earlier slot actions on the same boundary are superseded
+  capture.launched('a', 12, 120, 'keys'); // this explicit override survives the scene launch
+  capture.launched('a', 16, 120, 'kit', true);
+  capture.launched('a', 24, 120, 'kit'); // inaudible lookahead at Stop
+  capture.stop(17.5);
+  const take = capture.getSnapshot().take!;
+  const next = appendSceneTake(studio, take, 120);
+  const placements = (id: string) =>
+    next.tracks
+      .find((t) => t.id === id)!
+      .regions!.map((r) => [r.sceneId, r.startBeat, r.lengthBeats, r.restart]);
+  assert.deepEqual(placements('keys'), [
+    ['a', 0, 4, true],
+    ['a', 12, 5.5, true],
+  ]);
+  assert.deepEqual(placements('kit'), [
+    ['b', 4, 4, true],
+    ['b', 8, 4, true],
+    ['b', 12, 4, true],
+  ]);
+  assert.equal(next.tracks[1].clips, keys.clips);
+  assert.equal(studio.tracks[0].regions, undefined);
+  assert.deepEqual(parseStudio(next), next);
+  const midi = readMidi(encodeArrangementMidi(next, 120));
+  const events = midi.parts.flatMap((p) => p.messages);
+  assert.deepEqual(
+    events.filter((m) => m.kind === 8 && m.a === 60).map((m) => m.beat),
+    [4, 17.5],
+  );
+  assert.deepEqual(
+    events.filter((m) => m.kind === 11 && m.a === 64 && m.b === 0).map((m) => m.beat),
+    [4, 17.5],
+  );
+  assert.deepEqual(
+    events.filter((m) => m.kind === 9 && m.a === 38).map((m) => m.beat),
+    [4, 8, 12],
+  );
+  assert.equal(arrangementEndBeat(next), 17.5);
+});
+
+test('slot capture preserves existing placements, a trimmed source phase, silent take tail and tempo changes', () => {
+  const s = makeStudio(),
+    t = s.tracks[0];
+  t.regions = [{ id: 'hidden-tail', sceneId: 'a', startBeat: 0, lengthBeats: 16 }];
+  s.conductor = { endBeat: 10, tempo: [{ beat: 0, bpm: 120 }], meter: [] };
+  s.arrangement = [{ id: 'old', sceneId: 'a', repeats: 2 }];
+  const result = appendSceneTake(
+    s,
+    {
+      launches: [
+        { beat: 0, trackId: t.id, sceneId: 'b' },
+        { beat: 1, trackId: t.id, sceneId: 'b', stop: true },
+      ],
+      tempo: [
+        { beat: 0, bpm: 90 },
+        { beat: 2, bpm: 100 },
+      ],
+      end: 4.125,
+    },
+    120,
+  );
+  assert.deepEqual(
+    result.tracks[0].regions!.map((r) => [r.sceneId, r.startBeat, r.lengthBeats, r.offsetBeats]),
+    [
+      ['a', 0, 10, undefined],
+      ['b', 10, 1, undefined],
+      ['a', 14.125, 6, 2],
+    ],
+  );
+  assert.equal(arrangementEndBeat(result), 14.125);
+  assert.equal(result.conductor?.tempo.at(-1)?.beat, 12);
+  assert.deepEqual(parseStudio(result), result);
+});

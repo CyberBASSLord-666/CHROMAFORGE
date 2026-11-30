@@ -1,3 +1,4 @@
+import { parseGrains, type GrainSettings } from './granular';
 import { parseMonitorPatch, type MonitorPatch } from '../native/monitorPatch';
 import { parseDrumRack, trackSampleIds, type DrumRack } from './drumRack';
 import { TRACK_LIMIT } from './trackLimit';
@@ -19,6 +20,7 @@ import { bool, bounded, choice, newId, record, textField, type Patch } from '../
 
 export type TrackKind = 'synth' | 'drums' | 'sample';
 export interface SampleClip {
+  granular?: GrainSettings;
   kind: 'sample';
   assetId: string;
   slices?: SampleSlices;
@@ -267,6 +269,7 @@ export function parseStudio(value: unknown): StudioState {
           clip.transpose = bounded(c.transpose, -24, 24, 'sample transpose');
           if (!Number.isInteger(clip.transpose)) throw Error('Transpose must use whole semitones');
         }
+        if (c.granular !== undefined) clip.granular = parseGrains(c.granular);
         if (c.slices !== undefined) clip.slices = parseSampleSlices(c.slices);
         clips[scene] = clip;
       }

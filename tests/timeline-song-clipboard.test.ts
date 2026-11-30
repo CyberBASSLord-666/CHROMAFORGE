@@ -86,6 +86,8 @@ test('an independent fractional paste repeats the copied wall time and source sa
   source.tracks[0].takes[0].warp.splice(1, 0, { beat: 3, second: 1.7 });
   const envelope = [{ second: 1.2, gain: 0.75, curve: 'hold' as const }];
   source.tracks[0].sections[0].volumeEnvelope = envelope;
+  const pan = [{second: 1.2, pan: -0.25, curve: 'linear' as const}];
+  source.tracks[0].sections[0].panEnvelope = pan;
   const original = structuredClone(source);
   // Studio beats 1.5–4.0 at 120 BPM are audio beats 1.5–3. Paste later, at audio beat 5.75.
   const clip = copyTimelineSongTime(source, studio, 1.5, 4, 120);
@@ -115,6 +117,7 @@ test('an independent fractional paste repeats the copied wall time and source sa
   }
   const pasted = out.tracks[0].sections.find((c) => c.startBeat === at)!;
   assert.deepEqual(pasted.volumeEnvelope, envelope);
+  assert.deepEqual(pasted.panEnvelope, pan);
   near(out.punch!.startBeat, source.punch!.startBeat);
   near(out.punch!.endBeat, source.punch!.endBeat + clip.lengthBeats);
   assert.deepEqual(source, original);

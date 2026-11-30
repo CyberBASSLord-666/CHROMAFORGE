@@ -90,20 +90,26 @@ export function helpResults<T>(
 
 export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Transpose several melodic clips together': 'batch edit MIDI notes across multiple clips transpose semitones octave velocity dynamics note range multi-clip lead harmony',
-  'Copy, cut and paste a passage': 'song time clipboard reuse move copy cut paste insert range tracks selection chorus rearrange cursor',
+  'Copy, cut and paste a passage': 'song time clipboard reuse move copy cut paste insert range tracks selection chorus rearrange cursor export import portable passage between projects WAV recording download',
   'Insert, duplicate and delete song time': 'ripple arrangement time range selection chorus cut shorten move silence audio MIDI undo across all tracks',
+  'Audition an individual Timeline take': 'scrub take lanes preview listen clip source cursor beat muted comp alternate audio file time offset',
+  'Shape a track with the parametric EQ': 'parametric equalizer eight band stereo EQ bell notch high pass low pass shelves resonance Q frequency response cut boost spectrum filter bandwidth',
+  'Move a recording between speakers': 'clip pan envelope stereo panning left right center balance automation source seconds spatial sweep breakpoints pan law',
   'Shape the volume of a recording': 'gain envelope breakpoint volume fade ramp hold linear clip automation take comp batch volume multi-clip fades edit multiple clips cross-track selection',
+  'Transfer a WAV and its collection tags': 'recording backup restore move devices chromatake named collection original wav download audio',
   'Collect sounds and demos for a set': 'tag label categorize favourites favorites organize set list collection library backup',
   'Hear desktop effects on several Studio tracks':
     'VST3 AU Audio Unit live native track effects monitoring rack parallel mixer insert plugin plug-in per-track independent channels CHOW Tape wet dry bypass latency delay compensation PDC round trip missed blocks local companion buffer underrun Record WAV real time realtime print render stems restore recall',
   'Print a desktop plug-in to a WAV': 'VST3 VST AU Audio Unit native plugin insert chain companion local offline print freeze render Dexed',
+  'Convert a drum recording to an editable clip': 'audio to drums drum transcription convert WAV recording MIDI kick snare hi hat acoustic breakbeat transient detection correct hits velocity editable groove loop stems',
   'Borrow the timing of a drum recording': 'groove extract swing timing humanize velocity attacks audio WAV breakbeat pocket drums accents',
   'Score a reference video': 'movie film sync picture score soundtrack frame timecode video MP4 WebM MKV FFmpeg',
 
   'Find, rename and download recordings': 'recordings library older takes archive history locate saved files preview WAV download search rename recording recording levels loudness mastering meter integrated LUFS true peak dBTP sample peak',
   'Open and download an instrument sample pack': 'factory library acoustic sampled upright piano pizzicato double bass drum kit GM kick snare hi hat SFZ zip downloadable packs offline sampler instrument instrumentals license credits WAV',
   'Play and remix a complete demo song': 'Last Train Through Lehi The Long Way Back real song instrumental arrangement remix demo track song tutorial acoustic performances guitar bass sample pack walkthrough play song WAV export',
-  'Build a sample instrument': 'multisample multisampler user instrument author sampling WAV key zones map root velocity layers alternate takes round robin portable',
+  'Turn a sample into a granular texture': 'grain granular sampler instrument freeze texture sound design position spray density overlap length pitch independent transposition MIDI pads playback render WAV',
+  'Build a sample instrument': 'multisample multisampler user instrument author sampling WAV key zones map root velocity layers alternate takes round robin portable stack simultaneous layers sustain continuous loop release tail',
   'Play recorded instruments': 'sampled multisample multilayer guitar steel string acoustic velocity dynamics round robin alternate take multisampling soft hard recordings Session Steel',
   'Arrange MIDI clips and audio on one ruler': 'mixed arrangement shared ruler timeline region place audio MIDI clip move drag trim duplicate split source notes transport song locator cue marker jump',
   'Make a first song': 'getting started beginner compose first song desktop',
@@ -118,7 +124,8 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
     'midi learn usb din Korg hardware assign bind knob cc pickup inversion permission denied no device',
   'Record a phrase or recover the last take':
     'forgot to record retrospective recover last take overdub loop',
-  'Import a multitrack MIDI song': 'SMF .mid import example demo song DAW General MIDI',
+  'Import aligned WAV stems or separate one recording': 'source separation split demix isolate vocals karaoke instrumental bass drums multitrack remix desktop offline',
+  'Import a multitrack MIDI song': 'SMF .mid .als .alc Ableton Live Set Arrangement View saved Live Clip audio stems source tempo locators import example demo song DAW General MIDI',
   'Build a Studio arrangement':
     'session clip launcher levels channel strip compressor eq mixer soundcheck',
   'Choose an export and back up the session':
@@ -129,11 +136,13 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Mix a drum track against a melody': 'gain pan mono stereo width equalizer eq stem mixdown level',
 };
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
+  'transfer-recording-collection': 'chromatake backup move transfer restore recording collections labels tag download audio',
+  'shape-a-drum-pad': 'drum rack pad pan stereo left right cutoff resonance low pass snare sample tone',
   'punch-a-take': 'punch in out replace middle microphone redo passage overdub recording automatic stop',
   'song-time-clipboard': 'copy cut paste song clipboard time section beat cursor move independent destination',
   'edit-whole-song-time': 'ripple whole arrangement insert silence duplicate delete time all tracks MIDI audio range chorus',
   'mpe-fingerboard': 'mpe per note multidimensional polyphonic expression independent slide bend pressure',
-  'build-midi-device': 'programmable custom MIDI workshop device graph generator editor',
+  'build-midi-device': 'programmable custom MIDI workshop device graph generator editor chord harmonizer voicing scale chromatic remap root map mute random pitch seed chance',
   'phone-first-wav':
     'phone mobile touch iphone ipad android one finger share download audio clip save wav',
   'build-user-instrument': 'sampler sample instrument build author create recordings import WAV files keymap root keyboard zone mapping velocity layer round robin',

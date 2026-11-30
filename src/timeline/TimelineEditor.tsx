@@ -1,4 +1,6 @@
+import { takeAuditionRange, type AuditionStatus } from './takeAudition';
 import { TempoRampField } from '../ui/TempoRampField';
+import { ProcessTakePanel } from './ProcessTakePanel';
 import { SaveTakeSelection } from './SaveTakeSelection';
 import { ClipEnvelopeEditor } from './ClipEnvelopeEditor';
 import { MultiClipEditor } from './MultiClipEditor';
@@ -44,6 +46,9 @@ interface Props {
   onSelectTrack: (id: string | null) => void;
   cursorBeat: number;
   onSeek: (beat: number) => void;
+  onAudition: (take: TimelineTake, beat: number) => void;
+  onStopAudition: () => void;
+  auditionStatus: AuditionStatus;
   playing: boolean;
   notify: (s: string) => void;
   onUndo: () => void;
@@ -301,6 +306,7 @@ export function TimelineEditor({
   onSelectTrack,
   cursorBeat,
   onSeek,
+  onAudition, onStopAudition, auditionStatus,
   playing,
   notify,
   onUndo,
@@ -358,6 +364,12 @@ export function TimelineEditor({
     }
     onSelectTrack(t.id);
   };
+  const source = take && s.assets.find(asset => asset.id === take.assetId);
+  let auditionFrom: ReturnType<typeof takeAuditionRange> | undefined;
+  if (source && take && cursorBeat >= take.startBeat && cursorBeat < takeEnd(take)) {
+    try { auditionFrom = takeAuditionRange(take, source, cursorBeat); }
+    catch { /* A rounded end frame is already past the last audible sample. */ }
+  }
   const selectTake = (t: TimelineTrack, k: TimelineTake) => {
     selectTrack(t);
     setTake(k.id);
@@ -477,6 +489,20 @@ export function TimelineEditor({
       </div>
       <TrackOrganizer tracks={s.tracks} apply={(tracks) => onChange({ ...s, tracks })} />
       <MultiClipEditor timeline={s} playing={playing} commit={onChange} />
+      {take && source && <div className="tl-take-audition" role="region" aria-label="Audition selected take">
+        <button type="button" disabled={auditionStatus.state === 'idle' && !auditionFrom}
+          onClick={() => auditionStatus.state === 'idle' ? onAudition(take, cursorBeat) : onStopAudition()}>
+          {auditionStatus.state === 'idle' ? 'Audition take from cursor' : 'Stop take preview'}
+        </button>
+        <small>Hear up to 3 seconds of the source at its recorded speed, even on a muted track. Play timeline follows the edited comp.</small>
+        <p role="status">{auditionStatus.error || (auditionStatus.range
+          ? (auditionStatus.state === 'loading' ? 'Loading ' : 'Playing ') + auditionStatus.source + ' · source ' +
+            display(auditionStatus.range.sourceSecond) + ' s · +' + display(auditionStatus.range.takeSecond) + ' s into take'
+          : auditionFrom
+            ? source.name + ' · source ' + display(auditionFrom.sourceSecond) + ' s · +' +
+              display(auditionFrom.takeSecond) + ' s into take'
+            : 'Place the cursor inside ' + take.name + ' to audition its source.')}</p>
+      </div>}
       <TimelineLanes
         timeline={s}
         trackId={track?.id}
@@ -492,6 +518,8 @@ export function TimelineEditor({
         playing={playing}
         onTrack={selectTrack}
         onTake={selectTake}
+        onAudition={onAudition}
+        onStopAudition={onStopAudition}
         onSection={selectSection}
         onSeek={onSeek}
         onRange={(tr, k, a, b) => {
@@ -570,6 +598,8 @@ export function TimelineEditor({
               />
             </label>
           </div>
+          <ProcessTakePanel timeline={s} trackId={track.id} take={take} firstBeat={rangeStart}
+            lastBeat={rangeEnd} onChange={onChange} notify={notify} />
           <div className="tl-actions">
             <button type="button" className="tl-pick" onClick={() => commitRange(false)}>
               Use take in range
@@ -626,20 +656,21 @@ export function TimelineEditor({
           </div>
           <p className="tl-hint">
             Drag on a take or enter session beats above. Save selection copies the source audio at its
-            recorded speed, before clip fades, gain and effects. The original take stays in your project.
+            recorded speed, before clip fades, gain, pan and effects. The original take stays in your project.
           </p>
-          {section && sectionTake && <ClipEnvelopeEditor
-            key={section.id}
+          {section && sectionTake && (['volume', 'pan'] as const).map(parameter => <ClipEnvelopeEditor
+            key={section.id + '/' + parameter}
+            parameter={parameter}
             section={section}
             playing={playing}
             take={sectionTake}
             duration={s.assets.find((a) => a.id === sectionTake.assetId)!.duration}
             commit={(update, message) => !!edit(() => {
-              const volumeEnvelope = update();
+              const envelope = update();
               return setTimelineTrack(s, { ...track, sections: track.sections.map((c) =>
-                c.id === section.id ? { ...c, volumeEnvelope } : c) });
+                c.id === section.id ? { ...c, ...envelope } : c) });
             }, message)}
-          />}
+          />)}
           <WarpEditor
             key={take.id}
             s={s}

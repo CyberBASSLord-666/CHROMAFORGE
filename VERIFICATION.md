@@ -1,5 +1,24 @@
 # CHROMAFORGE verification
 
+## Version 1.16.0
+
+The tests below exercise the released application's entry points and check the resulting audio or MIDI. Follow the GitHub release checks for the platform, browser and workflow results on a particular distribution.
+
+| Workflow | Evidence |
+| --- | --- |
+| Layered instrument | A live performance WAV and a master rendered after importing the project contain both component pitches. The independent Linux LiquidSFZ check compared an overlapping instrument to the sum of its individual layers. [Browser scenario](e2e/user-multisample.spec.ts) |
+| Per-pad control | The test compares the 4 kHz/250 Hz amplitude ratio on two independently panned drum samples. In a Linux Chromium master it was 0.018 on the filtered side and 0.960 on the other. The stem and frozen master reproduced those ratios. [Signal and measurements](e2e/drum-pad-tone.spec.ts) |
+| Parametric EQ | A 48 kHz Web Audio impulse test compared the measured frequency response with the response graph across seven band types, an eight-band stack and bypass. The maximum discrepancy was 0.0031 dB. A separate browser workflow renders the live output, a mix, a stem and a frozen track. [Measured responses](docs/evidence/parametric-eq-response.json) · [Mixer workflow](e2e/channel-devices.spec.ts) |
+| Move a chorus and restore a recording | Independent browser profiles exchange MIDI, recorded audio and sample maps, undo a paste, recover a named recording collection and compare exact downloaded WAV bytes. [Passage](e2e/portable-passage.spec.ts) · [Recording transfer](e2e/recordings-library.spec.ts) |
+| Edit audio without losing the source | Reverse a selected interval, verify the stereo frame order, open the bundle and undo. Test clip panning in live and exported audio, and audition a muted, uncomped source. [Reversible processing](e2e/process-take.spec.ts) · [Clip pan](e2e/clip-volume-envelope.spec.ts) · [Take audition](e2e/take-audition.spec.ts) |
+| Mix automation and Session performance | Read the exported PCM with new EQ, send and return curves. Measure hold, ramp, chase, whole-gesture undo and an independently stopped slot through arrangement MIDI. [Mixer](e2e/mixer-automation.spec.ts) · [Clip capture](e2e/scene-capture.spec.ts) |
+| Recover recorded drum timing | On 20 held-out isolated acoustic kick, snare and closed-hat strikes, two stereo treatments returned 20/20 correct labels and no extra strikes with maximum onset error of 3.64 ms. This fixture does not measure overlapping instruments or generalization to other kits. [Measured fixture](tests/drum-transcription.test.ts) · [Studio import](e2e/drum-transcription.spec.ts) |
+| Live MIDI interchange | An independent reader verifies 1,591 imported note strikes from a six-track Live 12.2 arrangement and 80 and 37 strikes from two Live-saved MIDI clips. [Qualification guide and source manifest](docs/LIVE-IMPORT.md) |
+| Granular sample playback | A two-pitch source verifies independent grain pitch, preserved clip duration and a byte-identical bypass. The browser checks a live captured WAV, master, isolated stem and frozen mix. The local headless run used software-only browser playback. [PCM tests](tests/granular-playback.test.ts) · [Studio workflow](e2e/granular-samples.spec.ts) |
+| Hardware recording compensation | The production worklet recovers a 1,437-frame simulated cable return. A 480-frame measurement at 48 kHz advances a matching rolling overdub by 10 ms. Rejection cases cover silent, noisy, clipped, ambiguous and unstable returns. Real analog loopback remains a physical acceptance task. [Cable calibration](tests/cable-calibration.test.ts) |
+| Separate a finished mix | The optional desktop model estimates vocals, drums, bass and other. Known-source measurements and the upright-bass exception are reported in the [separation guide](docs/STEM-SEPARATION.md). The browser imports aligned float WAVs, exports them unchanged in a project and undoes their placement together. [Grouped import](e2e/aligned-stems.spec.ts) |
+| Compatibility | The 1.15 readers reopen legacy instrument, preset-bank and project files. New instrument v2, preset bank v3 and project v16 guard settings older readers would otherwise discard. [Persistence tests](tests/project-v16-persistence.test.ts) |
+
 ## Version 1.15.0
 
 Both six-track demo sessions reopened in fresh browser profiles. Their saved MIDI arrangements matched the app exports byte for byte. The stereo 44.1 kHz, 24-bit release masters measured −14.4 LUFS and −1.2 dBTP for Last Train Through Lehi, and −16.0 LUFS and −1.4 dBTP for The Long Way Back. Neither file contained clipped samples. These are offline signal measurements.

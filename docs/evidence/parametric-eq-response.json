@@ -1,0 +1,90 @@
+{
+  "rate": 48000,
+  "signal": "Separate time-offset stereo impulses through native Web Audio BiquadFilterNodes",
+  "frequencies": [
+    38,
+    110,
+    235,
+    499,
+    806,
+    1600,
+    3800,
+    7000,
+    13000,
+    18000
+  ],
+  "results": [
+    {
+      "name": "peaking",
+      "maxDb": 0.000014645177600892956,
+      "cross": 0,
+      "stereoError": 1.7695128917694092e-8,
+      "at806Hz": 7.0779504009442595,
+      "predicted806Hz": 7.0779570902913935
+    },
+    {
+      "name": "lowpass",
+      "maxDb": 0.000021113667841632378,
+      "cross": 0,
+      "stereoError": 5.704350769519806e-9,
+      "at806Hz": 2.4109037169209264,
+      "predicted806Hz": 2.410903209251652
+    },
+    {
+      "name": "highpass",
+      "maxDb": 0.003064166666653989,
+      "cross": 0,
+      "stereoError": 1.3882527127861977e-8,
+      "at806Hz": -1.1516985438761922,
+      "predicted806Hz": -1.1517081498650548
+    },
+    {
+      "name": "notch",
+      "maxDb": 0.00003223032865928843,
+      "cross": 0,
+      "stereoError": 3.5390257835388184e-8,
+      "at806Hz": -7.050487397748647,
+      "predicted806Hz": -7.050519628077306
+    },
+    {
+      "name": "bandpass",
+      "maxDb": 0.000005831164386904675,
+      "cross": 0,
+      "stereoError": 2.0489096641540527e-8,
+      "at806Hz": -0.9540287226635997,
+      "predicted806Hz": -0.9540273912592385
+    },
+    {
+      "name": "lowshelf",
+      "maxDb": 0.000001722904496181954,
+      "cross": 0,
+      "stereoError": 7.078051567077637e-8,
+      "at806Hz": 6.126172363499295,
+      "predicted806Hz": 6.1261715065735824
+    },
+    {
+      "name": "highshelf",
+      "maxDb": 0.00004228349548071211,
+      "cross": 0,
+      "stereoError": 2.905726432800293e-7,
+      "at806Hz": 2.8738295034026966,
+      "predicted806Hz": 2.873828493426405
+    },
+    {
+      "name": "eight bands",
+      "maxDb": 0.0015225341063853648,
+      "cross": 0,
+      "stereoError": 3.486638888716698e-8,
+      "at806Hz": -6.682590277326078,
+      "predicted806Hz": -6.682598113145992
+    },
+    {
+      "name": "all bypass",
+      "maxDb": 0,
+      "cross": 0,
+      "stereoError": 0,
+      "at806Hz": 0,
+      "predicted806Hz": 0
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # Live 12 Suite device and content inventory
 
-This inventory compares CHROMAFORGE 1.13 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Updated November 29, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
+This inventory compares CHROMAFORGE 1.16 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Updated November 30, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
 
 The tables account for all **13 instrument entries, four Rack types, 42 native audio effects, eight native MIDI effects and 18 core Max devices** in the relevant manual chapters. The remaining sections cover clip tools and named downloadable factory content. Similarities describe a musical task musicians can perform in CHROMAFORGE. Device code, preset formats and Pack sound libraries remain specific to their hosts.
 
@@ -13,7 +13,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Meld | Layer oscillators and map macros. Meld’s macro oscillator models and modulation matrices have no counterpart. |
 | Wavetable | Both oscillators support band-limited wavetable playback. Scan original or imported periodic WAV frames using the position knob, LFO or recorded automation. Live’s tables, modulation matrix and preset format remain separate acceptance targets. |
 | Drum Sampler, Impulse | Map independent WAV samples to up to 16 custom keys on each Studio drum track. Combine them with General MIDI kit sounds, audition pads, sequence either drum clip type and render master or stem WAVs. Per-pad processing chains and the Live playback models remain distinct. |
-| Simpler, Sampler | Audition and edit a short sample with gain, crop, reverse and transposition. Build a two-to-eight-pad slice instrument, edit transient boundaries, play it from MIDI and sequence its cuts. Play the chromatic Session Steel factory instrument with three recorded velocity layers and alternate takes. Build custom instruments from up to 32 WAV recordings across 64 key/velocity zones. Each zone supports rooted playback, alternate takes, nondestructive trim, level and sustain looping. Transfer the complete native sample map or exchange the documented SFZ subset with its WAVs. Simultaneous stacked layers, independent sustain/release loops, a per-voice modulation matrix and other sampler formats remain open. [Sample instrument guide](HANDBOOK.md#build-a-sample-instrument) |
+| Simpler, Sampler | Audition and edit a short sample with gain, crop, reverse and transposition. Build a two-to-eight-pad slice instrument, edit transient boundaries, play it from MIDI and sequence its cuts. Play the chromatic Session Steel factory instrument with three recorded velocity layers and alternate takes. Build custom instruments from up to 32 WAV recordings across 64 key/velocity zones. Up to eight independently mapped layers sound together. Each zone supports rooted playback, alternate takes, level, trim and independent loop bounds. Sustain loops play into the recording’s tail after release. Continuous loops cycle through the amplitude release. Transfer the complete native sample map or exchange the documented SFZ subset with its WAVs. Separate release-triggered sample regions, a per-voice modulation matrix and additional sampler formats remain open. [Sample instrument guide](HANDBOOK.md#build-a-sample-instrument) |
 | Collision, Electric, Tension | Play a pitched delay-line string with finger, plectrum and hammer excitation, adjustable contact position, damping, decay and sympathetic resonance. String Workshop includes eight original programs. Tine/reed electronics, bowed strings, body resonators and mallet-object modeling remain distinct Live capabilities. |
 | External Instrument | Route a Studio synth track to a named MIDI output, use a standard channel or an exclusive MPE zone, and capture hardware audio in the Timeline. Integrated hardware returns with calibrated audio latency remain open. |
 
@@ -22,7 +22,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Rack type | CHROMAFORGE coverage |
 | --- | --- |
 | Instrument Rack | Layer independently patched Studio tracks and launch a scene. Nested device chains, per-key and velocity zones, and chain selection within one instrument are absent. |
-| Drum Rack | Assign up to 16 independent samples on each drum track. Each pad has gain and tuning and can share one of eight choke groups. Play or sequence the kit, freeze it, and render it in masters and stems. Per-pad insert instruments, sends/returns and extractable chains remain open. [Drum rack guide](SAMPLE-DRUM-RACK.md) |
+| Drum Rack | Assign up to 16 independent samples on each drum track. Each pad has gain, tuning, stereo pan and a switchable resonant low-pass filter and can share one of eight choke groups. Play or sequence the kit, freeze it, and render it in masters and stems. Per-pad insert instruments, sends/returns and extractable chains remain open. [Drum rack guide](SAMPLE-DRUM-RACK.md) |
 | Audio Effect Rack | Use sound macros, the patch effects and a channel strip. Parallel audio chains, a configurable device graph and Rack Variations remain gaps. |
 | MIDI Effect Rack | Create serial and parallel MIDI processors in the device workshop. Play pitch, velocity, accent and key-range branches live, or generate and transform a phrase before applying it. Nested rack instances and third-party device formats remain open. |
 
@@ -34,7 +34,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | --- | --- |
 | Auto Filter | The synth has a resonant filter, envelope, LFO and cutoff modulation. There is no equivalent insert that processes any audio source through the full Auto Filter model set. |
 | Auto Pan-Tremolo | Track pan and stereo width are adjustable. Tempo-modulated pan/tremolo with Live’s selectable curves is absent. |
-| Channel EQ, EQ Three, EQ Eight | Studio’s three-band channel strip offers low/high shelving and a sweepable mid band. EQ Three’s band kills/crossover design and EQ Eight’s eight independent bands and display remain gaps. |
+| Channel EQ, EQ Three, EQ Eight | Use the three-band strip or the additional eight-band parametric track EQ. Each band has frequency, gain where applicable, Q, type and bypass. The response display follows all enabled bands. EQ Three’s crossover and kill behavior, independent mid/side EQ and device preset interchange remain open. |
 | Compressor, Glue Compressor, Limiter | The Studio channel compressor has threshold, ratio, attack, release and makeup, and the output chain provides peak protection. External sidechain selection, Glue’s bus-circuit model and the full Limiter controls remain gaps. |
 | Chorus-Ensemble, Delay, Echo, Filter Delay | Shape a synth with chorus and tempo-synced delay. Studio also has a post-fader, tempo-synced echo return shared across tracks. Echo’s character/modulation, Filter Delay’s independently filtered delay paths and user-insertable devices remain gaps. |
 | Reverb, Hybrid Reverb | Add reverb to a patch or send several Studio tracks through a shared stereo convolution room. Hybrid Reverb’s selectable IRs, combination modes and extensive algorithm controls are absent. |
@@ -43,7 +43,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | Looper | Record MIDI phrases with overdub and capture/comp audio on the Timeline. Continuous sound-on-sound audio looping with Looper’s transport and feedback remains a gap. |
 | Beat Repeat, Drum Buss, Gate, Multiband Dynamics | Drum programming and the channel compressor are available. There is no beat-reordering insert, drum transient/bass processor, signal gate or multiband dynamics processor. |
 | Corpus, Resonators, Spectral Resonator, Spectral Time | Dedicated resonator banks, physical resonator effects, spectral freezing and spectral delay are absent. |
-| Auto Shift, Grain Delay, Shifter, Vocoder | Clips support timing edits and samples support transposition. Real-time pitch correction/harmonization, grain delay, a frequency/ring shifter and carrier/modulator vocoding are absent. |
+| Auto Shift, Grain Delay, Shifter, Vocoder | Use granular playback to fashion a texture from a selected sample position, with independent grain pitch, size, density and spray. Real-time pitch correction and harmonization, a feedback grain-delay insert, a frequency/ring shifter and carrier/modulator vocoding remain open. |
 | Phaser-Flanger, Redux, Erosion, Vinyl Distortion | Dedicated modulation, sample-rate/bit reduction, erosion and vinyl models are absent. |
 | External Audio Effect | Local input capture is available. A compensated external hardware send/return insert is absent. |
 | Spectrum, Tuner | The master spectrum displays measured stereo levels on a log-frequency axis. The monophonic chromatic tuner reports pitch and cents with a configurable 400–480 Hz A4 reference. Live device-specific modes, presets and metering behavior need independent comparison. |
@@ -55,10 +55,10 @@ The index uses the Live 12 names. Old Sets can contain legacy devices with other
 | Live 12 MIDI effect | CHROMAFORGE coverage |
 | --- | --- |
 | Arpeggiator | A live arpeggiator has direction, rate, octave range and gate. |
-| Chord, Scale, Pitch | Chord pads, scale-aware composition, pitch editing and transpose cover related tasks. A freely chainable incoming-note harmonizer or remapping matrix remains a gap. |
+| Chord, Scale, Pitch | Chain nine chord voicings or custom signed intervals, a named scale or twelve-key remap (including muted keys), and transpose. Play the incoming-note graph or print its output into an editable phrase. Live device preset interchange remains open. |
 | Velocity, Note Length | Control performance velocity, edit individual gates and velocities, or shape a group of notes. Real-time MIDI insert curves and retrigger modes remain gaps. |
 | CC Control | MIDI Learn receives and maps CCs with range, inversion and pickup. Performer gestures can be captured and exported. The local keyboard can send modulation and sustain on an explicitly selected output. A general-purpose outgoing CC sequencer or automation insert is absent. |
-| Random | Pattern generation and variation help create alternatives. A configurable per-note random MIDI pitch-probability insert is absent. |
+| Random | Set chance, pitch range, direction and seed for a Random pitch processor in the MIDI workshop. The generated note retains its release and expression routing. Live Random device interchange remains open. |
 
 [Live 12 MIDI effect reference](https://www.ableton.com/en/live-manual/12/live-midi-effect-reference/)
 
@@ -89,7 +89,7 @@ These downloads extend a Live 12 installation. The local synth, sampler, phrase 
 
 | Pack | Named devices or tools in the published description |
 | --- | --- |
-| Granulator III | Granulator III, Robert Henke’s granular sampler. [Pack](https://www.ableton.com/en/packs/granulator-iii/) |
+| Granulator III | Studio sample clips can hold a position within each trim or slice and layer two or four grains with adjustable size, spray and independent pitch. MIDI slice pads, freeze and stems share that sound. Chromatic note envelopes and continuous position scanning remain open. [Granular playback guide](HANDBOOK.md#turn-a-sample-into-a-granular-texture) · [Pack](https://www.ableton.com/en/packs/granulator-iii/) |
 | Expressive Chords | Expressive Chords, a chord-set performance device. [Pack](https://www.ableton.com/en/packs/expressive-chords/) |
 | Sequencers | Step Arp, SQ Sequencer, Rhythmic Steps, No Rules. [Pack](https://www.ableton.com/en/packs/sequencers/) |
 | MIDI Tools by Philip Meyer | Polyrhythm, Phase Pattern, Stages, Retrigger, Slice Shuffler. [Pack](https://www.ableton.com/en/packs/midi-tools/) |

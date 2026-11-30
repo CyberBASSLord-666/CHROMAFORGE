@@ -502,3 +502,8 @@
 
 .studio-demo-picker {display:inline-flex;align-items:center;gap:.45rem;font-size:.75rem;}
 .studio-demo-picker select {max-width:10rem;}
+
+.sample-grains { border: 1px solid #48564e; border-radius: 5px; padding: .45rem .65rem; min-width: 0; }
+.sample-grains summary { padding: .3rem 0; cursor: pointer; }
+.sample-grains[open] > * + * { margin-top: .6rem; }
+.sample-grains fieldset { border: 0; padding: 0; margin-inline: 0; min-width: 0; }

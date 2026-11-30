@@ -1,6 +1,7 @@
+import { legacyMixTarget } from '../studio/mixTargets';
 import { liveDevicePlan } from '../devices/live';
 import { parseMidiDevices, type MidiDeviceProgram } from '../devices/program';
-import { parseUserInstrument, userInstrumentId, type UserInstrument } from './userInstrument';
+import { needsExtendedSampler, parseUserInstrument, userInstrumentId, type UserInstrument } from './userInstrument';
 import { phraseUsesVariation } from '../loop/noteVariation';
 import { parseGrooves, type Groove } from '../loop/groove';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
@@ -21,7 +22,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
   grooves?: Groove[];
   midiDevices?: MidiDeviceProgram[];
   liveMidiDevice?: string;
@@ -71,7 +72,7 @@ function json(input: unknown, project = false): unknown {
   return value;
 }
 /** Project documents and preset libraries both share immutable banks by their content ID. */
-function readSamplePool(input: unknown, maximum: number) {
+export function readSamplePool(input: unknown, maximum: number) {
   if (!Array.isArray(input) || !input.length || input.length > maximum)
     throw Error('Invalid sample instrument pool.');
   const banks = new Map<string, UserInstrument>();
@@ -97,7 +98,7 @@ function readSamplePool(input: unknown, maximum: number) {
     },
   };
 }
-function samplePoolWriter() {
+export function samplePoolWriter() {
   const banks = new Map<string, UserInstrument>();
   function reference(patch: Patch) {
     if (!patch.userInstrument) return patch;
@@ -126,7 +127,8 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.version !== 12 &&
     p.version !== 13 &&
     p.version !== 14 &&
-    p.version !== 15
+    p.version !== 15 &&
+    p.version !== 16
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   let rawPatch = p.patch,
@@ -267,6 +269,14 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const hasExpression = (part: Phrase) => part.layers.some((layer) =>
     layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
   );
+  const needsV16 = needsExtendedSampler(patch.userInstrument) ||
+    studio.tracks.some(track => needsExtendedSampler(track.patch.userInstrument) || track.devices?.parametric?.length ||
+      Object.values(track.clips).some(clip => clip.kind === 'sample' && clip.granular !== undefined) ||
+      track.drumRack?.some(pad => pad.pan !== undefined || pad.filter !== undefined)) ||
+    midiDevices.some(device => device.nodes.some(node =>
+      node.kind === 'scale' || node.kind === 'random' || node.kind === 'chord')) ||
+    timeline.tracks.some(track => track.sections.some(section => section.panEnvelope?.length)) ||
+    studio.automation?.some(lane => !legacyMixTarget(lane.target) || lane.points.some(p => p.curve === 'exponential'));
   const needsV15 = studio.tracks.some(t => t.nativeMonitor !== undefined);
   const needsV14 = studio.conductor?.tempo.some(p => p.rampTo !== undefined) ||
     timeline.tempo.some(p => p.rampTo !== undefined) ||
@@ -312,7 +322,7 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     ...(grooves.length ? { grooves } : {}),
     ...(midiDevices.length ? { midiDevices } : {}),
     ...(liveMidiDevice ? { liveMidiDevice } : {}),
-    version: needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
+    version: needsV16 ? 16 : needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
       ? 11
       : needsV10
         ? 10
@@ -416,10 +426,10 @@ export function parseShelf(input: unknown): Patch[] {
   if (
     !Array.isArray(shelf.patches) ||
     shelf.patches.length > 256 ||
-    (shelf.version !== 1 && shelf.version !== 2)
+    (shelf.version !== 1 && shelf.version !== 2 && shelf.version !== 3)
   )
     throw Error('Invalid user preset collection');
-  const pool = shelf.version === 2 ? readSamplePool(shelf.sampleInstruments, 256) : undefined;
+  const pool = shelf.version !== 1 ? readSamplePool(shelf.sampleInstruments, 256) : undefined;
   const patches = shelf.patches.map((item) => parsePatch(pool ? pool.restore(item) : item));
   pool?.finish();
   if (
@@ -440,7 +450,7 @@ export function packShelf(patches: Patch[]) {
     0,
   );
   if (pcmChars > MAX_PROJECT_BYTES) throw Error('Preset banks must fit within 16 MiB.');
-  return { version: 2, patches: entries, sampleInstruments };
+  return { version: sampleInstruments.some(needsExtendedSampler) ? 3 : 2, patches: entries, sampleInstruments };
 }
 export function loadUserPresets(storage: Pick<Storage, 'getItem'> = localStorage): Patch[] {
   const raw = storage.getItem(PRESETS_KEY);

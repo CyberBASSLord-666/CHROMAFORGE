@@ -23,8 +23,8 @@ import { LocatorBar } from './LocatorBar';
 import { RegionNotes } from './RegionNotes';
 import { audioOnSongGrid, placeAudioSection, songOnAudioGrid } from './arrangeAudio';
 import { arrangementEndBeat, CONDUCTOR_LIMITS, studioSecondsToBeat } from './conductor';
-import { copyStudioSongTime, editStudioSongTime, pasteStudioSongTime, type StudioTimeClipboard } from './songTime';
-import { copyTimelineSongTime, editTimelineSongTime, pasteTimelineSongTime, type TimelineTimeClipboard } from '../timeline/songTime';
+import { copyStudioSongTime, editStudioSongTime, pasteStudioSongTime } from './songTime';
+import { copyTimelineSongTime, editTimelineSongTime, pasteTimelineSongTime } from '../timeline/songTime';
 import type { SongTimeEdit } from './songTimeEdit';
 import { songEditPoints, editsBeside } from './editPoints';
 import { linearRegionLength, regionsForTrack, setTrackRegions } from './linearRegions';
@@ -32,10 +32,9 @@ import { newTrack, parseStudio, SCENE_LIMIT, TRACK_LIMIT, type StudioState } fro
 import type { StudioPlayback } from './playback';
 import './linear-arrangement.css';
 
-export interface SongClipboard {
-  studio: StudioTimeClipboard;
-  timeline: TimelineTimeClipboard;
-}
+import { PassageExchange } from './PassageExchange';
+import type { SongClipboard } from './portablePassage';
+export type { SongClipboard } from './portablePassage';
 
 export interface ArrangementAudioProps {
   exportPrintTrack?: string;
@@ -372,8 +371,8 @@ export function LinearArrangement({
   function pasteTime() {
     if (timeLock || !pasteFits || !songClipboard) return;
     try {
-      const nextStudio = pasteStudioSongTime(studio, songClipboard.studio, cursor, phrase.bpm);
-      const nextTimeline = pasteTimelineSongTime(timeline, studio, songClipboard.timeline, cursor, phrase.bpm);
+      const nextStudio = pasteStudioSongTime(studio, songClipboard.studio, cursor, phrase.bpm, songClipboard.portable);
+      const nextTimeline = pasteTimelineSongTime(timeline, studio, songClipboard.timeline, cursor, phrase.bpm, songClipboard.portable);
       stop();
       onSongTimeChange({ studio, timeline }, { studio: nextStudio, timeline: nextTimeline });
       selectRange(cursor, cursor + clipboardLength);
@@ -828,6 +827,10 @@ export function LinearArrangement({
               Paste time at cursor
             </button>
           </div>
+          <PassageExchange disabled={!!timeLock} clipboard={songClipboard} opened={(loaded) => {
+            onSongClipboardChange(loaded);
+            setClipboardFeedback('Imported passage ready to paste on its own tracks.');
+          }} />
           {clipboardFeedback && <p role="status">{clipboardFeedback}</p>}
           {songClipboard && cursor > selectionEnd + 1e-7 &&
             <p>Place the song cursor at or before beat {round(selectionEnd)} to paste.</p>}

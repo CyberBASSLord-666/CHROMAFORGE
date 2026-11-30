@@ -19,14 +19,14 @@ export function RecordedSourceInfo({ bank }: { bank: Bank }) {
         <summary>Notes and velocity layers</summary>
         <p>
           {bank.category === 'User'
-            ? 'A key and velocity must fall inside a zone. When zones overlap the nearest root pitch wins.'
+            ? 'A key and velocity must fall inside a zone. Each playback layer sounds its closest matching root. Layers with matching zones sound together.'
             : 'Each key uses the nearest recorded pitch. How hard you play selects the attack.'}
         </p>
         {bank.category === 'User' ? (
           <ul aria-label="User instrument zones">
             {bank.zones.map((z, i) => (
               <li key={i}>
-                Zone {i + 1} · root {noteName(z.root)} · keys {noteName(z.lowKey ?? 0)}–
+                Zone {i + 1} · layer {z.layer ?? 1} · root {noteName(z.root)} · keys {noteName(z.lowKey ?? 0)}–
                 {noteName(z.highKey ?? 127)} · velocity {z.lowVelocity}–{z.highVelocity}
               </li>
             ))}

@@ -98,3 +98,7 @@
 .picture-reference>summary {display:flex;align-items:center;gap:.5rem;cursor:pointer;font-weight:650}
 .picture-reference video {display:block;width:100%;max-height:50vh;background:#101113;margin:.8rem 0;object-fit:contain}
 .picture-reference label,.picture-reference input {min-width:0;max-width:100%}
+
+.aligned-stems input[type=file] { max-width: 100%; min-width: 0; }
+.aligned-stems code { overflow-wrap: anywhere; }
+.aligned-stems > div, .aligned-stems > details { margin-top: .75rem; }

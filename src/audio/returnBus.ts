@@ -1,3 +1,4 @@
+import type { ReturnTarget } from '../studio/mixTargets';
 import { defaultRouting, type StudioRouting, type TrackRoute } from '../studio/routing';
 
 const impulses = new WeakMap<BaseAudioContext, AudioBuffer>();
@@ -142,8 +143,18 @@ export class ReturnBus {
     }
     if (initial || divisionChanged) this.setTempo(currentBpm, now, initial);
   }
+  divisionAutomated = false;
+  automationParam(target: ReturnTarget): AudioParam {
+    if (target === 'delayBeats') return this.echo.delayTime;
+    return target === 'roomGain'
+      ? this.roomLevel.gain
+      : target === 'echoGain'
+        ? this.echoLevel.gain
+        : this.feedback.gain;
+  }
   setTempo(bpm: number, at: number, initial = false) {
     this.bpm = bpm;
+    if (this.divisionAutomated) return;
     const value = Math.min(12, (60 * this.config.delayBeats) / bpm);
     if (initial) this.echo.delayTime.setValueAtTime(value, at);
     else this.echo.delayTime.setTargetAtTime(value, at, 0.012);

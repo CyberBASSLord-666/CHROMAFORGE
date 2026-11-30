@@ -273,9 +273,12 @@ test('reference picture and source-relative clip level survive a portable ripple
     { second: 0.25, gain: 0.4, curve: 'hold' },
     { second: 2, gain: 1.25, curve: 'linear' },
   ];
+  s.tracks[0].sections[0].panEnvelope = [{second: 1, pan: -0.7, curve: 'linear'}];
   const result = editAudioTime(s, { kind: 'duplicate', start: 1, end: 3 });
   const reopened = parseTimeline(JSON.parse(JSON.stringify(result)));
   assert.deepEqual(reopened.picture, s.picture);
-  for (const c of reopened.tracks[0].sections)
+  for (const c of reopened.tracks[0].sections) {
     assert.deepEqual(c.volumeEnvelope, s.tracks[0].sections[0].volumeEnvelope);
+    assert.deepEqual(c.panEnvelope, s.tracks[0].sections[0].panEnvelope);
+  }
 });

@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import 'fake-indexeddb/auto';
+import { unzipSync, zipSync } from 'fflate';
+import { FACTORY_PRESETS } from '../src/model/presets';
+import { applyUserInstrument, importUserSample } from '../src/model/userInstrument';
+import { emptyStudio, newTrack, parseStudio } from '../src/studio/model';
+import { copyStudioSongTime, pasteStudioSongTime } from '../src/studio/songTimeClipboard';
+import { exportPassage, importPassage } from '../src/studio/portablePassage';
+import { copyTimelineSongTime, pasteTimelineSongTime } from '../src/timeline/songTime';
+import { emptyTimeline, addTimelineTrack, addTimelineTake } from '../src/timeline/model';
+import { linkTracks, pairTakes } from '../src/timeline/linkedComp';
+import { storeTimelineAudio, storedAudio } from '../src/timeline/assets';
+import { defaultRouting } from '../src/studio/routing';
+
+const hit = (file: string) => readFile(new URL('../public/multisamples/studio-room-kit/' + file, import.meta.url));
+test('a complete portable passage preserves recorded audio, a custom instrument, drum pads, linked takes and independent track identities', async () => {
+  const kick = await hit('36-kick-1-1.wav'), snare = await hit('38-snare-1-1.wav');
+  const recording = await importUserSample(new File([kick], 'Kick.wav'));
+  const patch = applyUserInstrument(FACTORY_PRESETS[0], { name: 'Tuned kick', samples: [recording],
+    zones: [{ root: 36, lowKey: 0, highKey: 127, lowVelocity: 1, highVelocity: 127, sampleIds: [recording.id] }] });
+  const studio = emptyStudio(), id = studio.scenes[0].id;
+  const drums = newTrack('drums', 'Recorded kit', patch);
+  drums.drumRack = [{ note: 38, assetId: 'hit', gain: 0.8, choke: 1 }];
+  drums.clips[id] = { kind: 'drums', beats: 4, hits: [{ beat: 0.25, note: 38, velocity: 112 }] };
+  drums.route = { group: 'bus', echo: .2, room: .4 };
+  studio.routing = { ...defaultRouting, groups: [{ id: 'bus', name: 'Shells', gain: .8, mute: false }] };
+  studio.tracks = [drums]; studio.arrangement = [{ id: 'intro', repeats: 1, sceneId: id }];
+  studio.assets = [{ id: 'hit', name: 'Snare.wav', mime: 'audio/wav', data: snare.toString('base64') }];
+  studio.automation = [{ target: 'pan', trackId: drums.id, points: [{ beat: 0, curve: 'linear', value: -.3 }] }];
+  let timeline = addTimelineTrack(addTimelineTrack(emptyTimeline(), 'Kick mic'), 'Snare mic');
+  const sources = await Promise.all([storeTimelineAudio(new Blob([kick]), 'Kick.wav'), storeTimelineAudio(new Blob([snare]), 'Snare.wav')]);
+  timeline.tracks.forEach((track, i) => { timeline = addTimelineTake(timeline, track.id, sources[i], 0, 'recording-' + i); });
+  timeline = linkTracks(timeline, timeline.tracks.map(t => t.id), 'Mics');
+  timeline = pairTakes(timeline, timeline.compGroups![0], 'Take 1', timeline.tracks.map(t => ({trackId:t.id,takeId:t.takes[0].id})));
+  const captured = { studio: copyStudioSongTime(studio, 0, 1, 120), timeline: copyTimelineSongTime(timeline, studio, 0, 1, 120) };
+  const bundle = await exportPassage(captured);
+  const entries = unzipSync(new Uint8Array(await bundle.arrayBuffer()));
+  assert.equal(Object.keys(entries).filter(k => k.startsWith('audio/')).length, 2);
+  const doc = JSON.parse(new TextDecoder().decode(entries['passage.json']));
+  assert.equal(doc.sampleInstruments.length, 1);
+  assert.equal(doc.studio.source.tracks[0].patch.userInstrument, undefined);
+  const imported = await importPassage(bundle);
+  const independent = await importPassage(bundle);
+  assert.notEqual(independent.studio.source.tracks[0].id, imported.studio.source.tracks[0].id);
+  const destination = structuredClone(studio);
+  destination.tracks[0].name = 'Existing kit';
+  destination.assets[0].data = kick.toString('base64');
+  const placed = parseStudio(pasteStudioSongTime(destination, imported.studio, 1, 120, true));
+  assert.equal(placed.tracks.length, 2);
+  const added = placed.tracks[1];
+  assert.notEqual(added.id, drums.id); assert.equal(added.patch.userInstrument!.samples[0].pcm, recording.pcm);
+  assert.notEqual(added.route!.group, 'bus'); assert.equal(placed.routing!.groups.length, 2);
+  assert.notEqual(added.drumRack![0].assetId, 'hit');
+  assert.equal(placed.assets.find(a => a.id === added.drumRack![0].assetId)!.data, snare.toString('base64'));
+  assert.equal(placed.assets.find(a => a.id === 'hit')!.data, kick.toString('base64'));
+  assert(placed.automation!.some(l => l.trackId === added.id));
+  assert.equal(pasteStudioSongTime(placed, imported.studio, 2, 120, true).tracks.length, 2);
+  const layer = pasteTimelineSongTime(timeline, destination, imported.timeline, 1, 120, true);
+  assert.equal(layer.tracks.length, 4); assert.equal(layer.compGroups!.length, 2);
+  const linked = layer.compGroups![1];
+  assert.deepEqual(linked.trackIds, layer.tracks.slice(2).map(t => t.id));
+  assert.equal(linked.passes.length, 1);
+  assert.equal(pasteTimelineSongTime(layer, placed, imported.timeline, 2, 120, true).tracks.length, 4);
+  for (const [i, track] of layer.tracks.slice(2).entries()) {
+    assert.equal(track.takes[0].startBeat, 1);
+    const audio = await storedAudio(track.takes[0].assetId);
+    assert.deepEqual(Buffer.from(await audio.blob.arrayBuffer()), [kick, snare][i]);
+  }
+  const corrupt = { ...entries, ['audio/' + sources[0].id + '.wav']: new Uint8Array(snare) };
+  await assert.rejects(importPassage(new Blob([zipSync(corrupt, { level: 0 })])), /incomplete audio|integrity/);
+});
+
+test('a sub-beat audio-only rest opens with no fake Studio scene and invalid manifests are rejected', async () => {
+  const studio = emptyStudio(), timeline = emptyTimeline();
+  const clipboard = { studio: copyStudioSongTime(studio, 0, .25, 120), timeline: copyTimelineSongTime(timeline, studio, 0, .25, 120) };
+  const file = await exportPassage(clipboard);
+  const round = await importPassage(file);
+  assert.equal(round.timeline.lengthBeats, .25);
+  assert.equal(round.studio.source.scenes.length, 0);
+  assert.equal(pasteStudioSongTime(studio, round.studio, 0, 120, true).tracks.length, 0);
+  const members = unzipSync(new Uint8Array(await file.arrayBuffer()));
+  const manifest = JSON.parse(new TextDecoder().decode(members['manifest.json']));
+  members['manifest.json'] = new TextEncoder().encode(JSON.stringify({...manifest, version: 2}));
+  await assert.rejects(importPassage(new Blob([zipSync(members, { level: 0 })])), /Unsupported portable passage/);
+});

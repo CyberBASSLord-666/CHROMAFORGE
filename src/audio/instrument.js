@@ -579,22 +579,28 @@ export class InstrumentDSP {
     v.key = key;
   }
 
-  recordedZone(note, velocity) {
+  recordedZones(note, velocity) {
     const zones = this.recordingZones ??= recordedBanks.get(this.p.recordedBank);
-    if (!zones) return null;
+    if (!zones) return [];
     const strike = clamp(Math.round(velocity * 127), 1, 127);
-    let selected,
-      nearest = Infinity;
+    const layers = [];
     for (const zone of zones) {
-      if (strike < zone.lowVelocity || strike > zone.highVelocity ||
+      const layer = zone.layer ?? 1;
+      if (!Number.isInteger(layer) || layer < 1 || layer > 8 ||
+          strike < zone.lowVelocity || strike > zone.highVelocity ||
           note < (zone.lowKey ?? 0) || note > (zone.highKey ?? 127)) continue;
+      const existing = layers[layer - 1];
       const distance = Math.abs(note - zone.root);
-      if (distance < nearest || (distance === nearest && zone.root < selected.root)) {
-        selected = zone;
-        nearest = distance;
+      if (!existing || distance < Math.abs(note - existing.root) ||
+          (distance === Math.abs(note - existing.root) && zone.root < existing.root)) {
+        layers[layer - 1] = zone;
       }
     }
-    return selected;
+    return layers.filter(Boolean);
+  }
+
+  recordedZone(note, velocity) {
+    return this.recordedZones(note, velocity)[0];
   }
 
   recordedAttack(selected) {
@@ -605,12 +611,16 @@ export class InstrumentDSP {
     const last = take.pcm.length - 1;
     const start = Math.min(last - 1, Math.floor((selected.start ?? 0) * take.pcm.length + 1e-9));
     const end = clamp(Math.ceil((selected.end ?? 1) * take.pcm.length - 1e-9) - 1, start + 1, last);
-    // Overlap the last few milliseconds with the beginning to avoid a discontinuity
-    // at the loop boundary. Both reads stay inside the nondestructive trim.
-    const crossfade = selected.loop ? Math.min(take.rate * 0.005, (end - start) / 4) : 0;
-    return { take, rootHz: hz(selected.root), position: start, step: 1, start, end,
-      gain: 10 ** ((selected.gainDb ?? 0) / 20), crossfade };
-
+    const loopStart = selected.loopStart === undefined ? start
+      : clamp(Math.floor(selected.loopStart * take.pcm.length + 1e-9), start, end - 1);
+    const loopEnd = selected.loopEnd === undefined ? end
+      : clamp(Math.ceil(selected.loopEnd * take.pcm.length - 1e-9) - 1, loopStart + 1, end);
+    const crossfade = selected.loop ? Math.min(take.rate * 0.005, (loopEnd - loopStart) / 4) : 0;
+    return {
+      take, rootHz: hz(selected.root), position: start, step: 1, start, end, loopStart, loopEnd,
+      gain: 10 ** ((selected.gainDb ?? 0) / 20), crossfade,
+      continuous: selected.loopMode === 'continuous', crossing: false, done: false,
+    };
   }
 
   noteOn(key) {
@@ -622,8 +632,8 @@ export class InstrumentDSP {
         return;
       }
     }
-    const recording = p.recordedBank ? this.recordedAttack(key.recordedZone) : null;
-    if (p.recordedBank && !recording) return;
+    const recordings = p.recordedBank ? key.recordedZones.map(zone => this.recordedAttack(zone)).filter(Boolean) : null;
+    if (recordings && !recordings.length) return;
     const live = this.voices.filter((v) => !v.stolen);
     if (live.length >= this.voiceLimit) {
       // Release tails are already on their way out. Next reclaim a pedal-only
@@ -643,7 +653,10 @@ export class InstrumentDSP {
     }
     const pan = (((key.note * 17) % 11) - 5) * 0.023;
     const v = {
-      recording,
+      recording: recordings?.[0],
+      // Layered samplers share the note's envelope, filter, expression and voice budget.
+      // Only notes playing several samples take the multichannel mixing path.
+      recordingLayers: recordings?.length > 1 ? recordings : null,
       amp: 0,
       env: 0,
       held: true,
@@ -783,15 +796,15 @@ export class InstrumentDSP {
     }
     const controller = this.source(e.source);
     if (e.type === 'noteOn') {
-      const recordedZone = this.p.recordedBank ? this.recordedZone(e.note, e.velocity) : null;
-      if (this.p.recordedBank && !recordedZone) return;
+      const recordedZones = this.p.recordedBank ? this.recordedZones(e.note, e.velocity) : null;
+      if (recordedZones && !recordedZones.length) return;
       if (this.p.tuning?.keyboardMap && hz(e.note, this.p.tuning) === null) return;
       // Poly pressure is addressed by pitch rather than note ID. An overlapping
       // strike on the same still-held pitch inherits its current pressure.
       const pressed = this.keys.findLast(
         (key) => key.down && key.source === e.source && key.note === e.note,
       );
-      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0, pitch: 0, fingerPressure: 0, slide: 64 / 127, recordedZone };
+      const key = { ...e, down: true, pressure: pressed?.pressure ?? 0, pitch: 0, fingerPressure: 0, slide: 64 / 127, recordedZones };
       this.keys.push(key);
       if (this.keys.length > 512) this.keys.shift();
       this.noteOn(key);
@@ -894,8 +907,11 @@ export class InstrumentDSP {
     v.freq += (v.targetHz - v.freq) * this.glideStep;
     const pitch = v.bend + (p.lfoTarget === 'pitch' ? this.lfo * lfoDepth * 0.8 : 0);
     const freq = (v.freq * 2 ** (pitch / 12)) / this.rate;
-    if (v.recording)
+    if (v.recordingLayers) {
+      for (const layer of v.recordingLayers) layer.step = freq * layer.take.rate / layer.rootHz;
+    } else if (v.recording) {
       v.recording.step = freq * v.recording.take.rate / v.recording.rootHz;
+    }
     v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
     v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
     v.freqSub = Math.min(0.465, freq * 0.5);
@@ -948,36 +964,52 @@ export class InstrumentDSP {
     v.gain += (targetGain - v.gain) * this.smooth;
   }
 
-  recordedSample(v) {
-    const source = v.recording,
-      pcm = source.take.pcm;
-    // A pedal-up during a crossfade completes the current splice before the
-    // final one-shot pass, so release never jumps back to the unmixed tail.
-    const looping = source.crossfade > 0 && (v.held || source.crossing);
-    if (source.position >= source.end) {
-      if (looping) {
-        const back = source.start + source.crossfade;
-        source.position = back + ((source.position - source.end) % (source.end - back));
-        source.crossing = false;
-      } else {
-        v.key.exhausted = true;
-        v.held = false;
-        v.amp = 0;
-        return 0;
-      }
+  readRecording(source, held) {
+    if (source.done) return 0;
+    const looping = source.crossfade > 0 && (held || source.continuous || source.crossing);
+    // Finish an in-progress splice on pedal-up, then let a sustain loop play into its tail.
+    if (looping && source.position >= source.loopEnd) {
+      const back = source.loopStart + source.crossfade;
+      source.position = back + ((source.position - source.loopEnd) % (source.loopEnd - back));
+      source.crossing = false;
     }
+    if (source.position >= source.end) {
+      source.done = true;
+      return 0;
+    }
+    const pcm = source.take.pcm;
     const i = Math.floor(source.position);
     let sample = pcm[i] + (pcm[i + 1] - pcm[i]) * (source.position - i);
-    const overlap = source.position - (source.end - source.crossfade);
-    if ((v.held || source.crossing) && source.crossfade > 0 && overlap >= 0) {
+    const overlap = source.position - (source.loopEnd - source.crossfade);
+    if (looping && overlap >= 0) {
       source.crossing = true;
-      const head = source.start + overlap;
+      const head = source.loopStart + overlap;
       const j = Math.floor(head);
       const next = pcm[j] + (pcm[j + 1] - pcm[j]) * (head - j);
       sample += (next - sample) * (overlap / source.crossfade);
     }
     source.position += source.step;
     return sample * source.gain / 32768;
+  }
+
+  recordedSample(v) {
+    let sample = 0;
+    let playing = false;
+    if (v.recordingLayers) {
+      for (const layer of v.recordingLayers) {
+        sample += this.readRecording(layer, v.held);
+        if (!layer.done) playing = true;
+      }
+    } else {
+      sample = this.readRecording(v.recording, v.held);
+      playing = !v.recording.done;
+    }
+    if (!playing) {
+      v.key.exhausted = true;
+      v.held = false;
+      v.amp = 0;
+    }
+    return sample;
   }
 
   oscillatorSample(v) {

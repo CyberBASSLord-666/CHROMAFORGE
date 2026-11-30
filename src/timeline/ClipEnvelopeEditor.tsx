@@ -1,10 +1,10 @@
-import { useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent, type PointerEvent } from 'react';
 import {
-  clipGainAt,
-  editClipGainPoint,
-  MAX_CLIP_GAIN_POINTS,
+  editEnvelopePoint,
+  envelopeValue,
+  MAX_CLIP_ENVELOPE_POINTS,
   preceding,
-  type ClipGainPoint,
+  type ClipBreakpoint,
 } from './clipEnvelope';
 import { sourceAtBeat, type CompSection, type TimelineTake } from './model';
 import './clip-envelope.css';
@@ -14,10 +14,18 @@ interface Props {
   take: TimelineTake;
   duration: number;
   playing: boolean;
-  commit: (edit: () => ClipGainPoint[], message: string) => boolean;
+  parameter: 'volume' | 'pan';
+  commit: (
+    edit: () => Pick<CompSection, 'volumeEnvelope' | 'panEnvelope'>,
+    message: string,
+  ) => boolean;
 }
+interface EditorPoint extends ClipBreakpoint {
+  value: number;
+}
+const readValue = (p: EditorPoint) => p.value;
 const number = (n: number) => Number(n.toFixed(6));
-function suggestedSecond(points: ClipGainPoint[], start: number, end: number) {
+function suggestedSecond(points: EditorPoint[], start: number, end: number) {
   const visible = points.map((p) => p.second).filter((v) => v >= start && v <= end);
   if (visible[0] !== start) return start;
   if (visible.at(-1) !== end) return end;
@@ -30,52 +38,54 @@ function suggestedSecond(points: ClipGainPoint[], start: number, end: number) {
 }
 
 type PlotProps = {
-  points: ClipGainPoint[];
+  minimum: number;
+  points: EditorPoint[];
   selected: number | 'new';
   start: number;
   end: number;
   playing: boolean;
   choose: (second: number) => void;
-  save: (index: number | null, point: ClipGainPoint) => void;
+  save: (index: number | null, point: EditorPoint) => void;
 };
 type Gesture = {
   id: number;
   index: number | null;
   x: number;
   y: number;
-  points: ClipGainPoint[];
+  points: EditorPoint[];
 };
-function EnvelopePlot({ points, selected, start, end, playing, choose, save }: PlotProps) {
+function EnvelopePlot({ minimum, points, selected, start, end, playing, choose, save }: PlotProps) {
   const gesture = useRef<Gesture | null>(null);
-  const [draft, setDraft] = useState<ClipGainPoint | null>(null);
+  const [draft, setDraft] = useState<EditorPoint | null>(null);
   const edited = gesture.current?.index;
   const preview = draft
     ? [...points.filter((_, i) => i !== edited), draft].sort((a, b) => a.second - b.second)
     : points;
   const x = (second: number) => (end === start ? 6 : 6 + (988 * (second - start)) / (end - start));
-  const y = (gain: number) => 70 - gain * 32;
+  const y = (value: number) => 70 - (value - minimum) * 32;
   const visible = preview.filter((p) => p.second >= start && p.second <= end);
-  let path = 'M 6 ' + y(clipGainAt(preview, start));
+  let path = 'M 6 ' + y(envelopeValue(preview, start, readValue, minimum + 1));
   let last = preview[preceding(preview, start, (p) => p.second)];
   for (const p of visible) {
     if (last?.curve === 'hold') path += ' H ' + x(p.second);
-    path += ' L ' + x(p.second) + ' ' + y(p.gain);
+    path += ' L ' + x(p.second) + ' ' + y(p.value);
     last = p;
   }
-  path += ' L 994 ' + y(clipGainAt(preview, end));
+  path += ' L 994 ' + y(envelopeValue(preview, end, readValue, minimum + 1));
   const coordinates = (
     e: PointerEvent<SVGSVGElement>,
-    curve: ClipGainPoint['curve'],
-  ): ClipGainPoint => {
+    curve: EditorPoint['curve'],
+  ): EditorPoint => {
     const rect = e.currentTarget.getBoundingClientRect();
     const frac = ((1000 * (e.clientX - rect.left)) / rect.width - 6) / 988;
     return {
       second: Math.min(end, Math.max(start, number(start + frac * (end - start)))),
-      gain: Math.min(
-        2,
+      value: Math.min(
+        minimum + 2,
         Math.max(
-          0,
-          Math.round(((70 - (76 * (e.clientY - rect.top)) / rect.height) / 32) * 100) / 100,
+          minimum,
+          minimum +
+            Math.round(((70 - (76 * (e.clientY - rect.top)) / rect.height) / 32) * 100) / 100,
         ),
       ),
       curve,
@@ -110,7 +120,7 @@ function EnvelopePlot({ points, selected, start, end, playing, choose, save }: P
           if (p.second < start || p.second > end) return;
           const delta = Math.hypot(
             e.clientX - (rect.left + (x(p.second) * rect.width) / 1000),
-            e.clientY - (rect.top + (y(p.gain) * rect.height) / 76),
+            e.clientY - (rect.top + (y(p.value) * rect.height) / 76),
           );
           if (delta < distance) {
             distance = delta;
@@ -147,17 +157,44 @@ function EnvelopePlot({ points, selected, start, end, playing, choose, save }: P
         <path
           key={i}
           className={p.second === selected ? 'tl-volume-handle current' : 'tl-volume-handle'}
-          d={`M ${x(p.second)} ${y(p.gain)} h 0.001`}
+          d={`M ${x(p.second)} ${y(p.value)} h 0.001`}
         />
       ))}
     </svg>
   );
 }
 
-const EMPTY_POINTS: ClipGainPoint[] = [];
-export function ClipEnvelopeEditor({ section, take, duration, playing, commit }: Props) {
+export function ClipEnvelopeEditor({ parameter, section, take, duration, playing, commit }: Props) {
   const [selected, select] = useState<number | 'new'>('new');
-  const points = section.volumeEnvelope ?? EMPTY_POINTS;
+  const isPan = parameter === 'pan';
+  const title = isPan ? 'Pan' : 'Volume';
+  const minimum = isPan ? -1 : 0;
+  const points = useMemo(
+    () =>
+      isPan
+        ? (section.panEnvelope ?? []).map(({ second, pan, curve }) => ({
+            second,
+            value: pan,
+            curve,
+          }))
+        : (section.volumeEnvelope ?? []).map(({ second, gain, curve }) => ({
+            second,
+            value: gain,
+            curve,
+          })),
+    [isPan, section.panEnvelope, section.volumeEnvelope],
+  );
+  const describe = (value: number) => {
+    const percent = number(value * 100);
+    if (!isPan) return percent + '%';
+    return percent === 0 ? 'center' : Math.abs(percent) + '% ' + (percent < 0 ? 'left' : 'right');
+  };
+  const update = (next: EditorPoint[]) =>
+    isPan
+      ? { panEnvelope: next.map(({ second, value, curve }) => ({ second, pan: value, curve })) }
+      : {
+          volumeEnvelope: next.map(({ second, value, curve }) => ({ second, gain: value, curve })),
+        };
   const index = selected === 'new' ? -1 : points.findIndex((p) => p.second === selected);
   const point = points[index];
   const start = sourceAtBeat(take, section.startBeat),
@@ -167,37 +204,39 @@ export function ClipEnvelopeEditor({ section, take, duration, playing, commit }:
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const second = Number(data.get('second'));
-    const gain = Number(data.get('gain')) / 100;
+    const value = Number(data.get('value')) / 100;
     const curve = data.get('curve') === 'hold' ? 'hold' : 'linear';
-    save(point ? index : null, { second, gain, curve });
+    save(point ? index : null, { second, value, curve });
   };
-  function save(index: number | null, point: ClipGainPoint) {
+  function save(index: number | null, point: EditorPoint) {
     if (
       commit(
-        () => editClipGainPoint(points, index, point, duration),
-        index === null ? 'Clip volume point added.' : 'Clip volume point updated.',
+        () => update(editEnvelopePoint(points, index, point)),
+        'Clip ' + parameter + (index === null ? ' point added.' : ' point updated.'),
       )
     )
       select(point.second);
   }
   return (
-    <details className="tl-details tl-clip-volume">
+    <details className={'tl-details tl-envelope tl-clip-' + parameter}>
       <summary>
-        Clip volume envelope{' '}
+        Clip {parameter} envelope{' '}
         <small>{points.length === 1 ? '1 point' : points.length + ' points'}</small>
       </summary>
       <p>
-        Tap the graph to add a point. Drag a point to change its time and level, or use the fields
-        below. Start at 100% and add a quieter point to fade down. Linear ramps to the next point.
-        Hold keeps the level steady until it gets there.
+        {isPan
+          ? 'Tap the graph or enter points to move this clip between the left and right speakers. Start at −100% and add +100% later to sweep across. Center (0%) follows the track pan. Clip and track pan add together up to hard left or right.'
+          : 'Tap the graph to add a point. Drag a point to change its time and level, or use the fields below. Start at 100% and add a quieter point to fade down.'}{' '}
+        Linear moves to the next point. Hold keeps the current value until the next point.
       </p>
       <div className="tl-envelope-caption">
         <span>
           Source {number(start)}–{number(end)} s
         </span>
-        <span>0–200% volume</span>
+        <span>{isPan ? 'Left −100% · Center 0% · Right +100%' : '0–200% volume'}</span>
       </div>
       <EnvelopePlot
+        minimum={minimum}
         points={points}
         selected={selected}
         start={start}
@@ -208,27 +247,27 @@ export function ClipEnvelopeEditor({ section, take, duration, playing, commit }:
       />
       {playing && <p>Pause playback to draw on the envelope.</p>}
       <label>
-        Volume point
+        {title} point
         <select
-          aria-label="Volume point"
+          aria-label={title + ' point'}
           value={point ? point.second : 'new'}
           onChange={(e) => select(e.target.value === 'new' ? 'new' : Number(e.target.value))}
         >
           <option value="new">New point</option>
           {points.map((p, i) => (
             <option key={p.second} value={p.second}>
-              {i + 1} · {number(p.second)} s · {number(p.gain * 100)}% · {p.curve}
+              {i + 1} · {number(p.second)} s · {describe(p.value)} · {p.curve}
             </option>
           ))}
         </select>
       </label>
       <form
         className="tl-form"
-        key={point ? [point.second, point.gain, point.curve].join('/') : 'new/' + suggested}
+        key={point ? [point.second, point.value, point.curve].join('/') : 'new/' + suggested}
         onSubmit={apply}
       >
         <label>
-          Volume source seconds
+          {title} source seconds
           <input
             type="number"
             name="second"
@@ -240,36 +279,36 @@ export function ClipEnvelopeEditor({ section, take, duration, playing, commit }:
           />
         </label>
         <label>
-          Clip volume (%)
+          Clip {parameter} (%)
           <input
             type="number"
-            name="gain"
-            min={0}
-            max={200}
+            name="value"
+            min={minimum * 100}
+            max={(minimum + 2) * 100}
             step="any"
             required
-            defaultValue={
-              point ? number(point.gain * 100) : number(clipGainAt(points, suggested) * 100)
-            }
+            defaultValue={number(
+              (point?.value ?? envelopeValue(points, suggested, readValue, minimum + 1)) * 100,
+            )}
           />
         </label>
         <label>
-          Curve to next point
+          {isPan ? 'Pan curve to next point' : 'Curve to next point'}
           <select name="curve" defaultValue={point?.curve ?? 'linear'}>
             <option value="linear">Linear</option>
             <option value="hold">Hold</option>
           </select>
         </label>
-        <button type="submit" disabled={!point && points.length >= MAX_CLIP_GAIN_POINTS}>
-          {point ? 'Apply volume point' : 'Add volume point'}
+        <button type="submit" disabled={!point && points.length >= MAX_CLIP_ENVELOPE_POINTS}>
+          {point ? 'Apply' : 'Add'} {parameter} point
         </button>
         {point && (
           <button
             type="button"
-            disabled={points.length >= MAX_CLIP_GAIN_POINTS}
+            disabled={points.length >= MAX_CLIP_ENVELOPE_POINTS}
             onClick={() => select('new')}
           >
-            New volume point
+            New {parameter} point
           </button>
         )}
         {point && (
@@ -278,14 +317,14 @@ export function ClipEnvelopeEditor({ section, take, duration, playing, commit }:
             onClick={() => {
               if (
                 commit(
-                  () => editClipGainPoint(points, index, null, duration),
-                  'Clip volume point removed.',
+                  () => update(editEnvelopePoint(points, index, null)),
+                  'Clip ' + parameter + ' point removed.',
                 )
               )
                 select('new');
             }}
           >
-            Remove volume point
+            Remove {parameter} point
           </button>
         )}
       </form>
@@ -293,11 +332,20 @@ export function ClipEnvelopeEditor({ section, take, duration, playing, commit }:
         <button
           type="button"
           onClick={() => {
-            if (commit(() => [], 'Clip volume reset to 100%. Undo restores the curve.'))
+            if (
+              commit(
+                () => update([]),
+                'Clip ' +
+                  parameter +
+                  ' reset to ' +
+                  (isPan ? 'center' : '100%') +
+                  '. Undo restores the curve.',
+              )
+            )
               select('new');
           }}
         >
-          Reset clip volume
+          Reset clip {parameter}
         </button>
       )}
     </details>

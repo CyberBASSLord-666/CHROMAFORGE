@@ -1,4 +1,4 @@
-.tl-clip-volume .tl-envelope-caption {
+.tl-envelope .tl-envelope-caption {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -27,7 +27,7 @@
   stroke: var(--lime);
   stroke-width: 2.5px;
 }
-.tl-clip-volume .tl-form {
+.tl-envelope .tl-form {
   margin-block: 8px;
 }
 

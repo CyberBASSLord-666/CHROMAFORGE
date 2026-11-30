@@ -37,3 +37,4 @@
   .dw-node summary small { display: block; margin-inline-start: 1rem; }
   .dw-actions > * { flex: 1 1 9rem; }
 }
+.dw-node .dw-pitch-map { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr)); gap: .55rem; }

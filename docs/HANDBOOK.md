@@ -70,6 +70,15 @@ If loading fails, keep the instrument selected and choose **Retry instrument** w
 4. Choose **Download sample pack ZIP** to keep a reusable copy. In CHROMAFORGE, choose **Open local pack ZIP** and select the saved ZIP directly. To use another sampler, extract the full ZIP, keep the SFZ file and its WAV folders together, and open the SFZ in an SFZ-compatible sampler. The recording credits and license travel with the pack. The [Recording Room reference](RECORDING-ROOM.md) in the release lists every drum key and recording source.
 5. To use the packs away from the internet, extract the CHROMAFORGE release. With Node.js 22.12 or later installed, run **Open CHROMAFORGE.cmd** on Windows, **Open CHROMAFORGE.command** on macOS, or `npm start` from the extracted folder on Linux. The installed copy serves the bundled instruments locally. If you have unpacked several instruments into one folder, use **SFZ instrument exchange → Choose SFZ map** to select one map and its recordings.
 
+## Convert a drum recording to an editable clip
+
+1. Open **Studio → Session** and select the destination scene by its column heading or the **Session scene** menu on a narrow screen. Set the project tempo to the performance tempo if you want its attacks to line up with beat numbers. The scene length sets how much audio to analyse.
+2. Expand **Convert a drum recording to a clip**, choose a drum-only WAV, and enter **Excerpt start (seconds)** if the groove begins later in the file. Listen using **Original recording**, then choose **Detect drum hits**.
+3. Choose **Listen to drum clip** to hear the detected timing on Studio’s drum kit. Use **Next hit** to inspect the draft. Choose **Kick**, **Snare** or **Hi-hat** under **Drum classification**, adjust **Beat from start** or **Hit velocity**, then choose **Apply hit**. Add or remove hits to repair missed doubles or noise.
+4. Choose **Add as new drum track** to place the corrected clip in the selected scene. Launch the scene, edit the timed hits again, or choose **Undo Studio edit** to remove the added track. Save the project to keep it.
+
+The analyser follows transients without quantizing them and estimates velocity from attack strength. Use a clean drum stem with distinct hits. Simultaneous strikes, rapid rolls and pitched instruments can produce merged or misclassified hits. Open and pedal hats initially map to the closed-hat key. The committed editor supports other GM percussion keys.
+
 ## Play and remix a complete demo song
 
 To hear a song first, open **Demos**, search its title and choose **Listen** for an excerpt of up to 20 seconds. **Stop preview** ends the excerpt. Choose **Open in Studio** when you want to play the full arrangement.
@@ -80,12 +89,24 @@ To hear a song first, open **Demos**, search its title and choose **Listen** for
 4. In **Session**, select a populated clip on a melodic track, then choose **Edit in piano roll**. Move the last melody note up one step and choose **Save notes back to Studio**. Replay the section to hear how the new note changes the cadence.
 5. To take home a WAV, choose **Arrange → Export song → Stereo mix · WAV → Render WAV**. In **Your WAV recording**, play the take and choose **Download WAV**. Choose **Project → Export JSON** to keep an editable version of your remix.
 
+## Bring a Live Set or Clip into Studio
+
+Choose **Studio → Import MIDI song → Choose MIDI or Live file**. Select a Live 11/12 **.als** arrangement or saved MIDI **.alc**, review the tracks, choose your replacement sounds and import. [Supported timing, sounds and step-by-step examples](LIVE-IMPORT.md)
+
+## Turn a sample into a granular texture
+
+1. In **Studio → Session**, add a **Sample** track and choose **Import audio sample**. Try a piano note, a bowed chord or a few seconds of room tone. Open **Sample editor → Granular playback** and choose **Audition sample** to hear the source.
+2. Turn on **Granular mode**. Set **Grain position** to 20% and **Grain spray** to 0% to hold one spot near the beginning. Choose **Audition sample** again. Move the position to 80% and audition the decay instead. With a slice kit, the same percentage applies inside each pad's boundaries.
+3. Set **Grain size** to 30 ms and **Grain overlap** to two grains for a pulsing texture. Try 120 ms, four grains and 20% spray for a smoother cloud. Raise **Grain pitch** to +12 to move it an octave higher for the same playing time. Edits apply on the next trigger.
+4. Open **Slice instrument → Equal slices** to build a playable kit. Click a slice pad, focus a pad and press 1–8, or choose **Arm MIDI slice pads** and play from MIDI note 36. Tap pattern steps to arrange the pads. The texture cycles for the original trim or slice duration, up to the clip boundary.
+5. To compare with the source, turn **Granular mode** off and audition again. Your grain settings stay with the clip. Choose **Add to arrangement → Arrange → Export song → Render WAV** to print the texture. Studio freeze, track stems and the stereo mix use the same sound.
+
 ## Build a sample instrument
 
 1. Record one short note per WAV. **Bell_C4.wav** sets the root to middle C. **Bell_C4_v1-63.wav** and **Bell_C4_v64-127.wav** set up two velocity layers for gentle and firm strikes. Each filename can include a sharp or flat. You can also enter the pitch and ranges manually.
 2. Open **Sound design → Oscillators → Build a sample instrument**. For a first experiment, **Open Kiln Bells example** loads an original mallet instrument. Play around middle C softly, then firmly. If the current preset uses recordings, the tab reads **Sound source**. Choose **Add WAVs as zones**, select your files, then give the instrument a name.
-3. Under **Editing zone**, choose a recording. **Root key** is its original pitch. **Lowest key** and **Highest key** define its playable range. **Lowest velocity** and **Highest velocity** define how hard you must strike the key. If several zones match, playback uses the nearest root, then the lower root for a pitch tie. Zones with identical root and overlapping ranges are tried in display order. A key outside all matching zones plays silence.
-4. For a different performance each time you repeat a note, select the zone and **Add alternate takes**. Those recordings cycle in order. Adjust **Trim start**, **Trim end** and **Level** under **Zone playback**. Turn on **Loop while held** to repeat the trimmed region until key release. The same percentages and level apply to each alternate. **Duplicate zone** reuses the same audio in another key or velocity range. **Remove zone** removes its mapping and recordings used only there. **Undo edit** restores them while the editor is open.
+3. Under **Editing zone**, choose a recording. **Root key** is its original pitch. Set its playable keys and velocities. Within each **Playback layer**, the closest root wins. A tie uses the lower root, then the first matching zone. Different layers play together. Choose **Add WAVs as new layer** to stack a bell over a sustained recording. Up to eight layers can sound on one key. Lower **Zone level** to balance loud layers.
+4. To vary repeated notes, choose **Add alternate takes**. Each zone cycles through its own takes. Set **Trim start** and **Trim end** around the playable recording. Enable **Loop while held**, then move **Loop start** and **Loop end** around its steady part. **Play the recorded tail** exits the loop after key or sustain-pedal release. **Keep looping during release** repeats the loop until the amplitude envelope has faded.
 5. Set **Test key** and **Test velocity**, check the displayed zone and choose **Listen to mapped note**. To play on your keyboard, choose **Use instrument**, close the editor, and select **Start audio** if necessary. Shape it with the patch’s filter, envelopes and effects.
 6. Use **Project → Save project** to keep the song and recordings together. **Export JSON** includes the recordings in the project file. **Download instrument** saves just the named sample map and its audio to a portable instrument file. In another session, choose **Open instrument file**, review it and choose **Use instrument**.
 
@@ -99,7 +120,7 @@ Open **Browse local samples** in the sample instrument editor. Choose **Choose W
 
 Expand **SFZ instrument exchange**. Select **Choose SFZ map**, then **Choose SFZ recordings**. If the map uses differently nested files with the same name, select **Choose recordings folder** and point it at the instrument folder. The editor reads the selected local files. After reviewing the zones, choose **Use instrument**. **Download SFZ package** writes a ZIP with a playable SFZ and its WAV files. Extract the entire ZIP and keep the SFZ beside its samples folder.
 
-Supported maps use global, group and region settings, a relative default sample path, MIDI key and velocity bounds, root pitch, volume, frame offsets and inclusive endpoints, full-region sustain loops, and complete ordered round robins. Each key and velocity triggers one region or alternate take. Maps requiring simultaneous layers, envelopes, filters, modulation, path macros, includes, separate loop tails or continuous loops report an import error. Sound design effects and visual mappings travel with the CHROMAFORGE project. SFZ exchange transfers the sampler mappings and mono recordings. [SFZ format reference](https://sfzformat.com/tutorials/basic_sfz_file/)
+Supported SFZ maps use global, group and region settings, a relative default sample path, MIDI key and velocity bounds, root pitch, volume, frame offsets, inclusive end points and ordered round robins. Overlapping regions can sound on up to eight simultaneous layers. Sustain and continuous loops can sit inside the playable trim. Imports report unsupported opcodes, path macros and includes. Sound design effects and visual mappings travel with the CHROMAFORGE project. SFZ exchange transfers the sampler map and mono recordings. [SFZ format reference](https://sfzformat.com/tutorials/basic_sfz_file/)
 
 The editor accepts mono and stereo WAV at 8–192 kHz, in 8/16/24/32-bit integer PCM or 32-bit float. It folds stereo into mono and stores 16-bit PCM at the original sample rate. An instrument can use 32 recordings, 64 zones and 4 MiB of audio, with up to 2 MiB per recording. Use a short, trimmed source when a WAV exceeds these limits.
 
@@ -116,7 +137,7 @@ In **Learn**, choose the **First recording** learning path for a guided version.
 
 ## Find, rename and download recordings
 
-1. Open **Project → Recordings** in the browser where you made the take. Live recordings, rendered mixes and individual WAV exports are listed together. Type part of the filename or project name in **Search recordings** to narrow the list.
+1. Open **Project → Recordings** in the browser where you made the take. Live recordings, rendered mixes and individual WAV exports are listed together. Type part of the filename, project or collection name in **Search recordings** to narrow the list.
 2. Select the recording’s name. In **Your WAV recording**, press Play to hear the finished file. Choose **Download WAV** to save a copy. Open your browser’s downloads list to find the file on your device.
 3. To label a take, return to **Recordings**, choose its **Rename recording** pencil button, enter a **Recording name** and choose **Save name**. Search for the new name the next time you open the list.
 4. To compare two mixes, open each recording and choose **Analyze recording levels**. **Integrated loudness** summarizes the recording in LUFS. **Sample peak** measures its highest sample, and **True peak** estimates the highest level between samples. Compare that information while listening to each file.
@@ -306,7 +327,7 @@ The live **Arpeggiator** turns keys held now into a rhythmic line. Enable it and
 
 Open **Demos**, then choose **Listen** beside a title for a 20-second preview played by its actual Studio instruments. **Stop preview** ends it, or choose another song to switch. Your open song stays in place and a live WAV recording remains free of demo audio. Choose **Open tracks** to inspect the instruments and select the parts you want to import.
 
-Open **Studio** and choose **Import MIDI song**. Use **Choose MIDI file** for your own Standard MIDI File or select an **Example song** and choose **Try example song**. **Midnight Switchboard** is a 24-bar electronic arrangement at 116 BPM. In **Glass Voltage**, vibraphone, lead, bass and drums move from 4/4 at 112 BPM into 7/8 at 132 BPM and 5/4 at 90 BPM. Listen for the Arc Ribbon lead held across the last meter change and the Studio scene boundary. Open **Supported MIDI files and example** and choose **Download example MIDI** to save the same score for another sequencer.
+Open **Studio** and choose **Import MIDI song**. Use **Choose MIDI or Live file** for your own Standard MIDI File or select an **Example song** and choose **Try example song**. **Midnight Switchboard** is a 24-bar electronic arrangement at 116 BPM. In **Glass Voltage**, vibraphone, lead, bass and drums move from 4/4 at 112 BPM into 7/8 at 132 BPM and 5/4 at 90 BPM. Listen for the Arc Ribbon lead held across the last meter change and the Studio scene boundary. Open **Supported MIDI files and example** and choose **Download example MIDI** to save the same score for another sequencer.
 
 Choose **Browse demo songs** to search twelve original arrangements by title, style or instrument. Each entry includes its duration, track count, a listening exercise and a direct MIDI download. Try **Cathedral Relay** for industrial rock with saw bass, strings and choir, **Halogen Run** for liquid drum & bass, or **Open Circuit Rain** for a drumless waltz. **Preview tracks** opens the editable import choices. Your Studio song remains available until you confirm the import.
 
@@ -340,17 +361,21 @@ Open **Organize tracks** to reorder Studio strips or Timeline lanes. Check the t
 3. To download a single part, open Studio **Export song**, choose **One track stem · WAV**, select **Stem track**, then choose **Render WAV**. For an edited Timeline track, select the lane, choose **Selected audio track** under **Timeline export format**, then **Export timeline WAV**.
 4. Use **Project → Export project bundle** to move the arrangement and its audio to another browser or computer.
 
-Performance depends on the patch, effects, number of voices and device. An empty Studio clip does not reserve a synthesizer. Freeze a busy track when editing a large arrangement, then unfreeze it to change its notes. A Studio session can automate each track’s gain and pan as well as the master and crossfader, with up to 4,096 mixer points across the song. Each hardware recording pass can arm up to eight interface inputs. The embedded Studio sample pool accepts up to 128 source IDs, 2 MiB per source and 4 MiB of encoded data in total. Use Timeline for long recordings.
+Performance depends on the patch, effects, number of voices and device. An empty Studio clip does not reserve a synthesizer. Freeze a busy track when editing a large arrangement, then unfreeze it to change its notes. A Studio session can automate track levels, pan, echo/room sends, EQ, stereo width and compressor settings, plus master level, crossfader, return levels, echo feedback and beat-synced delay division, with up to 4,096 mixer points across the song. Each hardware recording pass can arm up to eight interface inputs. The embedded Studio sample pool accepts up to 128 source IDs, 2 MiB per source and 4 MiB of encoded data in total. Use Timeline for long recordings.
 
 ### Automate the Studio mix
 
-In **Arrange**, stop playback and open **Arrangement mixer automation**. Choose a track’s level or pan, **Studio master level**, or **A/B crossfader**. A synth, drum or sample track can have both level and pan lanes. Set crossfader sides in **Mixer**. Select **New point**, enter its absolute quarter-note **Beat** and **Value · %**, choose **Hold** or **Linear ramp**, then **Add mixer point**. The curve runs from this point to the next. Click or tap the graph to add a point and drag an existing point to move it. **Drawing grid** controls horizontal snapping. Exact entry accepts fractional beats. Choose **Update mixer point** or **Remove mixer point** for precise edits. One Studio Undo reverses one gesture.
+In **Arrange**, stop playback and open **Arrangement mixer automation**. Choose a track’s level or pan, **Studio master level**, or **A/B crossfader**. A synth, drum or sample track can have both level and pan lanes. Set crossfader sides in **Mixer**. Select **New point**, enter its absolute quarter-note **Beat** and **Value** in the displayed unit, choose **Hold**, **Linear ramp** or **Exponential ramp**, then **Add mixer point**. The curve runs from this point to the next. Click or tap the graph to add a point and drag an existing point to move it. **Drawing grid** controls horizontal snapping. Exact entry accepts fractional beats. Choose **Update mixer point** or **Remove mixer point** for precise edits. One Studio Undo reverses one gesture.
 
 Use **Audition from beat** to repeat up to four beats of the rendered stereo mix, including linked Timeline audio. **Play from section** chases a ramp or hold already in progress at that section’s first beat. Before the first point the mixer’s manual value applies. The final point holds for the remaining arrangement and its tail. Session launches use the manual mix. Moving a mixer fader updates its manual value; drawing and exact entry write the automation points. Tempo markers change how long a beat lasts without moving the points. The Stage lights follow the automation.
 
-A stereo WAV includes track level, pan, the A/B mix and master automation after the Studio returns and linked Timeline audio. An isolated Studio track stem carries its own level and pan, with master and performance crossfader bypassed for that track. Saved projects preserve the editable lanes. Standard MIDI export carries the existing track setup and instrument gestures; use stereo WAV or stems for the arrangement mix curves.
+For an echo throw, choose the vocal or lead track’s **Echo send** lane. Put **Hold** points at 0% on beat 0, 75% on the last word, and 0% just after it. Raise **Echo return level** in the mixer to hear the repeats. Automate **Echo feedback** to lengthen them. **Echo delay division** measures time in beats and follows tempo changes during playback. For a tonal transition, choose the track’s **Mid frequency** lane and draw an **Exponential ramp** from 300 Hz to 3,000 Hz. Set a positive or negative **Mid gain** to hear the sweep.
 
-To record a Session performance, set your clips and mix, stop Studio, then open **Capture scene launches** and choose **Arm scene capture**. Launch a whole scene to begin. Launch more scenes as you play. Each change is recorded on the bar where it sounds. Let a scene run to record its repeats, or launch the same scene again to restart it. Choose **Finish scene capture** or **Stop studio** at the exact ending you want. Review the launch count and duration, then choose **Append captured take**. The take follows the previous arrangement end. In **Arrange**, edit its **Pass length · beats** and repeat counts or move sections. **Undo Studio edit** restores the previous sequence. Save the project to keep the take. Capture includes project tempo changes. Exported MIDI uses a multiple of the original source resolution when a shortened pass needs finer timing. It uses the scene clips and mix you prepared. Individual slot launches and mixer automation are outside scene capture.
+Enable **Draw a continuous gesture** to write a whole passage in one drag. Select a quarter-beat grid for a compact curve or choose **Free** for finer movement. Release the pointer to commit the stroke. The points you draw replace points between the first and last drawn beats. Undo restores the previous curve. Compressor lanes show an enable action when the strip or compressor is bypassed.
+
+A stereo WAV includes track level, pan, the A/B mix and master automation after the Studio returns and linked Timeline audio. An isolated Studio track stem carries its own level, pan, inserts, sends and automated returns, with master and performance crossfader bypassed for that track. Saved projects preserve the editable lanes. Standard MIDI export carries the existing track setup and instrument gestures; use stereo WAV or stems for the arrangement mix curves.
+
+To record a Session performance, set your clips and mix, stop Studio, then open **Capture scene and clip launches** and choose **Arm scene capture**. Launch a whole scene to begin. Launch more scenes as you play. Each change is recorded on the bar where it sounds. Let a scene run to record its repeats, or launch the same scene again to restart it. Choose **Finish scene capture** or **Stop studio** at the exact ending you want. Review the launch count and duration, then choose **Append captured take**. The take follows the previous arrangement end. In **Arrange**, edit its **Pass length · beats** and repeat counts or move sections. **Undo Studio edit** restores the previous sequence. Save the project to keep the take. Capture includes project tempo changes. Exported MIDI uses a multiple of the original source resolution when a shortened pass needs finer timing. It uses the scene clips and mix you prepared. To record an independent clip performance, arm the same capture and press a track cell’s **Launch** button. Add cells on other tracks, or press **Stop clip** on one row to mute that slot on the next bar. Other tracks continue through the change. **Finish scene capture** trims unheard queued actions. **Append captured take** places each played part on its own editable arrangement lane. A same-cell relaunch restarts that source, and a per-track stop leaves silence until the next launch. The original clips stay in Session. Arrange mixer curves are edited in **Mixer automation**.
 
 Choose **Open Studio stage** to see the arrangement’s sounding synth notes and drum hits alongside the notes you play live. Start it using the transport button labeled **Play Studio arrangement**, or open the stage while it is already playing. The field shows sounding pitches and their voice count, and follows track mute and solo. Use **Open field settings → Reduce motion** for steadier visuals. **Exit Studio stage** returns to the mixer or arrangement while the song keeps playing.
 
@@ -392,6 +417,15 @@ Open **Timeline** for a long performance such as a vocal, guitar line or live sy
 
 Long takes use browser audio storage. For existing WAVs, use mono or stereo 16-, 24- or 32-bit PCM, or 32-bit float at 8–192 kHz. Large files stream from WAV. Other browser-decodable audio formats may be imported up to two minutes and 20 MiB. A WAV source can be up to two hours or 512 MiB, whichever limit it reaches first. The timeline holds up to 64 tracks, 64 takes per track and 128 audio assets with a total budget of 1.75 GiB. Available browser storage can be smaller. Expand **Project audio & storage** on Timeline to inspect the app’s storage estimate and download a source with **Download original WAV**. Browsers that support it also offer **Request persistent storage**. Export a project bundle to keep an independent copy of the audio.
 
+### Measure your interface delay with a cable
+
+1. Stop Timeline playback, output recording and native plugin monitoring. Connect a spare **line output** on your audio interface to a separate **line input**. Turn down the output and turn off interface direct monitoring, software monitoring and any mixer loopback. Use the interface’s line-level connections.
+2. Select **Microphone / line input**. If the device names are hidden, choose **Enable input**, grant microphone access, then **Release input**. Under **Audio input device**, select the named interface. Open **Calibrate hardware recording delay**.
+3. Choose or refresh outputs, select the named interface under **Calibration playback output** and click **Activate playback output**. This routes playback to that physical device until you change it. Select the numbered input and output channels that match the cable. The first two playback channels appear as left and right. Standalone HTTPS or localhost browsers that expose output selection support this workflow.
+4. Click **Measure cable round trip**. Three short pulses run through the Timeline master and the cable. A successful reading shows the delay in samples and milliseconds and saves it in this browser. If the return is missing, check the cable and interface gain. If it clips, lower the gain. If two paths appear, disable direct monitoring and digital loopback. You can cancel during a measurement.
+5. Reconnect your instrument, keep the same interface and buffer settings, then enable the input. With **Use measured delay for overdubs on this device pair** checked, record while Timeline plays. A 480-sample delay at 48 kHz shifts a new overdub 10 ms earlier. Stopped takes start at the cursor. Imported clips and internal instrument prints keep their original timing.
+6. On a later visit, select the same named input and activate the same output to recall the measurement. Remeasure after changing the interface, channel path or driver buffer. Measurements are specific to the sample rate. Clear the checkbox for manual **Input offset (ms)** or to use direct multichannel capture on a browser that exposes it. To restore the usual output, choose **System default** and **Activate playback output**.
+
 ### Replace one passage with punch recording
 
 1. Select the Timeline audio track you want to repair. Click the ruler or use the playhead control to set a lead-in before the passage.
@@ -406,6 +440,13 @@ Long takes use browser audio storage. For existing WAVs, use mono or stereo 16-,
 2. For one lane per independent microphone choose **Recording layout → Separate mono tracks**. For stereo instruments, choose **Stereo pairs** when at least three channels are available. Inputs 1–2 form one pair and 3–4 the next. An odd final input can record in mono. Up to eight channels from the selected device can be armed.
 3. Arm the inputs you need. Choose **New track** or a different existing Timeline destination for each. Place the cursor, choose **Record take** once, and finish with **Finish take**. The group shares a start sample and length. **Undo timeline edit** removes the whole placement and **Redo timeline edit** restores it.
 4. If disk storage is interrupted, choose **Retry save**, or retain the disk-backed portion and choose **Recover interrupted takes → Place aligned tracks at cursor**. A recovered group goes onto new tracks together. Choose **Save project** to preserve the placement in the named session, or export a project bundle to carry all its WAV sources. **Discard recording** during a grouped take removes the new capture after confirmation.
+
+## Import aligned WAV stems or separate one recording
+
+1. Open **Timeline**. Move the playhead to the destination, or choose **Return to timeline start** for beat zero. Stop playback before importing.
+2. Open **Import aligned WAV stems**. Choose two to eight mono or stereo WAVs together in **Choose aligned WAV stems**. Export every file over the same range at the same sample rate, including its leading silence. For example, select `01 Drums.wav`, `02 Bass.wav`, `03 Other.wav` and `04 Vocals.wav` from the same separation job. The lanes take their names from the WAVs and share the cursor position. The waveform and audible onset can differ between tracks.
+3. Choose **Play timeline** and use **Solo track** on individual lanes to hear each instrument. Use **Undo timeline edit** to remove the group or **Redo timeline edit** to restore it. **Export project bundle** keeps the audio with your edits. Importing can be cancelled. If a WAV has a different length or sample rate, export that file again using the same settings and select the group once more.
+4. For a single finished song, open **Separate one recording on your computer**, download the desktop package and its **stem separation guide**, and follow the one-time model setup. In the extracted folder, run `python native/separate_stems.py`, choose the source WAV, and save to a new folder. Separation runs locally. The four estimates can contain bleed, particularly when instruments overlap. Use headphones and compare the original recording before making mix decisions.
 
 ## Assemble a comp and align its timing
 
@@ -503,6 +544,15 @@ In **Studio → Arrange → Song time**, you can reuse a passage on all tracks a
 
 The clipboard stays with this open project while you move between Studio, Timeline and other views. Loading another project or song, or reloading the app, clears it. Saving exports the passages already placed on the ruler. Open **Learn → Reuse a passage anywhere** for a guided exercise.
 
+### Take a passage to another song
+
+1. Open **Studio → Arrange → Song time**, select the beats and choose **Copy time**.
+2. Expand **Exchange a passage between projects** and choose **Download passage**. The ZIP contains the Studio clips, their playable sounds and sampled drum pads, plus the original WAVs used by the selected Timeline takes.
+3. In the destination project, open the same panel, select **Open passage file** and choose the ZIP. Set **Song cursor beat**, then choose **Paste time at cursor**. Imported parts appear on their own tracks with their names and mix settings. Pasting the same open passage again reuses those tracks. Existing music moves forward across both workspaces.
+4. Play the result. **Undo song time edit** removes the inserted passage from both views, and **Redo song time edit** restores it. Save the destination project to keep it. Each browser tab has its own clipboard.
+
+The passage carries source instruments and ordinary channel effects. External MIDI outputs and local native plug-ins can be assigned on the new tracks. To carry a particular external sound, record it to a Timeline take before copying. A full recording travels with each referenced take so the new project can edit its source offsets.
+
 **Try a later climax.** Open a fresh copy of the Tidal Thread demo. Cut beats **16–24** (Crest), set the cursor to **32** in the shortened song, and paste. Crossing now leads into Crest. In **Studio conductor**, add a **106 BPM** tempo marker at beat **40**. Add a **118 BPM** marker at **32** with **Ramp end BPM** set to **106**. Finally, add a **106 BPM** marker at **24** with **Ramp end BPM** set to **118**. Play from beat 24 to hear Crossing accelerate into Crest and then settle into Safe harbour.
 
 ## Consolidate a song range into audio clips
@@ -530,11 +580,44 @@ Open **Timeline** and select a recorded comp section. Expand **Clip volume envel
 
 To change several clips at once, open **Timeline → Edit multiple clips**. Select clips on one track, then choose another track to extend the selection. Under **Change selected clips**, use **Scale existing levels** to keep each envelope shape, **Set a constant level** for one fixed gain, or **Replace with edge fades** to fade the selected clips in and out. One Timeline Undo restores every selected envelope.
 
+## Audition an individual Timeline take
+
+1. Open **Timeline** and select a **Take lane**. Enter a beat inside that recording in **Cursor beat** and choose **Seek**. The audition panel shows the source filename, its position in the original file, and the time from the take's first source frame.
+2. Choose **Audition take from cursor** to hear up to three seconds at the original recording speed. **Stop take preview** or Escape ends it early. A muted track or a different take in the comp can still be auditioned.
+3. Enable **Scrub take lanes** to listen with a mouse, pen or touch. Press inside a take waveform, drag to hear another position, and release to stop. Switch off **Scrub take lanes** to select a passage for the comp again. **Play timeline** plays the edited arrangement, including its warps, clip envelopes, panning and mute settings.
+
+## Reverse, normalize or fade part of a take
+
+1. In **Timeline**, import a WAV and select its track and take. Enter **Range start beat** and **Range end beat** inside the recording. To hear a particular attack, enable **Scrub take lanes** and hold the waveform there.
+2. Open **Process selected audio** and choose an operation. **Reverse** turns a cymbal tail into a swell. **Peak normalize** sets the loudest selected sample to your chosen dBFS target while preserving the balance of the two channels. **Remove DC offset** removes the mean of each channel. Fades run across the selected range.
+3. Choose **Apply to a copy**. CHROMAFORGE selects the new take and keeps the original in the take lanes. Undo restores the previous edit in one step. **Save selection as new WAV** downloads the selected source passage. **Export timeline WAV** renders the arranged performance with its mix.
+4. Save a project bundle to carry both versions to another browser. Open **Learn → Reverse part of a recording** for guided practice.
+
+## Shape a track with the parametric EQ
+
+1. Open **Studio → Mixer**, expand **Channel devices** on the track, then open **Parametric EQ** and choose **Add EQ band**. A new bell starts flat at 1 kHz.
+2. For a bass track, try a bell at **80 Hz**, **+3 dB**, and **Q 1**. Drag the sliders during playback or enter an exact number and press Enter. Lower gain to cut that frequency. Higher Q narrows the affected range.
+3. Add another band and select **High-pass** to cut low rumble, **Shelf** types to tilt the lows or highs, or **Notch** to remove a narrow tone. **Edit band** selects any of the eight slots. **Bypass band** lets you hear one band's contribution. The response graph and its frequency readouts show the combined filter response.
+4. Master and track WAVs include the active bands. After freezing, the EQ remains adjustable while the cached instrumental performance plays. Project files and portable passages retain the band settings. Choose **Remove selected band** to discard one band.
+
+## Move a recording between speakers
+
+1. Open **Timeline**, select a comp section, and expand **Clip pan envelope**. Start with track pan centered. For a two-second clip, set **Pan source seconds** to **0**, **Clip pan (%)** to **−100** and **Pan curve to next point** to **Linear**. Choose **Add pan point**.
+2. Choose **New pan point**, enter **1.5** seconds and **100%**, and add it. Play the Timeline to hear the sound travel from left to right. Select the first point and apply **Hold** for an instant change at 1.5 seconds instead.
+3. **Reset clip pan** returns the clip to its track position. **Undo timeline edit** restores the sweep. Moving, warping and trimming keep points attached to the original recording. Timeline mix and isolated track WAVs both include the pan. Choose **Export project bundle** in **Project** to move the recording and its automation together.
+
+## Transfer a WAV and its collection tags
+
+1. Open **Project → Recordings**. Choose **Collections for** beside your WAV, check a group, then choose **Done with collections**.
+2. Choose **Back up** beside the take. Copy the downloaded **.chromatake** file to your other device.
+3. In the other browser, go to **Project → Recordings → Move a recording to another browser → Import recording backup**. Open the restored WAV and choose **Download WAV** to save an audio file for another player.
+4. The backup carries the original audio, filename, project, timestamp and collection assignments. Importing the same backup twice reuses the verified take and keeps any local rename. For WAVs larger than 256 MiB, use **Download WAV** in the recording window.
+
 ## Collect sounds and demos for a set
 
 In **Browse presets**, find a sound and choose its **Collections for** button. Enter **Opening set** in **New collection name** and choose **Create and add item**. Open **Demos**, find **Tidal Thread**, choose its collections button and check **Opening set**.
 
-Use **Filter by collection** in either browser. Search for a collection name together with a preset or demo name to narrow the list. In **Collections → Manage collection** you can rename or remove a collection. Clearing an item's checkbox removes its membership.
+In **Project → Recordings**, assign a take using its **Collections for** button. Use **Filter by collection** in any of the three browsers. Search for a collection name together with a preset name, demo title or take name to narrow the list. In **Collections → Manage collection** you can rename or remove a collection. Clearing an item's checkbox removes its membership.
 
 Under **Collections → Transfer collections**, export the group names and memberships, or import them in another browser. Move your personal patches separately with **Preset bank backup** so those memberships point to the same sounds.
 

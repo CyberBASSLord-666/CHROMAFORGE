@@ -1,0 +1,35 @@
+{
+  "ableton-inspector-Broom Bap.als": {
+    "repository": "owenbush/ableton-inspector",
+    "revision": "2ff369a4a8d5f2bf468fc3882e1cb955633936e4",
+    "path": "packages/core/test/fixtures/Broom Bap.als",
+    "sourceSha256": "eb4bc3d2a29b53ad0830a3a1121c1fa5778d72006a7ffd36edf476e6c85bfa36",
+    "creator": "Ableton Live 12.2",
+    "trackCount": 6,
+    "notes": 1591,
+    "endBeat": 240.0,
+    "noteDigest": "d93e189b95b4a444529d784ae192e866f21de78a17886ea3445181ee3b8b2312"
+  },
+  "ableton_library-Classic Disco.alc": {
+    "repository": "masamune2002/ableton_library",
+    "revision": "188eef4677c11e78c0269befa134a11825b0f442",
+    "path": "library/Clips/Drums/Classic Disco.alc",
+    "sourceSha256": "18239ff342f5bde7040c0d8ba201d00b82e606ddcda2c4dfded64a76f6074110",
+    "creator": "Ableton Live 12.2.7",
+    "trackCount": 1,
+    "notes": 80,
+    "endBeat": 16.0,
+    "noteDigest": "743cc9f0b85224464332dd81d0b15fc2b600ee5aaf44401fa46fb68c3135aff4"
+  },
+  "live-user-lib-Colourfast Lead.alc": {
+    "repository": "jamierpond/live-user-lib",
+    "revision": "49004a206074528f9a08fc35f9709cb22a75bbef",
+    "path": "Colourfast Lead.alc",
+    "sourceSha256": "0744ee6a73991bdef2c0c96db3226d0b464a38a3419b300aff6a8ab047bdce65",
+    "creator": "Ableton Live 11.3.11",
+    "trackCount": 1,
+    "notes": 37,
+    "endBeat": 68.0,
+    "noteDigest": "857568dfa0882e6a5fb8a2ba9b1c484c16ee3ec1ed8174d6dd209006e2e3ca8a"
+  }
+}

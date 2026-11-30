@@ -1,7 +1,11 @@
+import { reportLearnAction } from '../learn/model';
+import { isInsert, mixControls, mixTargets } from './mixTargets';
+import { neutralChannel } from './channelSettings';
 import { memo, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { arrangementEndBeat } from './conductor';
 import {
   editMixPoint,
+  writeMixGesture,
   mixBase,
   mixKey,
   mixRange,
@@ -71,6 +75,9 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
   const [grid, setGrid] = useState(0.25),
     [error, setError] = useState(''),
     [drag, setDrag] = useState<MixPoint | null>(null);
+  const [draw, setDraw] = useState(false);
+  const [stroke, setStroke] = useState<MixPoint[]>([]);
+  const trace = useRef<{ id: number; points: Map<number, MixPoint> } | null>(null);
   const gesture = useRef<{
       old: number | null;
       id: number;
@@ -93,15 +100,36 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
   useEffect(() => {
     if (audition.mode === 'idle') ownsPreview.current = false;
   }, [audition.mode]);
+  useEffect(() => {
+    if (playing) {
+      trace.current = null;
+      gesture.current = null;
+      setStroke([]);
+      setDrag(null);
+    }
+  }, [playing]);
   const options: { address: MixAddress; label: string }[] = [
-    { address: { target: 'masterGain' }, label: 'Studio master level' },
-    { address: { target: 'crossfader' }, label: 'A/B crossfader' },
-    ...studio.tracks.flatMap((t) => [
-      { address: { target: 'gain' as const, trackId: t.id }, label: t.name + ' · Level' },
-      { address: { target: 'pan' as const, trackId: t.id }, label: t.name + ' · Pan' },
-    ]),
+    ...mixTargets
+      .filter((t) => mixControls[t].scope === 'global')
+      .map((target) => ({ address: { target }, label: mixControls[target].label })),
+    ...studio.tracks.flatMap((t) =>
+      mixTargets
+        .filter((key) => mixControls[key].scope === 'track')
+        .map((target) => ({
+          address: { target, trackId: t.id },
+          label: t.name + ' · ' + mixControls[target].label,
+        })),
+    ),
   ];
   const address = (options.find((x) => mixKey(x.address) === key) ?? options[0]).address;
+  const control = mixControls[address.target],
+    factor = control.factor;
+  const track = studio.tracks.find((t) => t.id === address.trackId);
+  const compressor = ['threshold', 'ratio', 'attack', 'release', 'makeup'].includes(address.target);
+  const bypass =
+    track &&
+    isInsert(address.target) &&
+    (track.devices?.enabled === false || (compressor && !track.devices?.compressor));
   const points = studio.automation?.find((l) => mixKey(l) === mixKey(address))?.points ?? NO_POINTS,
     base = mixBase(studio, address);
   const selectedPoint = points.find((p) => p.beat === selected),
@@ -111,41 +139,56 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
     const p = points.find((x) => x.beat === selected) ?? points[0];
     setSelected(p?.beat ?? null);
     setBeat(String(p?.beat ?? 0));
-    setValue(String(Number((100 * (p?.value ?? base)).toPrecision(15))));
+    setValue(String(Number((factor * (p?.value ?? base)).toPrecision(15))));
     setCurve(p?.curve ?? 'linear');
-  }, [points, selected, base]);
+  }, [points, selected, base, factor]);
   const songEnd = arrangementEndBeat(studio),
     span = Math.max(1, songEnd || 8, points.at(-1)?.beat ?? 0);
   const ax = (b: number) => PAD + (b / span) * (W - 2 * PAD),
     ay = (n: number) => PAD + ((hi - n) / (hi - lo)) * (H - 2 * PAD);
-  const preview = drag
-    ? [...points.filter((p) => p.beat !== gesture.current?.old), drag].sort(
-        (a, b) => a.beat - b.beat,
-      )
-    : points;
+  const preview = stroke.length
+    ? [
+        ...points.filter((p) => p.beat < stroke[0].beat || p.beat > stroke[stroke.length - 1].beat),
+        ...stroke,
+      ].sort((a, b) => a.beat - b.beat)
+    : drag
+      ? [...points.filter((p) => p.beat !== gesture.current?.old), drag].sort(
+          (a, b) => a.beat - b.beat,
+        )
+      : points;
   let path = 'M ' + ax(0) + ' ' + ay(base);
   for (const [i, point] of preview.entries()) {
-    if (preview[i - 1]?.curve === 'linear')
+    const previous = preview[i - 1];
+    if (previous?.curve === 'exponential') {
+      for (let n = 1; n < 32; n++) {
+        const t = previous.beat + ((point.beat - previous.beat) * n) / 32;
+        path += ' L ' + ax(t) + ' ' + ay(mixValueAt([previous, point], t, base));
+      }
+      path += ' L ' + ax(point.beat) + ' ' + ay(point.incomingValue ?? point.value);
+    } else if (previous?.curve === 'linear')
       path += ' L ' + ax(point.beat) + ' ' + ay(point.incomingValue ?? point.value);
     else path += ' H ' + ax(point.beat);
     path += ' V ' + ay(point.value);
   }
   path += ' H ' + ax(span);
-  function show(p: MixPoint, id: number | null) {
+  function show(p: MixPoint, id: number | null, unitFactor = factor) {
     setBeat(String(p.beat));
-    setValue(String(Number((p.value * 100).toPrecision(15))));
+    setValue(String(Number((p.value * unitFactor).toPrecision(15))));
     setCurve(p.curve);
     setSelected(id);
     setError('');
   }
   function choose(k: string) {
-    gesture.current = null;
-    setDrag(null);
+    cancel();
     setKey(k);
     const addr = options.find((x) => mixKey(x.address) === k)!.address,
       lane = studio.automation?.find((l) => mixKey(l) === k);
     const p = lane?.points[0];
-    show(p ?? { beat: 0, value: mixBase(studio, addr), curve: 'linear' }, p?.beat ?? null);
+    show(
+      p ?? { beat: 0, value: mixBase(studio, addr), curve: 'linear' },
+      p?.beat ?? null,
+      mixControls[addr.target].factor,
+    );
   }
   function commit(original: number | null, p: MixPoint | null) {
     if (playing) return;
@@ -156,6 +199,7 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           ? { ...p, incomingValue: previous.incomingValue }
           : p;
       onChange(editMixPoint(studio, address, original, edited));
+      if (edited) reportLearnAction('mixer-envelope-edited');
       show(p ?? { beat: 0, value: base, curve: 'linear' }, p?.beat ?? null);
     } catch (e) {
       setError((e as Error).message);
@@ -177,6 +221,14 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
   }
   function down(e: PointerEvent<SVGSVGElement>) {
     if (playing || !e.isPrimary || e.button !== 0) return;
+    if (draw) {
+      const p = pointer(e);
+      trace.current = { id: e.pointerId, points: new Map([[p.beat, p]]) };
+      setStroke([p]);
+      setError('');
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
     const b = e.currentTarget.getBoundingClientRect();
     const distance = (p: MixPoint) =>
       Math.hypot(
@@ -206,11 +258,13 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
     e.currentTarget.setPointerCapture(e.pointerId);
   }
   function cancel() {
+    trace.current = null;
+    setStroke([]);
     gesture.current = null;
     setDrag(null);
   }
   const proposed = Number(beat),
-    numeric = Number(value) / 100;
+    numeric = Number(value) / factor;
   const valid =
     beat.trim() !== '' &&
     value.trim() !== '' &&
@@ -263,6 +317,49 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           </select>
         </label>
       </div>
+      {bypass && (
+        <button
+          disabled={playing}
+          onClick={() =>
+            onChange({
+              ...studio,
+              tracks: studio.tracks.map((t) =>
+                t !== track
+                  ? t
+                  : {
+                      ...t,
+                      devices: {
+                        ...(t.devices ?? neutralChannel),
+                        enabled: true,
+                        ...(compressor ? { compressor: true } : {}),
+                      },
+                    },
+              ),
+            })
+          }
+        >
+          {compressor ? 'Enable compressor on ' : 'Enable channel strip on '}
+          {track.name}
+        </button>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={draw}
+          disabled={playing}
+          onChange={(e) => {
+            cancel();
+            setDraw(e.target.checked);
+          }}
+        />{' '}
+        Draw a continuous gesture
+      </label>
+      {draw && (
+        <small>
+          Drag across the graph to replace points inside your stroke. The drawing grid controls
+          point spacing.
+        </small>
+      )}
       <svg
         role="img"
         aria-label="Mixer automation graph"
@@ -270,12 +367,28 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
         preserveAspectRatio="none"
         onPointerDown={down}
         onPointerCancel={(e) => {
-          if (gesture.current?.id === e.pointerId) cancel();
+          if (gesture.current?.id === e.pointerId || trace.current?.id === e.pointerId) cancel();
         }}
         onLostPointerCapture={(e) => {
-          if (e.target === e.currentTarget && gesture.current?.id === e.pointerId) cancel();
+          if (
+            e.target === e.currentTarget &&
+            (gesture.current?.id === e.pointerId || trace.current?.id === e.pointerId)
+          )
+            cancel();
         }}
         onPointerMove={(e) => {
+          const line = trace.current;
+          if (line?.id === e.pointerId) {
+            const p = pointer(e);
+            if (line.points.size === MIX_LIMITS.points && !line.points.has(p.beat)) {
+              const ordered = [...line.points.keys()].sort((a, b) => a - b);
+              // Thin the interior of a long freehand stroke, retaining its endpoints.
+              for (let i = 1; i < ordered.length - 1; i += 2) line.points.delete(ordered[i]);
+            }
+            line.points.set(p.beat, p);
+            setStroke([...line.points.values()].sort((a, b) => a.beat - b.beat));
+            return;
+          }
           const g = gesture.current;
           if (
             !g ||
@@ -288,6 +401,19 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           setDrag(g.point);
         }}
         onPointerUp={(e) => {
+          const line = trace.current;
+          if (line?.id === e.pointerId) {
+            const take = [...line.points.values()];
+            cancel();
+            try {
+              onChange(writeMixGesture(studio, address, take));
+              reportLearnAction('mixer-envelope-edited');
+              show(take[take.length - 1], take[take.length - 1].beat);
+            } catch (err) {
+              setError((err as Error).message);
+            }
+            return;
+          }
           const g = gesture.current;
           if (!g || g.id !== e.pointerId) return;
           cancel();
@@ -334,7 +460,7 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
             <option value="new">New point</option>
             {points.map((p) => (
               <option value={String(p.beat)} key={p.beat}>
-                Beat {rounded(p.beat)} · {rounded(p.value * 100)}%
+                Beat {rounded(p.beat)} · {rounded(p.value * factor)} {control.unit}
               </option>
             ))}
           </select>
@@ -353,12 +479,16 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           />
         </label>
         <label>
-          Value · %
+          Value · {control.unit}
           <input
             type="number"
-            aria-label="Mixer point value percent"
-            min={lo * 100}
-            max={hi * 100}
+            aria-label={
+              control.unit === '%'
+                ? 'Mixer point value percent'
+                : 'Mixer point value ' + control.unit
+            }
+            min={lo * factor}
+            max={hi * factor}
             step="any"
             value={value}
             disabled={playing}
@@ -375,6 +505,7 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           >
             <option value="linear">Linear ramp</option>
             <option value="hold">Hold</option>
+            <option value="exponential">Exponential ramp</option>
           </select>
         </label>
       </div>
@@ -424,7 +555,11 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           ? '−100% is left, 0% is center and +100% is right.'
           : address.target === 'crossfader'
             ? '0% selects side A and 100% selects B. Assign sides in Mixer.'
-            : '100% is unity gain.'}{' '}
+            : control.unit === '%'
+              ? address.target === 'feedback'
+                ? 'Echo feedback is limited to 82%.'
+                : '100% is unity gain.'
+              : 'Values use ' + control.unit + '.'}{' '}
         {playing
           ? 'Stop Studio to edit points.'
           : 'Audition repeats up to four beats of the rendered mix.'}

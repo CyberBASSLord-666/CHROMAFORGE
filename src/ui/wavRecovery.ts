@@ -13,6 +13,7 @@ export type RecordingSource =
   | 'Recovered WAV';
 export interface RecordingEntry {
   id: string;
+  collectionId?: string; // The original v1 shelf reused one local key across all browsers.
   name: string;
   finishedAt: number;
   size: number;
@@ -44,7 +45,7 @@ export function wavStorageError(value: unknown) {
     : String(value);
 }
 
-function validName(name: unknown): name is string {
+export function validRecordingName(name: unknown): name is string {
   return (
     typeof name === 'string' &&
     name.length <= 255 &&
@@ -68,10 +69,11 @@ function openDatabase(): Promise<IDBDatabase> {
         legacy.onsuccess = () => {
           const value = legacy.result;
           const size = isManifest(value) ? value.size : value?.blob?.size;
-          if (!validName(value?.name) || !Number.isSafeInteger(size) || size < 44) return;
+          if (!validRecordingName(value?.name) || !Number.isSafeInteger(size) || size < 44) return;
           // Keep the old payload and its chunk generation in place, even on a full disk.
           catalog.put({
             id: LEGACY_ID,
+            collectionId: newId(),
             name: value.name,
             size,
             project: '',
@@ -122,7 +124,7 @@ function isManifest(record: unknown): record is Manifest {
     m.format === CHUNKED &&
     typeof m.id === 'string' &&
     m.id.length > 0 &&
-    validName(m.name) &&
+    validRecordingName(m.name) &&
     Number.isSafeInteger(m.size) &&
     m.size >= 44 &&
     m.size <= 0xffffffff + 8 &&
@@ -249,15 +251,35 @@ async function stageBytes(db: IDBDatabase, blob: Blob, entry: RecordingEntry) {
   }
 }
 
+export function recordingIdentity(entry: RecordingEntry) {
+  return entry.collectionId ?? (entry.id === LEGACY_ID ? undefined : entry.id);
+}
+
 export async function listRecordings(): Promise<RecordingEntry[]> {
   const db = await openDatabase();
   try {
-    return await new Promise<RecordingEntry[]>((resolve, reject) => {
+    const entries = await new Promise<RecordingEntry[]>((resolve, reject) => {
       const tx = db.transaction(CATALOG, 'readonly');
       const rows = tx.objectStore(CATALOG).index('finished').getAll();
       tx.oncomplete = () => resolve(rows.result.reverse());
       tx.onabort = () => reject(tx.error || Error('Could not read the recordings list.'));
     });
+    const legacy = entries.find((row) => row.id === LEGACY_ID && !row.collectionId);
+    if (legacy) {
+      // Older v2 shelves retained the original singleton key. Adopt a UUID before sharing
+      // its assignments, and keep audio readable even when storage is read-only.
+      let adopted: string | undefined;
+      await write(db, (_store, guard, catalog) => {
+        const get = catalog.get(LEGACY_ID);
+        get.onsuccess = guard(() => {
+          const current: RecordingEntry | undefined = get.result;
+          if (!current) return;
+          adopted = current.collectionId ?? newId();
+          if (!current.collectionId) catalog.put({ ...current, collectionId: adopted });
+        });
+      }).then(() => { legacy.collectionId = adopted; }, () => {});
+    }
+    return entries;
   } finally {
     db.close();
   }
@@ -320,7 +342,7 @@ export async function loadRecording(id?: string): Promise<SavedWav | null> {
         };
       };
     });
-    if (!record || !validName(record.name)) return null;
+    if (!record || !validRecordingName(record.name)) return null;
     const audio = await readWavMetadata(record.blob);
     if (!audio) return null;
     if (pendingDetails) {
@@ -347,7 +369,7 @@ export async function renameRecording(id: string, input: string) {
     .replace(/\.wav$/iu, '')
     .trim();
   const name = stem + '.wav';
-  if (!stem || !validName(name))
+  if (!stem || !validRecordingName(name))
     throw Error('Enter a filename of up to 251 characters without slashes or control characters.');
   const db = await openDatabase();
   try {
@@ -401,7 +423,7 @@ export async function storeLastWav(
       ? savedAt
       : Math.max(Number.isFinite(now) ? now : Date.now(), lastStarted + 0.001);
   lastStarted = Math.max(finishedAt, lastStarted);
-  if (!validName(take.name) || !(take.blob instanceof Blob))
+  if (!validRecordingName(take.name) || !(take.blob instanceof Blob))
     throw Error('The recording is not a readable WAV file.');
   const audio = await readWavMetadata(take.blob);
   if (!audio) throw Error('The recording is not a readable WAV file.');
@@ -414,10 +436,16 @@ export async function storeLastWav(
     source,
     project,
   };
+  return saveRecordingBytes(entry, take.blob);
+}
+
+// Insert only. The recording catalog's unique key prevents an imported take
+// from replacing local audio, including when two tabs restore it concurrently.
+export async function saveRecordingBytes(entry: RecordingEntry, blob: Blob) {
   const db = await openDatabase();
   try {
     try {
-      await publish(db, entry, { blob: take.blob });
+      await publish(db, entry, { blob });
     } catch (error) {
       if (
         error instanceof ShelfFull ||
@@ -425,7 +453,7 @@ export async function storeLastWav(
       )
         throw error;
       // Nonpersistent WebKit profiles can require bounded byte storage.
-      await stageBytes(db, take.blob, entry);
+      await stageBytes(db, blob, entry);
     }
     announceChange();
     return entry;

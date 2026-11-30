@@ -17,6 +17,7 @@ import { TRACK_LIMIT, type StudioState } from './model';
 import { studioBarCount, studioBeatToSeconds } from './conductor';
 import { demoSongs as examples, demoSongUrl, type DemoSong } from './demoCatalog';
 import { nativeDemos, type NativeStudioDemo } from './nativeDemos';
+import { MAX_LIVE_FILE } from '../composer/liveImportLimits';
 import { MAX_MIDI_FILE } from '../composer/midiImport';
 import './midi-song-import.css';
 
@@ -46,7 +47,8 @@ const pageSize = 8;
 const sounds = new Map(FACTORY_PRESETS.map((p) => [p.id, p]));
 const secondsText = (s: number) =>
   Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-const labelFor = (p: SongImportPart) => p.name + ', channel ' + p.channel;
+const labelFor = (p: SongImportPart, liveTrack?: number) =>
+  liveTrack ? p.name + ', Live track ' + liveTrack : p.name + ', channel ' + p.channel;
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Please try again.');
 
 export function MidiSongImport(props: MidiSongImportProps) {
@@ -182,12 +184,15 @@ export function MidiSongImport(props: MidiSongImportProps) {
     const controller = new AbortController();
     cancel.current = controller;
     const name = file?.name || selectedDemo.title + '.mid';
+    const live = /\.als$/i.test(name) ? 'als' : /\.alc$/i.test(name) ? 'alc' : undefined;
+    const limit = live ? MAX_LIVE_FILE : MAX_MIDI_FILE;
+    const sizeError = live ? 'Choose a Live Set or Clip up to 12 MiB.' : 'Choose a Standard MIDI File up to 4 MiB.';
     setBrowse(false);
     setReading(name);
     try {
       let bytes: ArrayBuffer;
       if (file) {
-        if (file.size > MAX_MIDI_FILE) throw Error('Choose a Standard MIDI File up to 4 MiB.');
+        if (file.size > limit) throw Error(sizeError);
         bytes = await file.arrayBuffer();
       } else {
         const response = await fetch(demoSongUrl(selectedDemo), { signal: controller.signal });
@@ -198,10 +203,10 @@ export function MidiSongImport(props: MidiSongImportProps) {
         bytes = await response.arrayBuffer();
       }
       if (token !== generation.current) return;
-      if (bytes.byteLength > MAX_MIDI_FILE) throw Error('Choose a Standard MIDI File up to 4 MiB.');
+      if (bytes.byteLength > limit) throw Error(sizeError);
       const currentReader = new MidiSongReader();
       reader.current = currentReader;
-      const preview = await currentReader.read(bytes);
+      const preview = await currentReader.read(bytes, live);
       if (token !== generation.current) return;
       if (!preview.parts.length) throw Error('This file contains no playable note parts.');
       setSong({ name, preview });
@@ -315,7 +320,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
       const result = {
         studio,
         bpm,
-        name: song.name.replace(/\.midi?$/i, ''),
+        name: song.name.replace(/\.(?:midi?|als|alc)$/i, ''),
         warnings: [...new Set([...song.preview.warnings, ...warnings])],
       };
       if (latest.current.replacingSong) setProposal(result);
@@ -476,7 +481,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                           disabled={applying}
                         >
                           <Upload size={15} aria-hidden="true" />
-                          Choose MIDI file
+                          Choose MIDI or Live file
                         </button>
                         <button type="button" onClick={() => void load()} disabled={applying}>
                           <Music2 size={15} aria-hidden="true" />
@@ -596,12 +601,13 @@ export function MidiSongImport(props: MidiSongImportProps) {
                       </div>
                     </section>
                   )}
+                  <p className="midi-song-note">Choose a Standard MIDI file, a Live 11/12 MIDI arrangement (.als), or a saved MIDI clip (.alc). Live imports use Studio instruments.</p>
                   <input
                     ref={input}
                     hidden
                     type="file"
                     aria-label="MIDI song file"
-                    accept=".mid,.midi,audio/midi,audio/x-midi"
+                    accept=".mid,.midi,.als,.alc,audio/midi,audio/x-midi"
                     onChange={(e) => {
                       const f = e.currentTarget.files?.[0];
                       e.currentTarget.value = '';
@@ -679,7 +685,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                       {preview.parts.slice(first, first + pageSize).map((part, i) => {
                         const row = rows[first + i],
                           sound = sounds.get(row.patchId),
-                          label = labelFor(part),
+                          label = labelFor(part, preview.liveSource ? first + i + 1 : undefined),
                           expanded = editing === part.id;
                         if (!row) return null;
                         return (
@@ -696,7 +702,7 @@ export function MidiSongImport(props: MidiSongImportProps) {
                                 <span>
                                   <strong>{part.name}</strong>
                                   <small>
-                                    Channel {part.channel} · {part.noteCount.toLocaleString()}{' '}
+                                    {preview.liveSource ? 'Live MIDI track' : 'Channel ' + part.channel} · {part.noteCount.toLocaleString()}{' '}
                                     {part.noteCount === 1 ? 'note' : 'notes'}
                                   </small>
                                 </span>
@@ -730,7 +736,9 @@ export function MidiSongImport(props: MidiSongImportProps) {
                             {expanded && (
                               <div className="midi-song-mapping">
                                 <p>
-                                  {part.kind === 'drums'
+                                  {preview.liveSource
+                                    ? 'Live MIDI track · choose a Studio sound'
+                                    : part.kind === 'drums'
                                     ? 'Source · General MIDI percussion'
                                     : 'Source · ' +
                                       part.programName +

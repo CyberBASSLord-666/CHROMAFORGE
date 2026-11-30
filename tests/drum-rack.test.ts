@@ -70,3 +70,58 @@ test('reimporting identical file contents at the project source-count limit retu
   await assert.rejects(load(unique), /pool is full/);
   assert.ok((await load(unique, assets.slice(0, -1))).id);
 });
+
+test('pan and bypassable resonant cutoff survive transfer, leave legacy kit keys intact and invalidate frozen audio', () => {
+  const { s, id } = studio(), pad = { note: 37, assetId: a.id, gain: 1 };
+  const plain = setDrumPad(s, id, 37, pad, a);
+  const key = (state: typeof s) => freezeSourceKey(state, state.tracks[0], 120);
+  assert.equal(key(plain), key(setDrumPad(plain, id, 37, { ...pad, pan: 0 })));
+  const filter = { cutoff: 1200, resonance: 8, enabled: true };
+  const shaped = setDrumPad(plain, id, 37, { ...pad, pan: -.75, filter });
+  assert.deepEqual(parseStudio(JSON.parse(JSON.stringify(shaped))).tracks[0].drumRack, [{ ...pad, pan: -.75, filter }]);
+  assert.notEqual(key(plain), key(shaped));
+  const bypass = setDrumPad(shaped, id, 37, { ...pad, pan: -.75, filter: { ...filter, enabled: false } });
+  assert.notEqual(key(shaped), key(bypass));
+  assert.equal(bypass.tracks[0].drumRack![0].filter!.resonance, 8);
+  for (const invalid of [{ pan: 1.1 }, { pan: NaN }, { filter: null }, { filter: { ...filter, cutoff: 100 } , pan: Infinity },
+    { filter: { ...filter, cutoff: 19 } }, { filter: { ...filter, resonance: 19 } }, { filter: { ...filter, enabled: 1 } }])
+    assert.throws(() => parseDrumRack([{ ...pad, ...invalid }], new Set([a.id])), /pan|filter/);
+});
+
+test('percussion connects each custom pan/filter before the choke gain and disconnects the complete hit on release', async () => {
+  const { MixStem } = await import('../src/audio/stem');
+  class ProbeNode {
+    output: ProbeNode | null = null;
+    type = '';
+    frequency = { value: 0 }; Q = { value: 0 }; pan = { value: 0 }; playbackRate = { value: 1 };
+    gain = { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {} };
+    onended: (() => void) | null = null;
+    constructor(readonly role: string) {}
+    connect(n: ProbeNode) { this.output = n; return n; }
+    disconnect() { this.output = null; }
+    start() {} stop() {}
+  }
+  const nodes: ProbeNode[] = [];
+  function create(role: string) { const node = new ProbeNode(role); nodes.push(node); return node; }
+  const ctx = { sampleRate: 22050, currentTime: 0, createGain: () => create('gain'), createStereoPanner: () => create('pan'),
+    createBiquadFilter: () => create('filter'), createBufferSource: () => create('source') };
+  const destination = create('destination');
+  const stem = new MixStem(ctx as unknown as BaseAudioContext, destination as unknown as AudioNode, () => {});
+  const sample = { duration: 0.25 } as AudioBuffer;
+  function hit(pad: { pan?:number; filter?:{enabled: boolean; cutoff: number; resonance:number} }) {
+    const start = nodes.length;
+    stem.percussion(sample, 0, 1, 36, 36, pad);
+    return nodes.slice(start);
+  }
+  const raw = hit({});
+  assert.deepEqual(raw.map(n => n.role), ['source','gain']);
+  assert.equal(raw[0].output,raw[1]);
+  const bypass = hit({pan:0,filter:{enabled:false,cutoff:1200,resonance:6}});
+  assert.deepEqual(bypass.map(n => n.role), ['source','gain']);
+  const [source, envelope, filter, pan] = hit({pan:-.7,filter:{enabled:true,cutoff:18000,resonance:6}});
+  assert.equal(source.output,filter); assert.equal(filter.output,pan); assert.equal(pan.output,envelope);
+  assert.equal(filter.type,'lowpass'); assert.equal(filter.Q.value,6); assert.equal(filter.frequency.value,11025);
+  assert.equal(pan.pan.value,-.7); assert.equal(envelope.output,stem.sampleInput);
+  source.onended!();
+  for(const n of [source,envelope,filter,pan]) assert.equal(n.output,null);
+});

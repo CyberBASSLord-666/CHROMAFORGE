@@ -4,7 +4,7 @@ import type { StudioState } from '../studio/model';
 export type SongPreviewDetails = Omit<SongImportPreview, 'sources'>;
 type BuiltSong = { studio: StudioState; warnings: string[] };
 export type SongReaderRequest =
-  | { type: 'read'; bytes: ArrayBuffer }
+  | { type: 'read'; bytes: ArrayBuffer; live?: 'als' | 'alc' }
   | { type: 'build'; choices: SongPartChoice[]; bpm: number; tempoPolicy: 'source' | 'project' };
 export type SongReaderResponse =
   | { type: 'preview'; value: SongPreviewDetails }
@@ -48,8 +48,8 @@ export class MidiSongReader {
       }
     });
   }
-  async read(bytes: ArrayBuffer): Promise<SongPreviewDetails> {
-    const reply = await this.request({ type: 'read', bytes });
+  async read(bytes: ArrayBuffer, live?: 'als' | 'alc'): Promise<SongPreviewDetails> {
+    const reply = await this.request({ type: 'read', bytes, live });
     if (reply.type !== 'preview') throw Error('Could not prepare a MIDI preview.');
     return reply.value;
   }

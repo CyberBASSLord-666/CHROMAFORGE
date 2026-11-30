@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MidiManager } from '../midi/manager';
-import { MAX_DRUM_PADS, setDrumPad, type DrumPad } from './drumRack';
+import { reportLearnAction } from '../learn/model';
+import { DEFAULT_PAD_FILTER, MAX_DRUM_PADS, setDrumPad, type DrumPad } from './drumRack';
 import { ASSET_LIMIT, emptySteps, parseStudio, type DrumClip, type StudioAsset, type StudioState, type StudioTrack } from './model';
 import { drumHits, gmDrumName, STEP_NOTES } from './percussion';
 import type { StudioPlayback } from './playback';
@@ -19,6 +20,19 @@ function toggleStep(clip: DrumClip | undefined, note: number, index: number): Dr
   return { kind: 'drums', beats, hits: present
     ? hits.filter(hit => !(hit.note === note && Math.abs(hit.beat - beat) < 1e-7))
     : [...hits, { beat, note, velocity: 110 }].sort((a, b) => a.beat - b.beat) };
+}
+
+function PadParameter({ label, value, min, max, step = 1, disabled, onCommit }: {
+  label: string; value: number; min: number; max: number; step?: number; disabled: boolean; onCommit: (value: number) => void;
+}) {
+  return <label>{label}<input key={value} type="number" aria-label={label} min={min} max={max} step={step}
+    disabled={disabled} defaultValue={value} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    onBlur={e => {
+      const el = e.currentTarget;
+      if (!el.validity.valid || !Number.isFinite(el.valueAsNumber)) {
+        el.reportValidity(); el.value = String(value);
+      } else if (el.valueAsNumber !== value) onCommit(el.valueAsNumber);
+    }} /></label>;
 }
 
 interface Props {
@@ -41,6 +55,7 @@ export function DrumRackPanel({ studio, track, scene, player, midi, playing, cha
   const pads = track.drumRack ?? [];
   const selected = pads.find(p => p.note === note);
   const notes = [...new Set<number>([...STEP_NOTES, ...pads.map(p => p.note), note])].sort((a, b) => a - b);
+  const filter = selected?.filter ?? DEFAULT_PAD_FILTER;
   const assetName = (id: string) => studio.assets.find(a => a.id === id)?.name ?? 'Missing source';
   const name = (n: number) => {
     const p = pads.find(p => p.note === n);
@@ -99,9 +114,9 @@ export function DrumRackPanel({ studio, track, scene, player, midi, playing, cha
       const imported = await player.importSample(input, remaining);
       if (token !== generation.current) return;
       const current = latest.current.track.drumRack?.find(p => p.note === note);
-      if (previous?.assetId !== current?.assetId || previous?.gain !== current?.gain)
+      if (previous?.assetId !== current?.assetId)
         throw Error('The pad changed during import. Choose its sample again.');
-      commit({ ...previous, note, assetId: imported.id, gain: previous?.gain ?? 1 }, imported);
+      commit({ ...current, note, assetId: imported.id, gain: current?.gain ?? 1 }, imported);
     } catch(e) { if (token === generation.current) fail(e); }
     finally { if (token === generation.current) setBusy(false); }
   }
@@ -148,6 +163,27 @@ export function DrumRackPanel({ studio, track, scene, player, midi, playing, cha
             } else { e.currentTarget.value = String(Math.round(selected.gain * 100)); setError('Enter a pad level from 0 to 200 percent.'); }
           }} /></label>}
         {selected && <>
+          <PadParameter label="Pad pan (%)" value={Math.round((selected.pan ?? 0) * 100)} min={-100} max={100}
+            disabled={disabled} onCommit={value => {
+              try {
+                commit({ ...selected, pan: value / 100 });
+                if (value !== 0) reportLearnAction('drum-pad-panned');
+              } catch (e) { fail(e); }
+            }} />
+          <label><input type="checkbox" checked={selected.filter?.enabled ?? false} disabled={disabled}
+            onChange={e => { try { commit({ ...selected, filter: { ...filter, enabled: e.target.checked } }); } catch (e) { fail(e); } }} />
+            Enable pad low-pass filter</label>
+          {selected.filter?.enabled && <>
+            <PadParameter label="Pad cutoff (Hz)" value={filter.cutoff} min={20} max={20000} disabled={disabled}
+              onCommit={cutoff => {
+                try {
+                  commit({ ...selected, filter: { ...filter, cutoff } });
+                  reportLearnAction('drum-pad-cutoff-edited');
+                } catch (e) { fail(e); }
+              }} />
+            <PadParameter label="Pad resonance (dB)" value={filter.resonance} min={-3} max={18} step={0.1} disabled={disabled}
+              onCommit={resonance => { try { commit({ ...selected, filter: { ...filter, resonance } }); } catch (e) { fail(e); } }} />
+          </>}
           <label>Pad tuning<select aria-label="Pad tuning in semitones" value={selected.transpose ?? 0} disabled={disabled}
             onChange={e => { try { commit({ ...selected, transpose: Number(e.target.value) }); } catch (e) { fail(e); } }}>
             {Array.from({ length: 49 }, (_, i) => i - 24).map(n => <option value={n} key={n}>{n > 0 ? '+' : ''}{n} semitones</option>)}
@@ -160,6 +196,7 @@ export function DrumRackPanel({ studio, track, scene, player, midi, playing, cha
         </>}
         {midi && <button aria-pressed={armed} disabled={busy} onClick={() => void arm()}>{armed ? 'Disarm drum pad MIDI' : arming ? 'Cancel arming drum pads' : 'Arm drum pad MIDI'}</button>}
       </div>
+      {selected && <p>Pan places this pad from −100% left to +100% right. Lower the cutoff to soften bright hits. Raise resonance to emphasize the tone near the cutoff.</p>}
       <p>Tab to a pad and press Space or Enter. With a pad focused, keys 1–9 play the first nine pads. Armed MIDI plays the assigned and four factory keys at incoming velocity. Pads in the same choke group silence each other when struck.</p>
       <fieldset className="rack-sequence"><legend>MIDI {note} · first-bar steps</legend><div>
         {Array.from({ length: Math.min(16, Math.ceil((clip?.beats ?? 4) * 4)) }, (_, i) => <button key={i} aria-label={'Pad ' + note + ' step ' + (i + 1)}

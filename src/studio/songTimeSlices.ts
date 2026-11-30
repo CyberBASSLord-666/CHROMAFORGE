@@ -278,7 +278,7 @@ export function editLane(studio: StudioState, lane: MixLane, slices: Slice[]): M
       result.push({ beat: seam.beat, value: seam.value, curve: 'hold' });
     if (exact || seam || s.source || (s.from > 0 && prior)) {
       const incoming =
-        seam?.beat === s.at && result.at(-1)?.curve === 'linear' ? seam.value : undefined;
+        seam?.beat === s.at && result.length > 0 && result.at(-1)?.curve !== 'hold' ? seam.value : undefined;
       result.push({
         beat: s.at,
         value,
@@ -294,7 +294,7 @@ export function editLane(studio: StudioState, lane: MixLane, slices: Slice[]): M
       seam = {
         beat: shifted(s.to, s),
         value:
-          leftPoint?.curve === 'linear'
+          leftPoint && leftPoint.curve !== 'hold'
             ? (onCut?.incomingValue ?? mixValueAt(points, s.to, base))
             : (leftPoint?.value ?? base),
       };

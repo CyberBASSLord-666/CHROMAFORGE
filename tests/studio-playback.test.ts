@@ -156,3 +156,66 @@ test('a populated final slot plays at the downbeat without allocating 31 empty s
     playback.dispose();
   }
 });
+
+test('slot capture follows the scheduler: a longer independently launched phrase keeps its phase, another track stops on beat eight, and an unheard queued launch is omitted', async () => {
+  const { playback, stems, advance, project, a, b } = rig(),
+    [lead, answer] = project.tracks;
+  const original = lead.clips[a];
+  assert.equal(original.kind, 'synth');
+  if (original.kind !== 'synth') return;
+  lead.clips[a] = {
+    kind: 'synth',
+    phrase: {
+      ...emptyPhrase(),
+      bars: 2,
+      layers: [
+        {
+          id: 'long',
+          events: [
+            {
+              beat: 0,
+              event: { type: 'noteOn', note: 60, source: 'lead', id: 'held', velocity: 0.72 },
+            },
+            { beat: 5, event: { type: 'noteOff', note: 60, source: 'lead', id: 'held' } },
+            {
+              beat: 5.25,
+              event: { type: 'noteOn', note: 74, source: 'lead', id: 'answer', velocity: 0.81 },
+            },
+            { beat: 6, event: { type: 'noteOff', note: 74, source: 'lead', id: 'answer' } },
+          ],
+        },
+      ],
+    },
+  };
+  playback.setSession(project);
+  try {
+    playback.armSceneCapture();
+    await playback.launchClip(lead.id, a);
+    advance(0.45);
+    await playback.launchClip(answer.id, b);
+    advance(1.4);
+    playback.stopClip(answer.id);
+    assert.equal(playback.getSnapshot().queuedSlot?.kind, 'stop');
+    advance(2.2);
+    await playback.launchClip(lead.id, b);
+    assert.equal(playback.getSnapshot().activeClips[answer.id], undefined);
+    advance(2.32);
+    playback.stop();
+    const take = playback.sceneCapture.getSnapshot().take!;
+    assert.deepEqual(
+      take.launches.map((p) => [p.beat, p.trackId, p.sceneId, !!p.stop]),
+      [
+        [0, lead.id, a, false],
+        [4, answer.id, b, false],
+        [8, answer.id, b, true],
+      ],
+    );
+    assert.ok(take.end > 8 && take.end < 12);
+    const upper = stems[0].events.filter((x) => x.e.type === 'noteOn' && x.e.note === 74);
+    assert.equal(upper.length, 1);
+    assert.ok(Math.abs(upper[0].at - (0.04 + 5.25 * 0.25)) < 1e-7);
+    assert.ok(stems[1].cuts.some((time) => Math.abs(time - (0.04 + 8 * 0.25)) < 1e-7));
+  } finally {
+    playback.dispose();
+  }
+});

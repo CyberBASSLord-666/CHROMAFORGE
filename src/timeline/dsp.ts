@@ -1,5 +1,5 @@
 import { tempoClock } from '../studio/tempoClock';
-import { clipGainAt, preceding, type ClipGainPoint } from './clipEnvelope';
+import { clipGainAt, clipPanAt, preceding, type ClipGainPoint, type ClipPanPoint } from './clipEnvelope';
 import {
   beatToSeconds,
   sourceAtBeat,
@@ -402,9 +402,9 @@ class LinkedGrainStream {
   }
 }
 
-type GainSpan = { start: number; points?: ClipGainPoint[] };
+type EnvelopeSpan = { start: number; gain?: ClipGainPoint[]; pan?: ClipPanPoint[] };
 type LaneRegion = {
-  gainSpans?: GainSpan[];
+  envelopes?: EnvelopeSpan[];
   start: number;
   end: number;
   fadeIn: number;
@@ -415,59 +415,66 @@ type LaneRegion = {
 type Lane = { gain: number; pan: number; balance: boolean; regions: LaneRegion[]; cursor: number };
 
 // Keep a continuous synthesis stream across adjacent sections of the same take.
-// Only the gain curve changes at the edit. Seek once per block, then advance
-// through warp markers and breakpoints in order on the output sample clock.
-function regionGains(region: LaneRegion, first: number, count: number, rate: number) {
-  const spans = region.gainSpans;
-  if (!spans) return undefined;
-  const gains = new Float64Array(count).fill(1);
+// Seek once per block and follow both curves on the same warped source clock.
+function regionEnvelopes(region: LaneRegion, first: number, count: number, rate: number) {
+  const spans = region.envelopes;
+  if (!spans) return;
+  let gains: Float64Array | undefined, pans: Float64Array | undefined;
   const map = region.map.points;
   let marker = Math.max(0, Math.min(map.length - 2, preceding(map, first, (m) => m.x)));
   let span = Math.max(0, preceding(spans, first, (s) => s.start));
   for (let offset = 0; offset < count; span++) {
     const end = Math.min(count, (spans[span + 1]?.start ?? Infinity) - first);
-    const points = spans[span].points;
-    if (!points?.length) {
+    const { gain, pan } = spans[span];
+    if (!gain?.length && !pan?.length) {
       offset = end;
       continue;
     }
-    let point: number | undefined;
+    if (gain) gains ??= new Float64Array(count).fill(1);
+    if (pan) pans ??= new Float64Array(count);
+    let gainPoint: number | undefined, panPoint: number | undefined;
     for (; offset < end; offset++) {
       const frame = first + offset;
       while (marker < map.length - 2 && map[marker + 1].x <= frame) marker++;
       const a = map[marker], b = map[marker + 1];
       const phase = Math.max(0, Math.min(1, (frame - a.x) / (b.x - a.x)));
       const second = (region.map.curvedPosition ? region.map.curvedPosition(frame) : a.y + phase * (b.y - a.y)) / rate;
-      if (point === undefined) point = preceding(points, second, (p) => p.second);
-      while (point + 1 < points.length && points[point + 1].second <= second) point++;
-      gains[offset] = clipGainAt(points, second, point);
+      if (gain) {
+        gainPoint ??= preceding(gain, second, (p) => p.second);
+        while (gainPoint + 1 < gain.length && gain[gainPoint + 1].second <= second) gainPoint++;
+        gains![offset] = clipGainAt(gain, second, gainPoint);
+      }
+      if (pan) {
+        panPoint ??= preceding(pan, second, (p) => p.second);
+        while (panPoint + 1 < pan.length && pan[panPoint + 1].second <= second) panPoint++;
+        pans![offset] = clipPanAt(pan, second, panPoint);
+      }
     }
   }
-  return gains;
+  return { gains, pans };
 }
 
-function panGains(pan: number, mono: boolean, balance: boolean) {
+type PanMatrix = { left: number; right: number; leftToRight: number; rightToLeft: number };
+function setPanGains(mix: PanMatrix, pan: number, mono: boolean, balance: boolean) {
+  mix.leftToRight = mix.rightToLeft = 0;
   if (balance || mono) {
     const angle = ((pan + 1) * Math.PI) / 4;
     const scale = balance ? Math.SQRT2 : 1;
     // Exact cardinal gains prevent leakage into silence and preserve centered stereo.
-    return {
-      left: pan === 1 ? 0 : balance && pan === 0 ? 1 : scale * Math.cos(angle),
-      right: pan === -1 ? 0 : balance && pan === 0 ? 1 : scale * Math.sin(angle),
-      leftToRight: 0,
-      rightToLeft: 0,
-    };
+    mix.left = pan === 1 ? 0 : balance && pan === 0 ? 1 : scale * Math.cos(angle);
+    mix.right = pan === -1 ? 0 : balance && pan === 0 ? 1 : scale * Math.sin(angle);
+    return;
   }
-  if (pan === 0) return { left: 1, right: 1, leftToRight: 0, rightToLeft: 0 };
+  mix.left = mix.right = 1;
+  if (pan === 0) return;
   const angle = ((pan < 0 ? pan + 1 : pan) * Math.PI) / 2;
-  return pan < 0
-    ? { left: 1, right: Math.sin(angle), leftToRight: 0, rightToLeft: Math.cos(angle) }
-    : {
-        left: pan === 1 ? 0 : Math.cos(angle),
-        right: 1,
-        leftToRight: Math.sin(angle),
-        rightToLeft: 0,
-      };
+  if (pan < 0) {
+    mix.right = Math.sin(angle);
+    mix.rightToLeft = Math.cos(angle);
+  } else {
+    mix.left = pan === 1 ? 0 : Math.cos(angle);
+    mix.leftToRight = Math.sin(angle);
+  }
 }
 
 export class TimelineMixer {
@@ -531,14 +538,14 @@ export class TimelineMixer {
         if (end <= start) continue;
         const prev = regions.at(-1);
         if (prev?.end === start && prev.map === map) {
-          if (r.volumeEnvelope || prev.gainSpans) {
-            (prev.gainSpans ??= [{ start: prev.start }]).push({ start, points: r.volumeEnvelope });
+          if (r.volumeEnvelope || r.panEnvelope || prev.envelopes) {
+            (prev.envelopes ??= [{ start: prev.start }]).push({ start, gain: r.volumeEnvelope, pan: r.panEnvelope });
           }
           prev.end = end;
           continue;
         }
         regions.push({ start, end, fadeIn: fade, fadeOut: fade, map,
-          gainSpans: r.volumeEnvelope ? [{ start, points: r.volumeEnvelope }] : undefined,
+          envelopes: r.volumeEnvelope || r.panEnvelope ? [{ start, gain: r.volumeEnvelope, pan: r.panEnvelope }] : undefined,
         });
       }
       for (let i = 0; i < regions.length; i++) {
@@ -605,10 +612,21 @@ export class TimelineMixer {
         // Completed micro-edits must not hold previous grains until the entire
         // requested window has finished. Only still-overlapping regions persist.
         if (first + n === r.end) r.stream = undefined;
-        const mix = panGains(lane.pan, audio.length === 1, lane.balance);
+        const mono = audio.length === 1;
+        const mix: PanMatrix = { left: 1, right: 1, leftToRight: 0, rightToLeft: 0 };
+        let currentPan = lane.pan;
+        setPanGains(mix, currentPan, mono, lane.balance);
         const dst = first - start;
-        const gains = regionGains(r, first, n, this.rate);
+        const envelope = regionEnvelopes(r, first, n, this.rate);
+        const gains = envelope?.gains, pans = envelope?.pans;
         for (let j = 0; j < n; j++) {
+          if (pans) {
+            const pan = Math.max(-1, Math.min(1, lane.pan + pans[j]));
+            if (currentPan !== pan) {
+              currentPan = pan;
+              setPanGains(mix, pan, mono, lane.balance);
+            }
+          }
           const t = first + j;
           const enter = Math.max(0, Math.min(1, (t - r.start) / (r.fadeIn || 1)));
           const exit = Math.max(0, Math.min(1, (r.end - 1 - t) / (r.fadeOut || 1)));

@@ -255,7 +255,7 @@ function WorkshopBody({ looper, instrument, audio, patch, programs, onProgramsCh
       {ready && <p aria-label="Device result">{count} output {count === 1 ? 'note' : 'notes'} · {ready.phrase.bars} {ready.phrase.bars === 1 ? 'bar' : 'bars'} · {ready.phrase.bpm} BPM</p>}
       {ready && !count && selected.events.some(e => e.event.type === 'noteOn') && <p>Applying this result removes the input layer’s notes.</p>}
     </div>
-    <details className="dw-live"><summary>Play a device live</summary><p>A live device processes your keyboard or controller before the synth, arpeggiator and phrase recorder. Choose Prism Harmony to play a key and its fifth together.</p>
+    <details className="dw-live"><summary>Play a device live</summary><p>A live device processes your keyboard or controller before the synth, arpeggiator and phrase recorder. Choose One-key Minor Seventh to play four notes with one key, or try Dorian Drift for seeded variations in D Dorian.</p>
       <p aria-label="Active live MIDI device">{activeDevice ? 'Live device · ' + activeDevice.name : 'Live device off'}</p>
       <div className="dw-actions"><button disabled={!!liveReason || !available} onClick={enableLive}>Enable this live device</button><button disabled={!activeDevice || !available} onClick={() => {
         instrument.setLiveDevice(null); setError(''); setStatus('Live device off. Your keys now play directly.');
@@ -275,6 +275,8 @@ function WorkshopBody({ looper, instrument, audio, patch, programs, onProgramsCh
       <li>Add processors in signal order. Open a node and choose its inputs. Select two inputs to layer both branches. The output selector chooses what you hear.</li>
       <li>Choose Preview output, then Listen to output to audition up to 20 seconds. The audition uses the current patch and stays outside the recorder.</li>
       <li>Apply to phrase writes editable notes. Use Copy instrument phrase + sound in Studio, or save notes back when editing an existing clip.</li>
+      <li>Choose One-key Minor Seventh, open Chord harmonizer and select Major triad. Enable the live device and play C to hear C, E and G. Update project device applies later edits.</li>
+      <li>In Dorian Drift, Random pitch varies the played notes and Scale and pitch map brings them into the key. Choose Custom map to redirect or mute individual keys across octaves.</li>
       <li>Save device to project stores the graph with the session. Download device shares the graph separately.</li></ol>
       <p>Delay wraps attacks around the loop. Key pressure, slide and bend attached to notes follow them through the graph. Pedal, channel controls and synth automation keep their original timing.</p></details>
     {status && <p role="status">{status}</p>}{error && <p role="alert">{error}</p>}

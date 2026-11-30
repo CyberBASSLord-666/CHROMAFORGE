@@ -1,3 +1,5 @@
+import { CableCalibration } from './calibration/CableCalibration';
+import { captureOffsetMs, matchesRoute, readCalibrations, sink, type RoutedContext } from './calibration/route';
 import { useEffect, useId, useRef, useState } from 'react';
 import { AudioLines, Circle, Headphones, Mic, Square, Upload } from 'lucide-react';
 import { reportLearnAction } from '../learn/model';
@@ -44,11 +46,14 @@ export interface TakeRecorderProps {
   onBusyChange?: (busy: boolean) => void;
   notify?: (message: string) => void;
   onPanic?: (handler: () => void) => () => void;
+  getCalibrationContext?: () => Promise<AudioContext>;
+  getCalibrationDestination?: () => AudioNode | undefined;
   getPrintStream?: () => MediaStream | Promise<MediaStream>;
   releasePrintStream?: (s: MediaStream) => void;
 }
 type Phase =
   | 'idle'
+  | 'calibrating'
   | 'opening'
   | 'armed'
   | 'preparing'
@@ -99,6 +104,16 @@ export function TakeRecorder(props: TakeRecorderProps) {
   const [source, setSource] = useState<RecordingSource>('mic'),
     [device, setDevice] = useState(''),
     [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [outputs, setOutputs] = useState<MediaDeviceInfo[]>([]);
+  const [activeRoute, setActiveRoute] = useState<{ ctx: RoutedContext; id: string }>();
+  const [profiles, setProfiles] = useState(readCalibrations);
+  const [useMeasured, setUseMeasured] = useState(true);
+  const measured = activeRoute && activeRoute.ctx.state === 'running' &&
+    props.getCalibrationDestination?.()?.context === activeRoute.ctx &&
+    sink(activeRoute.ctx) === activeRoute.id
+      ? profiles.find(c => matchesRoute(c, device, activeRoute.id, activeRoute.ctx.sampleRate))
+      : undefined;
+  const correction = useMeasured ? measured : undefined;
   const [channelCount, setChannelCount] = useState(1);
   const [routingNotice, setRoutingNotice] = useState<string>();
   const [layout, setLayout] = useState<InputLayout>('single');
@@ -143,7 +158,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
     if (alive.current) {
       setPhase(next);
       latest.current.onBusyChange?.(
-        ['opening', 'preparing', 'recording', 'saving', 'importing', 'retry'].includes(next),
+        ['calibrating', 'opening', 'preparing', 'recording', 'saving', 'importing', 'retry'].includes(next),
       );
     }
   }
@@ -184,10 +199,13 @@ export function TakeRecorder(props: TakeRecorderProps) {
     if (!navigator.mediaDevices?.enumerateDevices) return;
     try {
       const list = await navigator.mediaDevices.enumerateDevices();
-      if (alive.current)
+      if (alive.current) {
+        setOutputs(list.filter(x => x.kind === 'audiooutput' && x.deviceId &&
+          x.deviceId !== 'default' && x.deviceId !== 'communications'));
         setDevices(
           list.filter((x) => x.kind === 'audioinput' && x.deviceId && x.deviceId !== 'default'),
         );
+      }
     } catch {
       /* Opening the default input still provides a device-specific permission error. */
     }
@@ -202,6 +220,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
     try {
       const input = await openTakeInput({
         source,
+        playbackContext: source === 'mic' && correction ? activeRoute?.ctx : undefined,
         deviceId: device,
         signal: ac.signal,
         getPrintStream: latest.current.getPrintStream,
@@ -386,7 +405,12 @@ export function TakeRecorder(props: TakeRecorderProps) {
                   latest.current.bpm,
                   true,
                   delay,
-                  source === 'mic' ? advance : 0,
+                  captureOffsetMs({
+                    source, manual: advance, measurement: correction,
+                    deviceId: input.deviceId, outputId: activeRoute ? sink(activeRoute.ctx) : '',
+                    rate: input.sampleRate, sharedClock: input.sharedPlaybackClock === true &&
+                      latest.current.getCalibrationDestination?.()?.context === activeRoute?.ctx,
+                  }),
                   latest.current.getBeatBefore,
                 )
               : stoppedAnchor;
@@ -671,15 +695,15 @@ export function TakeRecorder(props: TakeRecorderProps) {
             </select>
           </label>
         )}
-        {source === 'mic' && props.playing && (
+        {source === 'mic' && (
           <label title="Move the recorded take earlier to compensate for measured device latency.">
             Input offset (ms)
             <input
               type="number"
               min="0"
               max="500"
-              value={advance}
-              disabled={!idle && !armed}
+              value={correction ? Number((correction.frames * 1000 / correction.rate).toFixed(3)) : advance}
+              disabled={(!idle && !armed) || !!correction}
               onChange={(e) => setAdvance(Math.min(500, Math.max(0, Number(e.target.value) || 0)))}
             />
           </label>
@@ -703,6 +727,25 @@ export function TakeRecorder(props: TakeRecorderProps) {
           />
         </div>
       </div>
+      {source === 'mic' && props.getCalibrationContext && props.getCalibrationDestination && (
+        <>
+          <CableCalibration
+            input={device} outputs={outputs} available={idle} playing={props.playing}
+            context={props.getCalibrationContext} destination={props.getCalibrationDestination}
+            active={activeRoute} saved={measured} refresh={refreshDevices} onPanic={props.onPanic}
+            onBusy={busy => state(busy ? 'calibrating' : 'idle')}
+            onRoute={(ctx, id) => { setActiveRoute({ ctx, id }); setUseMeasured(true); }}
+            onSaved={() => { setProfiles(readCalibrations()); setUseMeasured(true); }}
+          />
+          {measured && (
+            <label>
+              <input type="checkbox" disabled={!idle} checked={useMeasured}
+                onChange={e => setUseMeasured(e.target.checked)} />
+              Use measured delay for overdubs on this device pair
+            </label>
+          )}
+        </>
+      )}
       {source === 'mic' && (armed || recording) && (
         <InputRouting
           count={channelCount}

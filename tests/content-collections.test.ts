@@ -37,7 +37,7 @@ test('malformed and over-capacity imports preserve the current collection librar
     assert.throws(() => mergeCollections(saved, incoming));
   assert.deepEqual(saved, [group('a', 'A', ['sound:x'])]);
   assert.throws(() =>
-    decodeCollections('{"format":"chromaforge.collections","version":2,"collections":[]}'),
+    decodeCollections('{"format":"chromaforge.collections","version":3,"collections":[]}'),
   );
 });
 

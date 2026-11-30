@@ -1,3 +1,4 @@
+import { sameAudio } from './assets';
 import { newId } from '../model/types';
 import { songOnAudioGrid } from '../studio/arrangeAudio';
 import { studioBeatToSeconds } from '../studio/conductor';
@@ -355,7 +356,7 @@ export function copyTimelineSongTime(
   return structuredClone({
     lengthBeats: to - from,
     tempo: spliceTempoMap([{ points: timeline.tempo, from, to, at: 0 }]),
-    tracks: selected,
+    tracks: tracks.filter((track) => selectedIds.has(track.id) || groups.some((g) => g.trackIds.includes(track.id))),
     assets: timeline.assets.filter((asset) => sourceAssets.has(asset.id)),
     groups,
   });
@@ -367,6 +368,7 @@ export function pasteTimelineSongTime(
   clipboard: TimelineTimeClipboard,
   atBeat: number,
   bpm: number,
+  portable = false,
 ): TimelineState {
   if (!Number.isFinite(atBeat) || atBeat < 0)
     throw Error('Choose a paste position at or after beat zero.');
@@ -375,6 +377,19 @@ export function pasteTimelineSongTime(
   const lengthBeats = Math.max(at, timeline.lengthBeats) + gap;
   if (lengthBeats > TIMELINE_LIMITS.lengthBeats)
     throw Error('The pasted audio Timeline would exceed its maximum length of 65,536 beats.');
+  if (portable) {
+    for (const asset of clipboard.assets) {
+      const existing = timeline.assets.find((a) => a.id === asset.id);
+      if (existing && !sameAudio(existing, asset))
+        throw Error('Conflicting audio metadata for ' + asset.name + '. Restore the destination recording before pasting.');
+    }
+    const missing = clipboard.tracks.filter((track) => !timeline.tracks.some((t) => t.id === track.id));
+    const groups = clipboard.groups.filter((group) => !timeline.compGroups?.some((g) => g.id === group.id));
+    timeline = {
+      ...timeline, tracks: [...timeline.tracks, ...missing.map((track) => ({ ...track, sections: [], takes: [] }))],
+      compGroups: [...(timeline.compGroups ?? []), ...groups.map((group) => ({ ...group, passes: [] }))],
+    };
+  }
   for (const track of clipboard.tracks)
     if (!timeline.tracks.some((t) => t.id === track.id))
       throw Error(

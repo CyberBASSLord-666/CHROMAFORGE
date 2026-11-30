@@ -78,7 +78,7 @@ export function SlicePads({ clip, asset, trackId, playback, midi, change }: Prop
     setArming(true);
     setMessage('');
     try {
-      await playback.prepareSamplePads(asset);
+      await playback.prepareSamplePads(asset, clip, () => armRequest.current === request && current.current === clip);
       if (armRequest.current === request && current.current.slices) setArmed(true);
     } catch (e) {
       if (armRequest.current === request)

@@ -149,6 +149,7 @@ interface ChannelInput {
   labelled: Set<number>;
 }
 export interface SongImportPreview {
+  liveSource?: string;
   locators?: SongLocator[];
   parts: SongImportPart[];
   bars: number;
@@ -218,7 +219,10 @@ interface Shared {
   pan: MidiMessage[];
 }
 export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
-  const song = readMidi(bytes);
+  return previewParsedSong(readMidi(bytes));
+}
+
+export function previewParsedSong(song: ReturnType<typeof readMidi>, liveSource?: string): SongImportPreview {
   const parts: SongImportPart[] = [],
     sources = new Map<string, ChannelInput>(),
     warnings: string[] = [];
@@ -226,6 +230,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     global: MidiMessage[] = [];
   const voiced: {
     mpeEvents?: TimedEvent[];
+    drumKit?: boolean;
     index: number;
     channel: number;
     port: number;
@@ -251,7 +256,8 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
         port = Math.floor(address / 16);
       if (list.some(isOn))
         voiced.push({
-          mpeEvents: p.mpeEvents,
+          mpeEvents: p.mpeEvents ?? p.identifiedNotes,
+          drumKit: p.drumKit,
           index: p.index ?? index,
           channel: ch,
           port,
@@ -307,7 +313,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
     };
     const selected = getInitial(other?.programs, 12)?.a ?? 0;
     const gm = programs[selected];
-    const isDrums = !item.mpeEvents && (channel === 9 || /\b(drums?|drumkit|drum kit|percussion)\b/i.test(name));
+    const isDrums = !!item.drumKit || ((!item.mpeEvents || !!liveSource) && (channel === 9 || /\b(drums?|drumkit|drum kit|percussion)\b/i.test(name)));
     let programChanges = 0,
       unmappedDrums = 0,
       noteCount = 0,
@@ -451,6 +457,7 @@ export function previewMidiSong(bytes: Uint8Array): SongImportPreview {
   if (song.locatorOverflow)
     warnings.push('The first 512 named MIDI markers were imported as song locators.');
   return {
+    ...(liveSource ? { liveSource } : {}),
     ...(song.locators?.length
       ? { locators: song.locators.map((entry, i) => ({ ...entry, id: 'midi-marker-' + i })) }
       : {}),

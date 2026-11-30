@@ -1,4 +1,4 @@
-import { immediateNode, processKey } from './operators';
+import { keyProcessors, processKey } from './operators';
 import { collectNotes, type EditorNote } from '../editor/sequence';
 import { eachKeyPressure } from '../editor/keyPressure';
 import { MAX_EVENTS, type Layer, type TimedEvent } from '../loop/phrase';
@@ -9,6 +9,7 @@ import { parseMidiDevice, PHRASE_INPUT, type MidiDeviceProgram, type DeviceNode 
 type Dimension = 'pitch' | 'pressure' | 'slide';
 type Point = { offset: number; dimension: Dimension; value: number; index: number };
 interface Packet {
+  attack: number;
   start: number;
   duration: number;
   pitch: number;
@@ -26,7 +27,8 @@ interface Packet {
 const WORK_UNITS = MAX_EVENTS * 5;
 function layerPackets(layer: Layer): { packets: Packet[]; controls: TimedEvent[] } {
   const notes = collectNotes(layer);
-  const packets = notes.map((note: EditorNote): Packet => ({
+  const packets = notes.map((note: EditorNote, attack): Packet => ({
+    attack,
     source: note.source, pitch: note.pitch, velocity: note.velocity, variation: note.variation,
     start: note.start, duration: note.length, timeScale: 1, on: note.on, off: note.off,
     points: (note.expression ?? []).map(p => ({ offset: p.offset, dimension: p.dimension, value: p.value, index: p.index })),
@@ -52,10 +54,11 @@ function layerPackets(layer: Layer): { packets: Packet[]; controls: TimedEvent[]
 }
 
 function transform(node: DeviceNode, input: Packet[], length: number): Packet[] {
-  if (immediateNode(node)) return input.flatMap(n => {
-    const result = processKey(node, n, n.start);
+  const processors = keyProcessors(node);
+  if (processors) return input.flatMap(n => processors.flatMap(processor => {
+    const result = processKey(processor, n, n.start, n.attack);
     return result ? [result === n ? n : { ...n, pitch: result.pitch, velocity: result.velocity }] : [];
-  });
+  }));
   switch (node.kind) {
     case 'delay': return input.map(n => ({ ...n, start: (n.start + node.beats) % length }));
     case 'gate': return input.map(n => ({ ...n, duration: n.duration * node.ratio, timeScale: n.timeScale * node.ratio }));
@@ -63,11 +66,12 @@ function transform(node: DeviceNode, input: Packet[], length: number): Packet[] 
       const notes: Packet[] = [];
       for (let step = 0; step * node.step < length; step++) {
         const pitch = node.pitches[step % node.pitches.length];
-        if (pitch !== null) notes.push({ start: step * node.step, duration: node.step * node.gate, pitch,
+        if (pitch !== null) notes.push({ attack: step, start: step * node.step, duration: node.step * node.gate, pitch,
           velocity: node.velocity, source: 'device-sequence', points: [], timeScale: 1, on: 0, off: 1 });
       }
       return notes;
     }
+    default: throw Error('Unknown MIDI device processor.');
   }
 }
 
@@ -89,8 +93,9 @@ export function renderDevice(program: MidiDeviceProgram, layer: Layer, beats: nu
   for (const node of graph.nodes) {
     if (!used.has(node.id)) continue;
     const cost = node.inputs.reduce((sum, id) => sum + (weights.get(id) ?? 0), 0);
-    work += cost;
-    if (cost > MAX_EVENTS || work > WORK_UNITS)
+    const expansion = node.kind === 'chord' ? node.intervals.length : 1;
+    work += cost * expansion;
+    if (cost * expansion > MAX_EVENTS || work > WORK_UNITS)
       throw Error('This graph creates too many overlapping notes or expression points. Shorten the input or remove a branch.');
     const next = transform(node, node.inputs.flatMap(id => values.get(id)!), beats);
     values.set(node.id, next);

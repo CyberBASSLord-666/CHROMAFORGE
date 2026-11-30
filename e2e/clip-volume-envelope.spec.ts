@@ -47,6 +47,35 @@ const timeline = (page: Page) =>
     .getByRole('navigation', { name: 'Workspace views' })
     .getByRole('button', { name: 'Timeline', exact: true });
 
+async function liveSamples(page: Page, probeFrames: number[]) {
+  await page.evaluate((probeFrames) => {
+    const probes: number[][] = [];
+    Object.assign(window, { clipProbes: probes });
+    let frame = 0;
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      const buffer = this.buffer;
+      if (buffer?.numberOfChannels === 2 && buffer.sampleRate === 44100 && !this.loop) {
+        for (const i of probeFrames)
+          if (i >= frame && i < frame + buffer.length) {
+            probes.push([
+              i,
+              buffer.getChannelData(0)[i - frame],
+              buffer.getChannelData(1)[i - frame],
+            ]);
+          }
+        frame += buffer.length;
+      }
+      return start.apply(this, args);
+    };
+  }, probeFrames);
+  await page.getByRole('button', { name: 'Play timeline', exact: true }).click();
+  const live = () =>
+    page.evaluate(() => (window as Window & { clipProbes: number[][] }).clipProbes);
+  await expect.poll(async () => (await live()).length).toBe(probeFrames.length);
+  return live();
+}
+
 test('clip volume point edits reach the live stereo buffers, master, stem and portable project', async ({
   page,
   browser,
@@ -136,32 +165,7 @@ test('clip volume point edits reach the live stereo buffers, master, stem and po
 
   // Read the actual live AudioBufferSource buffers at independent frame positions.
   const probeFrames = [10003, 22051, 31519, 44387, 77111];
-  await page.evaluate((probeFrames) => {
-    const probes: number[][] = [];
-    Object.assign(window, { clipVolumeProbes: probes });
-    let frame = 0;
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...args) {
-      const buffer = this.buffer;
-      if (buffer?.numberOfChannels === 2 && buffer.sampleRate === 44100 && !this.loop) {
-        for (const i of probeFrames)
-          if (i >= frame && i < frame + buffer.length) {
-            probes.push([
-              i,
-              buffer.getChannelData(0)[i - frame],
-              buffer.getChannelData(1)[i - frame],
-            ]);
-          }
-        frame += buffer.length;
-      }
-      return start.apply(this, args);
-    };
-  }, probeFrames);
-  await page.getByRole('button', { name: 'Play timeline', exact: true }).click();
-  const live = () =>
-    page.evaluate(() => (window as Window & { clipVolumeProbes: number[][] }).clipVolumeProbes);
-  await expect.poll(async () => (await live()).length).toBe(probeFrames.length);
-  const probeReadback = await live();
+  const probeReadback = await liveSamples(page, probeFrames);
   for (const [i, l, r] of probeReadback) {
     expect(l).toBeCloseTo((original(i, 0) / 32768) * level(i), 6);
     expect(r).toBeCloseTo((original(i, 1) / 32768) * level(i), 6);
@@ -220,6 +224,118 @@ test('clip volume point edits reach the live stereo buffers, master, stem and po
         liveProbes: probeReadback,
         stemAndRestoredMasterEqual: true,
         masterSha256: createHash('sha256').update(master).digest('hex'),
+      },
+      null,
+      2,
+    ),
+  );
+});
+
+test('pan envelopes move real stereo playback, rendered mix and stem and reopen from a portable project', async ({
+  page,
+  browser,
+  baseURL,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./');
+  await timeline(page).click();
+  await page.getByText('Session & track settings', { exact: true }).click();
+  await page.getByLabel('Session length in beats').fill('4');
+  await page.getByRole('button', { name: 'Set length', exact: true }).click();
+  const rec = page.getByRole('region', { name: 'Timeline take recorder' });
+  await rec.getByLabel('Import timeline audio file').setInputFiles({
+    name: 'Pan source.wav',
+    mimeType: 'audio/wav',
+    buffer: note(),
+  });
+  await expect(rec.getByRole('status')).toContainText('added at beat');
+  const control = page.locator('details.tl-clip-pan');
+  await control.locator('summary').click();
+  const panPoints = [
+    { second: 0, pan: -1, curve: 'hold' },
+    { second: 0.5, pan: -1, curve: 'linear' },
+    { second: 1.5, pan: 1, curve: 'hold' },
+  ];
+  for (const [i, point] of panPoints.entries()) {
+    if (i) await control.getByRole('button', { name: 'New pan point', exact: true }).click();
+    await control.getByLabel('Pan source seconds').fill(String(point.second));
+    await control.getByLabel('Clip pan (%)').fill(String(point.pan * 100));
+    await control.getByLabel('Pan curve to next point').selectOption(point.curve);
+    await control.getByRole('button', { name: 'Add pan point' }).press('Enter');
+    await expect(control.locator('summary')).toContainText(i + 1 + (i ? ' points' : ' point'));
+  }
+  await control.getByRole('button', { name: 'Reset clip pan' }).click();
+  await expect(control.locator('summary')).toContainText('0 points');
+  await page.getByRole('button', { name: 'Undo timeline edit' }).click();
+  await expect(control.locator('summary')).toContainText('3 points');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  const expected = (i: number) => {
+    const pan = Math.min(1, Math.max(-1, (i / rate - 1) * 2));
+    const left = original(i, 0) / 32768,
+      right = original(i, 1) / 32768;
+    const angle = ((pan < 0 ? pan + 1 : pan) * Math.PI) / 2;
+    return pan < 0
+      ? [left + right * Math.cos(angle), right * Math.sin(angle)]
+      : [left * Math.cos(angle), right + left * Math.sin(angle)];
+  };
+  const probes = await liveSamples(page, [10003, 22051, 31519, 44387, 77111]);
+  for (const [i, left, right] of probes) {
+    const [l, r] = expected(i);
+    expect(left).toBeCloseTo(l, 6);
+    expect(right).toBeCloseTo(r, 6);
+  }
+  const master = await mix(page);
+  expect(master.readUInt16LE(20)).toBe(3);
+  expect(master.readUInt16LE(22)).toBe(2);
+  expect(master.readUInt32LE(24)).toBe(rate);
+  expect(master.length).toBe(58 + frames * 8);
+  let maxError = 0;
+  for (let i = 400; i < frames - 400; i++) {
+    for (const [ch, sample] of expected(i).entries())
+      maxError = Math.max(maxError, Math.abs(master.readFloatLE(58 + i * 8 + ch * 4) - sample));
+  }
+  expect(maxError).toBeLessThan(1e-7);
+  expect((await mix(page, true)).equals(master)).toBe(true);
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  const [dl] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export project bundle' }).click(),
+  ]);
+  const bundle = await readFile((await dl.path())!);
+  const project = JSON.parse(Buffer.from(unzipSync(bundle)['project.json']).toString());
+  expect(project.version).toBe(16);
+  expect(project.timeline.tracks[0].sections[0].panEnvelope).toEqual(panPoints);
+  const fresh = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    const p = await fresh.newPage();
+    await p.goto('./');
+    await p.getByRole('button', { name: 'Project', exact: true }).click();
+    await p.getByLabel('Import portable project bundle').setInputFiles({
+      name: 'Moving clip.chromaforge',
+      mimeType: 'application/octet-stream',
+      buffer: bundle,
+    });
+    await expect(p.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
+    await timeline(p).click();
+    expect((await mix(p)).equals(master)).toBe(true);
+  } finally {
+    await fresh.close();
+  }
+  await writeFile(info.outputPath('pan-envelope-stereo.wav'), master);
+  await writeFile(info.outputPath('pan-envelope.chromaforge'), bundle);
+  await writeFile(
+    info.outputPath('pan-envelope.json'),
+    JSON.stringify(
+      {
+        sampleRate: rate,
+        frames,
+        channels: 2,
+        maxError,
+        probes,
+        comparedFramesPerChannel: frames - 800,
+        stemAndRestoredMasterEqual: true,
+        sha256: createHash('sha256').update(master).digest('hex'),
       },
       null,
       2,

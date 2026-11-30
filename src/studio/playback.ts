@@ -1,3 +1,4 @@
+import { reportLearnAction } from '../learn/model';
 import { loadRenderDocument } from './renderDocument';
 import { freezeActive } from './freeze';
 import { openTimelinePCM } from '../timeline/assets';
@@ -7,7 +8,9 @@ import { prepareRecordedBank, recordedBankReady, retainRecordedBanks } from '../
 import type { WavPrecision } from '../audio/wav';
 import { HardwareTimebase } from '../midi/outputTime';
 import type { StudioMidiOutput } from '../midi/studioOutput';
-import { scheduleMixLane } from './mixAutomation';
+import { mixBase, scheduleEchoDivision, scheduleMixLane, type MixLane } from './mixAutomation';
+import { isSend, isReturn, isInsert } from './mixTargets';
+import { neutralChannel } from './channelSettings';
 import {
   rulesForLayer,
   variedEvent,
@@ -36,6 +39,7 @@ import {
 import { ArrangementClock, arrangementSeconds } from './clock';
 import { secondsToBeat, type TimelineState } from '../timeline/model';
 import { BOUNCE_RATE, BounceCapture, bounceFrames, bounceModule } from './bounce';
+import { GrainCache } from './granular';
 import { drumHits, drumPeriod, PercussionKit } from './percussion';
 import type { LiveTrackGraph } from '../audio/liveTrackGraph';
 import { masterDynamics, MixStem } from '../audio/stem';
@@ -51,6 +55,7 @@ import {
   type StudioState,
   type SampleClip,
   type StudioTrack,
+  type TimedDrumClip,
 } from './model';
 
 interface StudioAudio {
@@ -87,6 +92,7 @@ export interface PlaybackSnapshot {
   mode: Mode;
   sceneId: string | null;
   queuedSceneId: string | null;
+  queuedSlot?: { kind: 'clip' | 'stop'; sceneId: string; trackId: string };
   arrangementIndex: number;
   repetition: number;
   beat: number;
@@ -115,7 +121,7 @@ const stopped = (): PlaybackSnapshot => ({
 });
 type Action =
   | { kind: 'scene'; sceneId: string }
-  | { kind: 'clip'; sceneId: string; trackId: string };
+  | { kind: 'clip' | 'stop'; sceneId: string; trackId: string };
 type Item =
   | { beat: number; event: PerformanceEvent | 'forget'; source: string; rule?: NoteRule }
   | { beat: number; drum: number; level: number; timed: boolean }
@@ -468,6 +474,7 @@ export class StudioPlayback {
   }
   private kit?: PercussionKit;
   private kitContext?: BaseAudioContext;
+  private grains = new GrainCache();
   private cached = new Map<string, { data: string; buffer: AudioBuffer; reversed?: AudioBuffer }>();
   private timer?: ReturnType<typeof setInterval>;
   private tailTimer?: ReturnType<typeof setTimeout>;
@@ -546,6 +553,9 @@ export class StudioPlayback {
   }
   private readonly hardwareTime = new HardwareTimebase();
   private unsubscribe: () => void;
+  get sampleRate() {
+    return this.engine.state === 'running' ? this.engine.mixContext.sampleRate : 44100;
+  }
   constructor(
     private engine: StudioAudio,
     private manualClock = false,
@@ -697,6 +707,7 @@ export class StudioPlayback {
       if (!state.assets.some((a) => a.id === id && a.data === entry.data)) this.cached.delete(id);
     const mixBeat = Math.max(this.originBeat, this.beatAt(this.engine.now));
     const automated = this.arranged && !!state.automation?.length;
+    if (routingChanged && automated) this.automateReturns(mixBeat);
     const endChanged = previousEnd !== this.songEnd;
     const firstMaster = state.automation?.find((l) => l.target === 'masterGain')?.points[0];
     if (
@@ -706,6 +717,7 @@ export class StudioPlayback {
     )
       this.automateMaster(mixBeat);
     const sharedMixChanged =
+      routingChanged ||
       endChanged ||
       (!this.automationOutput && previous.masterGain !== state.masterGain) ||
       previous.routing?.crossfader !== state.routing?.crossfader ||
@@ -801,6 +813,60 @@ export class StudioPlayback {
     }
     return entry.reversed;
   }
+  private drumDraftEpoch = 0;
+  private drumDraftSource?: AudioBufferSourceNode;
+  private drumDraftEnded?: () => void;
+  onPreviewPanic(listener: () => void) { return this.engine.onPanic(listener); }
+  stopDrumDraft() {
+    this.drumDraftEpoch++;
+    const source = this.drumDraftSource;
+    this.drumDraftSource = undefined;
+    if (source) {
+      source.onended = null;
+      try { source.stop(); } catch { /* A failed start may have left the source unscheduled. */ }
+      source.disconnect();
+    }
+    const ended = this.drumDraftEnded;
+    this.drumDraftEnded = undefined;
+    ended?.();
+  }
+  async listenToDrumDraft(clip: TimedDrumClip, bpm: number, ended: () => void) {
+    this.stopDrumDraft();
+    const epoch = this.drumDraftEpoch;
+    if (clip.hits.length > 512) throw Error('Preview up to 512 drum hits at a time.');
+    this.drumDraftEnded = ended;
+    try {
+      if (this.engine.state !== 'running') await this.engine.start();
+      if (epoch !== this.drumDraftEpoch) return;
+      const context = this.engine.mixContext;
+      const sampleRate = context.sampleRate, bank = this.drumBank();
+      const length = Math.ceil(sampleRate * (clip.beats * 60 / bpm + .65));
+      const buffer = context.createBuffer(1, length, sampleRate);
+      const mix = buffer.getChannelData(0);
+      for (const hit of clip.hits) {
+        const pcm = bank.sample(hit.note).getChannelData(0);
+        const offset = Math.round(sampleRate * hit.beat * 60 / bpm);
+        const gain = .72 * hit.velocity / 127;
+        for (let i = 0; i < Math.min(pcm.length, length - offset); i++) mix[offset + i] += pcm[i] * gain;
+      }
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      this.drumDraftSource = source;
+      source.connect(this.engine.masterMixInput ?? context.destination);
+      source.onended = () => {
+        source.disconnect();
+        if (source === this.drumDraftSource) {
+          this.drumDraftSource = undefined;
+          this.drumDraftEnded = undefined;
+          ended();
+        }
+      };
+      source.start();
+    } catch (error) {
+      if (epoch === this.drumDraftEpoch) this.stopDrumDraft();
+      throw error;
+    }
+  }
   private auditionStem?: MixStem;
   private auditionEpoch = 0;
   stopSampleAudition() {
@@ -861,17 +927,45 @@ export class StudioPlayback {
     }
     const buffer = pad ? this.sourceBuffer(pad.assetId) : this.drumBank().sample(note);
     const { stem, destination } = this.auditionMix(track);
-    stem.percussion(buffer, this.engine.now, velocity * (pad?.gain ?? 1), note, note, pad, destination);
+    const level = velocity * (pad?.gain ?? 1);
+    const started = stem.percussion(buffer, this.engine.now, level, note, note, pad, destination);
+    if (started && pad && level > 0) {
+      reportLearnAction('custom-drum-pad-played');
+      if (pad.pan && pad.filter?.enabled) reportLearnAction('shaped-drum-pad-played');
+    }
   }
-  async prepareSamplePads(asset: StudioAsset) {
+  private sampleRegion(clip: SampleClip, asset: string, pad: number | undefined, elapsed: number) {
+    const source = this.sourceBuffer(asset, clip.reverse);
+    const [low, high] = clip.slices && pad !== undefined
+      ? sliceBounds(clip, clip.slices, pad) : [clip.trimStart ?? 0, clip.trimEnd ?? 1];
+    const begin = clip.reverse ? 1 - high : low;
+    const duration = (high - low) * source.duration;
+    if (clip.granular?.enabled) {
+      const remaining = duration - elapsed;
+      if (remaining <= 0) return;
+      const buffer = this.grains.get(this.engine.mixContext, source, begin,
+        clip.reverse ? 1 - low : high, clip.granular, clip.transpose ?? 0);
+      return { buffer, offset: elapsed % buffer.duration, remaining, speed: 1, loop: true };
+    }
+    const speed = 2 ** ((clip.transpose ?? 0) / 12), slip = elapsed * speed;
+    return { buffer: source, offset: begin * source.duration + slip, remaining: duration - slip, speed, loop: false };
+  }
+  async prepareSamplePads(asset: StudioAsset, clip: SampleClip, current: () => boolean) {
     await this.engine.start();
     await this.getAsset(asset);
+    if (!clip.granular?.enabled || !clip.slices) return;
+    for (let pad = 0; pad < clip.slices.starts.length; pad++) {
+      if (!current()) return;
+      this.sampleRegion(clip, asset.id, pad, 0);
+      // Let the browser paint the arming state and handle cancellation between pads.
+      if (pad + 1 < clip.slices.starts.length) await new Promise(resolve => setTimeout(resolve, 0));
+    }
   }
   async auditionSamplePad(
     trackId: string,
     clip: SampleClip,
     asset: StudioAsset,
-    pad: number,
+    pad: number | undefined,
     velocity: number,
     hardware = false,
   ) {
@@ -884,29 +978,16 @@ export class StudioPlayback {
     await this.getAsset(asset);
     if (
       epoch !== this.auditionEpoch ||
-      !clip.slices ||
-      !Number.isInteger(pad) ||
-      pad < 0 ||
-      pad >= clip.slices.starts.length
+      (pad !== undefined && (!clip.slices || !Number.isInteger(pad) || pad < 0 || pad >= clip.slices.starts.length))
     )
       return;
     const track = this.session.tracks.find((t) => t.id === trackId);
     if (!track || !this.session.assets.some((a) => a.id === asset.id && a.data === asset.data))
       return;
     const { stem, destination } = this.auditionMix(track);
-    const buffer = this.sourceBuffer(asset.id, clip.reverse);
-    const [lo, hi] = sliceBounds(clip, clip.slices, pad);
-    stem.sample(
-      buffer,
-      this.engine.now,
-      (clip.gain ?? 1) * velocity,
-      Infinity,
-      (clip.reverse ? 1 - hi : lo) * buffer.duration,
-      (hi - lo) * buffer.duration,
-      2 ** ((clip.transpose ?? 0) / 12),
-      undefined,
-      destination,
-    );
+    const region = this.sampleRegion(clip, asset.id, pad, 0);
+    if (region) return stem.sample(region.buffer, this.engine.now, (clip.gain ?? 1) * velocity,
+      Infinity, region.offset, region.remaining, region.speed, undefined, destination, region.loop);
   }
   async samplePeaks(asset: StudioAsset, bins = 96) {
     const buffer = await this.getAsset(asset),
@@ -995,6 +1076,7 @@ export class StudioPlayback {
     const needed = new Set<string>();
     const recorded = new Map<string, StudioTrack['patch']['userInstrument']>();
     const drumNotes = new Set<number>();
+    const textures: SampleClip[] = [];
     for (const t of this.session.tracks) {
       if (onlyTrack && t.id !== onlyTrack) continue;
       if (
@@ -1014,7 +1096,10 @@ export class StudioPlayback {
         const c = t.clips[id];
         if (c?.kind === 'synth' && t.patch.recordedBank && c.phrase.layers.some((l) => l.events.length))
           recorded.set(t.patch.recordedBank, t.patch.userInstrument);
-        if (c?.kind === 'sample') needed.add(c.assetId);
+        if (c?.kind === 'sample') {
+          needed.add(c.assetId);
+          if (c.granular?.enabled && textures.length < 4 && !textures.includes(c)) textures.push(c);
+        }
         if (c?.kind === 'drums') {
           for (const note of new Set(drumHits(c).map(hit => hit.note))) {
             const pad = t.drumRack?.find(p => p.note === note);
@@ -1040,6 +1125,11 @@ export class StudioPlayback {
       if (!a) throw Error('A clip refers to an unavailable sample.');
       await this.getAsset(a);
     }
+    // Warm the first playable regions before starting the transport clock.
+    for (const clip of textures) {
+      if (request !== this.request) break;
+      this.sampleRegion(clip, clip.assetId, clip.slices?.steps.find((step) => step !== null)?.pad, 0);
+    }
   }
   private drumBank() {
     const ctx = this.engine.mixContext;
@@ -1058,6 +1148,7 @@ export class StudioPlayback {
     );
   }
   private automateMaster(beat: number) {
+    this.automateReturns(beat);
     const lane = this.arranged && this.session.automation?.find((l) => l.target === 'masterGain');
     if (lane && !this.automationOutput) {
       const dest = this.liveTrackGraph?.alignedOutput ?? this.engine.masterMixInput;
@@ -1069,11 +1160,61 @@ export class StudioPlayback {
     const param = this.automationOutput.gain,
       base = this.session.masterGain ?? 1;
     if (lane)
-      scheduleMixLane(param, lane, base, beat, this.laneEnd(), this.clock, (b) => this.mixTimeAt(b));
+      scheduleMixLane(param, lane, base, beat, this.laneEnd(), this.clock, (b) =>
+        this.mixTimeAt(b),
+      );
     else {
       const at = this.mixTimeAt(beat);
       param.cancelAndHoldAtTime(at);
       param.setTargetAtTime(base, at, 0.005);
+    }
+  }
+  private applyLane(
+    param: AudioParam | undefined,
+    lane: MixLane,
+    beat: number,
+    scale = 1,
+    active = this.arranged,
+    convert?: (value: number) => number,
+  ) {
+    if (!param) return;
+    const base = mixBase(this.session, lane);
+    if (active)
+      scheduleMixLane(
+        param,
+        lane,
+        base,
+        beat,
+        this.laneEnd(),
+        this.clock,
+        (b) => this.mixTimeAt(b),
+        scale,
+        convert,
+      );
+    else {
+      const at = this.mixTimeAt(beat);
+      param.cancelAndHoldAtTime(at);
+      param.setTargetAtTime((convert ? convert(base) : base) * scale, at, 0.006);
+    }
+  }
+  private automateReturns(beat: number) {
+    if (!this.returns) return;
+    for (const lane of this.session.automation ?? []) {
+      if (lane.target === 'delayBeats') {
+        const param = this.returns.automationParam('delayBeats');
+        this.returns.divisionAutomated = this.arranged;
+        if (this.arranged)
+          scheduleEchoDivision(
+            param, lane, mixBase(this.session, lane), beat, this.laneEnd(),
+            this.clock, b => this.mixTimeAt(b),
+          );
+        else {
+          const at = this.mixTimeAt(beat);
+          param.cancelAndHoldAtTime(at);
+          this.returns.setTempo(this.clock.bpmAt(beat), at);
+        }
+      } else if (isReturn(lane.target))
+        this.applyLane(this.returns.automationParam(lane.target), lane, beat);
     }
   }
   private mixStrip(stem: MixStem, track: StudioTrack, beat: number) {
@@ -1087,12 +1228,57 @@ export class StudioPlayback {
       : (this.automationOutput ? 1 : (this.session.masterGain ?? 1)) *
         (cross ? 1 : crossfadeGain(track.route, this.session.routing));
     const at = this.mixTimeAt(beat);
+    const effectLanes =
+      this.session.automation?.filter(
+        (lane) => lane.trackId === track.id && (isInsert(lane.target) || isSend(lane.target)),
+      ) ?? [];
+    const channel =
+      track.devices ??
+      (this.arranged && effectLanes.some((lane) => isInsert(lane.target))
+        ? neutralChannel
+        : undefined);
     stem.mix(
       track.gain * scale,
       track.pan,
       this.session.automation?.length ? at : undefined,
-      track.devices,
+      channel,
     );
+    for (const lane of effectLanes) {
+      const target = lane.target;
+      if (isSend(target))
+        this.applyLane(
+          stem.sendParam(target),
+          lane,
+          beat,
+          this.returns?.sendLevel(track.route ?? directRoute) ?? 0,
+        );
+      if (isInsert(target)) {
+        const unitScale = target === 'attack' || target === 'release' ? 0.001 : 1;
+        if (target === 'width') {
+          stem.widthParams.forEach((p, i) => {
+            const coefficient = (width: number) =>
+              (1 + ((i === 0 || i === 3 ? 1 : -1) * width) / 100) / 2;
+            if (channel?.enabled === false) {
+              p.cancelAndHoldAtTime(at);
+              p.setValueAtTime(coefficient(100), at);
+            } else this.applyLane(p, lane, beat, 1, this.arranged, coefficient);
+          });
+          continue;
+        }
+        const param = stem.insertParam(target);
+        if (target === 'makeup') {
+          if (param && (!channel?.enabled || !channel.compressor)) {
+            param.cancelAndHoldAtTime(at);
+            param.setValueAtTime(0, at);
+          } else this.applyLane(param, lane, beat, 1, this.arranged, (db) => 10 ** (db / 20));
+          continue;
+        }
+        if (param && channel?.enabled === false) {
+          param.cancelAndHoldAtTime(at);
+          param.setValueAtTime(neutralChannel[target] * unitScale, at);
+        } else this.applyLane(param, lane, beat, unitScale);
+      }
+    }
     if (!gain && !pan && !cross) return;
     const params = stem.mixAutomation(cross ? track.route?.side : undefined),
       end = this.laneEnd();
@@ -1112,19 +1298,24 @@ export class StudioPlayback {
   }
   private returns?: ReturnBus;
   private detectorOnly?: string;
-  private routeStem(stem: MixStem, track: StudioTrack) {
-    if (
-      !this.returns &&
-      track.route &&
-      (track.route.group || track.route.echo || track.route.room)
-    ) {
-      const destination = this.automationOutput ?? this.liveTrackGraph?.alignedOutput ?? this.engine.masterMixInput;
+  private routeStem(
+    stem: MixStem,
+    track: StudioTrack,
+    beat = Math.max(this.originBeat, this.beatAt(this.engine.now)),
+  ) {
+    const sends = !!this.session.automation?.some(
+      (l) => l.trackId === track.id && isSend(l.target),
+    );
+    if (!this.returns && (sends || track.route?.group || track.route?.echo || track.route?.room)) {
+      const destination =
+        this.automationOutput ?? this.liveTrackGraph?.alignedOutput ?? this.engine.masterMixInput;
       if (!destination) return;
       this.returns = new ReturnBus(this.engine.mixContext, destination, this.detectorOnly);
       this.returns.configure(this.session.routing ?? defaultRouting, true);
-      this.returns.setTempo(this.clock.bpmAt(Math.max(0, this.cursor)), this.engine.now, true);
+      this.returns.setTempo(this.clock.bpmAt(beat), this.engine.now, true);
+      this.automateReturns(beat);
     }
-    this.returns && stem.setRouting(this.returns, track.route ?? directRoute);
+    this.returns && stem.setRouting(this.returns, track.route ?? directRoute, sends);
   }
   private strip(track: StudioTrack, at: number) {
     let stem = this.stems.get(track.id);
@@ -1135,7 +1326,7 @@ export class StudioPlayback {
     );
     if (this.liveTrackGraph) stem.attachLiveInsert(this.liveTrackGraph, track.id);
     this.stems.set(track.id, stem);
-    this.routeStem(stem, track);
+    this.routeStem(stem, track, at);
     if (this.stage) this.attachStage(track.id, stem);
     stem.setTempo(this.clock.bpmAt(at));
     this.mixStrip(stem, track, at);
@@ -1161,7 +1352,6 @@ export class StudioPlayback {
     await this.launch({ kind: 'scene', sceneId: id });
   }
   async launchClip(trackId: string, id: string) {
-    if (this.sceneCapture.active) throw Error('Launch a whole scene while scene capture is armed.');
     this.scene(id);
     if (!this.session.tracks.find((t) => t.id === trackId)?.clips[id])
       throw Error('Choose a populated clip.');
@@ -1175,15 +1365,25 @@ export class StudioPlayback {
       this.begin(action.sceneId, 'scene', action.kind === 'clip' ? action.trackId : undefined);
       return;
     }
+    this.queueLaunch(action);
+  }
+  stopClip(trackId: string) {
+    if (this.planned?.mode !== 'scene')
+      throw Error('Launch a Session clip or scene before stopping a slot.');
+    const sceneId = this.slots.get(trackId)?.sceneId ??
+      this.queued.find(action => action.kind === 'clip' && action.trackId === trackId)?.sceneId;
+    if (sceneId) this.queueLaunch({ kind: 'stop', trackId, sceneId });
+  }
+  private queueLaunch(action: Action) {
     const next = 4 * Math.max(1, Math.ceil((this.beatAt(this.engine.now) + EPS) / 4));
     if (next < this.cursor - EPS) {
       this.command(action, next);
-      this.scheduleWindow(next, this.cursor, action.kind === 'clip' ? action.trackId : undefined);
+      this.scheduleWindow(next, this.cursor, action.kind !== 'scene' ? action.trackId : undefined);
     } else {
       this.queuedAt = next;
       if (action.kind === 'scene') this.queued = [];
       else
-        this.queued = this.queued.filter((a) => a.kind !== 'clip' || a.trackId !== action.trackId);
+        this.queued = this.queued.filter((a) => a.kind === 'scene' || a.trackId !== action.trackId);
       this.queued.push(action);
     }
     this.refresh();
@@ -1444,27 +1644,13 @@ export class StudioPlayback {
   ) {
     const clip = slot.clip;
     if (clip.kind !== 'sample') return;
-    const buffer = this.sourceBuffer(item.asset, clip.reverse);
-    const [lo, hi] =
-      clip.slices && item.pad !== undefined
-        ? sliceBounds(clip, clip.slices, item.pad)
-        : [clip.trimStart ?? 0, clip.trimEnd ?? 1];
-    const speed = 2 ** ((clip.transpose ?? 0) / 12);
     const time = this.timeAt(beat);
-    const slip = Math.max(0, time - this.timeAt(base + item.beat)) * speed;
-    const sourceDuration = (hi - lo) * buffer.duration - slip;
-    if (sourceDuration <= 0) return;
-    this.stems
-      .get(slot.trackId)!
-      .sample(
-        buffer,
-        time,
-        (clip.gain ?? 1) * (item.velocity ?? 1),
-        this.timeAt(base + slot.pattern.length) - time,
-        (clip.reverse ? 1 - hi : lo) * buffer.duration + slip,
-        sourceDuration,
-        speed,
-      );
+    const elapsed = Math.max(0, time - this.timeAt(base + item.beat));
+    const region = this.sampleRegion(clip, item.asset, item.pad, elapsed);
+    if (!region || region.remaining <= 0) return;
+    this.stems.get(slot.trackId)!.sample(region.buffer, time, (clip.gain ?? 1) * (item.velocity ?? 1),
+      this.timeAt(base + slot.pattern.length) - time, region.offset, region.remaining, region.speed,
+      undefined, undefined, region.loop);
   }
   private seekSlot(trackId: string, origin: number, beat: number) {
     const slot = this.slots.get(trackId);
@@ -1569,8 +1755,7 @@ export class StudioPlayback {
           ? Math.min(phaseStart + stepBeats(section, scene.bars), this.sceneEnd)
           : this.songEnd
         : phaseStart + scene.bars * 4;
-    if (mode === 'scene' && !onlyTrack)
-      this.sceneCapture.launched(sceneId, at, this.clock.bpmAt(at));
+    if (mode === 'scene') this.sceneCapture.launched(sceneId, at, this.clock.bpmAt(at), onlyTrack);
     this.mark(at);
   }
   private releaseFrozen(id: string, beat: number) {
@@ -1615,8 +1800,19 @@ export class StudioPlayback {
       this.enter(action.sceneId, 'scene', beat, -1, 1);
     } else {
       const track = this.session.tracks.find((t) => t.id === action.trackId);
-      if (!track || !track.clips[action.sceneId]) return;
+      if (!track) return;
+      if (action.kind === 'stop') {
+        const active = this.slots.get(track.id);
+        if (active) {
+          this.sceneCapture.launched(active.sceneId, beat, this.clock.bpmAt(beat), track.id, true);
+          this.releaseSlot(track.id, beat);
+        }
+        this.mark(beat);
+        return;
+      }
+      if (!track.clips[action.sceneId]) return;
       this.releaseFrozen(track.id, beat);
+      this.sceneCapture.launched(action.sceneId, beat, this.clock.bpmAt(beat), track.id);
       this.assign(track, action.sceneId, beat);
       this.mark(beat);
     }
@@ -1658,7 +1854,7 @@ export class StudioPlayback {
         // edited patterns on the downbeat without resetting unaffected tracks.
         for (const t of this.session.tracks) {
           const slot = this.slots.get(t.id);
-          if (slot) this.assign(t, slot.sceneId, beat, true);
+          if (slot && t.clips[slot.sceneId] !== slot.clip) this.assign(t, slot.sceneId, beat, true);
         }
         this.planned = { ...p, start: beat, repeat: p.repeat + 1 };
         this.phaseEnd = beat + this.scene(p.sceneId).bars * 4;
@@ -1778,6 +1974,10 @@ export class StudioPlayback {
       this.fail(e instanceof Error ? e.message : 'Studio playback failed.');
     }
   }
+  private queuedSlot() {
+    const command = this.queued.at(-1);
+    return command && command.kind !== 'scene' ? command : undefined;
+  }
   private audibleBeat() {
     return Math.max(this.originBeat, this.beatAt(this.engine.now - this.monitorDelay));
   }
@@ -1799,6 +1999,7 @@ export class StudioPlayback {
           : active.mode,
       sceneId: active.mode === 'arrangement' && active.step < 0 ? null : active.sceneId,
       queuedSceneId: this.queued.at(-1)?.sceneId ?? null,
+      queuedSlot: this.queuedSlot(),
       arrangementIndex: active.step,
       repetition: active.repeat,
       beat,
@@ -1926,6 +2127,7 @@ export class StudioPlayback {
           automation: state.automation?.filter(
             (l) =>
               (l.trackId && selectedTrackIds.has(l.trackId)) ||
+              isReturn(l.target) ||
               ((!!keyGroup || !!options.groupId) && l.target === 'crossfader'),
           ),
           routing: state.routing && {
@@ -2151,13 +2353,14 @@ export class StudioPlayback {
     this.patches.clear();
   }
   stop(invalidate = true) {
+    this.stopDrumDraft();
     this.rangeAudition.stop();
     if (invalidate && this.bankContext) {
       retainRecordedBanks(this.bankContext, this, []);
       this.bankContext = undefined;
     }
     if (invalidate && this.sceneCapture.active)
-      this.sceneCapture.stop(this.planned ? this.beatAt(this.engine.now) : 0);
+      this.sceneCapture.stop(this.planned ? this.audibleBeat() : 0);
     this.deviceClock?.stop();
     this.hardware?.stop();
     this.stopSampleAudition();
@@ -2187,6 +2390,7 @@ export class StudioPlayback {
     this.unsubscribe();
     this.listeners.clear();
     this.cached.clear();
+    this.grains.clear();
     this.frozenBuffers.clear();
     this.preparedFrozen.clear();
     this.kit = undefined;

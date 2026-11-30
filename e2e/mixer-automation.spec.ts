@@ -228,7 +228,7 @@ function setup(withLanes: boolean) {
     emptyTimeline(),
   );
 }
-async function open(page: Page, withLanes: boolean) {
+async function open(page: Page, withLanes: boolean, project = setup(withLanes)) {
   await page.addInitScript((p) => {
     if (localStorage.getItem('chromaforge.last-session')) return;
     localStorage.setItem('chromaforge.last-session', 'mix-test');
@@ -236,7 +236,7 @@ async function open(page: Page, withLanes: boolean) {
       'chromaforge.session.v1.mix-test',
       JSON.stringify({ project: p, time: Date.now() }),
     );
-  }, setup(withLanes));
+  }, project);
   await page.goto('./');
 }
 test('author a ramp using exact values, drag its endpoint, undo the gesture, audition and reopen the named session', async ({
@@ -614,4 +614,86 @@ test('the master envelope gates the shared return after a source ends and allows
   expect(strength(mix, 500, 0.035, 0)).toBeGreaterThan(0.02);
   expect(strength(mix, 500, 0.535, 0)).toBeLessThan(0.0001);
   expect(strength(mix, 500, 1.035, 0)).toBeGreaterThan(0.005);
+});
+
+test('native EQ, echo send, return level and feedback envelopes change measured master and stem PCM', async ({
+  page,
+}, testInfo) => {
+  const project = setup(false),
+    s = project.studio,
+    [eq, pulse] = s.tracks;
+  s.conductor = { tempo: [{ beat: 0, bpm: 120 }], meter: [] };
+  s.routing = { ...defaultRouting, delayBeats: 0.75, feedback: 0, echoGain: 0 };
+  eq.route = { ...directRoute };
+  eq.pan = 1;
+  pulse.route = { ...directRoute };
+  pulse.pan = -1;
+  // The dry 800 Hz burst ends before the first 250 ms echo.
+  const burst = tone(800, 1);
+  burst.fill(0, 44 + 1600 * 2);
+  s.assets.find((a) => a.id === 'wavb')!.data = burst.toString('base64');
+  const hold = (beat: number, value: number) => ({ beat, value, curve: 'hold' as const });
+  s.automation = [
+    { trackId: eq.id, target: 'midHz', points: [hold(0, 400)] },
+    { trackId: eq.id, target: 'mid', points: [hold(0, 0), hold(1, 6), hold(2, -6)] },
+    { trackId: pulse.id, target: 'echoSend', points: [hold(0, 0), hold(4, 1)] },
+    { target: 'echoGain', points: [hold(0, 0), hold(4.2, 1), hold(5.4, 0)] },
+    { target: 'feedback', points: [hold(0, 0), hold(4, 0.6)] },
+    { target: 'delayBeats', points: [hold(0, 0.5)] },
+  ];
+  await open(page, false, project);
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  const exp = page.locator('.studio-exports');
+  await exp.locator('summary').click();
+  await exp.getByLabel('Effects tail').selectOption('0');
+  const render = () => saveWav(page, exp.getByRole('button', { name: 'Render WAV', exact: true }));
+  const master = await render();
+  const eqBand = [0.22, 0.72, 1.22].map((t) => strength(master, 400, t, 1));
+  expect(eqBand[1] / eqBand[0]).toBeCloseTo(10 ** (6 / 20), 1);
+  expect(eqBand[2] / eqBand[0]).toBeCloseTo(10 ** (-6 / 20), 1);
+  await exp.getByLabel('File to export').selectOption('track');
+  await exp.getByLabel('Stem track').selectOption('b');
+  const stem = await render();
+  const echoes = (wav: Buffer) =>
+    [0.27, 2.02, 2.27, 2.52, 2.77].map((t) => strength(wav, 800, t, 0));
+  for (const measured of [echoes(master), echoes(stem)]) {
+    const [muted, dry, first, second, closed] = measured;
+    expect(muted).toBeLessThan(0.0004);
+    expect(dry).toBeGreaterThan(0.01);
+    expect(first / dry).toBeCloseTo(1, 1);
+    expect(second / first).toBeGreaterThan(0.45);
+    expect(second / first).toBeLessThan(0.7);
+    expect(closed).toBeLessThan(0.0004);
+  }
+  await writeFile(
+    testInfo.outputPath('effects-pcm.json'),
+    JSON.stringify({
+      eq400Hz: eqBand,
+      masterEcho800Hz: echoes(master),
+      stemEcho800Hz: echoes(stem),
+    }),
+  );
+});
+
+test('draw a continuous EQ gesture in native dB and undo the complete pass', async ({ page }) => {
+  await open(page, false);
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const editor = page.locator('.mix-auto');
+  await editor.locator('summary').click();
+  await editor.getByLabel('Mixer automation lane').selectOption('mid/a');
+  await expect(editor.getByLabel('Mixer point value dB')).toHaveValue('0');
+  await editor.getByLabel('Mixer point curve').selectOption('exponential');
+  await editor.getByLabel('Draw a continuous gesture').check();
+  const graph = editor.getByRole('img',{name:'Mixer automation graph'});
+  await graph.scrollIntoViewIfNeeded();
+  const b = (await graph.boundingBox())!;
+  await page.mouse.move(b.x+b.width*.14,b.y+b.height*.7);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width*.72,b.y+b.height*.22,{steps:14});
+  await page.mouse.up();
+  await expect.poll(()=>graph.locator('circle').count()).toBeGreaterThan(6);
+  await expect(editor.getByLabel('Mixer point curve')).toHaveValue('exponential');
+  await page.getByRole('button',{name:'Undo Studio edit'}).click();
+  await expect(graph.locator('circle')).toHaveCount(0);
 });

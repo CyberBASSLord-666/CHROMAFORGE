@@ -1,6 +1,8 @@
+import { parseEqBands, type EqBand } from './parametricEq';
 import { bool, bounded, record } from '../model/types';
 
 export interface ChannelSettings {
+  parametric?: EqBand[];
   enabled: boolean;
   low: number;
   mid: number;
@@ -31,7 +33,9 @@ export const neutralChannel: Readonly<ChannelSettings> = Object.freeze({
 });
 export function parseChannelSettings(raw: unknown): ChannelSettings {
   const s = record(raw);
+  const bands = s.parametric === undefined ? undefined : parseEqBands(s.parametric);
   return {
+    ...(bands?.length ? {parametric:bands} : {}),
     enabled: bool(s.enabled, 'channel devices'),
     compressor: bool(s.compressor, 'compressor'),
     low: bounded(s.low, -18, 18, 'low shelf'),

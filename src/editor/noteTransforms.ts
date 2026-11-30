@@ -1,3 +1,4 @@
+import { pitchInScale } from './pitchRowLayout';
 import { SCALES } from '../composer/pattern';
 import { checkNote, type EditorNote, type NoteValues } from './sequence';
 
@@ -16,17 +17,6 @@ function boundedNumber(value: number, min: number, max: number, integer = false)
   ) {
     throw Error('Choose a value between ' + min + ' and ' + max + '.');
   }
-}
-function pitchInScale(pitch: number, root: number, scale: keyof typeof SCALES) {
-  const pitches: readonly number[] = SCALES[scale];
-  for (let distance = 0; distance <= 12; distance++) {
-    // Ties resolve down, except when that pitch is outside MIDI's range.
-    for (const candidate of [pitch - distance, pitch + distance]) {
-      if (candidate >= 0 && candidate <= 127 && pitches.includes((candidate - root + 12) % 12))
-        return candidate;
-    }
-  }
-  return pitch;
 }
 /** A continuous two-segment warp through the beat, delayed off-eighth and next
  * beat. Swing both boundaries so adjacent notes and chords remain connected. */

@@ -628,6 +628,10 @@ export function App({ instrument: i, takeStartupCommand }: {
   }, [loop.mode, loop.phrase.layers.length]);
   const navigateLearn = (destination: LearnDestination) => {
     setLearnOpen(false);
+    if (destination === 'recordings') {
+      setRecordingsOpen(true);
+      return;
+    }
     if (destination === 'midi-song') {
       openSongImport();
       return;

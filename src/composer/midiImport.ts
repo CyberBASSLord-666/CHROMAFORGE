@@ -29,6 +29,9 @@ export type MidiMessage = {
   value?: number;
 };
 export interface MidiPart {
+  /** Sources with independently addressable note durations, including Live clips. */
+  identifiedNotes?: TimedEvent[];
+  drumKit?: boolean;
   mpeEvents?: TimedEvent[];
   mpeManager?: number;
   index?: number;

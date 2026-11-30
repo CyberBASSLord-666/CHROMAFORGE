@@ -1,0 +1,6 @@
+.studio-drum-import { border: 1px solid var(--edge, #45534d); border-radius: 6px; padding: .6rem .8rem; min-width: 0; }
+.studio-drum-import summary { cursor: pointer; padding: .28rem 0; }
+.studio-drum-import[open] > * + * { margin-top: .6rem; }
+.studio-drum-import label { display: grid; gap: .3rem; min-width: 0; }
+.studio-drum-import audio, .studio-drum-import input { width: 100%; max-width: 100%; min-width: 0; }
+.drum-import-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem,100%),1fr)); gap: .6rem; }

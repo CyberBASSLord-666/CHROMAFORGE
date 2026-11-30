@@ -5,9 +5,11 @@ import './timed-drums.css';
 
 interface Props {
   clip: TimedDrumClip;
+  review?: boolean;
   onChange: (clip: TimedDrumClip) => void;
 }
-export function TimedDrumEditor({ clip, onChange }: Props) {
+export function TimedDrumEditor({ clip, onChange, review = false }: Props) {
+  const limit = review ? 512 : DRUM_HIT_LIMIT;
   const [selection, select] = useState(0);
   const [message, setMessage] = useState('');
   const i = Math.min(selection, Math.max(0, clip.hits.length - 1));
@@ -19,7 +21,7 @@ export function TimedDrumEditor({ clip, onChange }: Props) {
     setMessage('');
   }
   function add() {
-    if (clip.hits.length >= DRUM_HIT_LIMIT) return;
+    if (clip.hits.length >= limit) return;
     const hit: DrumHit = {
       beat: current ? Math.min(clip.beats - 0.001, current.beat + 0.25) : 0,
       note: current?.note ?? 36,
@@ -108,7 +110,7 @@ export function TimedDrumEditor({ clip, onChange }: Props) {
             </button>
           </>
         )}
-        <button type="button" disabled={clip.hits.length >= DRUM_HIT_LIMIT} onClick={add}>
+        <button type="button" disabled={clip.hits.length >= limit} onClick={add}>
           Add hit
         </button>
       </div>
@@ -132,7 +134,14 @@ export function TimedDrumEditor({ clip, onChange }: Props) {
               />
             </label>
             <label>
-              MIDI key
+              {review ? 'Drum classification' : 'MIDI key'}
+              {review ? (
+                <select name="note" defaultValue={current.note}>
+                  <option value={36}>Kick · MIDI 36</option>
+                  <option value={38}>Snare · MIDI 38</option>
+                  <option value={42}>Hi-hat · MIDI 42</option>
+                </select>
+              ) : (
               <input
                 name="note"
                 type="number"
@@ -142,6 +151,7 @@ export function TimedDrumEditor({ clip, onChange }: Props) {
                 step={1}
                 required
               />
+              )}
             </label>
             <label>
               Hit velocity

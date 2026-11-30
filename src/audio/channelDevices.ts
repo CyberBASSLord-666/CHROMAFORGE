@@ -1,4 +1,9 @@
+import { ParametricEq } from './parametricEq';
+import type { EqBand } from '../studio/parametricEq';
+import type { InsertTarget } from '../studio/mixTargets';
 import { neutralChannel, type ChannelSettings } from '../studio/channelSettings';
+
+const flat: EqBand[] = [];
 
 /** Pre-fader EQ, mid/side width and feed-forward compression, shared by monitoring and WAV export. */
 export class ChannelDevices {
@@ -6,6 +11,8 @@ export class ChannelDevices {
   private mid: BiquadFilterNode;
   private high: BiquadFilterNode;
   private matrix: GainNode[];
+  private stereo: GainNode;
+  private parametric?: ParametricEq;
   private compressor: DynamicsCompressorNode;
   private dry: GainNode;
   private wet: GainNode;
@@ -25,7 +32,7 @@ export class ChannelDevices {
     this.high.type = 'highshelf';
     this.high.frequency.value = 4800;
     // An explicit stereo bus duplicates a mono instrument before width processing.
-    const stereo = ctx.createGain();
+    const stereo = this.stereo = ctx.createGain();
     stereo.channelCountMode = 'explicit';
     stereo.channelCount = 2;
     const split = ctx.createChannelSplitter(2),
@@ -59,6 +66,25 @@ export class ChannelDevices {
       this.wet,
     ];
   }
+  get widthParams() {
+    return this.matrix.map((n) => n.gain);
+  }
+  automationParam(target: Exclude<InsertTarget, 'width'>): AudioParam {
+    switch (target) {
+      case 'makeup':
+        return this.wet.gain;
+      case 'low':
+        return this.input.gain;
+      case 'mid':
+        return this.mid.gain;
+      case 'midHz':
+        return this.mid.frequency;
+      case 'high':
+        return this.high.gain;
+      default:
+        return this.compressor[target];
+    }
+  }
   set(s: ChannelSettings, initial = false) {
     const now = this.ctx.currentTime;
     const adjust = (p: AudioParam, value: number) => {
@@ -66,6 +92,12 @@ export class ChannelDevices {
       else p.setTargetAtTime(value, now, 0.008);
     };
     const eq = s.enabled ? s : neutralChannel;
+    if (!this.parametric && eq.parametric?.length) {
+      this.high.disconnect(this.stereo);
+      this.parametric = new ParametricEq(this.ctx, this.high, this.stereo);
+      if (!initial) this.parametric.set(flat,true);
+    }
+    this.parametric?.set(eq.parametric ?? flat, initial);
     adjust(this.input.gain, eq.low);
     adjust(this.mid.gain, eq.mid);
     adjust(this.mid.frequency, eq.midHz);
@@ -83,6 +115,7 @@ export class ChannelDevices {
     adjust(this.dry.gain, compress ? 0 : 1);
   }
   dispose() {
+    this.parametric?.dispose();
     for (const node of this.nodes) node.disconnect();
   }
 }

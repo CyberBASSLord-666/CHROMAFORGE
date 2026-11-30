@@ -143,6 +143,8 @@ interface LaneProps {
   onSection: (tr: TimelineTrack, section: CompSection) => void;
   onRange: (tr: TimelineTrack, take: TimelineTake, a: number, b: number) => void;
   onSeek: (v: number) => void;
+  onAudition: (take: TimelineTake, at: number) => void;
+  onStopAudition: () => void;
 }
 export function TimelineLanes({
   timeline,
@@ -157,8 +159,9 @@ export function TimelineLanes({
   onTake,
   onSection,
   onRange,
-  onSeek,
+  onSeek, onAudition, onStopAudition,
 }: LaneProps) {
+  const [scrub, setScrub] = useState(false);
   const [zoom, setZoom] = useState(32),
     [left, setLeft] = useState(0),
     [follow, setFollow] = useState(true),
@@ -194,12 +197,29 @@ export function TimelineLanes({
     timeline.lengthBeats - span,
   );
   const bounded = (v: number) => between(v, 0, timeline.lengthBeats);
-  const project = (e: PointerEvent<HTMLButtonElement>) => {
+  const project = (e: PointerEvent<HTMLButtonElement>, useGrid = true) => {
     const b = e.currentTarget.getBoundingClientRect();
     const raw = start + between((e.clientX - b.left) / b.width, 0, 1) * span;
-    return bounded(snap ? Math.round(raw / snap) * snap : short(raw));
+    return bounded(useGrid && snap ? Math.round(raw / snap) * snap : raw);
   };
-  const position = useRef<{ beat: number; x: number; id: number } | null>(null);
+  const position = useRef<{ beat: number; x: number; id: number; scrub: boolean; when: number; timer?: ReturnType<typeof setTimeout> } | null>(null);
+  useEffect(() => {
+    const cancel = () => {
+      if (position.current?.scrub) {
+        clearTimeout(position.current.timer);
+        position.current = null;
+        onStopAudition();
+      }
+    };
+    const hide = () => { if (document.hidden) cancel(); };
+    window.addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', hide);
+    return () => {
+      cancel();
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', hide);
+    };
+  }, [onStopAudition]);
   const [drag, setDrag] = useState<{ take: string; lo: number; hi: number } | null>(null);
   const keySeek = (e: KeyboardEvent<HTMLButtonElement>) => {
     const step = e.shiftKey ? 4 : snap || 0.25;
@@ -259,15 +279,41 @@ export function TimelineLanes({
         <button
           className="tl-strip"
           type="button"
-          aria-label={k ? 'Select range on take ' + k.name : 'Scrub track ' + t.name}
+          aria-label={k ? (scrub ? 'Scrub take ' : 'Select range on take ') + k.name : 'Scrub track ' + t.name}
           onKeyDown={keySeek}
           onPointerDown={(e) => {
             if (!e.isPrimary || e.button !== 0 || position.current) return;
             e.currentTarget.setPointerCapture(e.pointerId);
-            position.current = { beat: project(e), x: e.clientX, id: e.pointerId };
+            const listening = !!k && scrub;
+            const beat = project(e, !listening);
+            position.current = {beat, x:e.clientX, id:e.pointerId, scrub:listening, when:performance.now()};
+            if (listening && k) {
+              select(beat);
+              if (beat >= k.startBeat && beat < takeEnd(k)) onAudition(k,beat);
+            }
           }}
           onPointerMove={(e) => {
             const p = position.current;
+            if (p?.scrub && k && p.id === e.pointerId) {
+              const beat = project(e, false);
+              if (beat < k.startBeat || beat >= takeEnd(k)) {
+                clearTimeout(p.timer); p.timer = undefined; onStopAudition(); return;
+              }
+              if (Math.abs(e.clientX - p.x) < 2) return;
+              p.x = e.clientX; p.beat = beat;
+              const hearLatest = () => {
+                p.timer = undefined;
+                if (position.current !== p) return;
+                p.when = performance.now();
+                onAudition(k, p.beat);
+              };
+              if (!p.timer) {
+                const remaining = 65 - (performance.now() - p.when);
+                if (remaining > 0) p.timer = setTimeout(hearLatest, remaining);
+                else hearLatest();
+              }
+              return;
+            }
             if (k && p?.id === e.pointerId && Math.abs(e.clientX - p.x) > 3) {
               const v = project(e);
               setDrag({ take: k.id, lo: Math.min(p.beat, v), hi: Math.max(p.beat, v) });
@@ -278,6 +324,7 @@ export function TimelineLanes({
             if (!p || p.id !== e.pointerId) return;
             position.current = null;
             setDrag(null);
+            if (p.scrub) { clearTimeout(p.timer); onStopAudition(); onSeek(project(e, false)); return; }
             const v = project(e);
             if (k && Math.abs(e.clientX - p.x) > 3) {
               const lo = Math.max(k.startBeat, Math.min(v, p.beat)),
@@ -292,12 +339,14 @@ export function TimelineLanes({
           }}
           onLostPointerCapture={(e) => {
             if (e.target === e.currentTarget && position.current?.id === e.pointerId) {
+              if (position.current.scrub) { clearTimeout(position.current.timer); onStopAudition(); }
               position.current = null;
               setDrag(null);
             }
           }}
           onPointerCancel={(e) => {
             if (position.current?.id !== e.pointerId) return;
+            if (position.current.scrub) { clearTimeout(position.current.timer); onStopAudition(); }
             position.current = null;
             setDrag(null);
           }}
@@ -413,6 +462,8 @@ export function TimelineLanes({
             <option value="4">1 bar</option>
           </select>
         </label>
+        <label className="tl-check"><input type="checkbox" checked={scrub}
+          onChange={(e) => {onStopAudition(); setScrub(e.target.checked);}} />Scrub take lanes</label>
         <label className="tl-check">
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
           Follow playhead
@@ -448,8 +499,9 @@ export function TimelineLanes({
       </div>
       {track?.takes.length ? (
         <p className="tl-hint">
-          Click a track to scrub. Drag across a take lane to select a passage. Arrow keys move the
-          cursor.
+          Click a track to place the cursor. With Scrub take lanes on, hold a take waveform to hear
+          its source, drag to change the listening position, then release to stop. Turn it off to
+          select a passage. Arrow keys move the cursor.
         </p>
       ) : null}
     </div>

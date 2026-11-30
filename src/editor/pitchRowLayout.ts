@@ -21,6 +21,17 @@ export function inRowScale(pitch: number, root: number, scale: RowScale) {
   return (ROW_SCALES[scale] as readonly number[]).includes((pitch - root + 12) % 12);
 }
 
+export function pitchInScale(pitch: number, root: number, scale: RowScale) {
+  const pitches: readonly number[] = ROW_SCALES[scale];
+  for (let distance = 0; distance <= 12; distance++) {
+    // Ties resolve down, except when that pitch is outside MIDI's range.
+    for (const candidate of [pitch - distance, pitch + distance]) {
+      if (candidate >= 0 && candidate <= 127 && pitches.includes((candidate - root + 12) % 12))
+        return candidate;
+    }
+  }
+  return pitch;
+}
 export function availablePitchRows(
   mode: PitchView,
   used: ReadonlySet<number>,
