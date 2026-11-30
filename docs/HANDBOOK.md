@@ -451,6 +451,10 @@ Global automation is on channel 16, port 0. Map the following CC numbers to the 
 
 Use CHROMAFORGE for synthesis, phrase editing, clip launching, multitrack recording, comping, and warp or tempo-map edits. Use the desktop companion to print an installed VST3 instrument or effect, or an Audio Unit on macOS. Move the stereo mix, aligned stems and MIDI to Live to continue in a native Live Set or with Max for Live devices. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)
 
+## Listen before downloading a WAV
+
+Under **Project → When a WAV is ready**, choose **Preview before downloading**. Finish a live take or render a single WAV in Studio or Timeline. Press Play in the recording window to listen, then choose **Download WAV** when you want the file. The preference carries across tabs and reloads in this browser. Choose **Download automatically** to start a download whenever a WAV is ready.
+
 ## Keep music made in a private window
 
 **Project → Last WAV** retrieves the most recently stored export after a reload in the same browser session. In a private window, choose **Download WAV** and **Export project bundle** before closing the private session. When storage is denied or full, the WAV receipt still offers the file, and **Diagnostics → Last WAV recovery** describes the storage error.

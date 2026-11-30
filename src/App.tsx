@@ -124,6 +124,7 @@ const SoundDesigner = lazy(() =>
   import('./design/Editor').then((m) => ({ default: m.SoundDesigner })),
 );
 const Handbook = lazy(() => import('./ui/Handbook').then((m) => ({ default: m.Handbook })));
+const WAV_DOWNLOAD_SETTING = 'chromaforge.wav-download-mode';
 const loadingPanel = (
   <p className="panel-loading" role="status">
     Opening workspace…
@@ -203,6 +204,34 @@ export function App({ instrument: i, takeStartupCommand }: {
       notify('Recording format selected for this tab.');
     }
   }
+  const [previewWavFirst, setPreviewWavFirst] = useState(() => {
+    try {
+      return localStorage.getItem(WAV_DOWNLOAD_SETTING) === 'preview';
+    } catch {
+      return false;
+    }
+  });
+  const previewWavFirstRef = useRef(previewWavFirst);
+  function applyWavDownloadSetting(preview: boolean) {
+    previewWavFirstRef.current = preview;
+    setPreviewWavFirst(preview);
+  }
+  function changeWavDownloadSetting(preview: boolean) {
+    applyWavDownloadSetting(preview);
+    try {
+      localStorage.setItem(WAV_DOWNLOAD_SETTING, preview ? 'preview' : 'automatic');
+    } catch {
+      notify('WAV download preference selected for this tab.');
+    }
+  }
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === WAV_DOWNLOAD_SETTING || event.key === null))
+        applyWavDownloadSetting(event.newValue === 'preview');
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, []);
   const [wavProblem, setWavProblem] = useState('');
   const wavRevision = useRef(0);
   const captureContext = useRef<{ source: RecordingSource; project: string; time: number } | null>(null);
@@ -451,7 +480,7 @@ export function App({ instrument: i, takeStartupCommand }: {
     });
   }, []);
   const presentWav = useCallback(
-    (blob: Blob, filename: string, requestDownload = true, source: RecordingSource = 'Live performance') => {
+    (blob: Blob, filename: string, source: RecordingSource, requestDownload?: boolean) => {
       const take = { blob, name: filename };
       const revision = ++wavRevision.current;
       captureContext.current = {
@@ -462,7 +491,7 @@ export function App({ instrument: i, takeStartupCommand }: {
       setLastWav(take);
       setWavOpen(true);
       saveWav(take, revision);
-      if (requestDownload) {
+      if (requestDownload ?? !previewWavFirstRef.current) {
         try {
           download(blob, filename);
         } catch {
@@ -486,9 +515,9 @@ export function App({ instrument: i, takeStartupCommand }: {
     } catch (error) { notify(errorText(error)); }
   }
   const finishCapture = useCallback(
-    (blob: Blob, requestDownload = true) => {
+    (blob: Blob, requestDownload?: boolean) => {
       const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      presentWav(blob, fileStem(name) + '-' + stamp + '.wav', requestDownload);
+      presentWav(blob, fileStem(name) + '-' + stamp + '.wav', 'Live performance', requestDownload);
       reportLearnAction('wav-exported');
     },
     [name, presentWav],
@@ -1623,7 +1652,7 @@ export function App({ instrument: i, takeStartupCommand }: {
               key={sessionId}
               ref={timelineControls}
               phrase={loop.phrase}
-              onWavReady={(blob, filename) => presentWav(blob, filename, true, 'Timeline export')}
+              onWavReady={(blob, filename, requestDownload) => presentWav(blob, filename, 'Timeline export', requestDownload)}
               focusRequest={timelineFocus}
               engine={i.audio}
               timeline={timeline}
@@ -1735,7 +1764,7 @@ export function App({ instrument: i, takeStartupCommand }: {
               onShowPrint={(trackId) => { setExportEffectTarget({ trackId }); setStudioSection('arrange'); }}
               onBusyChange={setStudioExportBusy}
               onBounceToTimeline={addBouncedTrack}
-              onWavReady={(blob, filename) => presentWav(blob, filename, true, 'Studio export')}
+              onWavReady={(blob, filename) => presentWav(blob, filename, 'Studio export')}
               timeline={timeline}
               player={player}
               studio={studio}
@@ -1957,6 +1986,8 @@ export function App({ instrument: i, takeStartupCommand }: {
                     restore(p, newId());
                     notify('Project imported. Save it to keep a local copy.');
                   }}
+                  previewWavFirst={previewWavFirst}
+                  onPreviewWavFirst={changeWavDownloadSetting}
                   recordingFormat={recordingFormat}
                   onRecordingFormat={changeRecordingFormat}
                   recordingBusy={rec || encoding}

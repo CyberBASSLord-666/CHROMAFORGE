@@ -407,7 +407,7 @@ export const LESSONS: readonly Lesson[] = [
       ),
       step(
         'Download the recording',
-        'Choose Finish WAV and press Play in the recording window to hear your take. Choose Download WAV to save a copy, or reopen the latest take from Project → Last WAV.',
+        'Choose Finish WAV and press Play in the recording window to hear your take. Choose Download WAV to save a copy, or reopen the latest take from Project → Last WAV. To listen before a download starts, choose Project → When a WAV is ready → Preview before downloading.',
         'wav-exported',
         'performance',
       ),

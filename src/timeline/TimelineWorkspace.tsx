@@ -46,7 +46,7 @@ interface Props {
   canRedo: boolean;
   startAudio: () => Promise<void>;
   notify: (s: string) => void;
-  onWavReady: (blob: Blob, name: string) => void;
+  onWavReady: (blob: Blob, name: string, requestDownload?: boolean) => void;
   name: string;
   keyboard: ReactNode;
   phrase: Phrase;
@@ -388,7 +388,8 @@ export function TimelineWorkspace({
         change={(picture) => { if(active)stop(); const next={...timeline}; if(picture)next.picture=picture;else delete next.picture; onChange(next); }}/>
       <NativePrintPanel engine={engine} phrase={phrase} timeline={timeline} cursor={time} disabled={active || busy}
         onWavReady={onWavReady} onPlace={(next, track) => { onChange(next); setTrack(track); }} />
-      <ProjectAudio assets={timeline.assets} notify={notify} onWavReady={onWavReady} />
+      <ProjectAudio assets={timeline.assets} notify={notify}
+        onWavReady={(blob, filename) => onWavReady(blob, filename, true)} />
     </section>
   );
 }

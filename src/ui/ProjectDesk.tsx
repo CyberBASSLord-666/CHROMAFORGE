@@ -21,6 +21,8 @@ export interface ProjectDeskProps {
   onBundle: (options: PackageTransferOptions) => Promise<void>;
   onWav?: () => void;
   onRecordings: () => void;
+  previewWavFirst: boolean;
+  onPreviewWavFirst: (preview: boolean) => void;
   recordingFormat: WavPrecision;
   onRecordingFormat: (value: WavPrecision) => void;
   recordingBusy: boolean;
@@ -312,6 +314,23 @@ export function ProjectDesk(props: ProjectDeskProps) {
           <button onClick={props.onRecordings}><FolderOpen />Recordings</button>
           {onWav && <button onClick={onWav}><Download />Last WAV</button>}
         </div>
+        <label>
+          When a WAV is ready
+          <select
+            value={props.previewWavFirst ? 'preview' : 'automatic'}
+            onChange={(event) => props.onPreviewWavFirst(event.target.value === 'preview')}
+            aria-describedby={prefix + '-wav-download-help'}
+          >
+            <option value="automatic">Download automatically</option>
+            <option value="preview">Preview before downloading</option>
+          </select>
+        </label>
+        <p id={prefix + '-wav-download-help'}>
+          Live takes and single WAV exports from Studio and Timeline open the recording window.
+          {' '}{props.previewWavFirst
+            ? 'Press Play to listen, then choose Download WAV to save a file.'
+            : 'Your browser also starts a download.'}
+        </p>
         <h3>Transfer</h3>
         <p>
           A project bundle includes your project edits and Timeline audio. Download finished WAVs
