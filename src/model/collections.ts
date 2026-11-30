@@ -73,20 +73,143 @@ export function encodeCollections(rows: ContentCollection[]) {
     throw Error('Collections files must fit within 3 MiB.');
   return raw;
 }
-export function readCollections(): ContentCollection[] {
-  const raw = localStorage.getItem(COLLECTIONS_KEY);
-  return raw === null ? [] : decodeCollections(raw);
+const databaseName = 'chromaforge-content-collections';
+const storeName = 'library';
+const changedKey = COLLECTIONS_KEY + '.changed';
+interface CollectionSnapshot {
+  revision: number;
+  rows: ContentCollection[];
 }
-export async function updateCollections(
-  change: (rows: ContentCollection[]) => ContentCollection[],
+
+type CollectionChange = (rows: ContentCollection[]) => ContentCollection[];
+
+// Read and replace the entire library inside the same transaction. A Web Lock
+// cannot make localStorage snapshots in different renderer processes coherent.
+function transaction(change?: CollectionChange): Promise<CollectionSnapshot> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') throw Error('Collection storage is unavailable in this browser.');
+    const open = indexedDB.open(databaseName, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(storeName);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      db.onversionchange = () => db.close();
+      let tx: IDBTransaction;
+      try {
+        tx = db.transaction(storeName, change ? 'readwrite' : 'readonly');
+      } catch (error) {
+        db.close();
+        reject(error);
+        return;
+      }
+      const store = tx.objectStore(storeName);
+      let snapshot: CollectionSnapshot;
+      let failure: unknown;
+      const get = store.get('current');
+      get.onsuccess = () => {
+        try {
+          const saved = get.result as { revision: number; raw: string } | undefined;
+          // Leave the older format intact. The first successful edit adopts it.
+          const raw = saved ? saved.raw : localStorage.getItem(COLLECTIONS_KEY);
+          const rows = raw === null ? [] : decodeCollections(raw);
+          const revision = saved?.revision ?? 0;
+          if (change) {
+            snapshot = { rows: change(rows), revision: revision + 1 };
+            store.put({ revision: snapshot.revision, raw: encodeCollections(snapshot.rows) }, 'current');
+          } else {
+            snapshot = { rows, revision };
+          }
+        } catch (err) {
+          failure = err;
+          tx.abort();
+        }
+      };
+      tx.oncomplete = () => {
+        db.close();
+        resolve(snapshot);
+      };
+      tx.onabort = () => {
+        db.close();
+        reject(failure ?? tx.error ?? Error('The collections transaction was interrupted.'));
+      };
+    };
+  });
+}
+
+export async function readCollections(): Promise<ContentCollection[]> {
+  return (await transaction()).rows;
+}
+
+function openChannel() {
+  try {
+    return typeof BroadcastChannel === 'function' ? new BroadcastChannel(COLLECTIONS_KEY) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateCollections(change: CollectionChange) {
+  const saved = await transaction(change);
+  window.dispatchEvent(new CustomEvent(COLLECTIONS_KEY, { detail: saved }));
+  const channel = openChannel();
+  if (channel) {
+    try {
+      channel.postMessage(saved.revision);
+      return saved.rows;
+    } catch {
+      // The commit succeeded; try the storage-event notification below.
+    } finally {
+      channel.close();
+    }
+  }
+  // Only the notification uses localStorage. Other tabs always read IndexedDB.
+  try {
+    localStorage.setItem(changedKey, String(saved.revision));
+  } catch {
+    // When notifications are unavailable, returning to the tab also refreshes it.
+  }
+  return saved.rows;
+}
+
+export function watchCollections(
+  onRows: (rows: ContentCollection[]) => void,
+  onError: (error: unknown) => void,
 ) {
-  const write = () => {
-    const next = change(readCollections());
-    localStorage.setItem(COLLECTIONS_KEY, encodeCollections(next));
-    window.dispatchEvent(new Event(COLLECTIONS_KEY));
-    return next;
+  let active = true;
+  let revision = -1;
+  let requested = 0;
+  function apply(snapshot: CollectionSnapshot) {
+    if (active && snapshot.revision >= revision) {
+      revision = snapshot.revision;
+      onRows(snapshot.rows);
+    }
+  }
+  async function refresh() {
+    const sequence = ++requested, atStart = revision;
+    try {
+      const snapshot = await transaction();
+      if (sequence === requested) apply(snapshot);
+    } catch (err) {
+      if (active && sequence === requested && atStart === revision) onError(err);
+    }
+  }
+  const local = (event: Event) => apply((event as CustomEvent<CollectionSnapshot>).detail);
+  const storage = (event: StorageEvent) => {
+    if (!event.key || event.key === COLLECTIONS_KEY || event.key === changedKey) void refresh();
   };
-  return navigator.locks ? navigator.locks.request(COLLECTIONS_KEY, write) : write();
+  const channel = openChannel();
+  if (channel) channel.onmessage = refresh;
+  window.addEventListener(COLLECTIONS_KEY, local);
+  window.addEventListener('storage', storage);
+  window.addEventListener('focus', refresh);
+  void refresh();
+  return () => {
+    active = false;
+    channel?.close();
+    window.removeEventListener(COLLECTIONS_KEY, local);
+    window.removeEventListener('storage', storage);
+    window.removeEventListener('focus', refresh);
+  };
 }
 // Stable IDs follow a collection through renames; independently created names combine their memberships.
 export function mergeCollections(current: ContentCollection[], incoming: ContentCollection[]) {

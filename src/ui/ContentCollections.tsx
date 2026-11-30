@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Tags } from 'lucide-react';
 import {
-  COLLECTIONS_KEY,
+  watchCollections,
   MAX_COLLECTION_BYTES,
   decodeCollections,
   encodeCollections,
@@ -31,28 +31,14 @@ export function useContentCollections() {
   const [open, setOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const toggle = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    function refresh() {
-      try {
-        const latest = readCollections();
-        setRows(latest);
-        setFilter((id) => (latest.some((c) => c.id === id) ? id : ''));
-        setError('');
-      } catch (err) {
-        setError('Could not read your collections. ' + problem(err));
-      }
-    }
-    function storage(e: StorageEvent) {
-      if (!e.key || e.key === COLLECTIONS_KEY) refresh();
-    }
-    refresh();
-    window.addEventListener('storage', storage);
-    window.addEventListener(COLLECTIONS_KEY, refresh);
-    return () => {
-      window.removeEventListener('storage', storage);
-      window.removeEventListener(COLLECTIONS_KEY, refresh);
-    };
-  }, []);
+  useEffect(() => watchCollections(
+    (latest) => {
+      setRows(latest);
+      setFilter((id) => (latest.some((c) => c.id === id) ? id : ''));
+      setError('');
+    },
+    (err) => setError('Could not read your collections. ' + problem(err)),
+  ), []);
   const tags = useMemo(() => {
     const result = new Map<CollectionMember, string[]>();
     for (const row of rows)
@@ -390,10 +376,10 @@ export function CollectionControls({ library }: { library: Library }) {
               <button
                 type="button"
                 disabled={busy || !rows.length}
-                onClick={() => {
+                onClick={async () => {
                   try {
                     download(
-                      new Blob([encodeCollections(readCollections())], {
+                      new Blob([encodeCollections(await readCollections())], {
                         type: 'application/json',
                       }),
                       'CHROMAFORGE-collections.json',

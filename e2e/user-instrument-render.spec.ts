@@ -1,15 +1,16 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { installSimulatedInput } from './sim-midi-input';
 import { maximumSamplerFixture } from '../tests/maximum-sampler-fixture';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { applyUserInstrument } from '../src/model/userInstrument';
 import { exportProject, FACTORY_PRESETS, makeProject } from '../src/model';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyStudio, newTrack } from '../src/studio/model';
 import { recording } from './wav-spectrum';
+import { dismissWavReceipt } from './wav-receipt';
 
 test('a pooled user instrument restored into Studio renders its velocity layers, alternate take, transposed root and silent key gap into the downloaded WAV', async ({
   page,
@@ -145,15 +146,51 @@ test('a pooled user instrument restored into Studio renders its velocity layers,
   for (const hz of tones) expect(magnitude(hz, 2.06, 2.26)).toBeLessThan(0.0001);
 });
 
+async function finishSamplerTake(page: Page, output: string) {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Finish WAV', exact: true }).click(),
+  ]);
+  await download.saveAs(output);
+  await dismissWavReceipt(page, download.suggestedFilename());
+  const bytes = await readFile(output);
+  expect(bytes.toString('ascii', 0, 4)).toBe('RIFF');
+  expect(bytes.toString('ascii', 8, 12)).toBe('WAVE');
+  expect(bytes.readUInt16LE(20)).toBe(1);
+  expect(bytes.readUInt16LE(22)).toBe(2);
+  expect(bytes.readUInt16LE(34)).toBe(16);
+  const rate = bytes.readUInt32LE(24);
+  expect(bytes.readUInt32LE(40)).toBe(bytes.length - 44);
+  const frames = (bytes.length - 44) / 4;
+  let first = -1;
+  let last = -1;
+  for (let frame = 0; frame < frames; frame++) {
+    const offset = 44 + frame * 4;
+    const peak = Math.max(Math.abs(bytes.readInt16LE(offset)), Math.abs(bytes.readInt16LE(offset + 2)));
+    // Count signal above about −48 dBFS and ignore residual filter decay.
+    if (peak > 128) {
+      if (first < 0) first = frame;
+      last = frame;
+    }
+  }
+  expect(first).toBeGreaterThanOrEqual(0);
+  return { audibleSpan: (last - first + 1) / rate, silentTail: (frames - last - 1) / rate };
+}
+
 test('a full-size sampled instrument handles repeated sixteen-note chords, macro changes, pedal and panic through a simulated MIDI port and browser AudioWorklet', async ({
   page,
-}) => {
+}, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const fixture = maximumSamplerFixture();
   const patch = applyUserInstrument(
-    { ...FACTORY_PRESETS[0], release: 0.04, mode: 'poly' },
-    fixture.input,
+    { ...FACTORY_PRESETS[0], release: 0.04, mode: 'poly', delay: 0, reverb: 0, chorus: 0 },
+    {
+      ...fixture.input,
+      // A held voice needs a sustain loop once its source sample runs out.
+      // Reserve the loudest velocity layer for the finite one-shot control below.
+      zones: fixture.input.zones.map((zone) => ({ ...zone, loop: zone.highVelocity < 127 })),
+    },
   );
   const project = makeProject(
     'Maximum-size instrument',
@@ -182,11 +219,24 @@ test('a full-size sampled instrument handles repeated sixteen-note chords, macro
   await expect(page.getByLabel('Input device')).toHaveValue('test:keyboard');
   await page.getByRole('button', { name: 'Close dialog' }).click();
   const voices = page.getByTestId('synth-voice-count');
+  const record = page.getByRole('button', { name: 'Record WAV', exact: true });
+  const finish = page.getByRole('button', { name: 'Finish WAV', exact: true });
+  await record.click();
+  await expect(finish).toBeVisible();
   await page.evaluate(() => {
     const { message } = window.chromaforgeTestMidi;
     for (let n = 48; n < 64; n++) message([0x90, n, (n - 48) * 7 + 5]);
   });
+  // Play beyond the longest unlooped take in this chord (~1.63 s).
+  // Slow UI polling must still find the 16 actual sounding notes and the downloaded audio.
+  await page.waitForTimeout(2100);
   await expect(voices).toHaveText('16 voices');
+  const soundingKeys = await page.locator('.piano .lit[data-pitch]').evaluateAll((keys) =>
+    keys.map((key) => Number(key.getAttribute('data-pitch'))).sort((a, b) => a - b),
+  );
+  expect(soundingKeys).toEqual(Array.from({ length: 16 }, (_, n) => n + 48));
+  const held = await finishSamplerTake(page, info.outputPath('held-16-sample-zones.wav'));
+  expect(held.audibleSpan).toBeGreaterThan(1.8);
   const heat = page.getByRole('slider', { name: 'Heat', exact: true });
   await heat.press('End');
   await expect(heat).toHaveAttribute('aria-valuenow', '100');
@@ -214,5 +264,17 @@ test('a full-size sampled instrument handles repeated sixteen-note chords, macro
   await expect(voices).toHaveText('16 voices');
   await page.getByRole('button', { name: 'Panic', exact: true }).click();
   await expect(voices).toHaveText('0 voices');
+  await record.click();
+  await expect(finish).toBeVisible();
+  // Velocity 127 selects the unlooped layer. Keep the MIDI key down through EOF.
+  await page.evaluate(() => window.chromaforgeTestMidi.message([0x90, 60, 127]));
+  await page.waitForTimeout(2200);
+  await expect(voices).toHaveText('0 voices');
+  await page.evaluate(() => window.chromaforgeTestMidi.message([0x80, 60, 0]));
+  const finished = await finishSamplerTake(page, info.outputPath('natural-sample-end.wav'));
+  expect(finished.audibleSpan).toBeGreaterThan(0.8);
+  expect(finished.audibleSpan).toBeLessThan(1.8);
+  expect(finished.silentTail).toBeGreaterThan(0.2);
+  await writeFile(info.outputPath('sample-playback.json'), JSON.stringify({ soundingKeys, held, finished }));
   expect(errors).toEqual([]);
 });

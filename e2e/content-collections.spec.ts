@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function browserPanel(page: Page, kind: 'sounds' | 'demos') {
@@ -110,13 +110,64 @@ test('a mixed set survives reload and transfers to another browser; removing a m
   }
 });
 
+// A storage event and the Web Lock grant can reach separate renderers in a different
+// order. Keep each renderer's old value until its own write, as in the failing run.
+async function retainPreWriteView(tab: Page) {
+  await tab.evaluate(() => {
+    const key = 'chromaforge.content-collections.v1';
+    const read = Storage.prototype.getItem;
+    const write = Storage.prototype.setItem;
+    const snapshot = localStorage.getItem(key);
+    let receivedOwnWrite = false;
+    Storage.prototype.getItem = function (name) {
+      if (this === localStorage && name === key && !receivedOwnWrite) return snapshot;
+      return read.call(this, name);
+    };
+    Storage.prototype.setItem = function (name, value) {
+      write.call(this, name, value);
+      if (this === localStorage && name === key) receivedOwnWrite = true;
+    };
+  });
+}
+
+async function exportLibrary(page: Page, panel: Locator, testInfo: TestInfo, attachment: string) {
+  await openManager(panel);
+  await panel.getByText('Transfer collections', { exact: true }).click();
+  const pending = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Export collections' }).click();
+  const download = await pending;
+  const bytes = await readFile((await download.path())!);
+  await testInfo.attach(attachment, { body: bytes, contentType: 'application/json' });
+  const library = JSON.parse(bytes.toString('utf8'));
+  expect(library.format).toBe('chromaforge.collections');
+  expect(library.version).toBe(1);
+  return library.collections as { id: string; name: string; members: string[] }[];
+}
+
 test('two library tabs keep concurrent memberships and a failed write leaves the saved group intact', async ({
   page,
   context,
-}) => {
+}, testInfo) => {
+  // Start with the exact wire format used by installations that have never opened
+  // the transactional store. Use only this tab to seed the existing musician data.
+  const legacy = {
+    id: 'original-library',
+    name: 'Hardware colors',
+    members: ['sound:factory-subduction'],
+  };
+  const legacyRaw = JSON.stringify({ format: 'chromaforge.collections', version: 1, collections: [legacy] });
+  await page.addInitScript((raw) => {
+    if (!sessionStorage.getItem('collection-upgrade-fixture')) {
+      localStorage.setItem('chromaforge.content-collections.v1', raw);
+      sessionStorage.setItem('collection-upgrade-fixture', '1');
+    }
+  }, legacyRaw);
   await page.goto('/');
   const sounds = await browserPanel(page, 'sounds');
   await openManager(sounds);
+  await expect(sounds.getByLabel('Filter by collection').locator('option')).toContainText([
+    'All collections', 'Hardware colors',
+  ]);
   await sounds.getByLabel('New collection name').fill('Night shift');
   await sounds.getByRole('button', { name: 'Create collection', exact: true }).click();
   await expect(sounds.getByText('Created Night shift.')).toBeVisible();
@@ -128,26 +179,52 @@ test('two library tabs keep concurrent memberships and a failed write leaves the
     sounds.getByRole('button', { name: 'Collections for Prism Current' }).click(),
     demos.getByRole('button', { name: 'Collections for Tidal Thread' }).click(),
   ]);
-  const left = sounds.getByRole('checkbox', { name: 'Night shift' }),
-    right = demos.getByRole('checkbox', { name: 'Night shift' });
-  await Promise.all([left.check(), right.check()]);
+  const left = sounds.getByRole('checkbox', { name: 'Night shift' });
+  const right = demos.getByRole('checkbox', { name: 'Night shift' });
+  await Promise.all([retainPreWriteView(page), retainPreWriteView(second)]);
+  await Promise.all([left.click(), right.click()]);
+  await expect(sounds.getByText('Added to Night shift.', { exact: true })).toBeVisible();
+  await expect(demos.getByText('Added to Night shift.', { exact: true })).toBeVisible();
+
+  const fresh = await context.newPage();
+  await fresh.goto(page.url());
+  const reopened = await browserPanel(fresh, 'sounds');
+  const groups = await exportLibrary(fresh, reopened, testInfo, 'after-concurrent-edits.json');
+  const members = ['demo:tidal-thread', 'sound:factory-prism-current'];
+  expect(groups).toHaveLength(2);
+  expect(groups.find((g) => g.id === legacy.id)).toEqual(legacy);
+  expect(groups.find((g) => g.name === 'Night shift')?.members.sort()).toEqual(members);
   await expect(left).toBeChecked();
   await expect(right).toBeChecked();
-  const count = () =>
-    page.evaluate(() => {
-      const data = JSON.parse(localStorage.getItem('chromaforge.content-collections.v1')!);
-      return data.collections[0].members.length;
-    });
-  await expect.poll(count).toBe(2);
+  const legacyAfter = await fresh.evaluate(() => localStorage.getItem('chromaforge.content-collections.v1'));
+  expect(legacyAfter).toBe(legacyRaw);
+
+  await reopened.getByRole('button', { name: 'Done with collections' }).click();
+  await reopened.getByRole('button', { name: 'Collections for Prism Current' }).click();
+  const otherPrism = reopened.getByRole('checkbox', { name: 'Night shift' });
+  await otherPrism.uncheck();
+  await expect(left).not.toBeChecked();
+  await expect(right).toBeChecked();
+  await otherPrism.check();
+  await expect(left).toBeChecked();
+
   await page.evaluate(() => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key === 'chromaforge.content-collections.v1') throw Error('Storage quota reached.');
-      return original.call(this, key, value);
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value, ...key) {
+      if (this.transaction.db.name === 'chromaforge-content-collections' && this.name === 'library')
+        throw new DOMException('Storage quota reached.', 'QuotaExceededError');
+      return original.call(this, value, ...key);
     };
   });
   await left.click();
   await expect(sounds.getByRole('alert')).toHaveText('Storage quota reached.');
   await expect(left).toBeChecked();
-  expect(await count()).toBe(2);
+  await expect(right).toBeChecked();
+  await expect(otherPrism).toBeChecked();
+
+  await fresh.reload();
+  const reloaded = await browserPanel(fresh, 'demos');
+  const persisted = await exportLibrary(fresh, reloaded, testInfo, 'after-rejected-edit.json');
+  expect(persisted.find((g) => g.id === legacy.id)).toEqual(legacy);
+  expect(persisted.find((g) => g.name === 'Night shift')?.members.sort()).toEqual(members);
 });
