@@ -3,11 +3,15 @@ import assert from 'node:assert/strict';
 import { emptyPhrase } from '../src/loop/phrase';
 import { StudioPlayback } from '../src/studio/playback';
 import { demoStudio } from '../src/studio/model';
+import { appendSceneTake } from '../src/studio/sceneCapture';
+import { applyMixTake } from '../src/studio/mixCapture';
+import { arrangementEndBeat } from '../src/studio/conductor';
 import type { SynthEngine } from '../src/audio';
 import type { PerformanceEvent } from '../src/model';
 
 function rig() {
   let now = 0;
+  let readAdvance = 0;
   let panic: () => void = () => {};
   class Stem {
     events: { e: PerformanceEvent; at: number }[] = [];
@@ -35,7 +39,9 @@ function rig() {
   const engine = {
     state: 'running',
     get now() {
-      return now;
+      const value = now;
+      now += readAdvance;
+      return value;
     },
     async start() {},
     onPanic(fn: () => void) {
@@ -67,8 +73,42 @@ function rig() {
       playback['tick']();
     }
   };
-  return { a, b, project, playback, stems, advance, panic: () => panic() };
+  return { a, b, project, playback, stems, advance, panic: () => panic(),
+    advanceClockOnRead: (seconds: number) => { readAdvance = seconds; } };
 }
+
+test('a joint Session and mixer take shares one stop beat even when the audio clock advances during cleanup', async () => {
+  const { playback, project, a, advance, advanceClockOnRead } = rig();
+  try {
+    playback.setTempo(120);
+    playback.armSceneCapture();
+    await playback.launchScene(a);
+    advance(0.4);
+    playback.startMixCapture({ mode: 'latch' });
+    playback.previewCapturedMix({ ...project,
+      tracks: project.tracks.map((track, index) => index === 0 ? { ...track, gain: 0.2 } : track),
+    });
+    advance(0.8);
+    const stopBeat = playback.getSnapshot().songBeat;
+    // AudioContext.currentTime can advance by a render quantum between two
+    // synchronous reads, including while the original mixer state is restored.
+    advanceClockOnRead(128 / 48000);
+    playback.stop();
+    const scene = playback.sceneCapture.getSnapshot().take!;
+    const mix = playback.mixCapture.getSnapshot().take!;
+    assert.equal(scene.end, stopBeat);
+    assert.equal(mix.end, stopBeat);
+    assert.equal(mix.lanes[0].points.at(-1)!.beat, stopBeat);
+    assert.equal(playback['session'], project);
+    assert.equal(playback.getSnapshot().mode, 'stopped');
+
+    const appended = applyMixTake(appendSceneTake(project, scene, 120), mix, arrangementEndBeat(project));
+    assert.equal(appended.automation!.find((lane) => lane.target === 'gain')!.points.at(-1)!.beat,
+      arrangementEndBeat(appended));
+  } finally {
+    playback.dispose();
+  }
+});
 
 test('studio clock schedules independent stems with bar launches, exact repeats and clean end', async () => {
   const { playback, stems, advance, project, a, b } = rig();
