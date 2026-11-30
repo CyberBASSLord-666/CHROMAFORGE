@@ -393,6 +393,8 @@ Long takes use browser audio storage. For existing WAVs, use mono or stereo 16-,
 
 A take is a recorded performance. A comp is the sequence of take ranges heard on a track. To use the first verse from take one and the second verse from take two, select the first take lane, set the first verse’s start and end beats, then choose **Use take in range**. Repeat for the second verse with take two. Listen across the join. The original takes remain available for another choice. The renderer uses short fades at section boundaries or crossfades where both recordings have usable material.
 
+To download a sample from one take, select its **Take lane** and drag across its waveform. For precise edges enter **Range start beat** and **Range end beat**. Choose **Save selection as new WAV**. Warp markers locate the range in the source recording. Each edge snaps to the nearest sample frame. The file includes the first frame and stops just before the ending frame. It keeps those frames at their recorded speed, sample rate, channel layout and bit depth. It excludes clip fades, automation and mixer processing. The filename includes the first and ending frame positions, and you can import it as a new sample. The original take and comp stay available.
+
 **Split at cursor** divides a selected section. **Apply section** updates its settings. **Remove section** leaves the corresponding space in the comp. Drag a take lane to select a range against the chosen grid, or enter exact session beats in **Range start beat** and **Range end beat**. Beat zero is the start of bar one. **Session & track settings** lets you move a selected take with **Take start beat** and **Move take**. Use **Undo** to restore the earlier edit.
 
 A warp marker pairs one instant in a source recording with a beat relative to that take. In **Warp markers**, enter the source time in seconds and the beat where its attack should land. Choose **Add warp marker**. Source seconds and take-relative beats must both increase from one marker to the next. To adjust a marker, select it, change its values and choose **Apply warp marker**. Listen to the attacks on either side of the anchor.
@@ -450,6 +452,10 @@ Global automation is on channel 16, port 0. Map the following CC numbers to the 
 ## Working alongside a desktop DAW
 
 Use CHROMAFORGE for synthesis, phrase editing, clip launching, multitrack recording, comping, and warp or tempo-map edits. Use the desktop companion to print an installed VST3 instrument or effect, or an Audio Unit on macOS. Move the stereo mix, aligned stems and MIDI to Live to continue in a native Live Set or with Max for Live devices. [Ableton Live manual](https://www.ableton.com/en/manual/welcome-to-live/)
+
+## Listen before downloading a WAV
+
+Under **Project → When a WAV is ready**, choose **Preview before downloading**. Finish a live take or render a single WAV in Studio or Timeline. Press Play in the recording window to listen, then choose **Download WAV** when you want the file. The preference carries across tabs and reloads in this browser. Choose **Download automatically** to start a download whenever a WAV is ready.
 
 ## Keep music made in a private window
 

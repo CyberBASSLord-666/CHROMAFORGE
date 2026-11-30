@@ -1,5 +1,7 @@
 # CHROMAFORGE
 
+**Development preview 1.14.0-preview.1.** This branch adds raw Timeline sample exports and a browser preference for when recordings download. The stable release is 1.13.0. [Preview guide](docs/releases/1.14.0-preview.1.md)
+
 CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio workstation. Play its 16-voice synth from a MIDI keyboard, touch screen or computer keyboard. Turn an idea into a phrase, edit its notes and automation, arrange Studio scenes, or record longer performances onto the audio Timeline. Choose the best passage from each take, align its timing and export a mix or stems. Synthesis, scheduling, sample playback and recording run on your device.
 
 [Open CHROMAFORGE in the owner’s workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) · [Musician’s handbook](docs/HANDBOOK.md)
