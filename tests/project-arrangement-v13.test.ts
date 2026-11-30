@@ -41,5 +41,5 @@ test('each v13 musical field survives portable JSON and plain older projects ret
   assert.equal(panned.version, 16);
   assert.deepEqual(parseProject(serializeProject(panned)), panned);
   assert.equal(parseProject(serializeProject(ordinary)).version,previous);
-  assert.throws(() => parseProject({...ordinary,version:17}),/Unsupported/);
+  assert.throws(() => parseProject({...ordinary,version:18}),/Unsupported/);
 });

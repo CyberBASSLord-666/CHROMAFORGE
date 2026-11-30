@@ -1,6 +1,11 @@
 import { LEARNING_PATHS } from './paths';
 
 export type LearnAction =
+  | 'clip-launch-edited'
+  | 'clip-launch-used'
+  | 'mix-capture-started'
+  | 'mix-capture-applied'
+  | 'track-effect-edited'
   | 'recording-tagged'
   | 'recording-backup-requested'
   | 'recording-backup-restored'

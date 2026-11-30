@@ -22,7 +22,8 @@ import {
 } from './model';
 
 export interface SceneTake {
-  launches: { sceneId: string; beat: number; trackId?: string; stop?: true }[];
+  launches: { sceneId: string; beat: number; trackId?: string; stop?: true;
+    offsetBeats?: number; priorCycle?: true }[];
   tempo: TempoMarker[];
   end: number;
 }
@@ -73,7 +74,22 @@ export class SceneCapture {
     this.limit = undefined;
     this.put({ mode: 'idle', launches: 0, message });
   }
-  launched(sceneId: string, beat: number, bpm: number, trackId?: string, stop = false) {
+  /** Remove future scheduler notifications superseded by an immediate press.
+   * Split a whole-scene marker into its unaffected slots when only one track
+   * changes, retaining the other tracks at their original future boundary. */
+  supersede(beat: number, trackId?: string, tracks: StudioState['tracks'] = []) {
+    if (!this.active || this.limit) return;
+    this.launches = this.launches.flatMap(mark => {
+      if (mark.beat < beat - EPS) return [mark];
+      if (!trackId || mark.trackId === trackId) return [];
+      if (mark.trackId) return [mark];
+      return tracks.filter(track => track.id !== trackId).map(track => ({ ...mark, trackId: track.id,
+        ...(!track.clips[mark.sceneId] ? { stop: true as const } : {}) }));
+    });
+    this.put({ ...this.state, launches: this.launches.length });
+  }
+  launched(sceneId: string, beat: number, bpm: number, trackId?: string, stop = false,
+    offsetBeats = 0, priorCycle = false) {
     if (!this.active || this.limit) return;
     // Several tracks can change on one downbeat. A later whole-scene command
     // replaces all pending slot commands there; a later slot overrides its own lane.
@@ -82,16 +98,10 @@ export class SceneCapture {
       beat,
       ...(trackId ? { trackId } : {}),
       ...(stop ? { stop: true as const } : {}),
+      ...(offsetBeats > EPS ? { offsetBeats } : {}),
+      ...(priorCycle ? { priorCycle: true as const } : {}),
     };
-    const sameBeat = this.launches.findIndex((p) => p.beat === beat);
-    if (sameBeat !== -1) {
-      const prior = this.launches.slice(sameBeat);
-      this.launches.splice(
-        sameBeat,
-        prior.length,
-        ...prior.filter((p) => trackId && p.trackId !== trackId),
-      );
-    }
+    this.launches = this.launches.filter(p => p.beat !== beat || (trackId && p.trackId !== trackId));
     const mixed = !!trackId || this.launches.some((p) => p.trackId);
     const capacity = mixed ? REGION_LIMIT : ARRANGEMENT_LIMIT;
     if (this.launches.length >= capacity) {
@@ -102,7 +112,8 @@ export class SceneCapture {
       return;
     }
     if (!this.tempos.length) this.tempos.push({ beat, bpm });
-    this.launches.push(mark);
+    const later = this.launches.findIndex(p => p.beat > beat);
+    this.launches.splice(later < 0 ? this.launches.length : later, 0, mark);
     this.put({ mode: 'recording', launches: this.launches.length });
   }
   tempo(beat: number, bpm: number) {
@@ -175,7 +186,7 @@ function appendSlotRegions(studio: StudioState, take: SceneTake, start: number) 
       .map((r) =>
         r.startBeat + r.lengthBeats > start ? { ...r, lengthBeats: start - r.startBeat } : r,
       );
-    let playing: { sceneId: string; beat: number } | undefined;
+    let playing: SceneTake['launches'][number] | undefined;
     const finish = (beat: number) => {
       if (playing && beat - playing.beat >= EPS)
         regions.push({
@@ -184,6 +195,8 @@ function appendSlotRegions(studio: StudioState, take: SceneTake, start: number) 
           startBeat: start + playing.beat,
           lengthBeats: beat - playing.beat,
           restart: true,
+          ...(playing.offsetBeats ? { offsetBeats: playing.offsetBeats } : {}),
+          ...(playing.priorCycle ? { priorCycle: true } : {}),
         });
       playing = undefined;
     };

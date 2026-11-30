@@ -1,5 +1,20 @@
 # CHROMAFORGE verification
 
+## Version 1.17.0
+
+The final local model suite passed all 534 tests with no failures, skips or cancellations. TypeScript validation, module-path checks and the production build also passed.
+
+The new controls were exercised through the managed Chrome preview. The Circuit Bloom session launched and stopped a toggled slot, recorded a real keyboard-driven fader movement as a six-point take, applied it and exercised Undo/Redo. The mixer also added and reordered filter and motion inserts through their visible controls. These checks establish UI behavior; they do not substitute for all downloaded-file acceptance scenarios.
+
+| Workflow | Evidence |
+| --- | --- |
+| Perform independent clip launches | Scheduler tests exercise independent grids, gate cancellation during preparation and look-ahead, toggle stops, legato held-note chase, seeded group navigation and isolation from Arrangement playback. The capture tests check MIDI onset/release timing and future-action replacement. [Launch tests](tests/clip-launch.test.ts) · [Browser acceptance scenarios](e2e/clip-launch.spec.ts) |
+| Record and retain mixer movement | Model tests cover all 20 lane types, Write/Latch, exact beat-clock capture, bounded simplification, preserved pre/post curves, one-step history, discard and Session append offsets. Browser scenarios measure a live capture and an exported master, verify project data, and undo a joint launch/mixer take. [Capture model](tests/mix-capture.test.ts) · [Browser scenarios](e2e/mix-capture.spec.ts) |
+| Process track audio | Seven actual Web Audio checks passed in the managed preview: filter attenuation, harmonic changes under reordering, parallel saturation phase, tempo-ramp/range phase, stereo pan, tremolo and finite output during a live graph edit. The range comparison’s relative RMS error was 0.000195. The 8 kHz half-mix reinforcement ratio was 1.0000000001. [Measurements and scope](docs/evidence/track-effects-response.json) · [Reproduction](tests/browser/track-effects.html) |
+| Save and transfer the new settings | Project format 17 preserves clip launch preferences and ordered effects; legacy saves retain earlier format gates. Portable passage tests retain the effect order, and Session-only launch edits leave frozen Arrangement source signatures valid. [Effects persistence](tests/track-effects.test.ts) · [Launch persistence](tests/clip-launch.test.ts) · [Freeze checks](tests/track-freeze.test.ts) |
+
+The local Playwright runner could launch a test browser but could not reach the managed preview across its isolated localhost boundary. Its seven new end-to-end scenarios stopped at navigation and are not counted as passed here. The release workflow runs the production instrument’s browser and platform gates against the checksum-pinned ZIP; inspect that release’s actual run for those results. The Web Audio diagnostic used the managed cloud browser, whose exact build was not captured. No physical controller, audio-interface round trip or hardware endurance claim is added by this release.
+
 ## Version 1.16.0
 
 The tests below exercise the released application's entry points and check the resulting audio or MIDI. Follow the GitHub release checks for the platform, browser and workflow results on a particular distribution.
@@ -258,7 +273,7 @@ CHROMAFORGE_BROWSER=/opt/google/chrome/chrome npm run test:e2e
 CHROMAFORGE_BROWSER=/opt/microsoft/msedge/msedge npm run test:e2e
 ```
 
-Set `CHROMAFORGE_URL` to exercise an existing deployment. Reproduce the factory-level measurements with `node --import tsx scripts/calibrate-bank.ts`. To check the portable build, extract `dist/CHROMAFORGE-1.4.0.zip` into an empty directory and run `node scripts/play.mjs` from the extracted root.
+Set `CHROMAFORGE_URL` to exercise an existing deployment. Reproduce the factory-level measurements with `node --import tsx scripts/calibrate-bank.ts`. To check the portable build, extract `dist/CHROMAFORGE-1.17.0.zip` into an empty directory and run `node scripts/play.mjs` from the extracted root.
 
 ## Hands-on acceptance
 

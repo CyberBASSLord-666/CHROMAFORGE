@@ -136,6 +136,9 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Mix a drum track against a melody': 'gain pan mono stereo width equalizer eq stem mixdown level',
 };
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
+  'perform-clip-launches': 'session gate trigger retrigger toggle quantization launch grid legato follow actions probability random seed',
+  'record-live-mix': 'record automation live fader gesture write latch touch mixer level pan send return undo capture',
+  'shape-track-effects': 'audio insert serial chain filter cutoff resonance saturation drive auto pan tremolo motion tempo bypass reorder',
   'transfer-recording-collection': 'chromatake backup move transfer restore recording collections labels tag download audio',
   'shape-a-drum-pad': 'drum rack pad pan stereo left right cutoff resonance low pass snare sample tone',
   'punch-a-take': 'punch in out replace middle microphone redo passage overdub recording automatic stop',

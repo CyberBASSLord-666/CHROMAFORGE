@@ -22,7 +22,7 @@ import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
   grooves?: Groove[];
   midiDevices?: MidiDeviceProgram[];
   liveMidiDevice?: string;
@@ -128,7 +128,8 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.version !== 13 &&
     p.version !== 14 &&
     p.version !== 15 &&
-    p.version !== 16
+    p.version !== 16 &&
+    p.version !== 17
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   let rawPatch = p.patch,
@@ -269,6 +270,11 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const hasExpression = (part: Phrase) => part.layers.some((layer) =>
     layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
   );
+  // Launch behavior and serial effects change the performance, so older apps
+  // must reject these documents instead of silently discarding the settings.
+  const needsV17 = studio.tracks.some(track =>
+    track.devices?.effects?.length ||
+    Object.values(track.clips).some(clip => clip.launch !== undefined));
   const needsV16 = needsExtendedSampler(patch.userInstrument) ||
     studio.tracks.some(track => needsExtendedSampler(track.patch.userInstrument) || track.devices?.parametric?.length ||
       Object.values(track.clips).some(clip => clip.kind === 'sample' && clip.granular !== undefined) ||
@@ -322,7 +328,7 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     ...(grooves.length ? { grooves } : {}),
     ...(midiDevices.length ? { midiDevices } : {}),
     ...(liveMidiDevice ? { liveMidiDevice } : {}),
-    version: needsV16 ? 16 : needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
+    version: needsV17 ? 17 : needsV16 ? 16 : needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
       ? 11
       : needsV10
         ? 10

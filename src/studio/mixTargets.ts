@@ -2,7 +2,7 @@ import type { StudioState } from './model';
 import { neutralChannel, type ChannelSettings } from './channelSettings';
 import { defaultRouting } from './routing';
 
-export type InsertTarget = Exclude<keyof ChannelSettings, 'enabled' | 'compressor' | 'parametric'>;
+export type InsertTarget = Exclude<keyof ChannelSettings, 'enabled' | 'compressor' | 'parametric' | 'effects'>;
 export type ReturnTarget = 'echoGain' | 'roomGain' | 'feedback' | 'delayBeats';
 export type SendTarget = 'echoSend' | 'roomSend';
 export type MixTarget =

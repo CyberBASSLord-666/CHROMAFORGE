@@ -54,3 +54,14 @@
 .peq-control label { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
 .peq-control input[type=number] { width: 6.5em; }
 .peq-control input[type=range] { width: 100%; touch-action: pan-y; }
+
+.track-effects { min-width: 0; border-top: 1px solid #393942; margin-top: .8rem; }
+.track-effects summary small { color: var(--muted); margin-left: .4rem; font-variant-numeric: tabular-nums; }
+.track-effects > div { display: grid; gap: .65rem; min-width: 0; }
+.track-effects p { color: var(--muted); font-size: .875rem; line-height: 1.5; margin: .2rem 0; }
+.track-effects select { max-width: 100%; width: 100%; }
+.studio-strip .track-effect-control { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .3rem; font-size: .875rem; }
+.track-effect-control output { font-variant-numeric: tabular-nums; }
+.track-effect-control input[type=range] { grid-column: 1 / -1; width: 100%; touch-action: pan-y; }
+.track-effect-control .track-effect-number { width: 5.5em; max-width: 100%; font-variant-numeric: tabular-nums; }
+.track-effects .studio-actions { flex-wrap: wrap; gap: .4rem; }

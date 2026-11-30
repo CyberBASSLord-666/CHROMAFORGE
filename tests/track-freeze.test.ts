@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { demoStudio, parseStudio } from '../src/studio/model';
+import { defaultClipLaunch, defaultClipFollow } from '../src/studio/clipLaunch';
 import {
   FREEZE_TAIL,
   freezeActive,
@@ -9,6 +10,19 @@ import {
   freezeSourceKey,
   parseFrozenTrack,
 } from '../src/studio/freeze';
+
+test('Session launch preferences preserve a frozen Arrangement source signature through save and restore', () => {
+  const studio = demoStudio(), track = studio.tracks[0], scene = studio.scenes[0].id;
+  const key = freezeSourceKey(studio, track, 120);
+  const edited = { ...track, clips: { ...track.clips, [scene]: { ...track.clips[scene],
+    launch: { ...defaultClipLaunch, mode: 'gate' as const, quantize: 1 as const,
+      legato: true, follow: { ...defaultClipFollow, probability: .3 } },
+  } } };
+  const song = { ...studio, tracks: [edited, ...studio.tracks.slice(1)] };
+  assert.equal(freezeSourceKey(song, edited, 120), key);
+  const restored = parseStudio(JSON.parse(JSON.stringify(song)));
+  assert.equal(freezeSourceKey(restored, restored.tracks[0], 120), key);
+});
 
 test('a freeze survives round trips and mixer edits and is bypassed after a source, tempo or arrangement change', () => {
   const studio = demoStudio(),

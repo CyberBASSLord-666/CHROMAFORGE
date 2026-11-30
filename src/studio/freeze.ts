@@ -90,6 +90,20 @@ function objectSignature(value: object) {
   return key;
 }
 const patchSignatures = new WeakMap<StudioTrack['patch'], string>();
+const clipSignatures = new WeakMap<StudioTrack['clips'], string>();
+function clipSourceSignature(clips: StudioTrack['clips']) {
+  let key = clipSignatures.get(clips);
+  if (!key) {
+    // Session launch preferences do not change an Arrangement's audio source.
+    // Removing only the new property preserves every pre-launch-format key.
+    key = objectSignature(Object.fromEntries(Object.entries(clips).map(([id, clip]) => {
+      const { launch: _launch, ...source } = clip;
+      return [id, source];
+    })));
+    clipSignatures.set(clips, key);
+  }
+  return key;
+}
 function patchSignature(patch: StudioTrack['patch']) {
   let key = patchSignatures.get(patch);
   if (!key) {
@@ -120,7 +134,7 @@ export function freezeSourceKey(studio: StudioState, track: StudioTrack, bpm: nu
     songEnd: arrangementEndBeat(studio),
     scenes: studio.scenes.map((s) => [s.id, s.bars]),
     layout: objectSignature(track.regions ?? studio.arrangement),
-    clips: objectSignature(track.clips),
+    clips: clipSourceSignature(track.clips),
     ...(track.drumRack?.length ? { drumRack: track.drumRack } : {}),
     patch: patchSignature(track.patch),
     samples: studio.assets

@@ -7,6 +7,10 @@ import { linkedTimelineSeconds } from '../timeline/dsp';
 import {MixAutomationEditor} from './MixAutomationEditor';
 import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
+import { ClipLaunchButton } from './ClipLaunchButton';
+import { ClipLaunchPanel } from './ClipLaunchPanel';
+import { MixCapturePanel } from './MixCapturePanel';
+import { useMixCaptureStudio } from './useMixCaptureStudio';
 import { appendSongScene } from './songTime';
 import { nativeDemos } from './nativeDemos';
 import { useTrackPages } from '../ui/TrackPages';
@@ -161,8 +165,8 @@ export function Studio({
   midi,
   importSong,
   importNotes,
-  studio,
-  onChange,
+  studio: sourceStudio,
+  onChange: commitStudio,
   onLoadDemo,
   playback,
   patch,
@@ -176,6 +180,7 @@ export function Studio({
   onUndo,
   onRedo,
 }: Props) {
+  const { studio, onChange } = useMixCaptureStudio(sourceStudio, commitStudio, playback, notify);
   // The playback clock publishes sub-beat positions to its subscribers. This
   // panel displays whole bars and clip changes, so don't reconcile the grid
   // or preset browser on every scheduling tick.
@@ -240,6 +245,11 @@ export function Studio({
     });
   function changeClip(next: StudioClip | null) {
     if (!track) return;
+    // Editing a clip's notes or sample keeps its performance preferences.
+    // An explicit launch: undefined from Reset removes them deliberately.
+    const prior = track.clips[scene.id];
+    if (next && prior?.launch && !Object.hasOwn(next, 'launch'))
+      next = { ...next, launch: prior.launch };
     const clips = { ...track.clips };
     if (next) clips[scene.id] = next;
     else delete clips[scene.id];
@@ -326,13 +336,15 @@ export function Studio({
     target: string,
     trackKey = '',
     startStep = 0,
+    signal?: AbortSignal,
   ) {
     if (busy) return;
     setPendingAction(kind);
     try {
       await startAudio();
+      if (signal?.aborted) return;
       if (kind === 'arrange') await playback.playArrangement(startStep);
-      else if (kind === 'clip') await playback.launchClip(trackKey, target);
+      else if (kind === 'clip') await playback.launchClip(trackKey, target, signal);
       else {
         await playback.launchScene(target);
         reportLearnAction('scene-launched');
@@ -340,7 +352,7 @@ export function Studio({
       }
       onAction?.('studio-play');
     } catch (e) {
-      notify(errorMessage(e));
+      if (!signal?.aborted) notify(errorMessage(e));
     } finally {
       setPendingAction(undefined);
     }
@@ -368,6 +380,7 @@ export function Studio({
           [scene.id]: {
             kind: 'synth' as const,
             phrase: structuredClone(phrase),
+            ...(clip?.launch ? { launch: clip.launch } : {}),
           },
         },
       };
@@ -406,7 +419,8 @@ export function Studio({
         );
       const clips = {
         ...target.clips,
-        [slot]: { kind: 'sample' as const, assetId: asset.id },
+        [slot]: { kind: 'sample' as const, assetId: asset.id,
+          ...(previousClip?.launch ? { launch: previousClip.launch } : {}) },
       };
       const next = removeUnusedAssets({
         ...latest,
@@ -550,7 +564,8 @@ export function Studio({
         apply={(tracks) => onChange({ ...studio, tracks })}
         locked={captureMode !== 'idle' ? 'Finish or discard the scene take before moving tracks.' : undefined}
       />
-      <SceneCapturePanel studio={studio} player={playback} bpm={phrase.bpm} commit={onChange} />
+      <SceneCapturePanel studio={sourceStudio} player={playback} bpm={phrase.bpm} commit={commitStudio} />
+      <MixCapturePanel studio={sourceStudio} player={playback} commit={commitStudio} />
       {!!importNotes?.length && (
         <details className="studio-import-notes">
           <summary>MIDI import notes ({importNotes.length})</summary>
@@ -568,8 +583,8 @@ export function Studio({
             <div>
               <h3>Clip launcher</h3>
               <p>
-                Select a slot to edit. Play buttons launch clips or whole scenes
-                on the next bar.
+                Select a slot to edit its notes and launch behavior. Each clip
+                has its own launch grid; whole scenes start on the next bar.
               </p>
             </div>
             <div className="studio-actions">
@@ -732,16 +747,17 @@ export function Studio({
                                 {active && <span className="studio-pulse" />}
                                 {clipSummary(c)}
                               </button>
-                              <button
-                                title="Launch clip"
-                                aria-label={
+                              <ClipLaunchButton
+                                gate={c?.launch?.mode === 'gate'}
+                                label={
                                   'Launch ' + t.name + ' in ' + s.name
                                 }
                                 disabled={!c || busy}
-                                onClick={() => void play('clip', s.id, t.id)}
+                                launch={(signal) => play('clip', s.id, t.id, 0, signal)}
+                                release={() => playback.releaseClip(t.id, s.id)}
                               >
                                 <Play size={12} />
-                              </button>
+                              </ClipLaunchButton>
                             </div>
                           </td>
                         );
@@ -856,6 +872,16 @@ export function Studio({
                     }}>Use current performance sound</button></>
                   )}
                 </div>
+                {clip && <ClipLaunchPanel
+                  key={track.id + '/' + scene.id}
+                  name={track.name + ' · ' + scene.name}
+                  value={clip.launch}
+                  disabled={captureMode !== 'idle'}
+                  change={(launch) => {
+                    changeClip({ ...clip, launch });
+                    reportLearnAction('clip-launch-edited');
+                  }}
+                />}
                 {track.kind === 'synth' && (
                   <>
                     {midi && <TrackMidiPanel track={track} midi={midi} change={midiOut=>changeTrack(track.id,{midiOut})}/>}

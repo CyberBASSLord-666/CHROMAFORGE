@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Track effects audio checks</title><style>body{font:16px system-ui;background:#141821;color:#e7edf7;padding:30px}button{font:inherit;padding:12px}pre{white-space:pre-wrap}</style></head><body><h1>Track effects audio checks</h1><button id="run">Run audio checks</button><pre id="results">Ready</pre><script type="module">
+import { TrackEffects } from '/src/audio/trackEffects.ts';
+import { ArrangementClock } from '/src/studio/tempoClock.ts';
+const rate=48000;
+const clock=new ArrangementClock([{beat:0,bpm:100,rampTo:160},{beat:6,bpm:160}]);
+const filter={id:'filter',enabled:true,kind:'filter',type:'lowpass',frequency:350,q:Math.SQRT1_2};
+const motion={id:'motion',enabled:true,kind:'motion',mode:'pan',shape:'sine',sync:true,beats:2,rate:1,depth:1,phase:0};
+const sat={id:'sat',enabled:true,kind:'saturation',drive:24,mix:1,output:-12};
+async function render(effects,{from=0,to=8,hz=220,amplitude=.15,mutate=false}={}){
+ const start=clock.secondsAt(from),seconds=clock.secondsAt(to)-start;
+ const ctx=new OfflineAudioContext(2,Math.ceil(seconds*rate),rate);
+ const input=ctx.createGain(),rack=new TrackEffects(ctx,input,ctx.destination);rack.set(effects,true);
+ const source=ctx.createBufferSource(),buffer=ctx.createBuffer(1,Math.ceil((clock.secondsAt(to)+1)*rate),rate);
+ const pcm=buffer.getChannelData(0);for(let i=0;i<pcm.length;i++)pcm[i]=amplitude*Math.sin(2*Math.PI*hz*i/rate);
+ source.buffer=buffer;source.connect(input);source.start(0,start);
+ const at=beat=>clock.secondsAt(beat)-start;
+ for(let t=0;t<seconds;){const end=Math.min(seconds,t+.055);rack.schedule(clock,clock.beatAt(start+t),clock.beatAt(start+end),at);t=end;}
+ let suspended;if(mutate)suspended=ctx.suspend(.16);
+ const running=ctx.startRendering();
+ if(suspended){await suspended;rack.set([{...motion,mode:'tremolo',phase:45}],false);rack.schedule(clock,clock.beatAt(start+.16),to,at);await ctx.resume();}
+ const result=await running;rack.dispose();input.disconnect();source.disconnect();return result;
+}
+function rms(audio,start,end,ch=0){const a=audio.getChannelData(ch);let sum=0,n=0;for(let i=Math.floor(start*rate);i<Math.min(a.length,Math.floor(end*rate));i++){sum+=a[i]**2;n++;}return Math.sqrt(sum/n);}
+function tone(audio,hz){const a=audio.getChannelData(0),from=rate,n=rate/2;let re=0,im=0;for(let i=0;i<n;i++){const p=2*Math.PI*hz*i/rate;re+=a[from+i]*Math.cos(p);im+=a[from+i]*Math.sin(p);}return 2*Math.hypot(re,im)/n;}
+function finite(audio){return [0,1].every(ch=>audio.getChannelData(ch).every(Number.isFinite));}
+document.querySelector('#run').onclick=async()=>{
+ const output=document.querySelector('#results'),results=[];document.querySelector('#run').disabled=true;
+ const check=(name,pass,values)=>{results.push({name,pass,...values});output.textContent=JSON.stringify(results,null,2);if(!pass)throw Error(name);};
+ try{
+  const high=await render([],{hz:4000}),low=await render([filter],{hz:4000});
+  check('resonant low-pass attenuates high frequencies',rms(low,.3,1)/rms(high,.3,1)<.02,{ratio:rms(low,.3,1)/rms(high,.3,1)});
+  const after=await render([sat,filter]),before=await render([filter,sat]);
+  check('serial order changes generated harmonics',tone(before,660)>tone(after,660)*1.8,{after:tone(after,660),before:tone(before,660)});
+  const a=await render([{...sat,drive:0,output:0,mix:0}],{hz:8000,amplitude:.015}),b=await render([{...sat,drive:0,output:0,mix:1}],{hz:8000,amplitude:.015}),half=await render([{...sat,drive:0,output:0,mix:.5}],{hz:8000,amplitude:.015});
+  const phaseRatio=tone(half,8000)/((tone(a,8000)+tone(b,8000))/2);
+  check('oversampled dry and wet stay in phase',Math.abs(phaseRatio-1)<.001,{ratio:phaseRatio,dry:tone(a,8000),wet:tone(b,8000)});
+  const full=await render([motion]),range=await render([motion],{from:3,to:7}),offset=Math.round(clock.secondsAt(3)*rate);let error=0,energy=0;
+  for(let i=Math.floor(.05*rate);i<range.length-.05*rate;i++)for(let c=0;c<2;c++){const x=full.getChannelData(c)[offset+i],y=range.getChannelData(c)[i];error+=(x-y)**2;energy+=x*x;}
+  const relativeError=Math.sqrt(error/energy);
+  check('motion range export retains song phase through tempo ramp',relativeError<.025,{relativeError});
+  const right=rms(full,clock.secondsAt(.48),clock.secondsAt(.52),1)/rms(full,clock.secondsAt(.48),clock.secondsAt(.52),0);
+  const left=rms(full,clock.secondsAt(1.48),clock.secondsAt(1.52),0)/rms(full,clock.secondsAt(1.48),clock.secondsAt(1.52),1);
+  check('auto pan reaches alternate speakers',right>20&&left>20,{right,left});
+  const trem=await render([{...motion,mode:'tremolo'}]);
+  const contrast=rms(trem,clock.secondsAt(.46),clock.secondsAt(.54))/rms(trem,clock.secondsAt(1.46),clock.secondsAt(1.54));
+  check('tremolo varies gain at the musical division',contrast>30,{contrast});
+  const edited=await render([motion],{mutate:true});check('live graph edit and overlapping schedule remain finite',finite(edited),{frames:edited.length});
+  output.textContent=JSON.stringify({passed:results.length,checks:results},null,2);
+ }catch(error){output.textContent=JSON.stringify({error:String(error),stack:error?.stack,checks:results},null,2);}finally{document.querySelector('#run').disabled=false;}
+};
+</script></body></html>

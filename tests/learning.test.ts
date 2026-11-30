@@ -84,10 +84,10 @@ test('completed engine actions reach current observers and cleanup detaches them
 });
 
 test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
-  assert.equal(LESSONS.length, 40);
+  assert.equal(LESSONS.length, 43);
   assert.equal(
     LESSONS.reduce((n, l) => n + l.steps.length, 0),
-    117,
+    126,
   );
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const lesson of LESSONS) {
@@ -177,7 +177,8 @@ test('the handbook distinguishes missing downloads from browsing, renaming and m
 
 test('the two recording and drum lessons leave all 38 prior lessons intact and require their own actions', () => {
   const additions = ['shape-a-drum-pad', 'transfer-recording-collection'];
-  const oldCatalog = LESSONS.filter((lesson) => !additions.includes(lesson.id));
+  const later = ['perform-clip-launches', 'record-live-mix', 'shape-track-effects'];
+  const oldCatalog = LESSONS.filter((lesson) => !additions.includes(lesson.id) && !later.includes(lesson.id));
   assert.equal(oldCatalog.length, 38);
   assert.equal(oldCatalog.reduce((sum, lesson) => sum + lesson.steps.length, 0), 110);
   let previous = advanceLearn(blankLearnState(), { type: 'begin', id: 'first-note' }, oldCatalog);

@@ -187,7 +187,8 @@ export function batchEditNotes(
       clipsChanged++;
       notesChanged += changed;
       if (clips === track.clips) clips = { ...clips };
-      clips[sceneId] = { kind: 'synth', phrase: { ...clip.phrase, layers } };
+      clips[sceneId] = { kind: 'synth', phrase: { ...clip.phrase, layers },
+        ...(clip.launch ? { launch: clip.launch } : {}) };
     }
     for (const group of linked.values()) {
       if (!group.some(({ sceneId, original }) => clips[sceneId] !== original)) continue;

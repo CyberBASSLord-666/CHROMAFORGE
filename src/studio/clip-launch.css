@@ -1,0 +1,9 @@
+.clip-launch-settings { margin: .75rem 0; border: 1px solid var(--line, #343747); border-radius: .65rem; padding: .75rem; }
+.clip-launch-settings summary { cursor: pointer; font-weight: 600; }
+.clip-launch-settings fieldset { border: 0; margin: .75rem 0 0; padding: 0; min-width: 0; }
+.clip-launch-settings legend { font-size: .875rem; padding-bottom: .65rem; }
+.clip-launch-settings label { display: grid; gap: .35rem; margin-bottom: .7rem; font-size: .875rem; }
+.clip-launch-settings .clip-launch-switch { display: flex; align-items: center; gap: .5rem; }
+.clip-launch-settings p { font-size: .875rem; line-height: 1.55; color: var(--muted, #b4b4c5); }
+.clip-launch-settings input[type="number"], .clip-launch-settings select { min-width: 0; max-width: 100%; }
+.clip-launch-settings .studio-field-row { flex-wrap: wrap; }

@@ -9,6 +9,39 @@ const task = (
 
 export const WORKSHOPS: readonly Lesson[] = [
   {
+    id: 'perform-clip-launches',
+    title: 'Perform with clip launch controls',
+    group: 'Studio',
+    intro: 'Choose when a clip starts, how it stops and which part follows it. Try this with the Circuit Bloom demo.',
+    steps: [
+      task('Set a clip to toggle', 'In Studio → Session, select a populated clip. Open Clip launch & follow actions, choose Toggle on / off and a one-beat launch grid. Trigger restarts on each press; Gate plays while the button or key is held.', 'clip-launch-edited', 'session'),
+      task('Play the clip', 'Press the selected clip’s Play button. Press it again to queue its stop. With Gate selected, hold the button or focus it and hold Space. Follow actions can choose another clip in the same uninterrupted group of populated slots.', 'clip-launch-used', 'session'),
+      task('Keep the performance settings', 'Open Project and choose Save project. The clip keeps its launch mode, grid, legato and follow settings when you reopen it. Export a project bundle for a portable backup.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'record-live-mix',
+    title: 'Record a live mixer gesture',
+    group: 'Studio',
+    intro: 'Ride a fader during playback, then keep the movement as editable arrangement automation.',
+    steps: [
+      task('Start an automation take', 'Load an arranged practice song such as Circuit Bloom and start the arrangement. Open Record mixer gestures, choose a track’s Level lane and Latch mode, then choose Start mixer capture. Latch begins writing that lane when you first move its control.', 'mix-capture-started', 'mixer'),
+      task('Keep the fader ride', 'Move the armed track fader while the song plays. Choose Finish mixer capture, then Apply mixer take. Write mode records armed lanes from the start; Latch leaves a lane unchanged until you move it. Discard mixer take abandons the take.', 'mix-capture-applied', 'mixer'),
+      task('Hear the recorded movement', 'Play the arrangement again. Listen as the stored fader curve changes the level. In Arrange, open Arrangement mixer automation to edit its points. Undo Studio edit removes the applied take in one operation.', 'studio-arrangement-played', 'arrange'),
+    ],
+  },
+  {
+    id: 'shape-track-effects',
+    title: 'Build a track effects chain',
+    group: 'Studio',
+    intro: 'Filter, move and saturate a whole Studio instrument or sample track, then keep the sound in a WAV.',
+    steps: [
+      task('Add an effect', 'In Studio → Mixer, open a populated track’s Channel devices and its Track effects. Add a Resonant filter and lower its cutoff, or choose Auto pan / tremolo for motion. Add Soft saturation for a driven sound. Move devices earlier or later to change processing order.', 'track-effect-edited', 'mixer'),
+      task('Compare during playback', 'Play the arrangement and listen. Reopen the mixer to compare each effect’s bypass or the full channel bypass. Keep the track level comfortable when increasing resonance or drive.', 'studio-arrangement-played', 'arrange'),
+      task('Render the processed track', 'Open Export song, choose One track stem · WAV and select your processed track, then render. The exported audio includes its serial effects. Play the finished WAV in the recording window and choose Download WAV.', 'studio-stem-exported', 'song-export'),
+    ],
+  },
+  {
     id: 'reverse-a-take',
     title: 'Reverse part of a recording',
     group: 'Timeline',

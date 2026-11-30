@@ -1058,7 +1058,9 @@ export function App({ instrument: i, takeStartupCommand }: {
       tracks: studio.tracks.map((t) =>
         t.id !== trackId
           ? t
-          : { ...t, clips: { ...t.clips, [sceneId]: { kind: 'synth', phrase } } },
+          : { ...t, clips: { ...t.clips, [sceneId]: { kind: 'synth', phrase,
+            ...(t.clips[sceneId]?.launch ? { launch: t.clips[sceneId].launch } : {}),
+          } } },
       ),
     });
     setEditingClip(null);

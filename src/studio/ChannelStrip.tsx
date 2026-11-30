@@ -1,9 +1,10 @@
 import { ParametricEqPanel } from './ParametricEqPanel';
+import { TrackEffectsPanel } from './TrackEffectsPanel';
 import { useId } from 'react';
 import { neutralChannel, type ChannelSettings } from './channelSettings';
 import './channel-strip.css';
 
-type Field = Exclude<keyof ChannelSettings, 'enabled' | 'compressor' | 'parametric'>;
+type Field = Exclude<keyof ChannelSettings, 'enabled' | 'compressor' | 'parametric' | 'effects'>;
 type Spec = [Field, string, number, number, number, string];
 const tone: Spec[] = [
   ['low', 'Low shelf · 160 Hz', -18, 18, 0.5, 'dB'],
@@ -82,6 +83,11 @@ export function ChannelStrip({
           {sliders(dynamics)}
         </fieldset>
       )}
+      <TrackEffectsPanel name={name} effects={state.effects} bypassed={!state.enabled}
+        change={effects => {
+          const { effects: _old, ...rest } = state;
+          change(effects.length ? { ...rest, effects } : rest);
+        }} />
       <div className="studio-actions">
         <button
           type="button"

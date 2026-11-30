@@ -1,4 +1,5 @@
 import type { InsertTarget, SendTarget } from '../studio/mixTargets';
+import type { ArrangementClock } from '../studio/tempoClock';
 import type { LiveTrackGraph } from './liveTrackGraph';
 import { STRING_DEFAULTS } from '../model/types';
 import type { ReturnBus } from './returnBus';
@@ -110,6 +111,7 @@ export class MixStem {
     setTimeout(stage.disconnect, 12);
   }
   private settings?: ChannelSettings;
+  private effectWindow?: { clock: ArrangementClock; from: number; to: number; at: (beat: number) => number };
   private readonly pan: StereoPannerNode;
   private dryDestination: AudioNode;
   private echoSend?: GainNode;
@@ -189,7 +191,12 @@ export class MixStem {
     this.settings = settings;
     if (!this.devices && settings?.enabled) {
       this.devices = new ChannelDevices(this.ctx, this.level);
+      this.devices.setTempo(this.tempo, this.ctx.currentTime);
       this.devices.set(settings, true);
+      if (this.effectWindow) {
+        const { clock, from, to, at } = this.effectWindow;
+        this.devices.scheduleEffects(clock, from, to, at);
+      }
       const source = this.nativeStage?.sum ?? this.input;
       source.disconnect(this.level);
       source.connect(this.devices.input);
@@ -343,7 +350,12 @@ export class MixStem {
   }
   setTempo(value: number, at = this.ctx.currentTime) {
     this.tempo = value;
+    this.devices?.setTempo(value, at);
     this.send({ type: 'tempo', value }, at);
+  }
+  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number) {
+    this.effectWindow = { clock, from, to, at };
+    this.devices?.scheduleEffects(clock, from, to, at);
   }
   event(e: PerformanceEvent, at: number) {
     if (e.type !== 'automation') this.send(e, at);

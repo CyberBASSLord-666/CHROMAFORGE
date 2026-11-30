@@ -1,4 +1,5 @@
 import { parseGrains, type GrainSettings } from './granular';
+import { parseClipLaunch, type ClipLaunch } from './clipLaunch';
 import { parseMonitorPatch, type MonitorPatch } from '../native/monitorPatch';
 import { parseDrumRack, trackSampleIds, type DrumRack } from './drumRack';
 import { TRACK_LIMIT } from './trackLimit';
@@ -20,6 +21,7 @@ import { bool, bounded, choice, newId, record, textField, type Patch } from '../
 
 export type TrackKind = 'synth' | 'drums' | 'sample';
 export interface SampleClip {
+  launch?: ClipLaunch;
   granular?: GrainSettings;
   kind: 'sample';
   assetId: string;
@@ -42,14 +44,16 @@ export type TimedDrumClip = {
   hits: DrumHit[];
   steps?: never;
 };
-export type DrumClip =
+export type DrumClip = (
   | TimedDrumClip
-  | { kind: 'drums'; steps: boolean[][]; hits?: never; beats?: never };
+  | { kind: 'drums'; steps: boolean[][]; hits?: never; beats?: never }
+) & { launch?: ClipLaunch };
 export const DRUM_HIT_LIMIT = 16384;
-export type StudioClip =
+export type StudioClip = (
   | { kind: 'synth'; phrase: Phrase; continuity?: ClipContinuity }
   | DrumClip
-  | SampleClip;
+  | SampleClip
+) & { launch?: ClipLaunch };
 export interface MidiProgram {
   program: number;
   bankMsb?: number;
@@ -273,6 +277,7 @@ export function parseStudio(value: unknown): StudioState {
         if (c.slices !== undefined) clip.slices = parseSampleSlices(c.slices);
         clips[scene] = clip;
       }
+      if (c.launch !== undefined) clips[scene].launch = parseClipLaunch(c.launch);
     }
     if (t.drumRack !== undefined && kind !== 'drums') throw Error('A sample drum rack belongs on a drum track.');
     const drumRack = t.drumRack === undefined ? [] : parseDrumRack(t.drumRack, assetIds);

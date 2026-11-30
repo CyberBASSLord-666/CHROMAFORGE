@@ -1,5 +1,8 @@
 import { useState, useSyncExternalStore } from 'react';
 import { appendSceneTake } from './sceneCapture';
+import { applyMixTake } from './mixCapture';
+import { arrangementEndBeat } from './conductor';
+import { reportLearnAction } from '../learn/model';
 import type { StudioPlayback } from './playback';
 import type { StudioState } from './model';
 export function SceneCapturePanel({
@@ -20,6 +23,7 @@ export function SceneCapturePanel({
     player.subscribe,
     () => player.getSnapshot().mode !== 'stopped',
   );
+  const mixer = useSyncExternalStore(player.mixCapture.subscribe, player.mixCapture.getSnapshot);
   return (
     <details className="scene-capture">
       <summary>
@@ -56,10 +60,22 @@ export function SceneCapturePanel({
           <button
             onClick={() => {
               try {
-                const next = appendSceneTake(studio, state.take!, bpm);
+                const hasMix = mixer.mode === 'review' && mixer.transport === 'scene';
+                if (hasMix && player.mixCapture.source !== studio)
+                  throw Error('The song changed. Discard these takes and record again.');
+                const appended = appendSceneTake(studio, state.take!, bpm);
+                const next = hasMix
+                  ? applyMixTake(appended, mixer.take!, arrangementEndBeat(studio))
+                  : appended;
                 commit(next);
                 recorder.discard();
-                setNotice('Take appended to Arrange. Undo Studio edit removes it.');
+                if (hasMix) {
+                  player.mixCapture.discard();
+                  reportLearnAction('mix-capture-applied');
+                }
+                setNotice(hasMix
+                  ? 'Clip launches and mixer gestures appended together. Undo Studio edit removes the entire performance.'
+                  : 'Take appended to Arrange. Undo Studio edit removes it.');
               } catch (e) {
                 setNotice((e as Error).message);
               }
@@ -71,6 +87,7 @@ export function SceneCapturePanel({
         {state.mode !== 'idle' && (
           <button
             onClick={() => {
+              if (mixer.transport === 'scene') player.discardMixCapture();
               recorder.discard();
               setNotice('Scene capture discarded.');
             }}

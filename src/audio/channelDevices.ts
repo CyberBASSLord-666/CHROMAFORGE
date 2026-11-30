@@ -1,9 +1,13 @@
 import { ParametricEq } from './parametricEq';
+import { TrackEffects } from './trackEffects';
+import type { TrackEffect } from '../studio/trackEffects';
+import type { ArrangementClock } from '../studio/tempoClock';
 import type { EqBand } from '../studio/parametricEq';
 import type { InsertTarget } from '../studio/mixTargets';
 import { neutralChannel, type ChannelSettings } from '../studio/channelSettings';
 
 const flat: EqBand[] = [];
+const noEffects: TrackEffect[] = [];
 
 /** Pre-fader EQ, mid/side width and feed-forward compression, shared by monitoring and WAV export. */
 export class ChannelDevices {
@@ -17,6 +21,7 @@ export class ChannelDevices {
   private dry: GainNode;
   private wet: GainNode;
   private nodes: AudioNode[];
+  private effects: TrackEffects;
 
   constructor(
     private ctx: BaseAudioContext,
@@ -51,8 +56,11 @@ export class ChannelDevices {
     this.compressor.knee.value = 10;
     this.dry = ctx.createGain();
     this.wet = ctx.createGain();
-    merge.connect(this.dry).connect(destination);
-    merge.connect(this.compressor).connect(this.wet).connect(destination);
+    const processed = ctx.createGain();
+    merge.connect(this.dry).connect(processed);
+    merge.connect(this.compressor).connect(this.wet).connect(processed);
+    this.effects = new TrackEffects(ctx, processed, destination);
+    this.effects.set(noEffects, true);
     this.nodes = [
       this.input,
       this.mid,
@@ -64,6 +72,7 @@ export class ChannelDevices {
       this.compressor,
       this.dry,
       this.wet,
+      processed,
     ];
   }
   get widthParams() {
@@ -113,9 +122,17 @@ export class ChannelDevices {
     adjust(this.compressor.release, s.release / 1000);
     adjust(this.wet.gain, compress ? 10 ** (s.makeup / 20) : 0);
     adjust(this.dry.gain, compress ? 0 : 1);
+    this.effects.set(eq.effects ?? noEffects, initial);
+  }
+  setTempo(bpm: number, at: number) {
+    this.effects.setTempo(bpm, at);
+  }
+  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number) {
+    this.effects.schedule(clock, from, to, at);
   }
   dispose() {
     this.parametric?.dispose();
+    this.effects.dispose();
     for (const node of this.nodes) node.disconnect();
   }
 }

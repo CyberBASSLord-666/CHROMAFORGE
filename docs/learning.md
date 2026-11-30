@@ -1,6 +1,6 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 40 replayable lessons with 117 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 43 replayable lessons with 126 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 
@@ -40,3 +40,11 @@ To practice a cross-track edit, open **Make room for a chorus** in the **From pa
 
 - Search **Learn** for **Back up a WAV with its collection** or **chromatake**. Choose **Show Recordings** to open the shelf and reach the coach inside it. Tag a take, request the backup and choose **Import recording backup** to check the downloaded file. You can practice all three steps on one device. To transfer it, open the file from **Project → Recordings** on the destination device. Each browser tracks its own lesson progress.
 - Search **Learn** for **Pan and filter one drum pad** or **snare cutoff**. Select a Drums track in **Studio → Session**, load a short WAV on a pad and play it. Move its pan, enable the low-pass filter, lower the cutoff and play the pad again. On a touchscreen, tap outside a number field to apply it. On a keyboard, press Enter to apply the edit and Space on a pad to audition it.
+
+## Practice performance and mixing
+
+- **Perform with clip launch controls** sets a clip to toggle, plays it and saves its launch preferences. Try a one-beat grid, then Gate while held with a pointer, Space or Enter. Find it in **Controller performance**.
+- **Record a live mixer gesture** captures a fader ride during arrangement playback, applies the editable take and plays it back. Start with an arranged demo. Find it in **Sound design and production**.
+- **Build a track effects chain** adds a resonant filter, motion or saturation, compares playback and renders an isolated stem. Find it in **Sound design and production**.
+
+Each lesson has three steps. Successful edits and playback actions advance the coach; opening the panels alone leaves the current step active.

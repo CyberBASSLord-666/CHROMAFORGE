@@ -1,4 +1,5 @@
 import { reportLearnAction } from '../learn/model';
+import { defaultClipLaunch, followDestination, nextLaunchBeat, type LaunchGrid } from './clipLaunch';
 import { loadRenderDocument } from './renderDocument';
 import { freezeActive } from './freeze';
 import { openTimelinePCM } from '../timeline/assets';
@@ -21,6 +22,7 @@ import {
 import { RangeAudition } from './rangeAudition';
 import { renderWindow, type RenderRange } from './renderRange';
 import { SceneCapture } from './sceneCapture';
+import { MixCapture, sameMixStructure, type MixCaptureOptions } from './mixCapture';
 import { stepBeats } from './arrangementStep';
 import type { ArrangementMidiClock, RemoteTransport } from '../midi/clock';
 import { ReturnBus } from '../audio/returnBus';
@@ -121,7 +123,7 @@ const stopped = (): PlaybackSnapshot => ({
 });
 type Action =
   | { kind: 'scene'; sceneId: string }
-  | { kind: 'clip' | 'stop'; sceneId: string; trackId: string };
+  | { kind: 'clip' | 'stop'; sceneId: string; trackId: string; gateSceneId?: string };
 type Item =
   | { beat: number; event: PerformanceEvent | 'forget'; source: string; rule?: NoteRule }
   | { beat: number; drum: number; level: number; timed: boolean }
@@ -133,6 +135,9 @@ type Slot = {
   sceneId: string;
   clip: StudioClip;
   start: number;
+  launchedAt: number;
+  gateSceneId?: string;
+  followAt?: number;
   token: number;
   arranged: boolean;
   fromArrangement: boolean;
@@ -146,6 +151,7 @@ type Marker = {
   step: number;
   repeat: number;
   clips: Record<string, string>;
+  phases: Record<string, number>;
 };
 const EPS = 1e-7,
   AHEAD = 0.085;
@@ -378,7 +384,9 @@ export class StudioPlayback {
   private planned?: Marker;
   private phaseEnd = 0;
   private queuedAt = Infinity;
-  private queued: Action[] = [];
+  private queued: (Action & { at: number })[] = [];
+  private pendingClips = new Map<string, { sceneId: string; token: symbol }>();
+  private followCounts = new Map<string, number>();
   private history: Marker[] = [];
   private slots = new Map<string, Slot>();
   private stems = new Map<string, MixStem>();
@@ -503,7 +511,60 @@ export class StudioPlayback {
     await this.rangeAudition.play(range, window.endSeconds - window.startSeconds);
   }
   readonly sceneCapture = new SceneCapture();
+  readonly mixCapture = new MixCapture();
+  startMixCapture(options: MixCaptureOptions) {
+    const mode = this.snapshot.mode;
+    if (mode === 'stopped' || !this.planned)
+      throw Error('Play an arrangement, or start an armed scene take, before recording mixer gestures.');
+    if (mode === 'scene' && this.sceneCapture.getSnapshot().mode !== 'recording')
+      throw Error('Arm scene capture while stopped, launch a clip, then start mixer capture. The gestures and launches are saved together.');
+    this.mixCapture.start(this.session, this.audibleBeat(), mode, options);
+    this.refreshCapturedMix();
+    reportLearnAction('mix-capture-started');
+  }
+  previewCapturedMix(state: StudioState) {
+    const source = this.mixCapture.source;
+    if (this.mixCapture.edit(state, this.audibleBeat())) this.setSession(state);
+    else {
+      if (source) this.setSession(source);
+      this.refreshCapturedMix();
+    }
+  }
+  private refreshCapturedMix() {
+    if (!this.planned) return;
+    const beat = this.audibleBeat();
+    if (this.arranged) this.automateMaster(beat);
+    this.linearPlayer?.setLevel(this.automationOutput ? 1 : this.session.masterGain);
+    for (const track of this.session.tracks) {
+      const stem = this.stems.get(track.id);
+      if (stem) { this.routeStem(stem, track, beat); this.mixStrip(stem, track, beat); }
+    }
+  }
+  private advanceMixCapture() {
+    if (!this.mixCapture.active) return;
+    const source = this.mixCapture.source;
+    this.mixCapture.advance(this.audibleBeat());
+    if (!this.mixCapture.active && source) {
+      this.setSession(source);
+      this.refreshCapturedMix();
+    }
+  }
+  finishMixCapture(reason = 'Mixer take ready to review.') {
+    if (!this.mixCapture.active) return;
+    const source = this.mixCapture.source;
+    this.mixCapture.finish(this.planned ? this.audibleBeat() : this.snapshot.songBeat, reason);
+    if (source) this.setSession(source);
+    this.refreshCapturedMix();
+  }
+  discardMixCapture(message = 'Mixer take discarded. The original mix is restored.') {
+    const source = this.mixCapture.source;
+    this.mixCapture.discard(message);
+    if (source) this.setSession(source);
+    this.refreshCapturedMix();
+  }
   armSceneCapture() {
+    if (this.mixCapture.getSnapshot().mode !== 'idle')
+      throw Error('Apply or discard the previous mixer take before arming a new scene performance.');
     if (this.snapshot.mode !== 'stopped' || this.preparingLinear)
       throw Error('Stop Studio before arming a scene capture.');
     if (!this.session.tracks.some((t) => Object.keys(t.clips).length))
@@ -549,7 +610,10 @@ export class StudioPlayback {
       this.snapshot.mode === 'arrangement' && this.session.automation?.length
         ? Math.max(0, Math.min(this.laneEnd(), this.beatAt(at)))
         : undefined;
-    return this.stage.frame(at, this.session, beat);
+    const studio = this.mixCapture.active
+      ? { ...this.session, automation: this.session.automation?.filter((lane) => !this.mixCapture.overrides(lane)) }
+      : this.session;
+    return this.stage.frame(at, studio, beat);
   }
   private readonly hardwareTime = new HardwareTimebase();
   private unsubscribe: () => void;
@@ -614,6 +678,11 @@ export class StudioPlayback {
     for (const stem of this.stems.values()) stem.setTempo(bpm, at);
   }
   setSession(state: StudioState) {
+    const mix = this.mixCapture.getSnapshot();
+    if (mix.mode === 'recording' && state === this.mixCapture.source && mix.preview !== state)
+      return;
+    if (mix.mode !== 'idle' && state !== mix.preview && state !== this.mixCapture.source)
+      this.mixCapture.discard('The project changed. The uncommitted mixer take was discarded.');
     const rack = this.rackPending ?? (this.liveTrackGraph && this.rackInvalidated
       ? { ids: this.liveTrackGraph.ids, pluginId: this.rackPluginId, cancel: this.rackInvalidated }
       : undefined);
@@ -641,7 +710,7 @@ export class StudioPlayback {
     );
     if (state !== this.session) this.rangeAudition.stop();
     if (
-      state !== this.session &&
+      state !== this.session && !sameMixStructure(this.session, state) &&
       (this.sceneCapture.active ||
         (this.sceneCapture.getSnapshot().mode === 'review' &&
           (state.tracks !== this.session.tracks || state.scenes !== this.session.scenes)))
@@ -713,7 +782,8 @@ export class StudioPlayback {
     if (
       this.automationOutput &&
       (endChanged ||
-        (previous.masterGain !== state.masterGain && (!firstMaster || mixBeat < firstMaster.beat)))
+        (previous.masterGain !== state.masterGain && (!firstMaster || mixBeat < firstMaster.beat ||
+          this.mixCapture.overrides({ target: 'masterGain' }))))
     )
       this.automateMaster(mixBeat);
     const sharedMixChanged =
@@ -1169,7 +1239,7 @@ export class StudioPlayback {
     if (!this.automationOutput) return;
     const param = this.automationOutput.gain,
       base = this.session.masterGain ?? 1;
-    if (lane)
+    if (lane && !this.mixCapture.overrides(lane))
       scheduleMixLane(param, lane, base, beat, this.laneEnd(), this.clock, (b) =>
         this.mixTimeAt(b),
       );
@@ -1189,7 +1259,7 @@ export class StudioPlayback {
   ) {
     if (!param) return;
     const base = mixBase(this.session, lane);
-    if (active)
+    if (active && !this.mixCapture.overrides(lane))
       scheduleMixLane(
         param,
         lane,
@@ -1212,8 +1282,8 @@ export class StudioPlayback {
     for (const lane of this.session.automation ?? []) {
       if (lane.target === 'delayBeats') {
         const param = this.returns.automationParam('delayBeats');
-        this.returns.divisionAutomated = this.arranged;
-        if (this.arranged)
+        this.returns.divisionAutomated = this.arranged && !this.mixCapture.overrides(lane);
+        if (this.returns.divisionAutomated)
           scheduleEchoDivision(
             param, lane, mixBase(this.session, lane), beat, this.laneEnd(),
             this.clock, b => this.mixTimeAt(b),
@@ -1228,7 +1298,9 @@ export class StudioPlayback {
     }
   }
   private mixStrip(stem: MixStem, track: StudioTrack, beat: number) {
-    const lanes = this.arranged ? this.session.automation : undefined;
+    const lanes = this.arranged
+      ? this.session.automation?.filter((lane) => !this.mixCapture.overrides(lane))
+      : undefined;
     const gain = lanes?.find((l) => l.trackId === track.id && l.target === 'gain');
     const pan = lanes?.find((l) => l.trackId === track.id && l.target === 'pan');
     const cross = track.route?.side && lanes?.find((l) => l.target === 'crossfader');
@@ -1361,21 +1433,82 @@ export class StudioPlayback {
       throw Error('Add a clip to this scene first.');
     await this.launch({ kind: 'scene', sceneId: id });
   }
-  async launchClip(trackId: string, id: string) {
+  async launchClip(trackId: string, id: string, signal?: AbortSignal) {
     this.scene(id);
-    if (!this.session.tracks.find((t) => t.id === trackId)?.clips[id])
-      throw Error('Choose a populated clip.');
-    await this.launch({ kind: 'clip', trackId, sceneId: id });
-  }
-  private async launch(action: Action) {
-    const req = this.request;
-    await this.ready([action.sceneId], action.kind === 'clip' ? action.trackId : undefined);
-    if (req !== this.request) return;
-    if (!this.timer || !this.planned || this.planned.mode === 'stopped') {
-      this.begin(action.sceneId, 'scene', action.kind === 'clip' ? action.trackId : undefined);
-      return;
+    const clip = this.session.tracks.find((t) => t.id === trackId)?.clips[id];
+    if (!clip) throw Error('Choose a populated clip.');
+    if (signal?.aborted) return false;
+    const settings = clip.launch ?? defaultClipLaunch;
+    if (settings.mode === 'toggle') {
+      if (this.pendingClips.get(trackId)?.sceneId === id ||
+          this.queued.some(a => a.kind === 'clip' && a.trackId === trackId && a.sceneId === id)) {
+        this.pendingClips.delete(trackId);
+        this.queued = this.queued.filter(a => a.kind === 'scene' || a.trackId !== trackId);
+        this.updateQueuedAt();
+        this.refresh();
+        reportLearnAction('clip-launch-used');
+        return true;
+      }
+      if (this.slots.get(trackId)?.sceneId === id && this.planned?.mode === 'scene') {
+        const slot = this.slots.get(trackId)!;
+        if (this.timeAt(slot.launchedAt) > this.engine.now + EPS)
+          this.command({ kind: 'stop', trackId, sceneId: id }, slot.launchedAt);
+        else this.queueLaunch({ kind: 'stop', trackId, sceneId: id }, settings.quantize);
+        this.refresh();
+        reportLearnAction('clip-launch-used');
+        return true;
+      }
     }
-    this.queueLaunch(action);
+    const pending = { sceneId: id, token: Symbol() };
+    this.pendingClips.set(trackId, pending);
+    try {
+      const accepted = await this.launch({ kind: 'clip', trackId, sceneId: id,
+        ...(settings.mode === 'gate' ? { gateSceneId: id } : {}) },
+      () => !signal?.aborted && this.pendingClips.get(trackId) === pending);
+      if (accepted) reportLearnAction('clip-launch-used');
+      return accepted;
+    } finally {
+      if (this.pendingClips.get(trackId) === pending) this.pendingClips.delete(trackId);
+    }
+  }
+  /** Releasing a gate before decode or its queued boundary cancels that launch.
+   * Gates followed into another slot retain ownership until the original release. */
+  releaseClip(trackId: string, sceneId: string) {
+    if (this.pendingClips.get(trackId)?.sceneId === sceneId) this.pendingClips.delete(trackId);
+    this.queued = this.queued.filter(a => a.kind === 'scene' || a.trackId !== trackId ||
+      (a.sceneId !== sceneId && a.gateSceneId !== sceneId));
+    this.updateQueuedAt();
+    const slot = this.slots.get(trackId);
+    if (this.planned?.mode === 'scene' && slot?.gateSceneId === sceneId) {
+      const settings = this.session.tracks.find(t => t.id === trackId)?.clips[sceneId]?.launch ?? defaultClipLaunch;
+      if (this.timeAt(slot.launchedAt) > this.engine.now + EPS) {
+        // A look-ahead launch can already have been sent but is not audible yet.
+        // cutTrack removes its queued note events at exactly that launch frame.
+        this.command({ kind: 'stop', trackId, sceneId: slot.sceneId }, slot.launchedAt);
+      } else this.queueLaunch({ kind: 'stop', trackId, sceneId: slot.sceneId }, settings.quantize);
+    }
+    this.refresh();
+  }
+  private async launch(action: Action, valid = () => true) {
+    const req = this.request;
+    const onlyTrack = action.kind === 'clip' ? action.trackId : undefined;
+    const follows = this.session.tracks.some(t => (!onlyTrack || t.id === onlyTrack) &&
+      Object.values(t.clips).some(c => c.launch?.follow));
+    await this.ready(follows ? this.session.scenes.map(s => s.id) : [action.sceneId], onlyTrack);
+    if (req !== this.request || !valid()) return false;
+    if (!this.planned || this.planned.mode === 'stopped') {
+      this.begin(action.sceneId, 'scene', action.kind === 'clip' ? action.trackId : undefined);
+      if (action.kind === 'clip' && action.gateSceneId) {
+        const slot = this.slots.get(action.trackId);
+        if (slot) slot.gateSceneId = action.gateSceneId;
+      }
+      return true;
+    }
+    const grid = action.kind === 'clip'
+      ? this.session.tracks.find(t => t.id === action.trackId)?.clips[action.sceneId]?.launch?.quantize ?? 4
+      : 4;
+    this.queueLaunch(action, grid);
+    return true;
   }
   stopClip(trackId: string) {
     if (this.planned?.mode !== 'scene')
@@ -1384,18 +1517,26 @@ export class StudioPlayback {
       this.queued.find(action => action.kind === 'clip' && action.trackId === trackId)?.sceneId;
     if (sceneId) this.queueLaunch({ kind: 'stop', trackId, sceneId });
   }
-  private queueLaunch(action: Action) {
-    const next = 4 * Math.max(1, Math.ceil((this.beatAt(this.engine.now) + EPS) / 4));
+  private updateQueuedAt() {
+    this.queuedAt = Math.min(...this.queued.map(a => a.at), Infinity);
+  }
+  private queueLaunch(action: Action, grid: LaunchGrid = 4) {
+    const next = nextLaunchBeat(this.beatAt(this.engine.now), grid, this.beatAt(this.engine.now + 0.005));
+    if (action.kind === 'scene') this.queued = [];
+    else this.queued = this.queued.filter(a => a.kind === 'scene' || a.trackId !== action.trackId);
     if (next < this.cursor - EPS) {
+      this.sceneCapture.supersede(next, action.kind === 'scene' ? undefined : action.trackId,
+        this.session.tracks);
+      // The future slot may already have stopped and disappeared from `slots`.
+      // Retire its scheduled events before rebuilding the superseding window.
+      for (const [id, stem] of this.stems)
+        if (action.kind === 'scene' || id === action.trackId) stem.cut(this.timeAt(next));
       this.command(action, next);
       this.scheduleWindow(next, this.cursor, action.kind !== 'scene' ? action.trackId : undefined);
     } else {
-      this.queuedAt = next;
-      if (action.kind === 'scene') this.queued = [];
-      else
-        this.queued = this.queued.filter((a) => a.kind === 'scene' || a.trackId !== action.trackId);
-      this.queued.push(action);
+      this.queued.push({ ...action, at: next });
     }
+    this.updateQueuedAt();
     this.refresh();
   }
   async receiveMidiTransport(command: RemoteTransport) {
@@ -1629,6 +1770,9 @@ export class StudioPlayback {
       arranged,
       fromArrangement,
       start: at,
+      launchedAt: at,
+      ...(!fromArrangement && clip.launch?.follow
+        ? { followAt: at + clip.launch.follow.afterBeats } : {}),
       pattern,
     });
   }
@@ -1718,13 +1862,32 @@ export class StudioPlayback {
     }
     if (changed) this.mark(beat);
   }
-  private mark(at: number) {
+  private mark(at: number, onlyTrack?: string) {
     if (!this.planned) return;
-    this.planned = {
+    const marker = {
       ...this.planned,
       at,
       clips: Object.fromEntries([...this.slots].map(([id, s]) => [id, s.sceneId])),
+      phases: Object.fromEntries([...this.slots].map(([id, s]) => [id, s.start])),
     };
+    if (onlyTrack && this.history.some(item => item.at > at + EPS)) {
+      // An immediate command can supersede sound already in look-ahead. Keep
+      // unrelated tracks' future markers and do not display them prematurely.
+      const previous = this.history.filter(item => item.at <= at + EPS).at(-1) ?? marker;
+      const updateTrack = (item: Marker): Marker => {
+        const clips = { ...item.clips }, phases = { ...item.phases };
+        if (marker.clips[onlyTrack]) {
+          clips[onlyTrack] = marker.clips[onlyTrack]; phases[onlyTrack] = marker.phases[onlyTrack];
+        } else { delete clips[onlyTrack]; delete phases[onlyTrack]; }
+        return { ...item, clips, phases };
+      };
+      this.history = [...this.history.filter(item => item.at < at - EPS),
+        { ...updateTrack(previous), at },
+        ...this.history.filter(item => item.at > at + EPS).map(updateTrack)];
+      this.planned = this.history.at(-1);
+      return;
+    }
+    this.planned = marker;
     this.history = this.history.filter((m) => m.at < at - EPS);
     this.history.push(this.planned);
   }
@@ -1758,7 +1921,7 @@ export class StudioPlayback {
       );
       if (at > phaseStart + EPS) this.seekSlot(t.id, phaseStart, at);
     }
-    this.planned = { sceneId, at, start: phaseStart, mode, step, repeat, clips: {} };
+    this.planned = { sceneId, at, start: phaseStart, mode, step, repeat, clips: {}, phases: {} };
     this.phaseEnd =
       mode === 'arrangement'
         ? section
@@ -1813,18 +1976,60 @@ export class StudioPlayback {
       if (!track) return;
       if (action.kind === 'stop') {
         const active = this.slots.get(track.id);
-        if (active) {
-          this.sceneCapture.launched(active.sceneId, beat, this.clock.bpmAt(beat), track.id, true);
+        const heard = this.history.filter(marker => marker.at <= beat + EPS).at(-1)?.clips[track.id];
+        if (active || heard) {
+          this.sceneCapture.launched(active?.sceneId ?? heard!, beat, this.clock.bpmAt(beat), track.id, true);
           this.releaseSlot(track.id, beat);
         }
-        this.mark(beat);
+        this.mark(beat, track.id);
         return;
       }
       if (!track.clips[action.sceneId]) return;
       this.releaseFrozen(track.id, beat);
-      this.sceneCapture.launched(action.sceneId, beat, this.clock.bpmAt(beat), track.id);
+      const old = this.slots.get(track.id);
+      const legato = !this.arranged && track.clips[action.sceneId].launch?.legato;
+      const heard = this.history.filter(marker => marker.at <= beat + EPS).at(-1);
+      const oldStart = heard?.phases[track.id] ?? (old && old.launchedAt <= beat + EPS ? old.start : undefined);
+      const oldPhase = legato && oldStart !== undefined ? Math.max(0, beat - oldStart) : 0;
       this.assign(track, action.sceneId, beat);
-      this.mark(beat);
+      const slot = this.slots.get(track.id);
+      const offset = slot ? oldPhase % slot.pattern.length : 0;
+      const priorCycle = !!(slot && slot.clip.kind === 'synth' && oldPhase >= slot.pattern.length);
+      if (slot) {
+        slot.gateSceneId = action.gateSceneId;
+        if (offset > EPS || priorCycle)
+          this.seekSlot(track.id, beat - offset - (priorCycle ? slot.pattern.length : 0), beat);
+      }
+      this.sceneCapture.launched(action.sceneId, beat, this.clock.bpmAt(beat), track.id, false,
+        offset, priorCycle);
+      this.mark(beat, track.id);
+    }
+  }
+  private nextFollowAt() {
+    if (this.planned?.mode !== 'scene') return Infinity;
+    return Math.min(...[...this.slots.values()].map(slot => slot.followAt ?? Infinity), Infinity);
+  }
+  private follow(beat: number) {
+    if (this.planned?.mode !== 'scene') return;
+    // Work from a snapshot: replacing one slot must not evaluate the new clip a
+    // second time on the same boundary, even in a one-clip cyclic group.
+    for (const slot of [...this.slots.values()]) {
+      if (slot.followAt === undefined || slot.followAt > beat + EPS) continue;
+      delete slot.followAt;
+      const settings = slot.clip.launch?.follow;
+      const track = this.session.tracks.find(t => t.id === slot.trackId);
+      if (!settings || !track || this.slots.get(track.id) !== slot) continue;
+      const all = this.session.scenes.map(scene => scene.id);
+      const index = all.indexOf(slot.sceneId);
+      let first = index, last = index;
+      while (first > 0 && track.clips[all[first - 1]]) first--;
+      while (last + 1 < all.length && track.clips[all[last + 1]]) last++;
+      const count = this.followCounts.get(track.id) ?? 0;
+      this.followCounts.set(track.id, count + 1);
+      const target = followDestination(settings, all.slice(first, last + 1), slot.sceneId, track.id, count);
+      if (target === undefined) continue;
+      this.command({ kind: target === null ? 'stop' : 'clip', trackId: track.id,
+        sceneId: target ?? slot.sceneId, ...(slot.gateSceneId ? { gateSceneId: slot.gateSceneId } : {}) }, beat);
     }
   }
   private boundary(beat: number) {
@@ -1857,6 +2062,9 @@ export class StudioPlayback {
             this.hardware.finish(this.hardwareTime.at(this.engine.mixContext, this.timeAt(beat)));
           this.planned = { ...p, mode: 'stopped' };
           this.mark(beat);
+          const tailEnd = this.clock.beatAt(this.clock.secondsAt(beat) + 14);
+          for (const stem of this.stems.values())
+            stem.scheduleEffects?.(this.clock, beat, tailEnd, b => this.mixTimeAt(b));
           this.phaseEnd = Infinity;
         }
       } else {
@@ -1864,17 +2072,23 @@ export class StudioPlayback {
         // edited patterns on the downbeat without resetting unaffected tracks.
         for (const t of this.session.tracks) {
           const slot = this.slots.get(t.id);
-          if (slot && t.clips[slot.sceneId] !== slot.clip) this.assign(t, slot.sceneId, beat, true);
+          if (slot && t.clips[slot.sceneId] !== slot.clip) {
+            this.assign(t, slot.sceneId, beat, true);
+            const replacement = this.slots.get(t.id);
+            if (replacement) replacement.gateSceneId = slot.gateSceneId;
+          }
         }
         this.planned = { ...p, start: beat, repeat: p.repeat + 1 };
         this.phaseEnd = beat + this.scene(p.sceneId).bars * 4;
         this.mark(beat);
       }
     }
+    this.follow(beat);
     if (beat >= this.queuedAt - EPS) {
-      for (const a of this.queued) this.command(a, beat);
-      this.queued = [];
-      this.queuedAt = Infinity;
+      const due = this.queued.filter(a => a.at <= beat + EPS);
+      this.queued = this.queued.filter(a => a.at > beat + EPS);
+      this.updateQueuedAt();
+      for (const a of due) this.command(a, beat);
     }
   }
   private scheduleWindow(from: number, to: number, onlyTrack?: string) {
@@ -1890,6 +2104,9 @@ export class StudioPlayback {
         this.returns?.setTempo(mark.bpm, at + this.monitorDelay);
         for (const stem of this.stems.values()) stem.setTempo(mark.bpm, at);
       });
+    for (const [id, stem] of this.stems)
+      if (!onlyTrack || id === onlyTrack)
+        stem.scheduleEffects?.(this.clock, from, to, beat => this.mixTimeAt(beat));
     for (const slot of this.slots.values()) {
       if (!slot.pattern.items.length || (onlyTrack && onlyTrack !== slot.trackId)) continue;
       const stem = this.stems.get(slot.trackId)!;
@@ -1953,16 +2170,18 @@ export class StudioPlayback {
       }
       while (this.cursor < end - EPS && this.planned?.mode !== 'stopped') {
         const edge = this.nextRegionEdge(this.cursor);
-        const next = Math.min(end, this.phaseEnd, this.queuedAt, edge);
+        const followAt = this.nextFollowAt();
+        const next = Math.min(end, this.phaseEnd, this.queuedAt, edge, followAt);
         this.scheduleWindow(this.cursor, next);
         this.cursor = next;
-        if (next >= this.phaseEnd - EPS || next >= this.queuedAt - EPS) {
+        if (next >= this.phaseEnd - EPS || next >= this.queuedAt - EPS || next >= followAt - EPS) {
           this.boundary(next);
           end = this.beatAt(horizon);
         }
         if (this.arranged && this.planned?.mode === 'arrangement' && next >= edge - EPS)
           this.syncRegions(next);
       }
+      this.advanceMixCapture();
       this.refresh();
       if (this.planned?.mode === 'stopped' && now >= this.planned.at - EPS) {
         if (linearState?.state === 'playing') return;
@@ -1970,6 +2189,7 @@ export class StudioPlayback {
         this.linearPlayer = undefined;
         clearInterval(this.timer);
         this.timer = undefined;
+        this.finishMixCapture('Song ended.');
         this.history = [];
         this.slots.clear();
         this.planned = undefined;
@@ -2363,6 +2583,7 @@ export class StudioPlayback {
     this.patches.clear();
   }
   stop(invalidate = true) {
+    this.finishMixCapture(invalidate ? 'Playback stopped.' : 'Playback restarted.');
     this.stopDrumDraft();
     this.rangeAudition.stop();
     if (invalidate && this.bankContext) {
@@ -2378,6 +2599,8 @@ export class StudioPlayback {
     this.arranged = false;
     this.activeFrozen.clear();
     if (invalidate) ++this.request;
+    if (invalidate) this.pendingClips.clear();
+    this.followCounts.clear();
     this.preparingLinear?.dispose();
     this.preparingLinear = undefined;
     this.linearPlayer?.dispose();

@@ -1,0 +1,80 @@
+{
+  "format": "chromaforge.audio-checks.v1",
+  "releaseCandidate": "1.17.0",
+  "browser": {
+    "description": "Managed cloud preview Chrome; exact browser build not captured",
+    "build": null
+  },
+  "audio": {
+    "context": "OfflineAudioContext",
+    "sampleRate": 48000,
+    "channels": 2,
+    "source": "Generated sine waves; no hardware input"
+  },
+  "scope": "Native TrackEffects module PCM checks through the existing development preview. These results do not certify the separate end-to-end project, freeze, live recording or UI workflows.",
+  "diagnostic": "tests/browser/track-effects.html",
+  "source": {
+    "baseCommit": "e61d7e320c1204480ba0517da9d07fac313e2823",
+    "workingTree": true,
+    "sha256": {
+      "src/audio/trackEffects.ts": "49f14829b467205fb974e7b102d841ad136b16e9c60595378afb666c4fe528ab",
+      "src/studio/trackEffects.ts": "cbe786082d0d2ca9623a27eec939b1f731d681a945c9f0b085718466fb207f98",
+      "src/studio/tempoClock.ts": "8d9ea6bf3a6feb8a717dfbb75616f19da8af29f6f489b3d937b0862abb198789",
+      "src/studio/parametricEq.ts": "d573214a47e67b3bf239a72d714a0623609167a82ccff6721337a4f62eb40f86",
+      "tests/browser/track-effects.html": "0022081790fe61ab5dc1a7d2d61c2eefba61c3b1553d4753a6533d0c776d07d6"
+    }
+  },
+  "checks": [
+    {
+      "name": "resonant low-pass attenuates high frequencies",
+      "passed": true,
+      "ratio": 0.007311202121854762,
+      "requiredRatioBelow": 0.02
+    },
+    {
+      "name": "serial order changes generated harmonics",
+      "passed": true,
+      "filterAfterSaturationHarmonicAmplitude": 0.01569302499958833,
+      "filterBeforeSaturationHarmonicAmplitude": 0.053587209286913455,
+      "requiredBeforeToAfterAbove": 1.8
+    },
+    {
+      "name": "oversampled dry and wet stay in phase",
+      "passed": true,
+      "halfMixAmplitudeRatio": 1.0000000001389042,
+      "dry8000HzAmplitude": 0.014999475540326804,
+      "wet8000HzAmplitude": 0.014999173122625241,
+      "requiredRatioTolerance": 0.001
+    },
+    {
+      "name": "motion range export retains song phase through tempo ramp",
+      "passed": true,
+      "relativeRmsError": 0.0001948406946019546,
+      "requiredErrorBelow": 0.025
+    },
+    {
+      "name": "auto pan reaches alternate speakers",
+      "passed": true,
+      "rightToLeftRms": 1015.983508246,
+      "leftToRightRms": 832.7267049232133,
+      "requiredContrastAbove": 20
+    },
+    {
+      "name": "tremolo varies gain at the musical division",
+      "passed": true,
+      "loudToQuietRms": 517.9263011520873,
+      "requiredContrastAbove": 30
+    },
+    {
+      "name": "live graph edit and overlapping schedule remain finite",
+      "passed": true,
+      "frames": 171362
+    }
+  ],
+  "passed": 7,
+  "pendingSeparately": [
+    "e2e/track-effects.spec.ts: real application project transfer, freeze and WAV workflows",
+    "Physical audio interface and controller acceptance"
+  ],
+  "recordedAtUtc": "2026-11-30T21:18:10.004013+00:00"
+}

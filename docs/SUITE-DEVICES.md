@@ -1,6 +1,6 @@
 # Live 12 Suite device and content inventory
 
-This inventory compares CHROMAFORGE 1.16 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Updated November 30, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
+This inventory compares CHROMAFORGE 1.17 with Ableton Live **12 Suite**, including changes in the 12.4 release series. Updated November 30, 2026. The versioned manual is the baseline. Ableton’s current edition-comparison page describes Live 13. A Live 13 feature, a store listing, a device’s minimum host version and an entitlement to a particular Live 12 Pack are four different pieces of information. [Live 12 manual](https://www.ableton.com/en/live-manual/12/toc/) · [Live 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Current edition comparison](https://www.ableton.com/en/live/compare-editions/)
 
 The tables account for all **13 instrument entries, four Rack types, 42 native audio effects, eight native MIDI effects and 18 core Max devices** in the relevant manual chapters. The remaining sections cover clip tools and named downloadable factory content. Similarities describe a musical task musicians can perform in CHROMAFORGE. Device code, preset formats and Pack sound libraries remain specific to their hosts.
 
@@ -23,7 +23,7 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 | --- | --- |
 | Instrument Rack | Layer independently patched Studio tracks and launch a scene. Nested device chains, per-key and velocity zones, and chain selection within one instrument are absent. |
 | Drum Rack | Assign up to 16 independent samples on each drum track. Each pad has gain, tuning, stereo pan and a switchable resonant low-pass filter and can share one of eight choke groups. Play or sequence the kit, freeze it, and render it in masters and stems. Per-pad insert instruments, sends/returns and extractable chains remain open. [Drum rack guide](SAMPLE-DRUM-RACK.md) |
-| Audio Effect Rack | Use sound macros, the patch effects and a channel strip. Parallel audio chains, a configurable device graph and Rack Variations remain gaps. |
+| Audio Effect Rack | Order up to eight Studio track inserts with per-device and whole-strip bypass, alongside patch effects and channel EQ/compression. Filters, auto pan/tremolo and saturation save with the project and render in masters and stems. Parallel audio chains, nested racks and Rack Variations remain gaps. |
 | MIDI Effect Rack | Create serial and parallel MIDI processors in the device workshop. Play pitch, velocity, accent and key-range branches live, or generate and transform a phrase before applying it. Nested rack instances and third-party device formats remain open. |
 
 [Live 12 Rack reference](https://www.ableton.com/en/live-manual/12/instrument-drum-and-effect-racks/)
@@ -32,13 +32,13 @@ The tables account for all **13 instrument entries, four Rack types, 42 native a
 
 | Live 12 device or devices | Closest implemented operation and remaining difference |
 | --- | --- |
-| Auto Filter | The synth has a resonant filter, envelope, LFO and cutoff modulation. There is no equivalent insert that processes any audio source through the full Auto Filter model set. |
-| Auto Pan-Tremolo | Track pan and stereo width are adjustable. Tempo-modulated pan/tremolo with Live’s selectable curves is absent. |
+| Auto Filter | Insert a resonant low-pass, high-pass, band-pass or notch filter on a Studio synth, drum or sample track. Set frequency and Q, reorder and bypass it. The synth also has a filter envelope and LFO. Envelope-following, drive/circuit models and dedicated insert-filter automation remain gaps. |
+| Auto Pan-Tremolo | Insert auto pan or tremolo with sine/triangle shape, depth, phase and free-rate or beat-synced motion. Playback and exports follow the conductor, including tempo ramps and range starts. Live’s additional curve shaping, stereo modes and device presets remain distinct. |
 | Channel EQ, EQ Three, EQ Eight | Use the three-band strip or the additional eight-band parametric track EQ. Each band has frequency, gain where applicable, Q, type and bypass. The response display follows all enabled bands. EQ Three’s crossover and kill behavior, independent mid/side EQ and device preset interchange remain open. |
 | Compressor, Glue Compressor, Limiter | The Studio channel compressor has threshold, ratio, attack, release and makeup, and the output chain provides peak protection. External sidechain selection, Glue’s bus-circuit model and the full Limiter controls remain gaps. |
 | Chorus-Ensemble, Delay, Echo, Filter Delay | Shape a synth with chorus and tempo-synced delay. Studio also has a post-fader, tempo-synced echo return shared across tracks. Echo’s character/modulation, Filter Delay’s independently filtered delay paths and user-insertable devices remain gaps. |
 | Reverb, Hybrid Reverb | Add reverb to a patch or send several Studio tracks through a shared stereo convolution room. Hybrid Reverb’s selectable IRs, combination modes and extensive algorithm controls are absent. |
-| Saturator, Overdrive, Dynamic Tube, Pedal, Amp, Cabinet, Roar | The synth’s drive adds nonlinear coloration. It provides no selectable guitar amps, cabinets or pedals, dedicated tube model, or Roar’s multistage modulation and feedback routing. |
+| Saturator, Overdrive, Dynamic Tube, Pedal, Amp, Cabinet, Roar | Insert soft saturation on a Studio track with drive, dry/wet and output gain, before or after other inserts. The synth also has drive. Selectable guitar amps, cabinets, pedals, tube models and Roar’s multistage modulation and feedback routing remain gaps. |
 | Utility | Track gain, pan, stereo width and mono width settings cover routine level and image adjustments. Utility’s full channel modes, bass-mono section and phase controls are absent. |
 | Looper | Record MIDI phrases with overdub and capture/comp audio on the Timeline. Continuous sound-on-sound audio looping with Looper’s transport and feedback remains a gap. |
 | Beat Repeat, Drum Buss, Gate, Multiband Dynamics | Drum programming and the channel compressor are available. There is no beat-reordering insert, drum transient/bass processor, signal gate or multiband dynamics processor. |

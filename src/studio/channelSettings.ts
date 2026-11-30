@@ -1,8 +1,10 @@
 import { parseEqBands, type EqBand } from './parametricEq';
+import { parseTrackEffects, type TrackEffect } from './trackEffects';
 import { bool, bounded, record } from '../model/types';
 
 export interface ChannelSettings {
   parametric?: EqBand[];
+  effects?: TrackEffect[];
   enabled: boolean;
   low: number;
   mid: number;
@@ -34,8 +36,10 @@ export const neutralChannel: Readonly<ChannelSettings> = Object.freeze({
 export function parseChannelSettings(raw: unknown): ChannelSettings {
   const s = record(raw);
   const bands = s.parametric === undefined ? undefined : parseEqBands(s.parametric);
+  const effects = s.effects === undefined ? undefined : parseTrackEffects(s.effects);
   return {
     ...(bands?.length ? {parametric:bands} : {}),
+    ...(effects?.length ? {effects} : {}),
     enabled: bool(s.enabled, 'channel devices'),
     compressor: bool(s.compressor, 'compressor'),
     low: bounded(s.low, -18, 18, 'low shelf'),

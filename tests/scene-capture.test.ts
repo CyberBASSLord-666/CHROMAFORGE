@@ -72,6 +72,23 @@ test('audible scene launches and tempo survive with zero relative origin, filter
   capture.stop(2);
   assert.equal(capture.getSnapshot().take, undefined);
 });
+test('superseding a future whole-scene launch preserves unaffected tracks, including empty-slot stops', () => {
+  const studio = makeStudio();
+  const first = studio.tracks[0];
+  studio.tracks.push({ ...structuredClone(first), id: 'answer', clips: { a: structuredClone(first.clips.a) } });
+  const capture = new SceneCapture();
+  capture.arm(); capture.launched('a', 0, 120); capture.launched('b', 4, 120);
+  capture.supersede(3.5, first.id, studio.tracks);
+  capture.launched('a', 3.5, 120, first.id, false, 3.5);
+  capture.stop(5);
+  const take = capture.getSnapshot().take!;
+  assert.deepEqual(take.launches.map(p => [p.beat, p.trackId, p.sceneId, !!p.stop]),
+    [[0, undefined, 'a', false], [3.5, first.id, 'a', false], [4, 'answer', 'b', true]]);
+  const song = appendSceneTake(studio, take, 120);
+  assert.doesNotThrow(() => parseStudio(song));
+  assert.equal(song.tracks[1].regions!.at(-1)!.lengthBeats, 4);
+  assert.equal(song.tracks[0].regions!.at(-1)!.offsetBeats, 3.5);
+});
 test('capture keeps explicit relaunches, compresses natural repeats, preserves sub-beat stop and yields matching MIDI onsets', () => {
   const s = makeStudio(),
     next = appendSceneTake(s, performance, 120);
