@@ -74,7 +74,12 @@ test('capture an actual bar-quantized Session performance, replay/export its aud
   await expect(len(2)).toHaveValue(ending);
   await button('Play arrangement').click();
   await expect(region.getByText('Arrangement live')).toBeVisible();
-  await expect(region.getByText('Down · Bar 1', { exact: true })).toBeVisible();
+  // The captured final section can last under 300 ms at 240 BPM. Observe it
+  // more frequently than the locator assertion's 500 ms polling backoff.
+  await expect.poll(
+    () => region.getByText('Down · Bar 1', { exact: true }).isVisible(),
+    { intervals: [25], timeout: 5000, message: 'Replay reaches the captured Down section' },
+  ).toBe(true);
   const exp = page.locator('.studio-exports');
   await exp.locator('summary').click();
   await exp.getByLabel('Effects tail').selectOption('0');

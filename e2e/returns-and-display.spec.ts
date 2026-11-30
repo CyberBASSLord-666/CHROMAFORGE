@@ -148,29 +148,82 @@ async function finishColdStart(page: Page, fail = false) {
   ).toBeVisible();
 }
 
+interface ColdNoteStamp {
+  wallMs: number;
+  contextSeconds?: number;
+  contextState?: string;
+}
+interface ColdNoteVoice {
+  source: string;
+  id: string;
+  note: number;
+  level: number;
+}
 interface ColdNoteProbe {
-  sent: { type: string; id: string; note: number; at: number }[];
+  sent: ({ type: string; id: string; note: number; at: number } & ColdNoteStamp)[];
   soundingAt?: number;
   silentAt?: number;
   lastFrame: number;
   masterPeak: number;
   consumedRelease: boolean;
+  sampleRate?: number;
+  keys: (ColdNoteStamp & { type: string; key: string; code: string; repeat: boolean; trusted: boolean; target: string })[];
+  states: (ColdNoteStamp & { type: string; hidden: boolean; focused: boolean })[];
+  messages: (ColdNoteStamp & { type: string; source?: string; id?: string; note?: number; at: number; value?: number; release?: number })[];
+  frames: (ColdNoteStamp & { time: number; voices: ColdNoteVoice[] })[];
 }
-type ColdNoteWindow = Window & { coldNote: ColdNoteProbe };
+type ColdNoteWindow = Window & { coldNote: ColdNoteProbe; coldNoteClock: () => ColdNoteStamp };
 
-async function observeColdNote(page: Page) {
-  await page.addInitScript(() => {
-    const probe: ColdNoteProbe = { sent: [], lastFrame: 0, masterPeak: 0, consumedRelease: false };
-    (window as ColdNoteWindow).coldNote = probe;
+async function observeColdNote(page: Page, detailed = false) {
+  await page.addInitScript((detailed) => {
+    const probe: ColdNoteProbe = { sent: [], lastFrame: 0, masterPeak: 0, consumedRelease: false,
+      keys: [], states: [], messages: [], frames: [] };
+    let context: BaseAudioContext | undefined;
+    const stamp = (): ColdNoteStamp => ({ wallMs: performance.now(), contextSeconds: context?.currentTime,
+      contextState: context?.state });
+    const target = window as ColdNoteWindow;
+    target.coldNote = probe;
+    target.coldNoteClock = stamp;
+    if (detailed) {
+      const key = (event: KeyboardEvent) => {
+        const element = event.target instanceof Element ? event.target : undefined;
+        probe.keys.push({ ...stamp(), type: event.type, key: event.key, code: event.code,
+          repeat: event.repeat, trusted: event.isTrusted,
+          target: element ? [element.tagName, element.id, element.getAttribute('aria-label') ?? ''].join(' ') : '' });
+        if (probe.keys.length > 128) probe.keys.shift();
+      };
+      // Capture before application handlers so a missing native keyup can be
+      // distinguished from an event that reached the page but was not dispatched.
+      window.addEventListener('keydown', key, true);
+      window.addEventListener('keyup', key, true);
+      const state = (event: Event) => {
+        probe.states.push({ ...stamp(), type: event.type, hidden: document.hidden, focused: document.hasFocus() });
+        if (probe.states.length > 64) probe.states.shift();
+      };
+      window.addEventListener('blur', state, true);
+      window.addEventListener('focus', state, true);
+      document.addEventListener('visibilitychange', state);
+    }
     window.AudioWorkletNode = new Proxy(AudioWorkletNode, {
       construct(WorkletNode, args) {
         const node = Reflect.construct(WorkletNode, args) as AudioWorkletNode;
         if (args[1] === 'chromaforge-instrument') {
+          context = node.context;
+          probe.sampleRate = context.sampleRate;
+          if (detailed) context.addEventListener('statechange', () => {
+            probe.states.push({ ...stamp(), type: 'audio-statechange', hidden: document.hidden, focused: document.hasFocus() });
+            if (probe.states.length > 64) probe.states.shift();
+          });
           node.port.postMessage = new Proxy(node.port.postMessage, {
             apply(send, port, args) {
               const { event, at } = args[0];
+              if (detailed && event) {
+                probe.messages.push({ ...stamp(), type: event.type, source: event.source, id: event.id,
+                  note: event.note, at, value: event.value, release: event.values?.release });
+                if (probe.messages.length > 128) probe.messages.shift();
+              }
               if (event?.source === 'keys' && (event.type === 'noteOn' || event.type === 'noteOff')) {
-                probe.sent.push({ type: event.type, id: event.id, note: event.note, at });
+                probe.sent.push({ ...stamp(), type: event.type, id: event.id, note: event.note, at });
               }
               return Reflect.apply(send, port, args);
             },
@@ -178,6 +231,11 @@ async function observeColdNote(page: Page) {
           node.port.addEventListener('message', ({ data }) => {
             if (!Array.isArray(data.voices)) return;
             probe.lastFrame = data.time;
+            if (detailed) {
+              probe.frames.push({ ...stamp(), time: data.time, voices: data.voices.map(
+                ({ source, id, note, level }: ColdNoteVoice) => ({ source, id, note, level })) });
+              if (probe.frames.length > 512) probe.frames.shift();
+            }
             if (data.voices.some((v: { source: string }) => v.source === 'keys')) {
               probe.soundingAt ??= data.time;
             } else if (probe.soundingAt !== undefined) {
@@ -194,7 +252,7 @@ async function observeColdNote(page: Page) {
         return node;
       },
     });
-  });
+  }, detailed);
 }
 
 test('a held key survives cold audio startup while released taps stay silent', async ({ page }, info) => {
@@ -274,26 +332,62 @@ test('MIDI and pointer holds survive cold audio startup and release independentl
   await expect(voices).toHaveText('0 voices');
 });
 
-test('failed startup, Panic and blur discard pending attacks before a fresh key plays', async ({
-  page,
-}) => {
+test('failed startup, Panic and blur discard pending attacks before a fresh key plays', async ({ page }, info) => {
+  await observeColdNote(page, true);
   await gateInstrumentDownload(page);
   await page.goto('./');
-  await beginColdStart(page);
-  await page.keyboard.down('a');
-  await finishColdStart(page, true);
-  await beginColdStart(page);
-  await page.keyboard.down('s');
-  await page.keyboard.press('Escape');
-  await page.keyboard.down('d');
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await finishColdStart(page);
-  await page.keyboard.down('f');
-  const voices = page.getByTestId('synth-voice-count');
-  await expect(voices).toHaveText('1 voice');
-  await page.keyboard.up('f');
-  await expect(voices).toHaveText('0 voices');
-  for (const key of ['a', 's', 'd']) await page.keyboard.up(key);
+  const releaseLimit = FACTORY_PRESETS[0].release + 0.35;
+  try {
+    await beginColdStart(page);
+    await page.keyboard.down('a');
+    await finishColdStart(page, true);
+    await beginColdStart(page);
+    await page.keyboard.down('s');
+    await page.keyboard.press('Escape');
+    await page.keyboard.down('d');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await finishColdStart(page);
+    await page.keyboard.down('f');
+    const voices = page.getByTestId('synth-voice-count');
+    await expect(voices).toHaveText('1 voice');
+    await page.keyboard.up('f');
+    // The discarded attacks must never reach the rebuilt synth. A dispatched
+    // release must identify the fresh F3 voice, not merely silence some source.
+    await expect.poll(() => page.evaluate(() => (window as ColdNoteWindow).coldNote.sent.map(
+      event => [event.type, event.note])), { message: 'Fresh F3 must dispatch exactly one matching attack and release' })
+      .toEqual([['noteOn', 53], ['noteOff', 53]]);
+    const events = await page.evaluate(() => (window as ColdNoteWindow).coldNote);
+    expect(events.keys.filter(event => event.code === 'KeyF' && !event.repeat).map(event => event.type))
+      .toEqual(['keydown', 'keyup']);
+    expect(events.sent[1].id).toBe(events.sent[0].id);
+    // A busy host can advance its audio thread slower than wall time. Require
+    // silence within the patch's release in actual worklet time, and fail as
+    // soon as that clock passes the deadline with a voice still present.
+    await page.waitForFunction((limit) => {
+      const probe = (window as ColdNoteWindow).coldNote;
+      const off = probe.sent.find(event => event.type === 'noteOff');
+      return !!off && (probe.silentAt !== undefined || probe.lastFrame > off.at + limit);
+    }, releaseLimit, { timeout: 15000 });
+    const result = await page.evaluate(() => (window as ColdNoteWindow).coldNote);
+    expect(result.masterPeak).toBeGreaterThan(0.001);
+    expect(result.soundingAt).toBeDefined();
+    expect(result.silentAt).toBeDefined();
+    expect(result.silentAt! - result.sent[1].at).toBeGreaterThan(0);
+    expect(result.silentAt! - result.sent[1].at).toBeLessThanOrEqual(releaseLimit);
+    await expect(voices).toHaveText('0 voices');
+  } finally {
+    const result = await page.evaluate(() => {
+      const target = window as ColdNoteWindow;
+      return { ...target.coldNote, finalClock: target.coldNoteClock(),
+        uiVoiceCount: document.querySelector('[data-testid="synth-voice-count"]')?.textContent };
+    });
+    await info.attach('startup-recovery-key-audio-clock', {
+      body: JSON.stringify({ releaseLimit, ...result }), contentType: 'application/json',
+    });
+    // Capture the failure before cleanup; held keys must not leak into another
+    // native browser test when an assertion stops this sequence early.
+    for (const key of ['a', 's', 'd', 'f']) await page.keyboard.up(key);
+  }
 });
 
 test('field view follows the active preset and survives a project export', async ({ page }) => {

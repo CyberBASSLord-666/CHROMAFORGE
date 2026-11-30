@@ -1,0 +1,39 @@
+name: Diagnose packaged WebKit
+on:
+  push:
+    branches: [diagnostic/webkit-1-17]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    if: startsWith(github.event.head_commit.message, 'Diagnose CHROMAFORGE WebKit')
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: '15428138254'
+          run-id: '46523216423'
+          repository: CyberBASSLord-666/CHROMAFORGE
+          github-token: ${{ github.token }}
+          merge-multiple: true
+          path: .diagnostic-input
+      - run: npm ci
+      - run: npx --no-install playwright install webkit
+      - name: Inspect the pinned app with focused instrumented tests
+        run: node e2e/platform/webkit-diagnostic.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: diagnostic-evidence
+          if-no-files-found: error
+          retention-days: 7
