@@ -4,6 +4,10 @@ CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio worksta
 
 [Open CHROMAFORGE in the owner’s workspace](https://chromaforge-instrument.cyberbasslord-666.chatgpt.site) · [Download a release](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/latest) · [Musician’s handbook](docs/HANDBOOK.md)
 
+## Live track monitoring in 1.13
+
+Select **Studio → Mixer → Live track effects** in the desktop companion. Assign up to four instrument or drum tracks to independent copies of the selected effect chain. Adjust and bypass each track separately. **Record WAV** captures what you hear. Save your project to recall assignments, or use **Use live channel settings** when printing a portable insert for offline exports. Open the [native processing guide](docs/NATIVE-PLUGINS.md) for setup, channel measurements and recovery. [Version 1.13 release notes](docs/releases/1.13.0.md)
+
 ## In version 1.12
 
 - **Move a verse or chorus.** Select the passage in **Studio → Arrange → Song time**, choose **Cut time**, move the edit cursor, then **Paste time at cursor**. MIDI, recorded audio and tempo changes move together. Practice with the replayable **Reuse a passage anywhere** lesson.

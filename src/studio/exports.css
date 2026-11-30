@@ -57,3 +57,8 @@
 .range-audition input {width:6rem;max-width:100%}
 .range-audition small {color:var(--muted)}
 @media(pointer:coarse){.range-audition :is(button,input){min-height:44px}}
+
+.export-native-effects { display: grid; gap: .6rem; padding: .8rem; border: 1px solid var(--line); border-radius: 6px; }
+.export-native-effects ul { margin: 0; padding-left: 1.25rem; }
+.export-native-effects li { margin: .3rem 0; line-height: 1.55; overflow-wrap: anywhere; }
+.export-native-effects li button { white-space: normal; }

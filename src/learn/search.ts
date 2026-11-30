@@ -94,6 +94,8 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Insert, duplicate and delete song time': 'ripple arrangement time range selection chorus cut shorten move silence audio MIDI undo across all tracks',
   'Shape the volume of a recording': 'gain envelope breakpoint volume fade ramp hold linear clip automation take comp batch volume multi-clip fades edit multiple clips cross-track selection',
   'Collect sounds and demos for a set': 'tag label categorize favourites favorites organize set list collection library backup',
+  'Hear desktop effects on several Studio tracks':
+    'VST3 AU Audio Unit live native track effects monitoring rack parallel mixer insert plugin plug-in per-track independent channels CHOW Tape wet dry bypass latency delay compensation PDC round trip missed blocks local companion buffer underrun Record WAV real time realtime print render stems restore recall',
   'Print a desktop plug-in to a WAV': 'VST3 VST AU Audio Unit native plugin insert chain companion local offline print freeze render Dexed',
   'Borrow the timing of a drum recording': 'groove extract swing timing humanize velocity attacks audio WAV breakbeat pocket drums accents',
   'Score a reference video': 'movie film sync picture score soundtrack frame timecode video MP4 WebM MKV FFmpeg',

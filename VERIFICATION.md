@@ -1,5 +1,11 @@
 # CHROMAFORGE verification
 
+## Version 1.13.0
+
+The Studio live rack has two browser checks. The ordinary suite exercises assignment, project recall and copying live settings to the offline print controls with a simulated companion. With CHOW Tape Model installed, the companion check plays two differently pitched Studio tracks, measures the effect and bypass on each channel in three downloaded WAVs, checks reported buffering and channel timing, and verifies that the rack closes. [Studio rack scenario](e2e/live-track-rack.spec.ts) · [WAV measurements](e2e/live-rack-audio.ts) · [Real companion setup](docs/NATIVE-PLUGINS.md)
+
+The offline track-print check sends a framed stereo WAV through the local HTTP endpoint. It compares independent prints, bypass, a selected range and a portable re-import with the exported master. The test server checks the request origin before accepting the audio. [HTTP fixture](e2e/native-print-server.ts) · [Two-track print scenario](e2e/native-track-insert.spec.ts)
+
 ## Version 1.12.0
 
 Verify the unpacked candidate ZIP and retain its SHA-256 with each result. [Local desktop checker and physical controller procedure](docs/PLATFORM-CHECKS.md)

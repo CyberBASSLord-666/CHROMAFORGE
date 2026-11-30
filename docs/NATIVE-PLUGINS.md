@@ -19,7 +19,7 @@ Open **Timeline → Native plug-in print** in the local studio to play an instal
    ```
 
 4. In **Instrument or effect**, choose an installed plug-in from the dropdown. You can paste its full path, select **Choose file** for a file, or select **Choose folder** for a directory ending in `.vst3` or `.component`. The list covers common installation folders and one vendor subfolder. Browsing works for other locations. Choose **Add insert effect** to include up to four more effects, then **Open studio**. Empty insert rows are skipped. Use Tab to move, the arrow keys to select, and Ctrl+Enter (⌘+Return on Mac) to open. A startup failure returns you to your selections with the reason.
-5. The browser opens your local session. Open **Timeline → Native plug-in print**, open **Live native monitoring** to play, or choose your MIDI or WAV source to print. Keep the launcher terminal open. If the browser stays closed, open the full private session link printed there. Press Ctrl+C in the terminal to finish. For an existing hosted project, export its project JSON from the hosted tab, then import it in this local tab.
+5. The browser opens your local session. Open **Studio → Mixer → Live track effects** to monitor separate Studio parts. For a single instrument, master effect or print, open **Timeline → Native plug-in print**, expand **Live native monitoring** to play, or choose your MIDI or WAV source to print. Keep the launcher terminal open. If the browser stays closed, open the full private session link printed there. Press Ctrl+C in the terminal to finish. For an existing hosted project, export its project JSON from the hosted tab, then import it in this local tab.
 
 ### Start directly from a terminal
 
@@ -64,6 +64,31 @@ The browser gathers stereo PCM into fixed blocks. A background browser worker st
 
 **Aligned monitoring delay** shows the total at your device’s current sample rate. Hardware input/output latency and any delay the vendor omits are additional. **Last block round trip** measures the time from sending a block to receiving its processed audio. **Missed blocks** counts responses that missed their playback deadline. A missing effects block plays aligned dry audio. A missing instrument block leaves the aligned backing audible. Repeated misses end monitoring and restore the browser mix. Try a larger buffer if the counter rises. If you change a setting that changes the reported delay, restart monitoring to realign the paths.
 
+## Monitor up to four Studio tracks through native effects
+
+Start the companion with an **effect** in its first picker row. The following insert rows run in their displayed order. Each selected Studio track owns an independent, persistent instance of this same chain, including its effect memory and exposed parameters. For example, drums and keys can use different tape-drive positions without sharing their audio or delay tails.
+
+1. Open the local studio URL printed by the companion. With playback, recording and range audition stopped, go to **Studio → Mixer → Live track effects**. In **Tracks to monitor**, choose one to four internal tracks. Unfreeze a frozen track before selecting it. A track configured to send external MIDI must return to an internal instrument before its audio can enter the rack.
+2. Choose **Monitoring buffer**, then **Start live track monitoring**. Start Studio playback. Use **Effect channel** to choose the part, then **Live parameter** and **Live parameter percent** to adjust one exposed control. Press Enter or leave the field to apply the value. **Bypass channel effect** crossfades that channel to its aligned dry signal. The other channels keep their settings.
+3. Use **Record WAV → Finish WAV → Download WAV** to capture the live master, including changes you make during the performance. Use **Stop live track monitoring** to restore the ordinary signal path before changing the assigned tracks or buffer. A saved project retains the effect identity, per-channel parameter overrides and bypass choices. Select the matching installed chain and start the rack again when reopening the project. Projects with live monitor assignments use project format 15. A second installation needs support for that format to reopen the assignments. The desktop launcher’s vendor program supplies the original plug-in state. In a browser without the companion, **Live track effects** lists saved assignments and lets you remove individual ones.
+4. For an offline master, stems or a portable session with the sound embedded, stop monitoring and use **Native track insert** on each desired Studio track. Choose **Use live channel settings** with the same companion chain, then choose **Print native insert** or **Replace printed insert**. This copies the saved parameter overrides into the print controls. The recording of a live knob gesture and a static offline print are different deliverables. Use the live master WAV when the timing of those gestures is part of the performance. To transfer the editable arrangement and its printed WAVs together, choose **Project → Export project bundle**.
+
+### Read the monitoring delay
+
+At startup the companion asks every instance for the total delay reported by its chain. The rack aligns the parallel tracks to the longest returned latency, plus the selected streaming lead. At the browser’s audio rate, the aligned delay in frames is **block size × lead blocks + maximum plug-in latency**.
+
+| Monitoring buffer | Block size | Lead blocks | Lead at 48 kHz before plug-in delay |
+| --- | ---: | ---: | ---: |
+| Responsive | 512 | 3 | 32 ms |
+| Balanced | 1,024 | 4 | 85.3 ms |
+| Roomy | 2,048 | 6 | 256 ms |
+
+A shorter native return gets the difference between its reported latency and the longest one. Sample and drum previews on a monitored Studio track feed that track’s insert. Dry Studio tracks and backing audio take the corresponding delay before they meet the compensated returns. The mixer then applies its channel controls, sends, groups and master processing. **Aligned monitoring delay** displays frames and milliseconds at the current rate. Select **Effect channel → Channel measurements** to view its **Plug-in delay**, **Last block round trip**, **Missed blocks** and **Effect output peak**. Round trip measures one block’s software transport time. The aligned delay excludes interface, speaker and driver latency. A plug-in’s intentional echoes and any unreported latency remain audible.
+
+Only one native monitoring mode can own the companion at a time. Stop the single live instrument/master effect before opening the multitrack rack. A rack startup error releases partially opened streams. Stopping, using **Panic**, leaving the page, losing a required stream or encountering interrupted browser audio restores the ordinary mix. After recovery, start the rack again. If packets miss their playback deadlines, use a longer buffer. A setting that changes an instance’s reported latency requires a restart to calculate the new delay.
+
+Live inserts here serve the Studio’s internal source tracks. A Timeline recording, send, group or external hardware return cannot host a separate rack instance. All channels in this rack share the selected chain identity; individual tracks can instead retain different **printed** chains for arrangement playback. External audio-driver loopback calibration, native plug-in sidechain pin routing, automation of native controls as a song envelope, and recall of arbitrary vendor state beyond the selected program and exposed controls require separate workflows.
+
 ## Print a synth part
 
 1. Start the companion with an instrument. Record a phrase in CHROMAFORGE, or prepare a Standard MIDI File.
@@ -88,7 +113,7 @@ A saved project carries the rendered take and its exposed print settings. Keep t
 
 ## File and performance limits
 
-- Live monitoring runs one stereo chain per companion session, using the selected primary plug-in and up to four serial insert effects. The routing choices are the played synth and master output. Individual arrangement-track inserts, native sidechains, surround buses, saved sample-accurate native automation and hardware latency calibration are outside this workflow. To use a native sound in an offline project mixdown or on another machine, print it or record its live return and place the audio on a timeline track.
+- The companion can monitor the played synth, the master, or one to four individual Studio tracks. The Studio rack gives each selected track an independent stereo instance of the launcher’s chain. For offline playback on another machine, print the track or record the live return and include its audio in a project bundle. Native sidechain pins, surround buses, sample-accurate native-control automation and hardware latency calibration remain outside these monitoring modes.
 - WAV inputs can be mono or stereo, 8–96 kHz, 16/24/32-bit integer PCM or 32-bit IEEE float. Output is PCM24 at the source rate and channel count for effects, stereo for instruments. Positive and negative full scale bound the encoded result. Reduce hot settings inside your plug-in if the print clips.
 - One render supports up to 120 seconds including tails. WAV uploads have a 64 MiB limit. Split longer arrangements and print sections, leaving room for decay. MIDI programs accept up to 65,536 channel voice events in a 4 MiB request. SysEx is outside this workflow.
 - Up to 512 advertised plug-in parameters are supported. Initial defaults come from the loaded native program. Parameter IDs and normalized control values may change with a plug-in update. Vendors can require a license, factory content or an account on your computer.
@@ -131,4 +156,6 @@ To reproduce the native track verification with CHOW Tape Model installed, use:
 ```sh
 python native/test_track_browser.py --dist dist --effect /path/to/CHOWTapeModel.vst3 --evidence native-track-evidence
 ```
-This uses the project's Playwright dependencies and its Chromium browser. Set `CHROMAFORGE_BROWSER` to select an installed Chromium executable. The test prints two differently adjusted effect returns, compares stereo channels, checks bypass and a beat-range render, then imports the bundle into an unauthenticated clean browser and compares the master WAV byte for byte.
+For the live rack, run `python native/test_rack_browser.py --dist dist --effect /path/to/CHOWTapeModel.vst3 --evidence live-rack-evidence`. It records two simultaneous parts with independent parameters and bypass, measures both channels in the downloaded WAVs, reopens the exported settings and checks that the companion released its workers.
+
+The per-track print test uses the project's Playwright dependencies and its Chromium browser. Set `CHROMAFORGE_BROWSER` to select an installed Chromium executable. The test prints two differently adjusted effect returns, compares stereo channels, checks bypass and a beat-range render, then imports the bundle into an unauthenticated clean browser and compares the master WAV byte for byte.

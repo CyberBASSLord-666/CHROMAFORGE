@@ -16,7 +16,8 @@ import tempfile
 import threading
 import time
 import webbrowser
-from live_host import LiveHost, LiveError
+from live_host import LiveError
+from live_rack import NativeMonitoring
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -88,11 +89,13 @@ class Companion(ThreadingHTTPServer):
         self.expected_host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.expected_host}"
         self.render_lock = threading.Lock()
-        self.live = LiveHost(selection)
+        self.live = NativeMonitoring(selection, manifest)
 
     def server_close(self):
-        self.live.close()
-        super().server_close()
+        try:
+            self.live.close()
+        finally:
+            super().server_close()
 
     def get_request(self):
         connection, address = super().get_request()
@@ -204,7 +207,8 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/native/v1/plugin" and self.command in ("GET", "HEAD"):
             self.send_json(200, self.server.manifest)
             return
-        if route in ("/native/v1/live/start", "/native/v1/live/block", "/native/v1/live/controls", "/native/v1/live/stop"):
+        rack = route in ("/native/v1/live/rack/start", "/native/v1/live/rack/stop")
+        if rack or route in ("/native/v1/live/start", "/native/v1/live/block", "/native/v1/live/controls", "/native/v1/live/stop"):
             if self.command != "POST":
                 raise ApiError(405, "Use POST for live monitoring.")
             action = route.rsplit("/", 1)[1]
@@ -218,8 +222,14 @@ class Handler(BaseHTTPRequestHandler):
             if len(body) != size:
                 raise ApiError(400, "Incomplete live message.")
             key = self.headers.get("X-Chromaforge-Live", "")
-            if action == "start":
-                self.send_json(200, self.server.live.start(parse_json(body)))
+            if rack:
+                if action == "stop":
+                    self.server.live.stop_rack(key)
+                    self.send_json(200, {"stopped": True})
+                else:
+                    self.send_json(200, self.server.live.start_rack(parse_json(body), self.disconnected))
+            elif action == "start":
+                self.send_json(200, self.server.live.start(parse_json(body), self.disconnected))
             elif action == "controls":
                 if not isinstance(parse_json(body), dict):
                     raise ApiError(422, "Send the changed plug-in control values.")

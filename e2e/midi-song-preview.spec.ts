@@ -97,6 +97,7 @@ test('a full MIDI selection fits a small screen and makes room for a later part'
 
 test('production worker preview downloads the original example and a cancelled conversion leaves an empty Studio available', async ({
   page,
+  browserName,
 }) => {
   await page.addInitScript(() => {
     const intercepted = new WeakSet<Worker>();
@@ -137,10 +138,13 @@ test('production worker preview downloads the original example and a cancelled c
   expect((await realWorker).url()).toMatch(/songImportWorker/);
   await expect(dialog.getByRole('heading', { name: 'Midnight Switchboard.mid' })).toBeVisible();
   await dialog.getByText('Supported MIDI files and example', { exact: true }).click();
-  const download = page.waitForEvent('download');
-  await dialog.getByRole('link', { name: 'Download example MIDI' }).click();
-  const file = await download;
-  expect(file.suggestedFilename()).toBe('Midnight Switchboard.mid');
+  const filename = 'Midnight Switchboard.mid';
+  const link = dialog.getByRole('link', { name: 'Download example MIDI', exact: true });
+  await expect(link).toHaveAttribute('download', filename);
+  const [file] = await Promise.all([page.waitForEvent('download'), link.click()]);
+  // The Linux WebKit download delegate can replace the space with an underscore.
+  const allowedFilenames = browserName === 'webkit' ? [filename, 'Midnight_Switchboard.mid'] : [filename];
+  expect(allowedFilenames).toContain(file.suggestedFilename());
   const source = await readFile(
     new URL('../public/examples/midnight-switchboard.mid', import.meta.url),
   );

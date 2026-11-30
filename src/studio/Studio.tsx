@@ -70,6 +70,7 @@ import './studio.css';
 
 export type StudioSection = 'session' | 'arrange' | 'mixer';
 interface Props {
+  nativeRack?: ReactNode;
   userPresets?: Patch[];
   arrangementAudio?: ArrangementAudioProps;
   midi?: MidiManager;
@@ -153,6 +154,7 @@ function NameField({
   );
 }
 export function Studio({
+  nativeRack,
   userPresets,
   arrangementAudio,
   midi,
@@ -1236,6 +1238,7 @@ export function Studio({
             </p>
           )}
           <RoutingPanel studio={studio} change={onChange} />
+          {nativeRack}
           <div className="studio-strips">
             {trackPages.visible.map((t) => {
               const Icon = icons[t.kind];

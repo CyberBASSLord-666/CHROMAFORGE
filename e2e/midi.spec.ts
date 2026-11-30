@@ -104,3 +104,57 @@ test('a simulated 16-note MIDI chord sustains, releases, and survives rapid repe
   await page.getByRole('button', { name: 'Panic', exact: true }).click();
   await expect(count).toHaveText('0 voices');
 });
+
+test('automatic project resume preserves newer controller settings and explicit open restores saved assignments', async ({ page }) => {
+  await installSimulatedInput(page);
+  const button = (name: string) => page.getByRole('button', {name, exact:true});
+  const panel = page.getByRole('dialog', {name:'MIDI connections'});
+  const desk = page.getByRole('dialog', {name:'Project desk'});
+  const learn = async (cc: number) => {
+    await panel.getByLabel('Sound control').selectOption('heat');
+    await panel.getByRole('button', {name:'Learn', exact:true}).click();
+    await page.evaluate(cc => window.chromaforgeTestMidi.message([0xb0, cc, 0]), cc);
+    await expect(panel.getByText('CC ' + cc + ' · Ch 1', {exact:true})).toBeVisible();
+  };
+  await page.goto('./');
+  await button('Connect MIDI').click();
+  await learn(71);
+  await panel.getByRole('button', {name:'Close dialog',exact:true}).click();
+  await button('Project').click();
+  await desk.getByLabel('Session name').fill('Controller rehearsal');
+  await desk.getByRole('button', {name:'Save project',exact:true}).click();
+  await expect(desk.getByRole('button', {name:/Controller rehearsal/})).toBeVisible();
+  await desk.getByRole('button', {name:'Close dialog',exact:true}).click();
+
+  await button('Test USB keyboard').or(button('Connect MIDI')).click();
+  await learn(74);
+  await panel.getByLabel('Heat maximum percent').fill('73');
+  await panel.getByRole('checkbox', {name:'Invert'}).check();
+  await panel.getByRole('checkbox', {name:'Pickup'}).uncheck();
+  await page.reload();
+  await button('Connect MIDI').click();
+  await expect(panel.getByText('CC 74 · Ch 1', {exact:true})).toBeVisible();
+  await expect(panel.getByLabel('Heat maximum percent')).toHaveValue('73');
+  await expect(panel.getByRole('checkbox', {name:'Invert'})).toBeChecked();
+  await page.evaluate(() => window.chromaforgeTestMidi.message([0xb0, 74, 0]));
+  await expect(page.locator('[role=slider][aria-label=Heat]')).toHaveAttribute('aria-valuenow', '73');
+  await panel.getByRole('button', {name:'Close dialog',exact:true}).click();
+
+  await button('Project').click();
+  await desk.getByRole('button', {name:/Controller rehearsal/}).click();
+  await desk.getByRole('button', {name:'Discard changes', exact:true}).click();
+  await expect(desk).toBeHidden();
+  await button('Test USB keyboard').or(button('Connect MIDI')).click();
+  await expect(panel.getByText('CC 71 · Ch 1', {exact:true})).toBeVisible();
+  await expect(panel.getByText('CC 74 · Ch 1', {exact:true})).toHaveCount(0);
+  // A missing or unreadable local preference falls back to the named project's valid snapshot.
+  for (const value of [null, '{unreadable']) {
+    await page.evaluate(value => {
+      if (value === null) localStorage.removeItem('chromaforge.midi.v1');
+      else localStorage.setItem('chromaforge.midi.v1', value);
+    }, value);
+    await page.reload();
+    await button('Connect MIDI').click();
+    await expect(panel.getByText('CC 71 · Ch 1', {exact:true})).toBeVisible();
+  }
+});

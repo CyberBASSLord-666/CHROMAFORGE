@@ -29,7 +29,7 @@ export function openLiveTransport(
   worker.postMessage({ type: 'open', port, id, frames, lead, authorization: bearer }, [port]);
 }
 export async function localPlugin(
-  path: 'plugin' | 'render' | 'live/start' | 'live/stop',
+  path: 'plugin' | 'render' | 'live/start' | 'live/stop' | 'live/rack/start' | 'live/rack/stop',
   options: RequestInit,
 ): Promise<Response> {
   if (!bearer) throw Error('Open the local address printed by the desktop companion.');
@@ -46,6 +46,10 @@ export async function localPlugin(
     referrerPolicy: 'strict-origin',
   });
   if (!response.ok) {
+    if (path === 'live/rack/start' && response.status === 404)
+      throw Error(
+        'This desktop companion has no live track rack. Launch the companion bundled with this version of CHROMAFORGE.',
+      );
     const problem = await response.json().catch(() => ({}));
     throw Error(
       typeof problem.error === 'string'
@@ -56,4 +60,33 @@ export async function localPlugin(
     );
   }
   return response;
+}
+
+const processorModules = new WeakMap<AudioContext, Promise<void>>();
+export function loadLiveProcessor(ctx: AudioContext) {
+  let module = processorModules.get(ctx);
+  if (!module) {
+    module = ctx.audioWorklet.addModule(new URL('./live-processor.js', import.meta.url).href);
+    processorModules.set(ctx, module);
+    module.catch(() => processorModules.delete(ctx));
+  }
+  return module;
+}
+const monitors = new WeakMap<object, { owner?: symbol; closing: Promise<unknown> }>();
+/** Protect both native graph types through startup and wait for any preceding
+ * desktop lease to drain before either type can open its replacement. */
+export function reserveNativeMonitor(engine: object) {
+  const state = monitors.get(engine) ?? { closing: Promise.resolve() };
+  if (state.owner) throw Error('Stop the current native monitor before starting another.');
+  const owner = Symbol('native-monitor');
+  state.owner = owner;
+  monitors.set(engine, state);
+  return {
+    previous: state.closing,
+    release: (closing: Promise<unknown>) => {
+      if (state.owner !== owner) return;
+      state.owner = undefined;
+      state.closing = Promise.allSettled([state.closing, closing]).then(() => undefined);
+    },
+  };
 }
