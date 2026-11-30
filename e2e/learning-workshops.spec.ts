@@ -334,11 +334,14 @@ test('a keyboard player practices both take backup and drum-pad tone using the s
   const shelf = page.getByRole('dialog', { name: 'Recordings', exact: true });
   const hint = shelf.getByRole('complementary', { name: 'Current lesson step' });
   await expect(hint).toContainText('Give the take a collection');
-  await shelf.getByRole('button', { name: /^Collections for / }).press('Enter');
+  const collections = shelf.getByRole('button', { name: /^Collections for / });
+  await collections.press('Enter');
   await shelf.getByLabel('New collection name').fill('Drum practice');
   await button(shelf, 'Create and add item').click();
   await expect(hint).toContainText('Keep a portable copy');
   await button(shelf, 'Done with collections').click();
+  // Closing restores the opening button's focus on the next animation frame.
+  await expect(collections).toBeFocused();
   const [backup] = await Promise.all([page.waitForEvent('download'), shelf.getByRole('button', { name: /^Back up / }).press('Enter')]);
   await expect(hint).toContainText('Restore and verify the take');
   await shelf.getByText('Move a recording to another browser', { exact: true }).click();
