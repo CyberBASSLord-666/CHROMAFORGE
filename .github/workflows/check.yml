@@ -9,6 +9,9 @@ permissions:
 jobs:
   qualify-windows:
     name: Windows Edge qualification of the pinned distribution
+    permissions:
+      actions: read
+      contents: write
     runs-on: windows-2025
     timeout-minutes: 36
     defaults:
@@ -66,7 +69,7 @@ jobs:
       - name: Apply the independently reviewed acceptance files
         shell: pwsh
         run: |
-          $paths = @('e2e/platform/release-smoke.mjs','e2e/wav-commands.spec.ts')
+          $paths = @('e2e/platform/release-smoke.mjs','e2e/platform/release-progress.cjs','e2e/wav-commands.spec.ts')
           foreach ($p in $paths) { Copy-Item (Join-Path '..\harness' $p) $p -Force }
           New-Item -ItemType Directory -Path platform-evidence -Force | Out-Null
           $proof = [ordered]@{releaseCommit=$env:RELEASE_COMMIT;releaseTree=$env:RELEASE_TREE;qualificationCommit=$env:GITHUB_SHA;archiveSha256=$env:EXPECTED_ARCHIVE_SHA256;upstreamRun=46343336932;runner=$env:RUNNER_OS;harnessFiles=$paths}
@@ -88,3 +91,30 @@ jobs:
           path: studio/platform-evidence
           if-no-files-found: error
           retention-days: 14
+
+      - name: Bind the stable tag to the original tested source after every required gate
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $repo = $env:GITHUB_REPOSITORY
+          $release = $env:RELEASE_COMMIT
+          $prior = gh api "repos/$repo/actions/runs/46343336932" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $prior.status -ne 'completed' -or $prior.head_sha -ne $release) { throw 'Upstream source is unverified' }
+          $jobs = (gh api "repos/$repo/actions/runs/46343336932/jobs?per_page=100" | ConvertFrom-Json).jobs
+          if ($LASTEXITCODE -ne 0 -or @($jobs).Count -ne 11) { throw 'Upstream inventory changed' }
+          $failed = @($jobs | Where-Object { $_.conclusion -eq 'failure' })
+          $skipped = @($jobs | Where-Object { $_.conclusion -eq 'skipped' })
+          $passed = @($jobs | Where-Object { $_.conclusion -eq 'success' })
+          if ($passed.Count -ne 9 -or $failed.Count -ne 1 -or $failed[0].name -ne 'platform-smoke / Native Windows Edge package smoke' -or $skipped.Count -ne 1 -or $skipped[0].name -ne 'release') { throw 'Some non-Windows release requirement remains unresolved' }
+          $head = gh api "repos/$repo/git/ref/heads/root" --jq '.object.sha'
+          if ($LASTEXITCODE -ne 0 -or $head -ne $release) { throw 'Default source has advanced' }
+          $knownRefs = gh api "repos/$repo/git/matching-refs/tags/v1.13.0" | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Tag state is unavailable' }
+          $refs = @($knownRefs | Where-Object { $_.ref -eq 'refs/tags/v1.13.0' } | ForEach-Object { $_.object.sha })
+          if ($refs.Count -eq 0) {
+            gh api --method POST "repos/$repo/git/refs" -f 'ref=refs/tags/v1.13.0' -f "sha=$release" --silent
+            if ($LASTEXITCODE -ne 0) { throw 'Unable to create the verified stable tag' }
+          } elseif ($refs.Count -ne 1 -or $refs[0] -ne $release) { throw 'Existing release tag points to a different commit' }
+          $readback = gh api "repos/$repo/git/ref/tags/v1.13.0" --jq '.object.sha'
+          if ($LASTEXITCODE -ne 0 -or $readback -ne $release) { throw 'Unexpected stable tag readback' }

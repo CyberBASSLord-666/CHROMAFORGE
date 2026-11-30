@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -201,28 +201,37 @@ async function releaseFeatureChecks(base) {
     'e2e/learning.spec.ts',
     'e2e/tidal-thread.spec.ts',
   ];
-  const args = [cli, 'test', ...specs, '--browser', browserType, '--reporter=json',
-    '--workers=1', '--retries=0', '--timeout=90000', '--output', path.join(evidenceDir, 'feature-results')];
-  const report = path.join(evidenceDir, 'release-features.json');
-  let output;
+  const progress = path.join(evidenceDir, 'release-progress.jsonl');
+  const reportPath = path.join(evidenceDir, 'release-features.json');
+  const globalTimeoutMs = 20 * 60 * 1000;
+  const args = [
+    cli, 'test', ...specs, '--browser', browserType,
+    '--reporter=json,./e2e/platform/release-progress.cjs',
+    '--workers=1', '--retries=0', '--timeout=90000', '--global-timeout', String(globalTimeoutMs),
+    '--output', path.join(evidenceDir, 'feature-results'),
+  ];
+  const report = await open(reportPath, 'w');
   try {
-    output = execFileSync(process.execPath, args, {
-      encoding: 'utf8', env, timeout: 600000, maxBuffer: 16 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'inherit'],
+    execFileSync(process.execPath, args, {
+      env: { ...env, CHROMAFORGE_RELEASE_PROGRESS: progress },
+      timeout: globalTimeoutMs + 60000, stdio: ['ignore', report.fd, 'inherit'],
     });
-  } catch (error) {
-    if (error.stdout) await writeFile(report, error.stdout);
-    throw error;
+  } finally {
+    await report.close();
   }
-  await writeFile(report, output);
-  const { stats, suites } = JSON.parse(output);
+  const { stats, suites } = JSON.parse(await readFile(reportPath, 'utf8'));
+  const events = (await readFile(progress, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+  const planned = events.find(event => event.event === 'plan')?.tests || [];
+  const passed = events.filter(event => event.event === 'finish' && event.status === 'passed');
+  const passedIds = new Set(passed.map(event => event.id));
   for (const file of specs) {
     assert(suites.some(suite => suite.file?.replaceAll('\\', '/').endsWith(path.basename(file))),
       'Missing release feature spec: ' + file);
   }
-  assert(stats.expected >= specs.length && !stats.unexpected && !stats.skipped && !stats.flaky,
-    'All release feature scenarios must pass');
-  evidence.releaseFeatures = { specs, passed: stats.expected, durationMs: stats.duration };
+  assert(planned.length >= specs.length && planned.length === passed.length &&
+    planned.every(test => passedIds.has(test.id)) && stats.expected === planned.length &&
+    !stats.unexpected && !stats.skipped && !stats.flaky, 'Every scheduled release scenario must pass');
+  evidence.releaseFeatures = { specs, planned: planned.length, passed: stats.expected, durationMs: stats.duration };
   evidence.checks.push(
     'Played the recorded guitar, recovered WAVs, measured exported levels, rendered Borrowed Daylight, verified cold-start input, edited a mixed arrangement, authored a multisample instrument, edited MPE notes, processed a MIDI device, reopened a large session, imported MIDI song tracks and punched in a replacement take',
   );
