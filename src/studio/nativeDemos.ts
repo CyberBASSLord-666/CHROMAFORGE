@@ -13,6 +13,7 @@ export interface NativeStudioDemo {
   seconds: number;
   trackCount: number;
   previewStep?: number;
+  masteredWav?: string;
   loadHint: string;
   build: (signal?: AbortSignal) => StudioState | Promise<StudioState>;
 }
@@ -82,5 +83,33 @@ export const nativeDemos: readonly NativeStudioDemo[] = [
     previewStep: 1,
     loadHint: 'Play the arrangement to hear all six sections, or open the Bending reeds clip to edit its MPE curves.',
     build: async () => (await import('./tidalThread')).tidalThread(),
+  },
+  {
+    id: 'last-train-through-lehi',
+    title: 'Last Train Through Lehi',
+    masteredWav: 'Last-Train-Through-Lehi-Master.wav',
+    style: 'Electronic rock',
+    description: 'A picked steel-string pickup calls a six-piece band into a driving D-minor refrain. A quiet piano break gives way to an octave guitar reply.',
+    focus: 'Solo Platform guitar in Platform lights, then hear the opening figure one octave higher in Brake lights. Solo Signal lead in Last train to follow the refrain.',
+    bpm: 143,
+    seconds: 288 * 60 / 143,
+    trackCount: 6,
+    previewStep: 4,
+    loadHint: 'Open Arrange and play from Platform lights, or jump to Last train for the full band.',
+    build: async () => (await import('./originalSongs/lastTrain')).lastTrain(),
+  },
+  {
+    id: 'the-long-way-back',
+    title: 'The Long Way Back',
+    masteredWav: 'The-Long-Way-Back-Master.wav',
+    style: 'Cinematic dance',
+    description: 'A lone recorded piano introduces a three-note call. Pizzicato bass, bowed synth and a swinging room kit carry it from an empty room to a wide dance refrain.',
+    focus: 'Compare Postcard piano in Postcard for one with Bowed theme in The long way back. In All the windows, mute and unmute Window chords to hear the offbeat lift.',
+    bpm: 102,
+    seconds: 224 * 60 / 102,
+    trackCount: 6,
+    previewStep: 3,
+    loadHint: 'Open Arrange and play from Postcard for one. At the door ends the full performance on solo piano.',
+    build: async () => (await import('./originalSongs/longWay')).longWay(),
   },
 ];

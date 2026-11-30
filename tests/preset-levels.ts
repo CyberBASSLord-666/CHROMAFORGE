@@ -9,10 +9,8 @@ export function installRecordedProgram(p: Patch) {
   const bank = recordedBankInfo(p.recordedBank)!;
   registerRecordedBank({
     id: bank.id,
-    zones: bank.zones.map(({ root, lowVelocity, highVelocity, files }) => ({
-      root,
-      lowVelocity,
-      highVelocity,
+    zones: bank.zones.map(({ files, ...region }) => ({
+      ...region,
       takes: files.map((path) =>
         decodeRecordedPCM(readFileSync(new URL('../public/' + path, import.meta.url))),
       ),
@@ -40,8 +38,12 @@ export function referenceLevel(p: Patch) {
       Math.round(rate * (time + length)),
     );
   }
-  strike('a', note, 0, 0.24);
-  strike('b', note + 5, 0.32, 1.16);
+  if (p.recordedBank && role === 'Percussion') {
+    for (const [i, key] of [36, 38, 42, 51].entries()) strike('kit-' + key, key, i * 0.26, 0.5);
+  } else {
+    strike('a', note, 0, 0.24);
+    strike('b', note + 5, 0.32, 1.16);
+  }
   if (role === 'Pad' || role === 'Keys') strike('c', note + 12, 0.61, 0.83);
   const l = new Float32Array(128),
     r = new Float32Array(128);

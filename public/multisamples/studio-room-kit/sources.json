@@ -1,0 +1,431 @@
+{
+  "upstream": "https://github.com/sfzinstruments/virtuosity_drums",
+  "revision": "9f04cf9a734527edfbb0a4eee1f674e45bbf71bc",
+  "license": "CC0-1.0",
+  "takes": [
+    {
+      "file": "35-kick-alt-1-1.wav",
+      "sha256": "80a73bdeac82c22823008cd81795dd2e9ea2c87fc2035c4b9e10b476d292adef",
+      "frames": 28665,
+      "sources": [
+        {
+          "path": "Samples/oh/kick/oh_kick_snoff_vl2_rr3.flac",
+          "gitBlob": "f951aef8f03199a57fd70921ec9dd3f2a6074505"
+        },
+        {
+          "path": "Samples/kickmic/kick/kickmic_kick_snoff_vl2_rr3.flac",
+          "gitBlob": "2d3a3f87920eb0ddd533324cd271692db4cd586e"
+        }
+      ]
+    },
+    {
+      "file": "35-kick-alt-2-1.wav",
+      "sha256": "7295450faa7444f647b3d8e69770c6426e364a65983626cdd7ec19bd67e6d275",
+      "frames": 28665,
+      "sources": [
+        {
+          "path": "Samples/oh/kick/oh_kick_snoff_vl4_rr3.flac",
+          "gitBlob": "a0df436375ec49484fa06f63b9914bf8ca1149af"
+        },
+        {
+          "path": "Samples/kickmic/kick/kickmic_kick_snoff_vl4_rr3.flac",
+          "gitBlob": "b83ea9aa0e97e84a95d9bb0e7a6012e241918bbc"
+        }
+      ]
+    },
+    {
+      "file": "36-kick-1-1.wav",
+      "sha256": "c77bb6b55d65cb2c060d70bb915358904c60aa1123b4c7596b55c98c17cfd397",
+      "frames": 30429,
+      "sources": [
+        {
+          "path": "Samples/oh/kick/oh_kick_snon_vl2_rr1.flac",
+          "gitBlob": "0c59e2aa2172a9309a850a406b33cc47ca82c9f5"
+        },
+        {
+          "path": "Samples/kickmic/kick/kickmic_kick_snon_vl2_rr1.flac",
+          "gitBlob": "2e7c651b156bd4aefc8a8f8fb0d08401c56a617d"
+        }
+      ]
+    },
+    {
+      "file": "36-kick-1-2.wav",
+      "sha256": "f81422bf3cc5ae847780230a86021602e1f218251259a03960926d6e9967e1d9",
+      "frames": 30429,
+      "sources": [
+        {
+          "path": "Samples/oh/kick/oh_kick_snon_vl2_rr2.flac",
+          "gitBlob": "e859e4a9edddb51394fd4414f63c5abdfef9352b"
+        },
+        {
+          "path": "Samples/kickmic/kick/kickmic_kick_snon_vl2_rr2.flac",
+          "gitBlob": "c470ceb38e8a54e42eaf8d6199a3ece09427e831"
+        }
+      ]
+    },
+    {
+      "file": "36-kick-2-1.wav",
+      "sha256": "0bde486055cc1ef6cddffacf7d6c0a2503512c1bca890bf9c603decfd260bf8e",
+      "frames": 30429,
+      "sources": [
+        {
+          "path": "Samples/oh/kick/oh_kick_snon_vl4_rr1.flac",
+          "gitBlob": "5811d598c7aae3617002ef834125e4b06d99879e"
+        },
+        {
+          "path": "Samples/kickmic/kick/kickmic_kick_snon_vl4_rr1.flac",
+          "gitBlob": "f60d85e25f3d93aaa9563675e814fb52c49f4499"
+        }
+      ]
+    },
+    {
+      "file": "36-kick-2-2.wav",
+      "sha256": "23f094e0101830e0b6852d13c2b2a8359c9572531633608377417d9f3360b074",
+      "frames": 30429,
+      "sources": [
+        {
+          "path": "Samples/oh/kick/oh_kick_snon_vl4_rr2.flac",
+          "gitBlob": "7761288dc128baf79ce7cb814af1d1e91072aeb6"
+        },
+        {
+          "path": "Samples/kickmic/kick/kickmic_kick_snon_vl4_rr2.flac",
+          "gitBlob": "01b13c5d42c4f01fc64a797dbfe454a942b1428d"
+        }
+      ]
+    },
+    {
+      "file": "37-cross-stick-1-1.wav",
+      "sha256": "3c237dfc8bdfc9a27e9f2d785afed5457cec8eb1edf9cff7b2e5a71d53e3bbfc",
+      "frames": 28665,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_crossstick_vl6.flac",
+          "gitBlob": "e93b0f0304199b61029fc0476f1bc83319e56dba"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_crossstick_vl6.flac",
+          "gitBlob": "8376d2e48d3d71673f3696afc4de24a51035be78"
+        }
+      ]
+    },
+    {
+      "file": "37-cross-stick-2-1.wav",
+      "sha256": "a357383fdd3e243bd2ccf35c145a5d139a7a0b51fb78d1b47f34e8e91f07d731",
+      "frames": 28665,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_crossstick_vl14.flac",
+          "gitBlob": "f3e1b048b7cce9406eebf86f2a5d0ac44ba7b5d6"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_crossstick_vl14.flac",
+          "gitBlob": "5bbc37053b631e7e751ed5801e2e155a65779102"
+        }
+      ]
+    },
+    {
+      "file": "38-snare-1-1.wav",
+      "sha256": "fb3378000f6542595e11e9473a175697d8049b2eb7c5e93ccbede996b8717df4",
+      "frames": 33516,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_center_vl12.flac",
+          "gitBlob": "1e1f989a355ad0e68daf3bef9f2c61e4bab40d7d"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_center_vl12.flac",
+          "gitBlob": "53fd3d751c30a80253896e21098c0d1756ee3746"
+        }
+      ]
+    },
+    {
+      "file": "38-snare-1-2.wav",
+      "sha256": "1cfcd2893e069eb6a6d96d4652be6e12fefacc92d9af26b29366a3ce769f51f8",
+      "frames": 33516,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_center_vl13.flac",
+          "gitBlob": "6d663cfc38efd061e9992aa9d261218115adde50"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_center_vl13.flac",
+          "gitBlob": "f1670d2ce4785eb4b69cfc78cb69f6028ad4f934"
+        }
+      ]
+    },
+    {
+      "file": "38-snare-2-1.wav",
+      "sha256": "95d6b42b422ff5512a8b172a85905c510bb57d14c2907518b6ad476cbb69bb1e",
+      "frames": 33516,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_center_vl31.flac",
+          "gitBlob": "10718438af2d6b1f8c168d5a6f848d0f9ab3d670"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_center_vl31.flac",
+          "gitBlob": "745fae014bbecc415b5e0c1689330b7ae80371a9"
+        }
+      ]
+    },
+    {
+      "file": "38-snare-2-2.wav",
+      "sha256": "a9aeb53d9752089de646b1d708eba03c18ae1de916e5b02137b8d4e6c50239d9",
+      "frames": 33516,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_center_vl32.flac",
+          "gitBlob": "cc3b0c19455e1938e53f6218a78cc458e47ff7c7"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_center_vl32.flac",
+          "gitBlob": "bde871fb40a4e909ef3e604652ded662306c0df2"
+        }
+      ]
+    },
+    {
+      "file": "40-rimshot-1-1.wav",
+      "sha256": "f8bebf16446fcf25f6a4ce3543cc3a61b2c4c6d3426054dc7aa99d256cab78ac",
+      "frames": 38808,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_rimshot_vl5.flac",
+          "gitBlob": "20e1448e7c8a1daba7b1efe847270b9a42ba118d"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_rimshot_vl5.flac",
+          "gitBlob": "c0cbf84475becfecc162999ca8456e8e158452ab"
+        }
+      ]
+    },
+    {
+      "file": "40-rimshot-2-1.wav",
+      "sha256": "4e8fd32acf403d951df53b8b33ee065e26872e7e0a1753f7c513e88bd7fb754e",
+      "frames": 38808,
+      "sources": [
+        {
+          "path": "Samples/oh/snare/oh_snare_rimshot_vl11.flac",
+          "gitBlob": "55771edc762f14c7c5e67ed15dedc7ce7fe3e8b6"
+        },
+        {
+          "path": "Samples/snaremic/snare/snaremic_snare_rimshot_vl11.flac",
+          "gitBlob": "3196aed58f405f24f192f8787f16479c41ff224e"
+        }
+      ]
+    },
+    {
+      "file": "42-closed-hat-1-1.wav",
+      "sha256": "0e3d83ba74823b587c5acd4344d1e288f21ee244f2371b38b05b8ee6d3e77021",
+      "frames": 21168,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_closed_vl2_rr1.flac",
+          "gitBlob": "0dd2c1a05176140352a6fb18cbc8cac86f94a5e0"
+        }
+      ]
+    },
+    {
+      "file": "42-closed-hat-1-2.wav",
+      "sha256": "fcdeedaa7e1724a52cbcfccdc330d18dabb9e82dc4c0eba0d3649b764a1bcded",
+      "frames": 21168,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_closed_vl2_rr2.flac",
+          "gitBlob": "c31f6fcba85968e8174c1668bde67fe17d80fcb5"
+        }
+      ]
+    },
+    {
+      "file": "42-closed-hat-2-1.wav",
+      "sha256": "d6f361c524b65100dd56bff8cbdd8f418c7561fa9cf2486b2df706b2c49cb385",
+      "frames": 21168,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_closed_vl4_rr1.flac",
+          "gitBlob": "bc44dee816193be60e66dc631e7db126d29bd748"
+        }
+      ]
+    },
+    {
+      "file": "42-closed-hat-2-2.wav",
+      "sha256": "7a65c593770c897f40ad9ecac8ccc6d6781ea8e6a53e4f866d77958355209084",
+      "frames": 21168,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_closed_vl4_rr2.flac",
+          "gitBlob": "51f22f67572841dc5b15034a6e6e975598b9e18d"
+        }
+      ]
+    },
+    {
+      "file": "43-low-tom-1-1.wav",
+      "sha256": "f765e9ae602f1c6dc03bbfd671c3ed640332871be4fe833db2ef1c460c772b38",
+      "frames": 61740,
+      "sources": [
+        {
+          "path": "Samples/oh/ltom/oh_ltom_center_vl6.flac",
+          "gitBlob": "24b0810318fed359ee9f44e261c54e19dab88dc5"
+        },
+        {
+          "path": "Samples/mid/ltom/mid_ltom_center_vl6.flac",
+          "gitBlob": "2d9d01fde5a6ad368c721a328f6607d8ecd82816"
+        }
+      ]
+    },
+    {
+      "file": "43-low-tom-2-1.wav",
+      "sha256": "feb8ae7cf9e64c770ac98149c5b53d0c8df6e1dc3e150309df8dd971da27f981",
+      "frames": 61740,
+      "sources": [
+        {
+          "path": "Samples/oh/ltom/oh_ltom_center_vl14.flac",
+          "gitBlob": "158cbaee5aeb12ba06582b702c11b6daead85fc1"
+        },
+        {
+          "path": "Samples/mid/ltom/mid_ltom_center_vl14.flac",
+          "gitBlob": "3521b9b542b411d23b0c933c21850f908e9d6896"
+        }
+      ]
+    },
+    {
+      "file": "44-pedal-hat-1-1.wav",
+      "sha256": "40693a7a3675d00033bd8c3a412cc6887804c4c65e7a202128271246bed54b9d",
+      "frames": 24255,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_pedal_vl1_rr2.flac",
+          "gitBlob": "9ab1699459341040c9691ea7e528e1e3923932ff"
+        }
+      ]
+    },
+    {
+      "file": "44-pedal-hat-2-1.wav",
+      "sha256": "1f1f76c6e8c3ad306cda004fc15f5a2fdbea39eb125489c0748c07db9a0c1623",
+      "frames": 24255,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_pedal_vl3_rr2.flac",
+          "gitBlob": "95a807856df71ba4d07eef217945a1a60099bfc1"
+        }
+      ]
+    },
+    {
+      "file": "46-open-hat-1-1.wav",
+      "sha256": "7a806500029a8e2b225a41ded35ece25b0b76d9104977ec30475fb0c23d31aa2",
+      "frames": 92610,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_open_vl2_rr1.flac",
+          "gitBlob": "5bf1aa91c0a148c6f41d492c7c70dfafae77631a"
+        }
+      ]
+    },
+    {
+      "file": "46-open-hat-2-1.wav",
+      "sha256": "dd33c14ee02b22aae0624c1762e1c7f8eccec150751d4f55cd84a31fc4ec28ef",
+      "frames": 92610,
+      "sources": [
+        {
+          "path": "Samples/oh/hh/oh_hh_open_vl4_rr1.flac",
+          "gitBlob": "effd72ef941529b3c253e40f3da30543a496c4e2"
+        }
+      ]
+    },
+    {
+      "file": "48-high-tom-1-1.wav",
+      "sha256": "2d2e825027004d9b400c9955399b11ad57fcf607c24c2185abe7434e8d97324d",
+      "frames": 54243,
+      "sources": [
+        {
+          "path": "Samples/oh/htom/oh_htom_center_vl6.flac",
+          "gitBlob": "8f5ce84f785e7dab7815cbf4af03b5f8edb5ef05"
+        },
+        {
+          "path": "Samples/mid/htom/mid_htom_center_vl6.flac",
+          "gitBlob": "2edbfe8f44bd092fcc24330fcd32071cbaad3c2a"
+        }
+      ]
+    },
+    {
+      "file": "48-high-tom-2-1.wav",
+      "sha256": "22ea7830469bd1221e460ec5cc20b3fed353d56680683d5afb722100865fb1fe",
+      "frames": 54243,
+      "sources": [
+        {
+          "path": "Samples/oh/htom/oh_htom_center_vl14.flac",
+          "gitBlob": "73d624cdc1eb7c731dd0d232450730ec4c6f4ee7"
+        },
+        {
+          "path": "Samples/mid/htom/mid_htom_center_vl14.flac",
+          "gitBlob": "8f9fb4809723d288289382b22be752196cd23f7f"
+        }
+      ]
+    },
+    {
+      "file": "49-crash-1-1.wav",
+      "sha256": "c449d5cbc64d6ee02c3d2cf11b6b212e06de34cc66a564e4dfb9c57fb8847dcf",
+      "frames": 185220,
+      "sources": [
+        {
+          "path": "Samples/oh/crash/oh_crash_crash_vl1_rr1.flac",
+          "gitBlob": "8cbe9cb0bc2d8d42703148c18828bd1b8b58f5d0"
+        }
+      ]
+    },
+    {
+      "file": "49-crash-2-1.wav",
+      "sha256": "7eaaf89768928fa43669315f70c002f69ef7b1da4028b556de7bf9eb8d44afb3",
+      "frames": 185220,
+      "sources": [
+        {
+          "path": "Samples/oh/crash/oh_crash_crash_vl3_rr1.flac",
+          "gitBlob": "464020e19ae66f3c6b1bedcb87877590f705cdff"
+        }
+      ]
+    },
+    {
+      "file": "51-ride-1-1.wav",
+      "sha256": "7748a8b20e7969353a64dbe8867f035871b8b2a5773b55e739a4804a793f059d",
+      "frames": 114660,
+      "sources": [
+        {
+          "path": "Samples/oh/ride/oh_ride_ride_vl1_rr1.flac",
+          "gitBlob": "aff84ed9a051aabe7582efecfbe8f46ca35e24df"
+        }
+      ]
+    },
+    {
+      "file": "51-ride-2-1.wav",
+      "sha256": "b42a9c13fc0893ec5ac1f811a9c03db23ec1e805d0cc66d1e458e8a78a2f4a82",
+      "frames": 114660,
+      "sources": [
+        {
+          "path": "Samples/oh/ride/oh_ride_ride_vl3_rr1.flac",
+          "gitBlob": "11b81972377915468bcf033785d313d2a7665b31"
+        }
+      ]
+    },
+    {
+      "file": "53-ride-bell-1-1.wav",
+      "sha256": "07722a80436e629b28feec0216d297e90d85daef9c1b329880e9aed6c9372047",
+      "frames": 81585,
+      "sources": [
+        {
+          "path": "Samples/oh/ride/oh_ride_bell_vl1_rr1.flac",
+          "gitBlob": "95f7c62fa3f122d30fb4dfb4bc19897f7a30de75"
+        }
+      ]
+    },
+    {
+      "file": "53-ride-bell-2-1.wav",
+      "sha256": "206c29e02b5a6e6112d9cdeb0907502025be47bc4dc6e3dbee328a2098928e42",
+      "frames": 81585,
+      "sources": [
+        {
+          "path": "Samples/oh/ride/oh_ride_bell_vl3_rr1.flac",
+          "gitBlob": "2bd256a7c5cae3de0fe854b6388d2fbc06c32f03"
+        }
+      ]
+    }
+  ]
+}

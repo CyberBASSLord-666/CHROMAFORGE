@@ -466,9 +466,12 @@ export function encodeArrangementMidi(
       splitUnisons(part);
       cost(budget, part.expression.length * (part.lanes.length - 1));
       for (const [index, lane] of part.lanes.entries()) {
-        const port = Math.floor(melodic / MELODIC_CHANNELS.length);
+        // The Studio Room Kit is a playable multisample, with percussion
+        // pitches authored against the General MIDI channel-10 key map.
+        const recordedKit = strip.patch.recordedBank === 'studio-room-kit';
+        const port = recordedKit ? drumPorts++ : Math.floor(melodic / MELODIC_CHANNELS.length);
         if (port > 127) throw Error('Arrangement exceeds 128 independent MIDI output ports.');
-        const channel = MELODIC_CHANNELS[melodic++ % MELODIC_CHANNELS.length];
+        const channel = recordedKit ? 9 : MELODIC_CHANNELS[melodic++ % MELODIC_CHANNELS.length];
         largestPort = Math.max(largestPort, port);
         const track = new Track();
         trackName(

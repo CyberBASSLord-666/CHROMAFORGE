@@ -14,6 +14,7 @@ import {
   type UserSample,
   type UserZone,
 } from '../model/userInstrument';
+import { SamplePacks } from './SamplePacks';
 import { Dialog } from '../ui/Dialog';
 import { download, fileStem } from '../ui/Sessions';
 import {
@@ -240,20 +241,23 @@ function InstrumentDialog({
       setNotice('Opened ' + restored.name + '. Choose Use instrument to play it on the keyboard.');
     });
   }
+  function openMappedBank(restored: UserInstrument) {
+    update(restored);
+    const center = restored.zones.reduce(
+      (best, z, i) =>
+        Math.abs(z.root - 60) < Math.abs(restored.zones[best].root - 60) ? i : best,
+      0,
+    );
+    select(center);
+    adjustTest(restored.zones[center]);
+    reportLearnAction('user-samples-added');
+  }
   function openExample() {
     void run(async () => {
       const restored = await loadKilnBells();
       if (!alive.current) return;
-      update(restored);
-      const center = restored.zones.reduce(
-        (best, z, i) =>
-          Math.abs(z.root - 60) < Math.abs(restored.zones[best].root - 60) ? i : best,
-        0,
-      );
-      select(center);
-      adjustTest(restored.zones[center]);
+      openMappedBank(restored);
       setNotice('Opened Kiln Bells. Play near middle C softly and firmly to compare the layers.');
-      reportLearnAction('user-samples-added');
     });
   }
   function useInstrument() {
@@ -355,6 +359,11 @@ function InstrumentDialog({
               if (file) restore(file);
             }}
           />
+          <SamplePacks run={run} opened={(restored) => {
+            if (!alive.current) return;
+            openMappedBank(restored);
+            setNotice('Opened ' + restored.name + '. Choose Listen to mapped note to hear it, then Use instrument to play it on the keyboard.');
+          }} />
           <div className="si-example">
             <button type="button" onClick={openExample}>
               Open Kiln Bells example

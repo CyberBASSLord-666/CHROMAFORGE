@@ -1,0 +1,294 @@
+{
+  "instrument": "Room Upright",
+  "bank": "room-upright",
+  "collection": "Versilian Studios Chamber Orchestra 2: Community Edition",
+  "sourceRepository": "https://github.com/sgossner/VSCO-2-CE",
+  "sourceCommit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+  "upstreamPitchMap": "https://github.com/sgossner/VSCO-2-CE/blob/6dd651d55dde97fd4028699be9d4481f26917891/VSUpright1.sfz",
+  "sourceLicense": "CC0-1.0",
+  "rate": 22050,
+  "collectionGainDb": -5,
+  "changes": "Selected microphone recordings folded to mono, onset aligned, gain balanced by velocity layer, resampled and tapered into compact PCM WAV editions.",
+  "takes": [
+    {
+      "file": "24-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C1_f_RR1.wav",
+      "gitBlob": "0c9987efda27e50babf86ed50fb335d90a96fd3d",
+      "upstreamSha256": "f464d6aa2c7055b5db59574288ec617d0f262014e35180bd2f0a8df3cff58a3a",
+      "root": 24,
+      "gainDb": 1.259,
+      "seconds": 3.48,
+      "shippedSha256": "87984e534541c351d7ffa3023297f5ed7f8160c4abd55dfa34b13fc23e0ed5c3"
+    },
+    {
+      "file": "24-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C1_pp_RR1.wav",
+      "gitBlob": "cb70a3d508163e4035600cfe287e191960be76db",
+      "upstreamSha256": "d87f1dbcd78214add28deca01df6c513176a894a7509b02c30b62be055fad22d",
+      "root": 24,
+      "gainDb": 20.197,
+      "seconds": 3.48,
+      "shippedSha256": "ce66c5fd61d42459341c42fe40787065b7fe36dac882bded520b0509f9ebbb80"
+    },
+    {
+      "file": "36-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C2_f_RR1.wav",
+      "gitBlob": "84cd2353a68dbe43054e9edea7537c7abbceb96a",
+      "upstreamSha256": "03cb58c95040d16a4b5b8cb018372e55f80ca1e44c122df165af1cdf524a6e59",
+      "root": 36,
+      "gainDb": 0.703,
+      "seconds": 3.48,
+      "shippedSha256": "0378438dab8b438d17d8743527222109887c38aea86c7929aec5273e73682d3f"
+    },
+    {
+      "file": "36-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C2_pp_RR1.wav",
+      "gitBlob": "aad159499f633ad8f5b5f1679ffd00e8c9077085",
+      "upstreamSha256": "965d05d098e65226bfebbfff2951aa649d527c4a90545e6437e8ced9d703de08",
+      "root": 36,
+      "gainDb": 17.909,
+      "seconds": 3.48,
+      "shippedSha256": "2aeea0fe5214c7b0b46927fcf8cdc4cf1323c2d7119bb3ee362107d4f9f84823"
+    },
+    {
+      "file": "43-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G2_f_RR1.wav",
+      "gitBlob": "e6fb7235a285c7ca0837c938bbfc5c430211d42a",
+      "upstreamSha256": "ce30d564f96f53d12df6de13cc40d169d7e896f4802119f451393c192206e383",
+      "root": 43,
+      "gainDb": 1.103,
+      "seconds": 3.48,
+      "shippedSha256": "48323ca6ef3385a13795bd2e3bdeb078d8ed774b3e62008b16381ea85c2e598e"
+    },
+    {
+      "file": "43-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G2_pp_RR1.wav",
+      "gitBlob": "06820c56e752e1e6a5f7dbe0da3bc87c9ff461a5",
+      "upstreamSha256": "3ac70e5610a9fd33e0b5512fdd29a29e2d4abeecea7edda53644cab5a16a6aa8",
+      "root": 43,
+      "gainDb": 18.324,
+      "seconds": 3.48,
+      "shippedSha256": "7a426c241e04cba0a2924e706b70e83ade9697a7dea5fa45e622a4587d434848"
+    },
+    {
+      "file": "48-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C3_f_RR1.wav",
+      "gitBlob": "dacaecf9ac8913b176970684a5767557a4b7adb9",
+      "upstreamSha256": "385249d5d2e5c2696cc29d0bc2f35f072ad88939545bc3b38793be98a324a7af",
+      "root": 48,
+      "gainDb": 2.152,
+      "seconds": 3.13,
+      "shippedSha256": "90980760d9e663862ea270da971174f68fac1b1036af9d3da43e37b7bc9a2d6c"
+    },
+    {
+      "file": "48-mf-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C3_mf_RR1.wav",
+      "gitBlob": "622047ce32400cd99c0193f245955e3572d85a1b",
+      "upstreamSha256": "4b14e4babc7acab16fb8cafe6c286e347a99437c217bed5e125fc56c316b1579",
+      "root": 48,
+      "gainDb": 7.471,
+      "seconds": 3.13,
+      "shippedSha256": "e48cc445f5685a311718bca876a8fafe81bdb24c8105885cf28329fd9bacf457"
+    },
+    {
+      "file": "48-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C3_pp_RR1.wav",
+      "gitBlob": "b9b046afcfb96255f219242cf1eaaa96c6c18435",
+      "upstreamSha256": "2fbe80d44b96c24980762eb805594cff6b84a5b4ed06ddfed70a8f8c692b856f",
+      "root": 48,
+      "gainDb": 19.851,
+      "seconds": 3.13,
+      "shippedSha256": "992f645780fbc4ac340b4258cccb558e1162a632513ca65e7a5492084d69b006"
+    },
+    {
+      "file": "55-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G3_f_RR1.wav",
+      "gitBlob": "0af3651b302695ed7a1ae4194f970f100c6b19ef",
+      "upstreamSha256": "ab4b96b4e93c1826162a8aee9ea3fc8ee9f133c77729e08307209cf785b563d3",
+      "root": 55,
+      "gainDb": -1.749,
+      "seconds": 3.13,
+      "shippedSha256": "d7ccb21f5db1d6c886639a627361fb9b276ed617ca33448ad619ab5debfe1697"
+    },
+    {
+      "file": "55-mf-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G3_mf_RR1.wav",
+      "gitBlob": "85581601bc6c00f010fdffc7ac24ea53c4a19147",
+      "upstreamSha256": "f5285e48d4a4c6083216e0efdbb47d5d87304206fd0dedac062136cf0f20a166",
+      "root": 55,
+      "gainDb": 3.755,
+      "seconds": 3.13,
+      "shippedSha256": "919c08551e6814b54b401eaba156e6b7eeddae04029e355d50c13e638d99667f"
+    },
+    {
+      "file": "55-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G3_pp_RR1.wav",
+      "gitBlob": "33c8b7e4ecd74b38ce5d31b4ce610a01ff6dde9f",
+      "upstreamSha256": "328f35968d8c52f854baae364529e41d4b1eeffc3c42de6fefe506617ddb4e88",
+      "root": 55,
+      "gainDb": 18.464,
+      "seconds": 3.13,
+      "shippedSha256": "be5b271ef0aab9456c4f78572205ac7c05c66175e6e2d1422e9dbc704de73d1d"
+    },
+    {
+      "file": "60-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C4_f_RR1.wav",
+      "gitBlob": "d76c049063c299b9e78587cab7600882b3de0b58",
+      "upstreamSha256": "c804b8af3109aee316a8e0551ed66e2fdc7861369aebafaa9b872f104f11b8fd",
+      "root": 60,
+      "gainDb": -1.315,
+      "seconds": 3.13,
+      "shippedSha256": "c9a60a474efb9e7a35ccd75fe34637fc62731a34e6479ec45532ff712c0a68bc"
+    },
+    {
+      "file": "60-mf-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C4_mf_RR1.wav",
+      "gitBlob": "99c511c4d2d3fd91b68cdf530fa043e2b03f076f",
+      "upstreamSha256": "9f3a820c2ccbfb60209ff21ab8e80082d6bb7f09f7ff29027380d6cc43c69997",
+      "root": 60,
+      "gainDb": 5.395,
+      "seconds": 3.13,
+      "shippedSha256": "6f4400d0800caec57b88fc41698151cbd0049d0dd00f8f194499275cd480a2e3"
+    },
+    {
+      "file": "60-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C4_pp_RR1.wav",
+      "gitBlob": "a5a8d82859df78cfd1c4ffdedd1b9b8ac209d6d4",
+      "upstreamSha256": "0354bf405b644eb16b0d1223e304de93b4abef4e2191c552665563784d40f1ea",
+      "root": 60,
+      "gainDb": 19.729,
+      "seconds": 3.13,
+      "shippedSha256": "2941141caa73cfb2f884423b666d2db4c7cea95ccfed1a33fd2d917dcba97f41"
+    },
+    {
+      "file": "67-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G4_f_RR1.wav",
+      "gitBlob": "2df24b4e3a2e36591c8849bc6bd6b80a3412503d",
+      "upstreamSha256": "87be6428c076371dd6db710311ee5338cb28761395cd0b23d0d0c1bb3635e238",
+      "root": 67,
+      "gainDb": 3.254,
+      "seconds": 3.13,
+      "shippedSha256": "b8072f219d9cc62f04b22acbeba1c84ad7f76940865552ff7260cac635eacd28"
+    },
+    {
+      "file": "67-mf-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G4_mf_RR1.wav",
+      "gitBlob": "b6727511ac816dd81e2e4f2dcc4d1c7b3349efcd",
+      "upstreamSha256": "dcd0789e9d06c26d405e327e032d446481295f4251c21d6049796095bd91d50c",
+      "root": 67,
+      "gainDb": 9.397,
+      "seconds": 3.13,
+      "shippedSha256": "4abe7cc6fb7847bd75f0349bec2073a834d4db580ee9a7ad913dede399eca3b7"
+    },
+    {
+      "file": "67-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G4_pp_RR1.wav",
+      "gitBlob": "d4f2fb2465ddb686035519575bdd29e684ae40f6",
+      "upstreamSha256": "23c25a7d2757a0aaca9292b6e9a9197223fd34a946dc4fa19883fda1f7bed9a2",
+      "root": 67,
+      "gainDb": 24.516,
+      "seconds": 3.13,
+      "shippedSha256": "b96f30583d2b45a0d30bcf49ffcad7b17589a3acc61e902f9908e9992947f439"
+    },
+    {
+      "file": "72-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C5_f_RR1.wav",
+      "gitBlob": "aca4969e3bd81b18eae2a45ad41aee1d4c4a192d",
+      "upstreamSha256": "ee5a4568c4be267904908fc7e67ddf284980a8025667d0aee09f3ef39ce8efb6",
+      "root": 72,
+      "gainDb": 2.538,
+      "seconds": 3.13,
+      "shippedSha256": "d709957cf8037edfd437f432f5f87c23f8c6db538b74a9fd53d4df7014be9a2d"
+    },
+    {
+      "file": "72-mf-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C5_mf_RR1.wav",
+      "gitBlob": "b0079bd7ec568998e65df839d5387fb56e264b7d",
+      "upstreamSha256": "dacba2dd26c3fd581c093d8131321d2b46fb0f52d5031aad6f173aa7e357b0fb",
+      "root": 72,
+      "gainDb": 9.656,
+      "seconds": 3.13,
+      "shippedSha256": "5226c31d03128f5cc71cde4b70da7011812284a5f0a13c6a2db8e41a705a1e90"
+    },
+    {
+      "file": "72-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C5_pp_RR1.wav",
+      "gitBlob": "b18f8dd3cfc2115befe960866a646d80c5c078ee",
+      "upstreamSha256": "e0d5353f67afe55e4d6d49253651f2a8aa0c456603f538175e103769e1e1e73c",
+      "root": 72,
+      "gainDb": 24.312,
+      "seconds": 3.13,
+      "shippedSha256": "72ee89194186ca4e5aaba4d569c5be31ea51d508d5c611bb5a7fbc6fd09e7ed3"
+    },
+    {
+      "file": "79-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G5_f_RR1.wav",
+      "gitBlob": "da4a4d93ea16e8de93b63b4ca58a287ed0aa69f1",
+      "upstreamSha256": "ddc021b8f2742c34d1f2328fb663b914024d6f498410fe4854d12156e49b0e0f",
+      "root": 79,
+      "gainDb": 4.638,
+      "seconds": 3.13,
+      "shippedSha256": "acf422ad59b703ca4841485c23bd5a772122c3d7398be12b81b9f546a11e6b5e"
+    },
+    {
+      "file": "79-mf-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G5_mf_RR1.wav",
+      "gitBlob": "b6e139fb26fa6b67ca931c5db8ad60d8beb075a8",
+      "upstreamSha256": "16407000a20cafb6602078ea61e19bddbeb709810f7d1b931528e86b3dd96787",
+      "root": 79,
+      "gainDb": 10.351,
+      "seconds": 3.13,
+      "shippedSha256": "24f0fc8fb0edf5cadbfe395c1b8c2a20f5bdad44da5067c642a719645e2fcd3f"
+    },
+    {
+      "file": "79-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_G5_pp_RR1.wav",
+      "gitBlob": "d11b161a1d509ecb76953ceac32b246855268148",
+      "upstreamSha256": "6006fc831f64d3f459825d58d5a51474ba77d59a009bd8282788abb410f7c174",
+      "root": 79,
+      "gainDb": 25.594,
+      "seconds": 3.13,
+      "shippedSha256": "42b557b501349ae980b2c09cf0a56a2d75bcf263b344d5aa21a8af60de2e0939"
+    },
+    {
+      "file": "84-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C6_f_RR1.wav",
+      "gitBlob": "96a2005cbe74a9ccc5ac6f9ee554c5caeff65041",
+      "upstreamSha256": "76fa05988e93d40180b70dd65d93cffe185483b73658026f8b5b195ff7aa6567",
+      "root": 84,
+      "gainDb": 0.599,
+      "seconds": 2.4,
+      "shippedSha256": "d8303e8055599c04ee0ef03ce09dac8eae8a60a47bca192d80864a9e138f0254"
+    },
+    {
+      "file": "84-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C6_pp_RR1.wav",
+      "gitBlob": "baaa90c2bb98c0b070013aec41a953803e0adf08",
+      "upstreamSha256": "d5c574169167c0a3186bda3a3c721073c4b5435d58357285182e09e18f957ea8",
+      "root": 84,
+      "gainDb": 20.97,
+      "seconds": 2.4,
+      "shippedSha256": "a60d9b945251d74a92f68fb20da043b0877aa9f0e87a307d11006bfce6890333"
+    },
+    {
+      "file": "96-f-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C7_f_RR1.wav",
+      "gitBlob": "fad2dd6a4d9da48b3dcee5ec6383821b51128fc7",
+      "upstreamSha256": "11d1ca9691f0202aaf7588ca5435abf34cb96bc4bfd8a06dcb3ebcacee3100ab",
+      "root": 96,
+      "gainDb": 5.261,
+      "seconds": 2.4,
+      "shippedSha256": "b23b6b63c3795628660312ccb8b00c5e405865633f05e7d8055d9bf67ab96ffa"
+    },
+    {
+      "file": "96-pp-1.wav",
+      "upstreamPath": "Keys/Upright Nr1/UR1_C7_pp_RR1.wav",
+      "gitBlob": "4c9525e1f9dd3686aa185230c303ad7fb6208371",
+      "upstreamSha256": "3610af9a381426de19b36c0df2140bb2b456247cd6ccd963841cababce0d6a82",
+      "root": 96,
+      "gainDb": 21.771,
+      "seconds": 2.4,
+      "shippedSha256": "948b437435190158236748d58180a623bcd18b31c8fa7a67339a95de2e546833"
+    }
+  ]
+}

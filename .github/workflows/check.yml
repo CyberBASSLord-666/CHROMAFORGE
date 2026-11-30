@@ -139,30 +139,55 @@ jobs:
           if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null; then
             [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
           fi
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            if ! gh release view "$tag" --json assets | jq -e --arg name "$asset" '.assets[] | select(.name == $name)' >/dev/null; then
-              gh release upload "$tag" "dist/$asset"
-            fi
-          else
+          media_manifest="docs/releases/$version.media.json"
+          media_dir="$RUNNER_TEMP/release-media"
+          files=("dist/$asset")
+          if [[ -f "$media_manifest" ]]; then
+            python3 scripts/release-media.py "$media_manifest" "$media_dir" --repository "$GITHUB_REPOSITORY"
+            for file in "$media_dir"/*; do files+=("$file"); done
+          fi
+          if ! gh release view "$tag" --json tagName >/dev/null 2>&1; then
             notes=(--notes "Includes the runnable instrument, source and setup guide. Extract the ZIP and run node scripts/play.mjs to play locally.")
             if [[ -f "docs/releases/$version.md" ]]; then notes=(--notes-file "docs/releases/$version.md"); fi
-            gh release create "$tag" "dist/$asset" --verify-tag --title "CHROMAFORGE $version" "${notes[@]}"
+            gh release create "$tag" --verify-tag --draft --title "CHROMAFORGE $version" "${notes[@]}"
           fi
-          mkdir -p "$RUNNER_TEMP/release-check"
-          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/release-check" --clobber
-          cmp "dist/$asset" "$RUNNER_TEMP/release-check/$asset"
+          readback="$RUNNER_TEMP/release-check"
+          mkdir -p "$readback"
+          gh release view "$tag" --json assets > "$readback/assets.json"
+          for file in "${files[@]}"; do
+            name=$(basename "$file")
+            digest=$(sha256sum "$file" | cut -d' ' -f1)
+            if ! jq -e --arg name "$name" '.assets[] | select(.name == $name)' "$readback/assets.json" >/dev/null; then
+              gh release upload "$tag" "$file"
+            fi
+            gh release download "$tag" --pattern "$name" --dir "$readback" --clobber
+            cmp "$file" "$readback/$name"
+            jq -n --arg name "$name" --arg digest "$digest" --argjson bytes "$(wc -c < "$file")" \
+              '{name: $name, bytes: $bytes, sha256: $digest}' >> "$readback/asset-records.jsonl"
+          done
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == "true" ]]; then
+            gh release edit "$tag" --draft=false --latest
+          fi
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
           bytes=$(wc -c < "dist/$asset")
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
-            jq -e --arg asset "$asset" --arg digest "$VERIFIED_DIGEST" --arg commit "$GITHUB_SHA" --argjson bytes "$bytes" '
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$readback/stable.json"
+          jq -e --slurpfile expected "$readback/asset-records.jsonl" '
+            .draft == false and .prerelease == false and
+            (.assets as $published | all($expected[]; . as $file |
+              any($published[]; .name == $file.name and .size == $file.bytes and .digest == ("sha256:" + $file.sha256))))
+          ' "$readback/stable.json" >/dev/null
+          jq -e --arg asset "$asset" --arg digest "$VERIFIED_DIGEST" --arg commit "$GITHUB_SHA" --argjson bytes "$bytes" '
               .tag_name as $tag | .html_url as $url | .assets[] |
               select(.name == $asset and .size == $bytes and .digest == ("sha256:" + $digest)) |
               {tag: $tag, url: $url, sourceCommit: $commit, asset: .name, assetId: .id, bytes: .size, sha256: $digest}
-            ' > release-readback.json
+            ' "$readback/stable.json" > release-readback.json
+          jq -s . "$readback/asset-records.jsonl" > release-downloads.json
       - name: Retain published download verification
         uses: actions/upload-artifact@v4
         with:
           name: published-asset-readback
-          path: release-readback.json
+          path: |
+            release-readback.json
+            release-downloads.json
           if-no-files-found: error
           retention-days: 30

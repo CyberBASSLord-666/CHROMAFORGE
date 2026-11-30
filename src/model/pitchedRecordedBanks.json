@@ -1,0 +1,465 @@
+[
+  {
+    "id": "room-upright",
+    "name": "Room Upright",
+    "category": "Keys",
+    "description": "An intimate upright piano with soft, medium and firm hammer attacks across the middle register. Play lighter for the felt attack, or lean in to bring the strings forward.",
+    "trimDb": 7.5,
+    "zones": [
+      {
+        "root": 24,
+        "lowKey": 0,
+        "highKey": 30,
+        "lowVelocity": 1,
+        "highVelocity": 74,
+        "files": [
+          "multisamples/room-upright/24-pp-1.wav"
+        ]
+      },
+      {
+        "root": 24,
+        "lowKey": 0,
+        "highKey": 30,
+        "lowVelocity": 75,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/24-f-1.wav"
+        ]
+      },
+      {
+        "root": 36,
+        "lowKey": 31,
+        "highKey": 39,
+        "lowVelocity": 1,
+        "highVelocity": 74,
+        "files": [
+          "multisamples/room-upright/36-pp-1.wav"
+        ]
+      },
+      {
+        "root": 36,
+        "lowKey": 31,
+        "highKey": 39,
+        "lowVelocity": 75,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/36-f-1.wav"
+        ]
+      },
+      {
+        "root": 43,
+        "lowKey": 40,
+        "highKey": 45,
+        "lowVelocity": 1,
+        "highVelocity": 74,
+        "files": [
+          "multisamples/room-upright/43-pp-1.wav"
+        ]
+      },
+      {
+        "root": 43,
+        "lowKey": 40,
+        "highKey": 45,
+        "lowVelocity": 75,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/43-f-1.wav"
+        ]
+      },
+      {
+        "root": 48,
+        "lowKey": 46,
+        "highKey": 51,
+        "lowVelocity": 1,
+        "highVelocity": 58,
+        "files": [
+          "multisamples/room-upright/48-pp-1.wav"
+        ]
+      },
+      {
+        "root": 48,
+        "lowKey": 46,
+        "highKey": 51,
+        "lowVelocity": 59,
+        "highVelocity": 98,
+        "files": [
+          "multisamples/room-upright/48-mf-1.wav"
+        ]
+      },
+      {
+        "root": 48,
+        "lowKey": 46,
+        "highKey": 51,
+        "lowVelocity": 99,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/48-f-1.wav"
+        ]
+      },
+      {
+        "root": 55,
+        "lowKey": 52,
+        "highKey": 57,
+        "lowVelocity": 1,
+        "highVelocity": 58,
+        "files": [
+          "multisamples/room-upright/55-pp-1.wav"
+        ]
+      },
+      {
+        "root": 55,
+        "lowKey": 52,
+        "highKey": 57,
+        "lowVelocity": 59,
+        "highVelocity": 98,
+        "files": [
+          "multisamples/room-upright/55-mf-1.wav"
+        ]
+      },
+      {
+        "root": 55,
+        "lowKey": 52,
+        "highKey": 57,
+        "lowVelocity": 99,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/55-f-1.wav"
+        ]
+      },
+      {
+        "root": 60,
+        "lowKey": 58,
+        "highKey": 63,
+        "lowVelocity": 1,
+        "highVelocity": 58,
+        "files": [
+          "multisamples/room-upright/60-pp-1.wav"
+        ]
+      },
+      {
+        "root": 60,
+        "lowKey": 58,
+        "highKey": 63,
+        "lowVelocity": 59,
+        "highVelocity": 98,
+        "files": [
+          "multisamples/room-upright/60-mf-1.wav"
+        ]
+      },
+      {
+        "root": 60,
+        "lowKey": 58,
+        "highKey": 63,
+        "lowVelocity": 99,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/60-f-1.wav"
+        ]
+      },
+      {
+        "root": 67,
+        "lowKey": 64,
+        "highKey": 69,
+        "lowVelocity": 1,
+        "highVelocity": 58,
+        "files": [
+          "multisamples/room-upright/67-pp-1.wav"
+        ]
+      },
+      {
+        "root": 67,
+        "lowKey": 64,
+        "highKey": 69,
+        "lowVelocity": 59,
+        "highVelocity": 98,
+        "files": [
+          "multisamples/room-upright/67-mf-1.wav"
+        ]
+      },
+      {
+        "root": 67,
+        "lowKey": 64,
+        "highKey": 69,
+        "lowVelocity": 99,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/67-f-1.wav"
+        ]
+      },
+      {
+        "root": 72,
+        "lowKey": 70,
+        "highKey": 75,
+        "lowVelocity": 1,
+        "highVelocity": 58,
+        "files": [
+          "multisamples/room-upright/72-pp-1.wav"
+        ]
+      },
+      {
+        "root": 72,
+        "lowKey": 70,
+        "highKey": 75,
+        "lowVelocity": 59,
+        "highVelocity": 98,
+        "files": [
+          "multisamples/room-upright/72-mf-1.wav"
+        ]
+      },
+      {
+        "root": 72,
+        "lowKey": 70,
+        "highKey": 75,
+        "lowVelocity": 99,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/72-f-1.wav"
+        ]
+      },
+      {
+        "root": 79,
+        "lowKey": 76,
+        "highKey": 81,
+        "lowVelocity": 1,
+        "highVelocity": 58,
+        "files": [
+          "multisamples/room-upright/79-pp-1.wav"
+        ]
+      },
+      {
+        "root": 79,
+        "lowKey": 76,
+        "highKey": 81,
+        "lowVelocity": 59,
+        "highVelocity": 98,
+        "files": [
+          "multisamples/room-upright/79-mf-1.wav"
+        ]
+      },
+      {
+        "root": 79,
+        "lowKey": 76,
+        "highKey": 81,
+        "lowVelocity": 99,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/79-f-1.wav"
+        ]
+      },
+      {
+        "root": 84,
+        "lowKey": 82,
+        "highKey": 90,
+        "lowVelocity": 1,
+        "highVelocity": 74,
+        "files": [
+          "multisamples/room-upright/84-pp-1.wav"
+        ]
+      },
+      {
+        "root": 84,
+        "lowKey": 82,
+        "highKey": 90,
+        "lowVelocity": 75,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/84-f-1.wav"
+        ]
+      },
+      {
+        "root": 96,
+        "lowKey": 91,
+        "highKey": 127,
+        "lowVelocity": 1,
+        "highVelocity": 74,
+        "files": [
+          "multisamples/room-upright/96-pp-1.wav"
+        ]
+      },
+      {
+        "root": 96,
+        "lowKey": 91,
+        "highKey": 127,
+        "lowVelocity": 75,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/room-upright/96-f-1.wav"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "pocket-bass",
+    "name": "Pocket Bass",
+    "category": "Bass",
+    "description": "A finger-plucked orchestral double bass with two separate takes of each note and distinct soft and strong low-register plucks. Leave a little space between notes to hear the wood and string decay.",
+    "trimDb": 11.3,
+    "zones": [
+      {
+        "root": 28,
+        "lowKey": 0,
+        "highKey": 29,
+        "lowVelocity": 1,
+        "highVelocity": 64,
+        "files": [
+          "multisamples/pocket-bass/28-v1-1.wav",
+          "multisamples/pocket-bass/28-v1-2.wav"
+        ]
+      },
+      {
+        "root": 28,
+        "lowKey": 0,
+        "highKey": 29,
+        "lowVelocity": 65,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/28-v3-1.wav",
+          "multisamples/pocket-bass/28-v3-2.wav"
+        ]
+      },
+      {
+        "root": 31,
+        "lowKey": 30,
+        "highKey": 32,
+        "lowVelocity": 1,
+        "highVelocity": 64,
+        "files": [
+          "multisamples/pocket-bass/31-v1-1.wav",
+          "multisamples/pocket-bass/31-v1-2.wav"
+        ]
+      },
+      {
+        "root": 31,
+        "lowKey": 30,
+        "highKey": 32,
+        "lowVelocity": 65,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/31-v3-1.wav",
+          "multisamples/pocket-bass/31-v3-2.wav"
+        ]
+      },
+      {
+        "root": 34,
+        "lowKey": 33,
+        "highKey": 35,
+        "lowVelocity": 1,
+        "highVelocity": 64,
+        "files": [
+          "multisamples/pocket-bass/34-v1-1.wav",
+          "multisamples/pocket-bass/34-v1-2.wav"
+        ]
+      },
+      {
+        "root": 34,
+        "lowKey": 33,
+        "highKey": 35,
+        "lowVelocity": 65,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/34-v3-1.wav",
+          "multisamples/pocket-bass/34-v3-2.wav"
+        ]
+      },
+      {
+        "root": 36,
+        "lowKey": 36,
+        "highKey": 38,
+        "lowVelocity": 1,
+        "highVelocity": 64,
+        "files": [
+          "multisamples/pocket-bass/36-v1-1.wav",
+          "multisamples/pocket-bass/36-v1-2.wav"
+        ]
+      },
+      {
+        "root": 36,
+        "lowKey": 36,
+        "highKey": 38,
+        "lowVelocity": 65,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/36-v3-1.wav",
+          "multisamples/pocket-bass/36-v3-2.wav"
+        ]
+      },
+      {
+        "root": 40,
+        "lowKey": 39,
+        "highKey": 42,
+        "lowVelocity": 1,
+        "highVelocity": 64,
+        "files": [
+          "multisamples/pocket-bass/40-v1-1.wav",
+          "multisamples/pocket-bass/40-v1-2.wav"
+        ]
+      },
+      {
+        "root": 40,
+        "lowKey": 39,
+        "highKey": 42,
+        "lowVelocity": 65,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/40-v3-1.wav",
+          "multisamples/pocket-bass/40-v3-2.wav"
+        ]
+      },
+      {
+        "root": 45,
+        "lowKey": 43,
+        "highKey": 47,
+        "lowVelocity": 1,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/45-v1-1.wav",
+          "multisamples/pocket-bass/45-v1-2.wav"
+        ]
+      },
+      {
+        "root": 49,
+        "lowKey": 48,
+        "highKey": 50,
+        "lowVelocity": 1,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/49-v1-1.wav",
+          "multisamples/pocket-bass/49-v1-2.wav"
+        ]
+      },
+      {
+        "root": 52,
+        "lowKey": 51,
+        "highKey": 54,
+        "lowVelocity": 1,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/52-v1-1.wav",
+          "multisamples/pocket-bass/52-v1-2.wav"
+        ]
+      },
+      {
+        "root": 56,
+        "lowKey": 55,
+        "highKey": 57,
+        "lowVelocity": 1,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/56-v1-1.wav",
+          "multisamples/pocket-bass/56-v1-2.wav"
+        ]
+      },
+      {
+        "root": 59,
+        "lowKey": 58,
+        "highKey": 127,
+        "lowVelocity": 1,
+        "highVelocity": 127,
+        "files": [
+          "multisamples/pocket-bass/59-v1-1.wav",
+          "multisamples/pocket-bass/59-v1-2.wav"
+        ]
+      }
+    ]
+  }
+]

@@ -16,7 +16,7 @@ import {
 } from '../src/model/banks/search';
 import { referenceLevel, registerPeak } from './preset-levels';
 
-test('3,089 programs preserve all 3,088 earlier sounds byte for byte, including order', () => {
+test('3,092 programs preserve all 3,089 earlier sounds byte for byte, including order', () => {
   assert.equal(LEGACY_PROGRAMS, 520);
   assert.equal(
     createHash('sha256')
@@ -36,13 +36,19 @@ test('3,089 programs preserve all 3,088 earlier sounds byte for byte, including 
       .digest('hex'),
     'f4f886a0e2be6f3eb336d9369a5bcf3efcf7744dabe52dbb9629dc2f484d93ba',
   );
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 3089);
-  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.name)).size, 3089);
+  assert.equal(
+    createHash('sha256')
+      .update(JSON.stringify(FACTORY_PRESETS.slice(0, 3089)))
+      .digest('hex'),
+    'ccf452844c4ead300de2024c9d31ee2aa66532e266c63082003227e989d59a51',
+  );
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.id)).size, 3092);
+  assert.equal(new Set(FACTORY_PRESETS.map((p) => p.name)).size, 3092);
   for (const p of FACTORY_PRESETS) assert.deepEqual(parsePatch(p), p, p.name);
 });
 
 test('the library exposes eight legacy series and 160 newly voiced families in sixteen playing styles', () => {
-  assert.equal(PRESET_LIBRARY_INFO.total, 3089);
+  assert.equal(PRESET_LIBRARY_INFO.total, 3092);
   assert.equal(PRESET_LIBRARY_INFO.families, 224);
   const families = new Map<string, Set<string>>();
   for (const p of FACTORY_PRESETS.slice(8, 520)) {
@@ -95,7 +101,7 @@ test('stars persist per browser and sequential changes preserve other saved favo
   assert.deepEqual(readFavorites(disk), new Set([b.id]));
 });
 
-test('all 3,089 programs produce distinct finite render signatures and bounded pre-limiter peaks', () => {
+test('all 3,092 programs produce distinct finite render signatures and bounded pre-limiter peaks', () => {
   const signatures = new Map<number, string>();
   const levels: number[] = [];
   for (const p of FACTORY_PRESETS) {

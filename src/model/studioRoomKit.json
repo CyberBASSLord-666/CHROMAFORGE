@@ -1,0 +1,275 @@
+{
+  "id": "studio-room-kit",
+  "name": "Studio Room Kit",
+  "category": "Percussion",
+  "trimDb": 4.2,
+  "description": "A real Boston session kit with close-miked shells, overhead cymbals and soft or accented strikes. Play kick on 36, snare on 38 and hats on 42, 44 or 46.",
+  "zones": [
+    {
+      "root": 35,
+      "lowKey": 35,
+      "highKey": 35,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/35-kick-alt-1-1.wav"
+      ]
+    },
+    {
+      "root": 35,
+      "lowKey": 35,
+      "highKey": 35,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/35-kick-alt-2-1.wav"
+      ]
+    },
+    {
+      "root": 36,
+      "lowKey": 36,
+      "highKey": 36,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/36-kick-1-1.wav",
+        "multisamples/studio-room-kit/36-kick-1-2.wav"
+      ]
+    },
+    {
+      "root": 36,
+      "lowKey": 36,
+      "highKey": 36,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/36-kick-2-1.wav",
+        "multisamples/studio-room-kit/36-kick-2-2.wav"
+      ]
+    },
+    {
+      "root": 37,
+      "lowKey": 37,
+      "highKey": 37,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/37-cross-stick-1-1.wav"
+      ]
+    },
+    {
+      "root": 37,
+      "lowKey": 37,
+      "highKey": 37,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/37-cross-stick-2-1.wav"
+      ]
+    },
+    {
+      "root": 38,
+      "lowKey": 38,
+      "highKey": 38,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/38-snare-1-1.wav",
+        "multisamples/studio-room-kit/38-snare-1-2.wav"
+      ]
+    },
+    {
+      "root": 38,
+      "lowKey": 38,
+      "highKey": 38,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/38-snare-2-1.wav",
+        "multisamples/studio-room-kit/38-snare-2-2.wav"
+      ]
+    },
+    {
+      "root": 40,
+      "lowKey": 40,
+      "highKey": 40,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/40-rimshot-1-1.wav"
+      ]
+    },
+    {
+      "root": 40,
+      "lowKey": 40,
+      "highKey": 40,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/40-rimshot-2-1.wav"
+      ]
+    },
+    {
+      "root": 42,
+      "lowKey": 42,
+      "highKey": 42,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/42-closed-hat-1-1.wav",
+        "multisamples/studio-room-kit/42-closed-hat-1-2.wav"
+      ]
+    },
+    {
+      "root": 42,
+      "lowKey": 42,
+      "highKey": 42,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/42-closed-hat-2-1.wav",
+        "multisamples/studio-room-kit/42-closed-hat-2-2.wav"
+      ]
+    },
+    {
+      "root": 43,
+      "lowKey": 43,
+      "highKey": 43,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/43-low-tom-1-1.wav"
+      ]
+    },
+    {
+      "root": 43,
+      "lowKey": 43,
+      "highKey": 43,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/43-low-tom-2-1.wav"
+      ]
+    },
+    {
+      "root": 44,
+      "lowKey": 44,
+      "highKey": 44,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/44-pedal-hat-1-1.wav"
+      ]
+    },
+    {
+      "root": 44,
+      "lowKey": 44,
+      "highKey": 44,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/44-pedal-hat-2-1.wav"
+      ]
+    },
+    {
+      "root": 46,
+      "lowKey": 46,
+      "highKey": 46,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/46-open-hat-1-1.wav"
+      ]
+    },
+    {
+      "root": 46,
+      "lowKey": 46,
+      "highKey": 46,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/46-open-hat-2-1.wav"
+      ]
+    },
+    {
+      "root": 48,
+      "lowKey": 48,
+      "highKey": 48,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/48-high-tom-1-1.wav"
+      ]
+    },
+    {
+      "root": 48,
+      "lowKey": 48,
+      "highKey": 48,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/48-high-tom-2-1.wav"
+      ]
+    },
+    {
+      "root": 49,
+      "lowKey": 49,
+      "highKey": 49,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/49-crash-1-1.wav"
+      ]
+    },
+    {
+      "root": 49,
+      "lowKey": 49,
+      "highKey": 49,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/49-crash-2-1.wav"
+      ]
+    },
+    {
+      "root": 51,
+      "lowKey": 51,
+      "highKey": 51,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/51-ride-1-1.wav"
+      ]
+    },
+    {
+      "root": 51,
+      "lowKey": 51,
+      "highKey": 51,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/51-ride-2-1.wav"
+      ]
+    },
+    {
+      "root": 53,
+      "lowKey": 53,
+      "highKey": 53,
+      "lowVelocity": 1,
+      "highVelocity": 78,
+      "files": [
+        "multisamples/studio-room-kit/53-ride-bell-1-1.wav"
+      ]
+    },
+    {
+      "root": 53,
+      "lowKey": 53,
+      "highKey": 53,
+      "lowVelocity": 79,
+      "highVelocity": 127,
+      "files": [
+        "multisamples/studio-room-kit/53-ride-bell-2-1.wav"
+      ]
+    }
+  ]
+}

@@ -31,7 +31,8 @@ const paths = [
 ];
 function include(file) {
   const local = relative(root, file).split(sep).join('/');
-  if (local.endsWith('.zip') || local.split('/').includes('__pycache__') || /\.py[co]$/i.test(local)) return;
+  const samplePack = /^(?:public|dist)\/sample-packs\/[a-z0-9-]+\.zip$/.test(local);
+  if ((local.endsWith('.zip') && !samplePack) || local.split('/').includes('__pycache__') || /\.py[co]$/i.test(local)) return;
   // Python creates local bytecode even on a clean first launch. Stay independent of the
   // developer's interpreter, installed plug-ins, local venv and platform build products.
   if (

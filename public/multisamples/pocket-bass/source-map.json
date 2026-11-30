@@ -1,0 +1,314 @@
+{
+  "instrument": "Pocket Bass",
+  "bank": "pocket-bass",
+  "collection": "Versilian Studios Chamber Orchestra 2: Community Edition",
+  "sourceRepository": "https://github.com/sgossner/VSCO-2-CE",
+  "sourceCommit": "440300901dfe9275fd84e0b7763af1f8443ae62e",
+  "upstreamPitchMap": "https://github.com/sgossner/VSCO-2-CE/blob/6dd651d55dde97fd4028699be9d4481f26917891/ContrabassPizz.sfz",
+  "sourceLicense": "CC0-1.0",
+  "rate": 22050,
+  "collectionGainDb": 0,
+  "changes": "Selected microphone recordings folded to mono, onset aligned, gain balanced by velocity layer, resampled and tapered into compact PCM WAV editions.",
+  "takes": [
+    {
+      "file": "28-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v1_rr1.wav",
+      "gitBlob": "8e025f9d9f072fd42a12ff27bad023f95016203f",
+      "upstreamSha256": "7901d4aa056d2a6057a264ce98fc9e66a7ce48575d077a30f14083aa798cd188",
+      "root": 28,
+      "gainDb": 27.554,
+      "seconds": 2.9,
+      "shippedSha256": "9ecbda9123e90933698bad8152c472b37944608d18507fe5b6cc46c689196210"
+    },
+    {
+      "file": "28-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v1_rr2.wav",
+      "gitBlob": "548f3bf22840c6477487df248e1a2d6417ad7175",
+      "upstreamSha256": "5287fecaedbfce87737d53c77bc19aa78322ef498f143ca2b71bc1ee8dc17845",
+      "root": 28,
+      "gainDb": 23.31,
+      "seconds": 2.9,
+      "shippedSha256": "a59ca7678a9b57804403378aef22c43faad448af19519e4ad22577f596aee59e"
+    },
+    {
+      "file": "28-v3-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v3_rr1.wav",
+      "gitBlob": "3258f6728cacc74c5ad6addadaa8a61cbb9d57cd",
+      "upstreamSha256": "790d1a480a0f38216d30ad6e9152bd26a744d9d651a7e822e1fe58883a9c673f",
+      "root": 28,
+      "gainDb": 10.25,
+      "seconds": 2.9,
+      "shippedSha256": "604773f72661b27375bba1908ab4bd9b8cbc271efa8e9eed3b880bb52780528a"
+    },
+    {
+      "file": "28-v3-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E0_v3_rr2.wav",
+      "gitBlob": "92da6c6d93f06c950cbf8ebd737947cc8cd02769",
+      "upstreamSha256": "f533b634b7f87d75234737b4acbf7bf6f9587f71ee93c12b0bda65bea3e40333",
+      "root": 28,
+      "gainDb": 12.084,
+      "seconds": 2.9,
+      "shippedSha256": "8ab1863a06a89a18c9147fabc72c5c207e0082811a4b6e295857d7ea4b9cb903"
+    },
+    {
+      "file": "31-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v1_rr1.wav",
+      "gitBlob": "45d11b0a0545d59407f740b938461b205e8c91cb",
+      "upstreamSha256": "6c8ed06c816b2aee6443a3df4d8c24dd05d1e6fa72595d47b0e3755cd251e60f",
+      "root": 31,
+      "gainDb": 26.171,
+      "seconds": 2.9,
+      "shippedSha256": "3c8934db168b9efe3efbedc43b01c49bdc35a802e149b2d0e44e5a72f85cb1fd"
+    },
+    {
+      "file": "31-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v1_rr2.wav",
+      "gitBlob": "968cf37ef77070e116c8f665d0242af1287530fc",
+      "upstreamSha256": "805a41b3a153a8601c9308a106c33604030ff7f3c0c944a92b25663a1baa7873",
+      "root": 31,
+      "gainDb": 20.184,
+      "seconds": 2.9,
+      "shippedSha256": "8bd738117a6b25d266a91bd87d69820b5b6524b2f67edb437941cd41576a5616"
+    },
+    {
+      "file": "31-v3-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v3_rr1.wav",
+      "gitBlob": "219542998cac263bb0b5bd03ab02fd6bbdcb3d21",
+      "upstreamSha256": "9dc3c010e20999e524a7694abf27c12fb55296f2d9946d70917fa82b1d076136",
+      "root": 31,
+      "gainDb": 13.401,
+      "seconds": 2.9,
+      "shippedSha256": "57116a733158d9f4472889919b53606905890854d1ddac509b13d1ee5f500d46"
+    },
+    {
+      "file": "31-v3-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G0_v3_rr2.wav",
+      "gitBlob": "09b63873d4e3070f2d0c513f69cb827ed83911c0",
+      "upstreamSha256": "7f64d7d6f6309ab622cc0e070c6d50274f73d3f483e4067a05647fb89a6f51c8",
+      "root": 31,
+      "gainDb": 11.39,
+      "seconds": 2.9,
+      "shippedSha256": "86700cada32e4a9950a991bcc6f91bfd9dc5cd0f1e3b773f19dfb8d587dac735"
+    },
+    {
+      "file": "34-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v1_rr1.wav",
+      "gitBlob": "6b42c2b752ac8aa098fa512b1c068229036f9d55",
+      "upstreamSha256": "c172382a1c8db63d1893e909da3c0f7f96a60371dce0cfe712e64fd622066fbe",
+      "root": 34,
+      "gainDb": 18.017,
+      "seconds": 2.9,
+      "shippedSha256": "d6d016db85ca325aa31e6ba42a88e93b22a5784570ce761c8f3131f09556a15c"
+    },
+    {
+      "file": "34-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v1_rr2.wav",
+      "gitBlob": "74b090dd2b40841aa3657f35859ae5810ed3344e",
+      "upstreamSha256": "a82a509344a7e03e81f937b0daf647d55c3d47ec01867deeb41463d1d39209af",
+      "root": 34,
+      "gainDb": 14.786,
+      "seconds": 2.9,
+      "shippedSha256": "c5b2d80782f60735179beb9363850c178530f2c550a616d9d7b899983621b978"
+    },
+    {
+      "file": "34-v3-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v3_rr1.wav",
+      "gitBlob": "b5525c15a77e1871feb42f70cc17a6650aee4355",
+      "upstreamSha256": "ffdcf783332627d78bb09c348ce5bbf64e833d529a1cfd48e05362f27a857c0a",
+      "root": 34,
+      "gainDb": 7.994,
+      "seconds": 2.9,
+      "shippedSha256": "d031c39a6268f1569a6a939cdf7d45298d4a8c35ba835fe4e89f68247b377138"
+    },
+    {
+      "file": "34-v3-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A#0_v3_rr2.wav",
+      "gitBlob": "3bcb6e93918b0e8355867acfcaca87106e421b23",
+      "upstreamSha256": "47ca23f0950ab1ad7c07fd3d4743d826985cc3b79f997c372ead51ebd538a60b",
+      "root": 34,
+      "gainDb": 10.609,
+      "seconds": 2.9,
+      "shippedSha256": "42ce240b56fbedda27d13286cbbe25c7d03ae6c3e1083d3c119679117448828d"
+    },
+    {
+      "file": "36-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v1_rr1.wav",
+      "gitBlob": "46a4f947083669e7281be98b16c89b434529ea9e",
+      "upstreamSha256": "5591160a867b21ba193d601390c9e1f35ec8d5deb0de686a410d25a98a103b06",
+      "root": 36,
+      "gainDb": 14.393,
+      "seconds": 2.9,
+      "shippedSha256": "359d8fe4f37d22626ae3d6e2f87fc216e576bb9d3051b68e552f426aeaae2208"
+    },
+    {
+      "file": "36-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v1_rr2.wav",
+      "gitBlob": "aa16603fb7d318a87c47abf01e3ea321cdc78418",
+      "upstreamSha256": "d880b29cafc4b537a5097c9b65a7e20d1be15d60efaf7ceb15e20517b6ad455b",
+      "root": 36,
+      "gainDb": 11.531,
+      "seconds": 2.9,
+      "shippedSha256": "8e6305fa7ce822422b06737e54fed2b17566617a301aed5847c3cbb30cfb9833"
+    },
+    {
+      "file": "36-v3-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v3_rr1.wav",
+      "gitBlob": "eb8c1aa8049e386288b71b7678098352a0c8f037",
+      "upstreamSha256": "706d82ca773408bb6cd6f22466d5d017c1d36a9055f3a6b6af864407b26c5a0d",
+      "root": 36,
+      "gainDb": 10.581,
+      "seconds": 2.9,
+      "shippedSha256": "2cb7c7d5fb672158f22a1379a5dc6ac3f6d6853d47844e6913edb43f8a8e4e2e"
+    },
+    {
+      "file": "36-v3-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C1_v3_rr2.wav",
+      "gitBlob": "974926b4eda1088bb5c7865de6712acc7803d304",
+      "upstreamSha256": "242a0638d0571084b3a40da3a21a3f2dd67585e31601babf85f4251b4f67a3d3",
+      "root": 36,
+      "gainDb": 11.199,
+      "seconds": 2.9,
+      "shippedSha256": "bfc74e8bdfb7781b8ec1c89879c5c0ec8b8a2df9db04775c6d9185bc17ff5480"
+    },
+    {
+      "file": "40-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v1_rr1.wav",
+      "gitBlob": "da8962289a777507e94094c6dde7131916ca1b64",
+      "upstreamSha256": "818fd3e7cc5200774333fc5dbb37e021ed0f155918cafe129acc0e90d37f9d49",
+      "root": 40,
+      "gainDb": 20.068,
+      "seconds": 2.62,
+      "shippedSha256": "f78d86a80fa7515603166c1f61cd812b1fb50e272538fffef174ca81a7a72b6d"
+    },
+    {
+      "file": "40-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v1_rr2.wav",
+      "gitBlob": "3326b2b4ae5a4bc6156e7ec8ce5adaca94e867e5",
+      "upstreamSha256": "9b87c1440edb95a70ca997ac83cff0d0e84c176f6269a59f86ce381f339f09ce",
+      "root": 40,
+      "gainDb": 17.337,
+      "seconds": 2.62,
+      "shippedSha256": "b5f0dc2d2b638adcf187ce8071586bc7252c8a42fca51e562e0a78e6a497d7d6"
+    },
+    {
+      "file": "40-v3-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr1.wav",
+      "gitBlob": "1cada4277b16b2eb8b240d4a6da4bbd3aca989a0",
+      "upstreamSha256": "7628daebe4a9f8524d46e6d58eee811f437e73c77eb6c21396152af58a062506",
+      "root": 40,
+      "gainDb": 11.696,
+      "seconds": 2.62,
+      "shippedSha256": "c93e49978af7faa2f48cc9052ccb470e086560e28064dfdb3f68ee5a0c0ce3c8"
+    },
+    {
+      "file": "40-v3-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E1_v3_rr2.wav",
+      "gitBlob": "9033e53e840a4ca791ff0ae57bd1f171bc5a310c",
+      "upstreamSha256": "496f50ac55ae948b2a155fd06a9bc430118b9725eb638c1673ae3c389203ae91",
+      "root": 40,
+      "gainDb": 10.568,
+      "seconds": 2.62,
+      "shippedSha256": "bb82f4952900c829a792e125e6802518af0e6286af9763d42da1a57403c99060"
+    },
+    {
+      "file": "45-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A1_v1_rr1.wav",
+      "gitBlob": "311a5027a127715530f1e723a21f7927d280d493",
+      "upstreamSha256": "c88e632ac4f716d4e85112d6ea5bbe2d27d67019296787c25d27178a9e5f18ac",
+      "root": 45,
+      "gainDb": 12.377,
+      "seconds": 2.62,
+      "shippedSha256": "6bccd2b6d5d04422ad8bd8132b853ba8b40b9b227ff9993f9849bc84344a9ea1"
+    },
+    {
+      "file": "45-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_A1_v1_rr2.wav",
+      "gitBlob": "4ccbcc407cdc07f124f6523d50778d8e77ac2aad",
+      "upstreamSha256": "e7aaefac5eb3986fcec86040e1f7310e84ea38be5d13abe2b3de101c41f43b2b",
+      "root": 45,
+      "gainDb": 13.007,
+      "seconds": 2.62,
+      "shippedSha256": "554d28bbd277e2499a0f021bd31751bea5d3eff1294dd499251328c5c7a233f6"
+    },
+    {
+      "file": "49-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C#2_v1_rr1.wav",
+      "gitBlob": "16b7ca596182a49fe693b81ed925df8d2fc1be59",
+      "upstreamSha256": "41804fc70cf82bd1c475611e315b14b1adf5effbd3369028302a681b54064b3f",
+      "root": 49,
+      "gainDb": 17.36,
+      "seconds": 2.62,
+      "shippedSha256": "693d2d2fdec287c5b770090d22f674f0f57366d6c83cdc747e813f4b52ca6488"
+    },
+    {
+      "file": "49-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_C#2_v1_rr2.wav",
+      "gitBlob": "1538275fda063011eae150b531752b410186c2b6",
+      "upstreamSha256": "326fa0536c5487af2a500423e6b6d1c2acfe005cb40268c7c2f152b6ca71517c",
+      "root": 49,
+      "gainDb": 16.194,
+      "seconds": 2.62,
+      "shippedSha256": "a447d88cb52bf6ca8bb57b549ea81ad83fa635235f874f11a80b0cb94ebfc2e5"
+    },
+    {
+      "file": "52-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E2_v1_rr1.wav",
+      "gitBlob": "ba882653db7ef6fcebc5dc0e373707cdca944e62",
+      "upstreamSha256": "b5c3dd4943ea9a3f1aa23ed07c827ec8851e28a7254bab7811b706c09fceb231",
+      "root": 52,
+      "gainDb": 21.59,
+      "seconds": 2.62,
+      "shippedSha256": "7f3564e836ab919d9b96b55fbad9321485ea954389046aadbc5674654b79c06d"
+    },
+    {
+      "file": "52-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_E2_v1_rr2.wav",
+      "gitBlob": "0d330f46bca35ae676072455ab09bc1391ffdff7",
+      "upstreamSha256": "24278fedd0c37885bc109bfa4620b32f447cd031d328f393cdc58898ff42cc37",
+      "root": 52,
+      "gainDb": 21.153,
+      "seconds": 2.62,
+      "shippedSha256": "5112d1f2da9a425419f721195ef758a55fcff549ca99139a224314b25546af47"
+    },
+    {
+      "file": "56-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#2_v1_rr1.wav",
+      "gitBlob": "b32004f92c141a30ba5e314dd0cc1d2687b92856",
+      "upstreamSha256": "f5d495c2184e6dacec7783719fbe3f6c1254995abb95ccf307026ef3dd7d5439",
+      "root": 56,
+      "gainDb": 24.244,
+      "seconds": 2.62,
+      "shippedSha256": "52213f2b9127bfe670b08671e5dd5e7f86a5fd6d4b2a5f0d329e1dbbb70c5f0e"
+    },
+    {
+      "file": "56-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_G#2_v1_rr2.wav",
+      "gitBlob": "425eaabaf3d12ea8da780056e5e1a7ee4ddbde80",
+      "upstreamSha256": "a3a5250bc7f561670cd429b0c72ae3b3f3de575d887c69cee48cc7f587be206e",
+      "root": 56,
+      "gainDb": 23.142,
+      "seconds": 2.62,
+      "shippedSha256": "32418baf7bbc16c1fd69aed3a1ce39c327094e15841d97f4eccaf77a88a08f6e"
+    },
+    {
+      "file": "59-v1-1.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_B2_v1_rr1.wav",
+      "gitBlob": "c5bfef7aaa68a98928f172b8572711ea6ce8975d",
+      "upstreamSha256": "58d70398829e87b9bd3b43fb3d384d9bc3e0aa9bfe70175ec2f4e7a914226c8b",
+      "root": 59,
+      "gainDb": 26.204,
+      "seconds": 2.62,
+      "shippedSha256": "7deb0fa14c8e9c1780cf40b80756d12d825316950526fd7f36be35f2c49b229f"
+    },
+    {
+      "file": "59-v1-2.wav",
+      "upstreamPath": "Strings/Solo Contrabass/Pizz/BKCtbss_Pizz_B2_v1_rr2.wav",
+      "gitBlob": "a36c908d3b8b07d9ecc0107d465ab391160e3c79",
+      "upstreamSha256": "22722d1cc3d2a997ec12b37b5dda0221c8d5477669dfa5ff9f77fdde6fd2ba1d",
+      "root": 59,
+      "gainDb": 24.218,
+      "seconds": 2.62,
+      "shippedSha256": "37c620c1b3ed97a9f3c677588c6bd85b2b1c330af1a7342eb89cb92511d92ad9"
+    }
+  ]
+}

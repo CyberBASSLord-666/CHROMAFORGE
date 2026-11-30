@@ -1,0 +1,7 @@
+Studio Room Kit
+
+Austin McMahon performed the Virtuosity Drums kit at Virtuosity Musical Instruments in Boston. Versilian Studios released the source under CC0 1.0.
+https://versilian-studios.com/virtuosity-drums/
+https://github.com/sfzinstruments/virtuosity_drums/tree/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc
+
+CHROMAFORGE edition: 13 MIDI keys with two dynamic layers. Kick, snare center and closed hat have two alternating hits in each layer. The close microphones are blended with real overheads for the shells. Cymbals use the overhead pair folded to mono. All WAVs are 44.1 kHz, mono, 16-bit PCM. See sources.json for the exact takes.

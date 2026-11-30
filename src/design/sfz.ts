@@ -135,14 +135,14 @@ function pitch(value: string | undefined, fallback: number) {
   }
   return numeric(value, fallback, 0, 127, 'MIDI key');
 }
-function resolveFile(path: string, selected: LocalFile[]) {
+function resolveFile(path: string, selected: LocalFile[], exactPaths: boolean) {
   const relative = path.toLowerCase();
   const match = selected.filter((f) => {
     const candidate = (f.webkitRelativePath || f.name).replaceAll('\\', '/').toLowerCase();
-    return candidate === relative || candidate.endsWith('/' + relative);
+    return candidate === relative || (!exactPaths && candidate.endsWith('/' + relative));
   });
   // A multi-file picker exposes only basenames. A directory picker preserves the tree.
-  const eligible = match.length
+  const eligible = match.length || exactPaths
     ? match
     : selected.filter(
         (f) => !f.webkitRelativePath && f.name.toLowerCase() === relative.split('/').at(-1),
@@ -205,7 +205,11 @@ async function hasEmbeddedLoop(file: LocalFile) {
   }
   return false;
 }
-export async function importSfz(map: LocalFile, recordings: LocalFile[]): Promise<UserInstrument> {
+export async function importSfz(
+  map: LocalFile,
+  recordings: LocalFile[],
+  options: { exactPaths?: boolean } = {},
+): Promise<UserInstrument> {
   if (map.size > maxMapBytes) throw Error('SFZ maps must fit within 512 KiB.');
   if (recordings.length > 1024) throw Error('Select a folder with at most 1,024 WAV files.');
   const regions = parseSfzMap(await map.text());
@@ -216,7 +220,7 @@ export async function importSfz(map: LocalFile, recordings: LocalFile[]): Promis
     sequences = new Map<string, { zone: UserZone; length: number }>();
   let size = 0;
   for (const op of regions) {
-    const file = resolveFile(op.sample, recordings);
+    const file = resolveFile(op.sample, recordings, options.exactPaths === true);
     if (resolved.has(file) && resolved.get(file) !== op.sample.toLowerCase())
       throw Error(
         'Several SFZ paths resolve to ' +

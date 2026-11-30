@@ -604,7 +604,7 @@ const recordedPrograms = RECORDED_BANKS.map((bank) => {
       delay: 0,
       reverb: 0.08,
       volume: 0.88,
-      trimDb: 13,
+      trimDb: bank.trimDb ?? 13,
       velocitySensitivity: 0.44,
     },
     { palette: 'ember', xTarget: 'cutoff', yTarget: 'reverb' },

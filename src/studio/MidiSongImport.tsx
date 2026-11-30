@@ -1,3 +1,4 @@
+import { studioSessionsDownload } from '../ui/desktopPackage';
 import { DemoAudition, DEMO_LISTEN_SECONDS, type DemoListening } from './DemoAudition';
 import type { SynthEngine } from '../audio';
 import { FactorySoundSelect } from '../design/FactorySoundSelect';
@@ -556,6 +557,13 @@ export function MidiSongImport(props: MidiSongImportProps) {
                                 <Headphones size={14} aria-hidden="true" />
                                 {listening?.songId === demo.id ? 'Stop preview' : 'Listen'}
                               </button>
+                              {'build' in demo && demo.masteredWav && (
+                                <a href={studioSessionsDownload + demo.masteredWav}
+                                  target="_blank" rel="noreferrer"
+                                  aria-label={'Download ' + demo.title + ' mastered WAV from GitHub'}>
+                                  Mastered WAV ↗
+                                </a>
+                              )}
                               {'build' in demo ? (
                                 <button type="button" aria-label={'Open ' + demo.title + ' in Studio'}
                                   onClick={() => void openSession(demo)}>

@@ -101,6 +101,8 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Score a reference video': 'movie film sync picture score soundtrack frame timecode video MP4 WebM MKV FFmpeg',
 
   'Find, rename and download recordings': 'recordings library older takes archive history locate saved files preview WAV download search rename recording recording levels loudness mastering meter integrated LUFS true peak dBTP sample peak',
+  'Open and download an instrument sample pack': 'factory library acoustic sampled upright piano pizzicato double bass drum kit GM kick snare hi hat SFZ zip downloadable packs offline sampler instrument instrumentals license credits WAV',
+  'Play and remix a complete demo song': 'Last Train Through Lehi The Long Way Back real song instrumental arrangement remix demo track song tutorial acoustic performances guitar bass sample pack walkthrough play song WAV export',
   'Build a sample instrument': 'multisample multisampler user instrument author sampling WAV key zones map root velocity layers alternate takes round robin portable',
   'Play recorded instruments': 'sampled multisample multilayer guitar steel string acoustic velocity dynamics round robin alternate take multisampling soft hard recordings Session Steel',
   'Arrange MIDI clips and audio on one ruler': 'mixed arrangement shared ruler timeline region place audio MIDI clip move drag trim duplicate split source notes transport song locator cue marker jump',

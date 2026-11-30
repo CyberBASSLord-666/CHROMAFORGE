@@ -1,6 +1,8 @@
 # CHROMAFORGE
 
-**New in 1.14.0** — Preview a finished recording before downloading it, or save a selected passage from a Timeline take as a WAV at its original sample rate and precision. [Recording and sample export guide](docs/releases/1.14.0.md)
+**New in 1.15.0** — Open two full-length instrumental sessions, play their recorded acoustic instruments, and download the mapped piano, double bass and drum packs. [Songs, samples and WAV downloads](docs/releases/1.15.0.md)
+
+**In 1.14.0** — Preview a finished recording before downloading it, or save a selected passage from a Timeline take as a WAV at its original sample rate and precision. [Recording and sample export guide](docs/releases/1.14.0.md)
 
 CHROMAFORGE is a browser synthesizer, clip launcher and multitrack audio workstation. Play its 16-voice synth from a MIDI keyboard, touch screen or computer keyboard. Turn an idea into a phrase, edit its notes and automation, arrange Studio scenes, or record longer performances onto the audio Timeline. Choose the best passage from each take, align its timing and export a mix or stems. Synthesis, scheduling, sample playback and recording run on your device.
 
@@ -65,12 +67,12 @@ Open **Commands** or press **Ctrl+K** (**⌘K** on Mac) to find a workspace or a
 
 | Musical task | Where to work |
 | --- | --- |
-| Find a bass, lead, pluck or pad | Browse 3,089 factory programs by pack, family, playing role, category or search. Use headphone audition, Similar sounds, Favorites and My presets. |
+| Find a bass, lead, pluck or pad | Browse 3,092 factory programs by pack, family, playing role, category or search. Use headphone audition, Similar sounds, Favorites and My presets. |
 | Design a sound | **Session Steel** plays recorded acoustic guitar picks at three dynamics, with alternate string positions on six sampled pitches. **Sound design** also offers subtractive, two-operator FM, scanning wavetable and physical string oscillators, periodic WAV import, custom Scala tuning and keyboard maps, sub and noise, envelopes, filtering, modulation and effects. Presets include sound, effects, macro mappings and visual configuration. |
 | Perform without hardware | **Keys** and eight **Pads** support velocity, bend, modulation, pressure and sustain. Number keys 1–8 play pads. Use the fader bank or XY surface to shape the sound. |
 | Recover an improvised phrase | **Capture last take** recalls 1, 2, 4 or 8 bars of recent live input, including expression. |
 | Compose notes | **Arpeggiator** plays held keys as a pattern. **Pattern maker & MIDI import** generates a phrase, imports an excerpt or transcribes a clean single-note melody from audio. **Phrase editor** supports drawing, dragging, resizing, quantizing, transposing and editing controller points. |
-| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 17 original songs. Twelve are multitrack MIDI arrangements. Circuit Bloom, Wire & Weather, Borrowed Daylight, Glasshouse at Dusk and Tidal Thread include their editable Studio sessions and mixes. |
+| Build a song | **Studio → Session** holds synth, drum and sample clips. Launch a scene, import or record a short sample, order and repeat scenes in **Arrange**, then balance tracks in **Mixer**. **Demos** opens 19 original arrangements, including 12 multitrack MIDI examples and seven editable Studio sessions. Start with **Last Train Through Lehi** or **The Long Way Back** for a full song. |
 | Record and edit longer audio | **Timeline** holds audio tracks, takes, comp sections, warp markers and a tempo map. Record several performances onto one track, select the best range from each and export the result. |
 | Move between applications | Export a phrase as Standard MIDI or record the live stereo WAV. Studio arrangement export provides a stereo mix, aligned track stems or arrangement MIDI. Export a project bundle for an editable backup with its audio takes. |
 

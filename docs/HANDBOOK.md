@@ -62,6 +62,24 @@ If loading fails, keep the instrument selected and choose **Retry instrument** w
 
 
 
+## Open and download an instrument sample pack
+
+1. Choose **Start audio → Sound design → Build a sample instrument**. If you already use a custom instrument, the button reads **Edit sample instrument**. In **Sample packs**, pick a sound. Its recording source and license appear under its name.
+2. Choose **Load sample pack**. The editor opens a draft with the original recordings already mapped to keys. Choose **Listen to mapped note** for a first listen. Use **Editing zone** to hear a different recording. **Undo edit** restores the previous draft.
+3. Choose **Use instrument**, close the editor, then play your MIDI controller or the onscreen keys. With the acoustic drum kit, play MIDI 36 for kick, 38 for snare and 42 for closed hi-hat. Try alternating kick and snare while tapping even hi-hats. Choose **Save project** to keep the mapping and the recordings with the song.
+4. Choose **Download sample pack ZIP** to keep a reusable copy. In CHROMAFORGE, choose **Open local pack ZIP** and select the saved ZIP directly. To use another sampler, extract the full ZIP, keep the SFZ file and its WAV folders together, and open the SFZ in an SFZ-compatible sampler. The recording credits and license travel with the pack. The [Recording Room reference](RECORDING-ROOM.md) in the release lists every drum key and recording source.
+5. To use the packs away from the internet, extract the CHROMAFORGE release. With Node.js 22.12 or later installed, run **Open CHROMAFORGE.cmd** on Windows, **Open CHROMAFORGE.command** on macOS, or `npm start` from the extracted folder on Linux. The installed copy serves the bundled instruments locally. If you have unpacked several instruments into one folder, use **SFZ instrument exchange → Choose SFZ map** to select one map and its recordings.
+
+## Play and remix a complete demo song
+
+To hear a song first, open **Demos**, search its title and choose **Listen** for an excerpt of up to 20 seconds. **Stop preview** ends the excerpt. Choose **Open in Studio** when you want to play the full arrangement.
+
+1. Save your current project. Open **Studio**, pick **Last Train Through Lehi** or **The Long Way Back** in **Demo session**, and choose **Load demo**. If Studio already contains a song, review the replacement prompt first.
+2. Open **Arrange → Play arrangement** to hear the sections in order. In **Last Train Through Lehi**, listen to the **Platform guitar** pickup in **Platform lights**, then hear it an octave higher in **Brake lights**. In **The Long Way Back**, follow **Postcard piano** from **Postcard for one** into the bowed melody in **The long way back**.
+3. In **Mixer**, choose **Solo** on the guitar or piano track. Listen once to the part alone, then turn **Solo** off to hear where the bass and drums fit. For a second comparison in **The Long Way Back**, mute **Window chords** during **All the windows**, then unmute it to hear the offbeat accents. Choose **Stop studio** when you are ready to edit.
+4. In **Session**, select a populated clip on a melodic track, then choose **Edit in piano roll**. Move the last melody note up one step and choose **Save notes back to Studio**. Replay the section to hear how the new note changes the cadence.
+5. To take home a WAV, choose **Arrange → Export song → Stereo mix · WAV → Render WAV**. In **Your WAV recording**, play the take and choose **Download WAV**. Choose **Project → Export JSON** to keep an editable version of your remix.
+
 ## Build a sample instrument
 
 1. Record one short note per WAV. **Bell_C4.wav** sets the root to middle C. **Bell_C4_v1-63.wav** and **Bell_C4_v64-127.wav** set up two velocity layers for gentle and firm strikes. Each filename can include a sharp or flat. You can also enter the pitch and ranges manually.
@@ -195,7 +213,7 @@ With the preset results focused, use Up and Down to browse, Space to audition, E
 
 In the preset browser, **Similar sounds** ranks the current shelf and filters against the loaded patch’s oscillator mix, filter, envelopes, modulation and effects. Audition neighboring sounds without changing the instrument. Toggle **Similar sounds** again to restore library order. After loading another patch, **Compare with** uses it as the new reference.
 
-The factory library has 3,089 programs. The first 3,080 include the original 520 programs and 160 sound families with 16 playing articulations each. The eight String Workshop programs use a modeled string. Recording Room includes the recorded Session Steel guitar. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
+The factory library has 3,092 programs. The first 3,080 include the original 520 programs and 160 sound families with 16 playing articulations each. The eight String Workshop programs use a modeled string. Recording Room includes Session Steel guitar, Room Upright piano, Pocket Bass and Studio Room Kit. Compare a few members of the same family with the same notes to hear how attack, release, modulation and effects change their playing feel.
 
 | Browse filter | Choices |
 | --- | --- |

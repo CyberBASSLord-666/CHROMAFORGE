@@ -1,5 +1,8 @@
 export const desktopReleases = 'https://github.com/CyberBASSLord-666/CHROMAFORGE/releases';
 
+// The recorded editions remain available from the release that first shipped them.
+export const studioSessionsDownload = desktopReleases + '/download/v1.15.0/';
+
 /** Extracted packages intentionally omit a second copy of their own ZIP. Some local
  * installs keep it in dist, exactly as the hosted build does. Prefer it when served. */
 export async function desktopPackageAvailable(url: string, signal: AbortSignal, request = fetch) {

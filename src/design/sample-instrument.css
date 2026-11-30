@@ -175,3 +175,19 @@ dialog[aria-label='Sample instrument editor'] {
   border-top: 1px solid #414a51;
   padding-top: 10px;
 }
+
+.si-packs {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #46545b;
+  border-radius: 5px;
+}
+.si-packs .si-credit {
+  color: #b2bdc6;
+  font-size: 0.8rem;
+}
+.si-packs a {
+  color: #a9e4d3;
+}

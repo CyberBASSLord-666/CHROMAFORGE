@@ -1,0 +1,121 @@
+{
+  "format": 1,
+  "sourceCommit": "bfdae12e56d138855f46e2d8b4212f0d308da0e9",
+  "files": [
+    {
+      "name": "CHROMAFORGE-Studio-Songbook-1.15.0.zip",
+      "bytes": 64642,
+      "sha256": "eeef6169f9a8caec43c15730b4e149165b3c59f4ac07c41f197714b89b501d5b",
+      "parts": [
+        "87776a537d042c4e96bebbe001d45d3d8da2aa3f"
+      ]
+    },
+    {
+      "name": "Last-Train-Through-Lehi-Master.wav",
+      "bytes": 32503456,
+      "sha256": "e486c5d0687e5aef41a2d45925363cea8f87d34621a495dbd5ebf8e796dcd5b6",
+      "parts": [
+        "14bfa6d44298e1f3996969e6708e1112421d41c0",
+        "e0c10ee489f8c81361ded5d6c78ba006a0e0f5e4",
+        "d9f505780ca232b8cccb7fd40c346e78d40d6c01",
+        "8730a4190fed59b5a440ddcd719a516f154ef980",
+        "1bba6409a3b9c10af8ec586204807bc28d954877",
+        "f98f570e4a5d56b6d2aade7a139338f3c2c826b2",
+        "b8d2796bee36772675786cfadb55b7f64d5d4301",
+        "46f3e7335b30220a30e0e70191996a5f0cce4ec2",
+        "058d36e313b2e832338ca1f2c6d9da9ea07b29ec",
+        "fd6b0699919b21d0d6e2abd24081385aad1f79a4",
+        "264f79817676a398d38bb111518f59bbddf4b613",
+        "a39ecdeb86897bf2d762ea592646a4a88b4c72c0",
+        "1467663a9310b6df2f03a3e165bf22e7368eefb3",
+        "ff9c1e6d7c516fb39f2ae7b4f3d71f2e4ea4c134"
+      ]
+    },
+    {
+      "name": "Pocket-Bass-Studio-Source.zip",
+      "bytes": 5548530,
+      "sha256": "cae9a0068e9b574b38c51452ed167f6a392cfbcdeaed2a290704b9c804169544",
+      "parts": [
+        "3d1a7ebda33d7f5a84ac8aaba1db146118600880",
+        "0d3ce15fe282d4bdde93278496a3d8e1e4dc5e73",
+        "7383f344faacd923bacb9683fc0c60d3cc68c5cb"
+      ]
+    },
+    {
+      "name": "Room-Upright-Studio-Source.zip",
+      "bytes": 31330979,
+      "sha256": "88b150aac1cb4991d77a8476dc0702c7512146775b4055eac376d52259b6dbb3",
+      "parts": [
+        "358675304eca48cf6338f97b2087cb3ab875237e",
+        "50720f57ac6500508c612c69ce30489e78235d90",
+        "7bbec0a0777202d1d48dcfe53be8ea249b89b349",
+        "fe9cd9fb195f78d046c6cd47ebc667a9821f3464",
+        "7ad3496953f8a42e967fc6c76c22243bd56b25f9",
+        "3d69ad3832fb52c6ea5c2666ba9ba0f7b3a41c94",
+        "d93b428e737c0a042608d74eb755007dcf7db1b8",
+        "ead8cd34df243d0815767c8d862557892155e08c",
+        "f734263c90e787e8e8186debcab2f033f81a6cc9",
+        "fdfa40855c8dfbc7d385cf1366d770f4921fb31f",
+        "471aafdfa6feee760f5766a940b0d764cf492250",
+        "0bf22e68b786dbf81486f1473428bec6024c0ade",
+        "06620769a479ab6c65b3ac67091710e4682ac45e",
+        "abb629ba9e1d670642185e10e1c467706828a40f"
+      ]
+    },
+    {
+      "name": "Studio-Room-Kit-Studio-Sources.zip",
+      "bytes": 56802893,
+      "sha256": "495ba00c73a3f0943e65467ab95ae241455eb2197d8c867a4f9c27e84b9415d9",
+      "parts": [
+        "d9242f5d83a1d98ca8ebd2fb232a6f2f2aac7100",
+        "3fd3c6110ca8c73fa62e3b351ed2ee791acd75b4",
+        "556e48e42285b2aff39c03354ef8580c942b32b3",
+        "ee6ffe5014ef80ee4d04f56292bd4164b4f7d66a",
+        "2a53a7b2de3247339699f40b3614c9d45b1bef3c",
+        "8f9cf65d9b58af0cbf5c4a64d69e3463455683df",
+        "99d733f94bebdf80008ef5adca4b8fa11c90dd2d",
+        "4fb04e57809bc24b5bca0895983e365ed66f1d63",
+        "a084ffe922d4a943345155376aa9244feee47641",
+        "e9c5fae5da1d1c5fd0c462508c25f078cbcdf26b",
+        "673d420e83299a3f01bc28defc3b9b9c9ea3fad5",
+        "36486ab780e5e322452b43701bbf9d0771563371",
+        "223f743266780739cc08fb01ea91e21fe5316d79",
+        "f83bbf0cd95092bd1675177cffee6d616cdb0898",
+        "ea17c5db04a6be2b41cb7cbbc4e2135ab4813646",
+        "ca8955086570cac049a68a00e1a9d21026544b77",
+        "4e90512009fcecb61ecfc43e0f3e91a2622a4bab",
+        "816a063826d868cc65af3518de1495d67bcbe20f",
+        "496b62a768ea8122c0891693f3c552cee17b832b",
+        "0382d9cb9da2794d9d898688955bad68229968bd",
+        "b61db05244dbc37fe59e30a2fef48a8e18186160",
+        "06572bf54441b504a318fcf5ae2f562142a0127d",
+        "4827c9f3d0fa4e081ca234c028b0c610bb7c3f28",
+        "000eadec95895a6008d5d1b79a30106d9ff089d5",
+        "c9f2170355d72029366077c1c5194a1f3b03271d"
+      ]
+    },
+    {
+      "name": "The-Long-Way-Back-Master.wav",
+      "bytes": 35394352,
+      "sha256": "c5be05092cd2b86f12e5caa1bc7c65ce83d3bae70e030a0af93f4f85d8d874a7",
+      "parts": [
+        "d0f080ad6abb7140c069b43b0777ca52e49a540f",
+        "5463869ae67e6a9406321ce35afdc4cab079df40",
+        "6fb97ebd0628b0a7bd6cf10168bb7cd32d9f80d5",
+        "90a5f2a48c9f3013d93715785465a90600df2892",
+        "2886493292cea91abdcb150e6a54ff0cc02e1d0b",
+        "0abd64e50117400d5593b9e83975cc3f5eabc283",
+        "d7d9c858533d1f71d863cb6aa41b2beddb47fb6a",
+        "a318bca67043b15c888a379233267b444256fbdb",
+        "6254b4a580e7a92a61670212ad4c0108ee28437a",
+        "98e4b3a0e63fc9574fc55cfcd0769ddb26d195b3",
+        "c7c3c716d1f3afdc15be22910be0468e0b43eba0",
+        "e8c348696b4c3d7c1323d8cbb2837093632bee90",
+        "2ed8177c9a040fe475739bc1edf9234d4b59a130",
+        "f8a75380b19257bbecf09460b804507200fbe05d",
+        "3ea7d4e7a8f7d1763c9903404933f6c5111d3fe2",
+        "2f38711ced1f359a78274d5c3ea9087a32ed1abc"
+      ]
+    }
+  ]
+}
