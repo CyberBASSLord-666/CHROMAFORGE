@@ -18,18 +18,21 @@ const expectedSha = process.env.EXPECTED_ARCHIVE_SHA256 || '';
 const expectedBytes = Number(process.env.EXPECTED_ARCHIVE_BYTES);
 const evidenceDir = path.resolve('diagnostic-evidence');
 const sourceDir = path.resolve('app-source');
-const specs = ['e2e/mix-capture.spec.ts'];
-const repetitions = 3, expectedTests = 2 * repetitions;
+const specs = ['e2e/learning-workshops.spec.ts'];
+const selectedTest = 'a keyboard player practices both take backup and drum-pad tone';
+const browserExecutable = '/opt/google/chrome/chrome';
+const repetitions = 3, expectedTests = 3;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 const evidence = {
   status: 'running', appCommit, testCommit: process.env.GITHUB_SHA || 'local',
   archiveSource: 'app-source/dist, built by the candidate commit with npm ci and npm run build',
   expectedArchive: { sha256: expectedSha, bytes: expectedBytes },
-  repetitions, expectedTests, retries: 0,
+  selectedTest, repetitions, expectedTests, retries: 0,
+  browser: { engine: 'chromium', executable: browserExecutable },
   host: { platform: os.platform(), release: os.release(), arch: os.arch(), node: process.version },
   physicalHardwareTested: false,
-  scope: 'Diagnostic-checkout mixer capture tests against a separately checked-out and built, checksum-pinned application package; focused candidate verification, not a full release-gate substitution.',
+  scope: 'Diagnostic-checkout keyboard workshop test in production Google Chrome against a separately checked-out and built, checksum-pinned application package; focused candidate verification, not a full release-gate substitution.',
 };
 let server;
 await mkdir(evidenceDir, { recursive: true });
@@ -37,6 +40,9 @@ try {
   assert.match(appCommit, /^[a-f0-9]{40}$/, 'Supply CHROMAFORGE_APP_COMMIT with the audited full candidate SHA');
   assert.match(expectedSha, /^[a-f0-9]{64}$/, 'Supply EXPECTED_ARCHIVE_SHA256 with the locally audited ZIP hash');
   assert(Number.isSafeInteger(expectedBytes) && expectedBytes > 0, 'Supply EXPECTED_ARCHIVE_BYTES with the locally audited ZIP size');
+  assert.equal(process.env.CHROMAFORGE_BROWSER, browserExecutable, 'Use the production Google Chrome binary');
+  evidence.browser.version = execFileSync(browserExecutable, ['--version'], { encoding: 'utf8' }).trim();
+  assert.match(evidence.browser.version, /^Google Chrome /, 'Expected the production Google Chrome installation');
   evidence.checkedOutAppCommit = git(sourceDir, 'rev-parse', 'HEAD');
   evidence.checkedOutTestCommit = git(process.cwd(), 'rev-parse', 'HEAD');
   evidence.testParents = git(process.cwd(), 'show', '-s', '--format=%P', 'HEAD').split(' ').filter(Boolean);
@@ -57,10 +63,10 @@ try {
   evidence.archive = { file: prefix + '.zip', bytes: zip.length, sha256: hash(zip) };
   assert.equal(zip.length, expectedBytes, 'Built candidate ZIP differs from the audited byte size');
   assert.equal(evidence.archive.sha256, expectedSha, 'Built candidate ZIP differs from the audited SHA-256');
-  evidence.testFiles = Object.fromEntries(await Promise.all([...specs, 'e2e/wav-receipt.ts',
+  evidence.testFiles = Object.fromEntries(await Promise.all([...specs,
     'e2e/platform/release-progress.cjs', 'e2e/platform/webkit-diagnostic.mjs', 'playwright.config.ts']
     .map(async file => [file, hash(await readFile(file))])));
-  const work = await mkdtemp(path.join(os.tmpdir(), 'chromaforge-webkit-diagnostic-'));
+  const work = await mkdtemp(path.join(os.tmpdir(), 'chromaforge-chrome-workshop-diagnostic-'));
   const entries = unzipSync(zip);
   for (const [name, data] of Object.entries(entries)) {
     assert(name.startsWith(prefix + '/') && !name.includes('\\'));
@@ -98,7 +104,7 @@ try {
   await serverLog.close();
   const cli = createRequire(import.meta.url).resolve('@playwright/test/cli');
   const report = await open(path.join(evidenceDir, 'results.json'), 'w');
-  const args = [cli, 'test', ...specs, '--browser=webkit',
+  const args = [cli, 'test', ...specs, '--browser=chromium', '--grep', selectedTest,
     '--workers=1', '--retries=0', '--repeat-each=' + repetitions, '--timeout=90000', '--global-timeout=480000',
     '--trace=retain-on-failure', '--reporter=json,./e2e/platform/release-progress.cjs',
     '--output', path.join(evidenceDir, 'test-results')];

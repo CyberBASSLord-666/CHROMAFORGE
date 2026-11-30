@@ -1,4 +1,4 @@
-name: Diagnose packaged WebKit
+name: Diagnose packaged Chrome workshop
 on:
   push:
     branches: [diagnostic/webkit-1-17]
@@ -6,15 +6,16 @@ permissions:
   contents: read
 jobs:
   diagnostic:
-    if: startsWith(github.event.head_commit.message, 'Diagnose CHROMAFORGE WebKit')
-    runs-on: macos-15
+    if: startsWith(github.event.head_commit.message, 'Diagnose CHROMAFORGE')
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     env:
       # Independently audited candidate and deterministic package identity.
       # The diagnostic commit retains that app commit as its second parent.
-      CHROMAFORGE_APP_COMMIT: 'e0f5215ae748b942d18f2def79d09d82df64fcea'
-      EXPECTED_ARCHIVE_SHA256: '0f779478bd84f90fef65fca9bf2fd3e3819d4b89e64511202634f1edd7fe864a'
-      EXPECTED_ARCHIVE_BYTES: '44586339'
+      CHROMAFORGE_APP_COMMIT: 'ef208c89908b3f8088bc44b4ba26a71bf1217fef'
+      EXPECTED_ARCHIVE_SHA256: '450bc6f2a3fabd7524c57223f2029d91a326b4c20f9905fd1e283f99c2e61c62'
+      EXPECTED_ARCHIVE_BYTES: '44586710'
+      CHROMAFORGE_BROWSER: /opt/google/chrome/chrome
     steps:
       - uses: actions/checkout@v4
         with:
@@ -59,13 +60,13 @@ jobs:
           set -euo pipefail
           npm run build 2>&1 | tee ../diagnostic-evidence/app-build.log
       - run: npm ci
-      - run: npx --no-install playwright install webkit
-      - name: Check both mixer capture scenarios three times against the pinned package
+      - run: npx --no-install playwright install --with-deps chrome
+      - name: Check the keyboard workshop three times in production Google Chrome
         run: node e2e/platform/webkit-diagnostic.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: webkit-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          name: chrome-workshop-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
           path: diagnostic-evidence
           if-no-files-found: error
           retention-days: 7
