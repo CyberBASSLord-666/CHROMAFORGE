@@ -115,6 +115,7 @@ export class MidiManager {
   private readonly hooks: Hooks;
   private readonly env: Environment;
   private readonly mpe: MpeReceiver;
+  readonly loadedBrowserSettings: boolean = false;
   private settings = defaultMidiSettings();
   private access?: MIDIAccess;
   private input?: MIDIInput;
@@ -163,7 +164,10 @@ export class MidiManager {
     });
     try {
       const saved = env.storage?.getItem(STORAGE_KEY);
-      if (saved) this.settings = parseMidiSettings(JSON.parse(saved));
+      if (saved) {
+        this.settings = parseMidiSettings(JSON.parse(saved));
+        this.loadedBrowserSettings = true;
+      }
     } catch {
       this.patch({ storageWarning: 'Saved MIDI settings could not be read.' });
     }

@@ -377,6 +377,19 @@ def main():
                             str(native.parent / "dist"), "--fixtures", str(fixtures),
                             "--evidence", str(evidence), "--script",
                             os.environ["CHROMAFORGE_LIVE_BROWSER_TEST"]], check=True)
+            rack_evidence = evidence / "live-track-rack"
+            subprocess.run([sys.executable, str(native / "test_rack_browser.py"),
+                            "--dist", str(native.parent / "dist"),
+                            "--effect", str(fixtures / "CHOWTapeModel.vst3"),
+                            "--evidence", str(rack_evidence)], check=True)
+            stats = json.loads((rack_evidence / "browser-results.json").read_text(encoding="utf-8"))["stats"]
+            check(stats["expected"] == 1 and all(stats[k] == 0 for k in ("unexpected", "skipped", "flaky")),
+                  "The real two-track browser scenario must run and pass on its first attempt.")
+            report["liveTrackRackBrowser"] = {
+                "casesPassed": stats["expected"],
+                "evidenceDirectory": "live-track-rack",
+                "shutdown": json.loads((rack_evidence / "desktop-shutdown.json").read_text(encoding="utf-8")),
+            }
         report_text = json.dumps(report, indent=2, allow_nan=False)
         (evidence / "native-plugin-verification.json").write_text(report_text + "\n", encoding="utf-8")
         print(report_text)

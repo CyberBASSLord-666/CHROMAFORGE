@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { FACTORY_PRESETS, makeProject, parseProject } from '../src/model';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyPhrase } from '../src/loop/phrase';
-import { emptyStudio, newTrack } from '../src/studio/model';
+import { demoStudio, emptyStudio, newTrack } from '../src/studio/model';
 import { dismissWavReceipt } from './wav-receipt';
 import { measureRackWav } from './live-rack-audio';
 
@@ -130,8 +130,14 @@ async function level(rack: Locator, value: number) {
   await field.press('Enter');
   await expect(field).toHaveValue(String(value));
 }
-async function capture(page: Page, path: string) {
-  await btn(page, 'Record WAV').click();
+async function exportPanel(page: Page) {
+  const panel = page.locator('details.studio-exports');
+  if (!(await panel.evaluate((el: HTMLDetailsElement) => el.open))) await panel.locator('summary').click();
+  return panel;
+}
+async function capture(page: Page, path: string, fromExport = false) {
+  const recorder = fromExport ? await exportPanel(page) : page;
+  await btn(recorder, fromExport ? 'Record live mix' : 'Record WAV').click();
   await expect(btn(page, 'Finish WAV')).toBeVisible();
   await btn(page, 'Play Studio arrangement').click();
   const mode = page.getByRole('region', { name: 'Multitrack studio' }).locator('.studio-mode');
@@ -139,7 +145,7 @@ async function capture(page: Page, path: string) {
   await expect(mode).toHaveText('Stopped', { timeout: 15000 });
   const [file] = await Promise.all([
     page.waitForEvent('download'),
-    btn(page, 'Finish WAV').click(),
+    btn(recorder, fromExport ? 'Finish live mix' : 'Finish WAV').click(),
   ]);
   await file.saveAs(path);
   const bytes = await readFile(path);
@@ -216,7 +222,7 @@ test(title, async ({ page, browser, baseURL }, info) => {
     expect(
       new Set(channelLatency.map((c: { latencyFrames: number }) => c.latencyFrames)).size,
     ).toBe(2);
-    normal = await capture(page, info.outputPath('rack-neutral.wav'));
+    normal = await capture(page, info.outputPath('rack-neutral.wav'), true);
     await expect(stop).toBeVisible();
   }
   await chooseParameter(rack, names[0]);
@@ -311,16 +317,19 @@ test(title, async ({ page, browser, baseURL }, info) => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       ),
     ).toBeLessThanOrEqual(1);
-    await btn(next.getByRole('region', { name: 'Multitrack studio' }), 'Arrange').click();
-    const picker = next.getByRole('combobox', { name: 'Selected song region', exact: true });
-    const option = await picker
-      .locator('option')
-      .filter({ hasText: /^Low reed ·/ })
-      .getAttribute('value');
-    expect(option).toBeTruthy();
-    await picker.selectOption(option!);
+    const exports = await exportPanel(next);
+    const notice = exports.getByRole('region', { name: 'Desktop effects in this export' });
+    await expect(notice).toContainText('High reed');
+    await expect(notice).not.toContainText('Low reed');
+    const format = exports.getByLabel('File to export');
+    await format.selectOption('midi');
+    await expect(notice).toHaveCount(0);
+    await format.selectOption('stems');
+    await expect(notice).toContainText('High reed');
+    await btn(notice, 'Open print controls for High reed').click();
     const insert = next.locator('details.track-native-insert');
-    await insert.locator('summary').click();
+    await expect(insert.locator('summary')).toBeFocused();
+    await expect(insert).toContainText('High reed');
     await insert
       .getByRole('combobox', { name: 'Effect parameter', exact: true })
       .selectOption(parameterId);
@@ -328,7 +337,9 @@ test(title, async ({ page, browser, baseURL }, info) => {
     await expect(insert.getByRole('status')).toContainText('Live channel settings copied');
     await expect(
       insert.getByRole('spinbutton', { name: 'Parameter position (%)', exact: true }),
-    ).toHaveValue('22');
+    ).toHaveValue('55');
+    await btn(notice, 'Open live track effects').click();
+    await expect(restored.locator('summary')).toBeFocused();
   } finally {
     await fresh.close();
   }
@@ -353,6 +364,20 @@ test(title, async ({ page, browser, baseURL }, info) => {
     const result = parseProject(await readFile((await cleaned.path())!, 'utf8'));
     expect(result.studio.tracks[0].nativeMonitor).toBeUndefined();
     expect(result.studio.tracks[1].nativeMonitor?.effect.parameters[parameterId]).toBe(0.55);
+    const drum = newTrack('drums', 'House kit', result.studio.tracks[0].patch);
+    drum.clips[result.studio.scenes[0].id] = Object.values(demoStudio().tracks[0].clips)[0];
+    drum.nativeMonitor = result.studio.tracks[1].nativeMonitor;
+    result.studio.tracks.push(drum);
+    await openWithScore(portable, new URL(url).origin, Buffer.from(JSON.stringify(result)));
+    const exports = await exportPanel(portable);
+    const notice = exports.getByRole('region', { name: 'Desktop effects in this export' });
+    await expect(notice).toContainText('House kit');
+    await expect(btn(notice, 'Record live mix')).toHaveCount(0);
+    await btn(notice, 'Open print controls for House kit').click();
+    const drumInsert = portable.locator('details.track-native-insert');
+    await expect(drumInsert.locator('summary')).toBeFocused();
+    await expect(drumInsert).toContainText('House kit');
+    await expect(drumInsert).toContainText('open the desktop companion');
   } finally {
     await standalone.close();
   }

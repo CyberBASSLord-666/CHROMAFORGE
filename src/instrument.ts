@@ -80,7 +80,7 @@ export class Instrument {
       const saved = loaded === undefined ? lastSession() : loaded;
       this.initialSession = saved;
       if (saved) {
-        this.restore(saved.project);
+        this.restore(saved.project, 'resume');
         this.startupMessage = saved.recoveryMessage ?? startupError;
       }
     } catch (e) {
@@ -302,10 +302,11 @@ export class Instrument {
     this.clearPerformance();
     this.edit(clonePatch(patch));
   };
-  restore = (p: Project) => {
+  restore = (p: Project, mode: 'open' | 'resume' = 'open') => {
     this.panic();
     this.loop.load(p.phrase);
-    this.midi.restoreSettings(p.midi);
+    // An automatic resume can reopen a project saved before a controller assignment changed.
+    if (mode === 'open' || !this.midi.loadedBrowserSettings) this.midi.restoreSettings(p.midi);
     this.arp.restoreSettings(p.arp);
     this.liveDevices.use(p.midiDevices?.find(d => d.id === p.liveMidiDevice) ?? null, this.audio.now, p.phrase.bpm);
     this.edit(p.patch);

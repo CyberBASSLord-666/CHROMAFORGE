@@ -137,8 +137,13 @@ test('freezing renders one phase-aligned performance, preserves mix and undo, an
   }
   expect(livePeak).toBeGreaterThan(0.014);
   expect(await nodes()).toEqual({ main: 1, studioLive: 0, studioOffline: beforeFrozen });
-  await page.getByRole('button', { name: 'Stop studio', exact: true }).click();
-  await view.getByRole('button', { name: 'Unfreeze track' }).click();
+  // The finite arrangement can finish while the recorded WAV is being saved.
+  const transport = page.locator('.studio-transport');
+  await expect(transport.getByText('Stopped', { exact: true })).toBeVisible();
+  await expect(transport.getByRole('button', { name: 'Stop studio', exact: true })).toBeDisabled();
+  const unfreeze = view.getByRole('button', { name: 'Unfreeze track', exact: true });
+  await expect(unfreeze).toBeEnabled();
+  await unfreeze.click();
   await expect(view.getByRole('button', { name: 'Freeze track', exact: true })).toBeEnabled();
   compare(await master(page));
   expect((await nodes()).studioOffline).toBeGreaterThan(beforeFrozen);

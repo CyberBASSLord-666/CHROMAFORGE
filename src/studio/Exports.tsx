@@ -1,3 +1,5 @@
+import { nativeExportEffects } from './nativeExport';
+import type { liveTrackRack } from '../native/liveTrackRack';
 import { wavFrameBytes, type WavPrecision } from '../audio/wav';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, Download } from 'lucide-react';
@@ -37,6 +39,12 @@ const precisionHelp: Record<WavPrecision, string> = {
 };
 
 type Props = {
+  rack: ReturnType<typeof liveTrackRack>;
+  isRecording: boolean;
+  recorderBusy: boolean;
+  onRecordMix: (button: HTMLButtonElement) => void;
+  onShowRack: () => void;
+  onShowPrint: (trackId: string) => void;
   player: StudioPlayback;
   studio: StudioState;
   timeline?: TimelineState;
@@ -48,6 +56,7 @@ type Props = {
   onBounceToTimeline: (request: BounceRequest) => Promise<{ next: TimelineState; name: string }>;
 };
 export function StudioExports({
+  rack, isRecording, recorderBusy, onRecordMix, onShowRack, onShowPrint,
   player,
   studio,
   timeline,
@@ -109,6 +118,15 @@ export function StudioExports({
     studio.routing?.groups.filter((g) => sceneTracks.some((t) => t.route?.group === g.id)) ?? [];
   const selectedGroup = groups.find((g) => g.id === groupId) ?? groups[0];
   const selected = musicalTracks.find((t) => t.id === track) ?? musicalTracks[0];
+  const rackRunning = useSyncExternalStore(rack.subscribe, () => rack.read().mode === 'running');
+  const anySolo = studio.tracks.some((t) => t.solo);
+  const affected = format === 'midi' ? [] : nativeExportEffects(studio, bpm, sceneTracks.filter((t) => {
+    if (format === 'track') return t.id === selected?.id;
+    if (format === 'stems') return true;
+    if (t.mute || (anySolo && !t.solo)) return false;
+    if (format === 'group') return !!selectedGroup && t.route?.group === selectedGroup.id;
+    return !studio.routing?.groups.some((g) => g.id === t.route?.group && g.mute);
+  }));
   const beats = arrangementEndBeat(studio);
   const studioSeconds = arrangementSeconds(studio, bpm);
   const liveSeconds = Math.max(
@@ -463,6 +481,40 @@ export function StudioExports({
           </p>
         )}
         {reason && <p>{reason}</p>}
+        {affected.length > 0 && (
+          <section className="export-native-effects" aria-label="Desktop effects in this export">
+            <h4>Desktop effects in this export</h4>
+            <ul>
+              {affected.map(({ track: t, state, printReason }) => (
+                <li key={t.id}>
+                  <strong>{t.name}</strong> · {t.nativeMonitor!.effect.name}.
+                  {' '}{state === 'different-print' ? 'The WAV uses an earlier print with different settings.'
+                    : state === 'stale-print' ? 'The source changed. The WAV uses the editable source.'
+                    : state === 'bypassed-print' ? 'The printed insert is bypassed. The WAV uses the editable source.'
+                    : 'The WAV uses the track without its live effect.'}
+                  {' '}{printReason || <button type="button" disabled={exporting} onClick={() => onShowPrint(t.id)}>
+                    Open print controls for {t.name}
+                  </button>}
+                </li>
+              ))}
+            </ul>
+            {affected.some((row) => !row.printReason) && (
+              <p>To include an effect in a rendered WAV or stem, open its print controls in the desktop companion.
+                Choose Use live channel settings, then print or replace the insert.</p>
+            )}
+            <p>For a stereo recording of what you hear, start live track monitoring in the desktop companion,
+              record the mix, play the arrangement and finish the recording.</p>
+            <div className="export-run">
+              <button type="button" disabled={exporting} onClick={onShowRack}>Open live track effects</button>
+              {(rackRunning || isRecording) && (
+                <button type="button" disabled={exporting || recorderBusy}
+                  onClick={(e) => onRecordMix(e.currentTarget)}>
+                  {isRecording ? 'Finish live mix' : 'Record live mix'}
+                </button>
+              )}
+            </div>
+          </section>
+        )}
         {studio.tracks.some((t) => !!t.midiOut) && format !== 'midi' && (
           <p>
             Hardware MIDI routes send performance data during live arrangement playback. To include

@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SynthEngine } from '../audio';
 import type { StudioPlayback } from '../studio/playback';
 import type { StudioTrack, StudioState } from '../studio/model';
@@ -8,6 +8,7 @@ import { readTrackEffect } from './trackInsert';
 import type { MonitorPatch } from './monitorPatch';
 
 type Props = {
+  onReveal?: () => void;
   engine: SynthEngine;
   player: StudioPlayback;
   studio: StudioState;
@@ -16,7 +17,15 @@ type Props = {
 };
 type Effect = Awaited<ReturnType<typeof readTrackEffect>>;
 
-export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudio }: Props) {
+export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudio, onReveal }: Props) {
+  const panel = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (onReveal && panel.current) {
+      panel.current.open = true;
+      panel.current.querySelector('summary')?.focus();
+      onReveal();
+    }
+  }, [onReveal]);
   const rack = liveTrackRack(engine, player);
   const state = useSyncExternalStore(rack.subscribe, rack.read);
   const playing = useSyncExternalStore(
@@ -123,6 +132,7 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
   }
   return (
     <details
+      ref={panel}
       className="song-locators native-track-rack"
       onToggle={(e) => setOpened(e.currentTarget.open)}
     >

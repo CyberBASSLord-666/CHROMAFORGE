@@ -38,6 +38,8 @@ export interface SongClipboard {
 }
 
 export interface ArrangementAudioProps {
+  exportPrintTrack?: string;
+  onExportPrintOpened?: () => void;
   songClipboard: SongClipboard | null;
   onSongClipboardChange: (value: SongClipboard) => void;
   timeline: TimelineState;
@@ -162,6 +164,8 @@ export function LinearArrangement({
   onSongTimeRedo,
   songTimeLock,
   songHistoryHint,
+  exportPrintTrack,
+  onExportPrintOpened,
   onFreezeBusyChange,
   onConsolidateRange,
   onConsolidateBusyChange,
@@ -262,6 +266,21 @@ export function LinearArrangement({
   const selected = lane && region ? { lane: lane.id, id: region.id } : null;
   const audioTrack = timeline.tracks.find((t) => 'audio/' + t.id === lane?.id);
   const track = studio.tracks.find((t) => 'studio/' + t.id === lane?.id);
+  const editor = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!exportPrintTrack) return;
+    const target = lanes.find((item) => item.id === 'studio/' + exportPrintTrack);
+    if (target?.regions.length && track?.id !== exportPrintTrack) {
+      setChosen({ lane: target.id, id: target.regions[0].id });
+      return;
+    }
+    const panel = editor.current?.querySelector<HTMLDetailsElement>('details.track-native-insert');
+    if (target?.regions.length && panel) {
+      panel.open = true;
+      panel.querySelector('summary')?.focus();
+    }
+    onExportPrintOpened?.();
+  }, [exportPrintTrack, lanes, track?.id, onExportPrintOpened]);
   const position = track && regionsForTrack(studio, track).find((r) => r.id === region?.id);
   const clip = track && position && track.clips[position.sceneId];
   const availableSource =
@@ -614,7 +633,7 @@ export function LinearArrangement({
     );
   }
   return (
-    <section className="arr-editor" aria-label="Song clip editor">
+    <section ref={editor} className="arr-editor" aria-label="Song clip editor">
       <header>
         <div>
           <ListMusic size={20} />

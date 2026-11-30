@@ -67,6 +67,10 @@ def verify(fixtures):
             probe = Path("scripts/verify-native-live.mjs").resolve()
             if probe.read_bytes() != (root / "scripts" / probe.name).read_bytes():
                 raise ValueError("Live browser verification script differs from the release.")
+            # The shipped rack test imports its own Playwright config and files
+            # from the unpacked ZIP. Reuse the release job's locked dependencies.
+            dependencies = Path("node_modules").resolve(strict=True)
+            (root / "node_modules").symlink_to(dependencies, target_is_directory=True)
             env["CHROMAFORGE_LIVE_BROWSER_TEST"] = str(probe)
         subprocess.run([sys.executable, str(script), *fixture_args], check=True, cwd=root, env=env)
     report = {

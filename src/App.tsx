@@ -302,6 +302,8 @@ export function App({ instrument: i, takeStartupCommand }: {
     setLearnOpen(true);
   }
   const [learnHost, setLearnHost] = useState<HTMLDivElement | null>(null);
+  const [exportEffectTarget, setExportEffectTarget] = useState<'rack' | { trackId: string } | null>(null);
+  const clearExportEffectTarget = useCallback(() => setExportEffectTarget(null), []);
   const [studioSection, setStudioSection] = useState<'session' | 'arrange' | 'mixer'>('session');
   const [history] = useState(
     () =>
@@ -1645,6 +1647,8 @@ export function App({ instrument: i, takeStartupCommand }: {
               <Studio
                 userPresets={shelf}
                 arrangementAudio={{
+                  exportPrintTrack: typeof exportEffectTarget === 'object' ? exportEffectTarget?.trackId : undefined,
+                  onExportPrintOpened: clearExportEffectTarget,
                   timeline, onTimelineChange: history.setTimeline,
                   onTimelineUndo: canStep('timeline', 'undo') ? () => historyStep('timeline', 'undo') : undefined,
                   onTimelineRedo: canStep('timeline', 'redo') ? () => historyStep('timeline', 'redo') : undefined,
@@ -1699,6 +1703,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                 playback={player}
                 nativeRack={
                   <LiveTrackRackPanel
+                    onReveal={exportEffectTarget === 'rack' ? clearExportEffectTarget : undefined}
                     engine={i.audio}
                     player={player}
                     studio={studio}
@@ -1722,6 +1727,12 @@ export function App({ instrument: i, takeStartupCommand }: {
               {performanceKeys}
             </details>
             <StudioExports
+              rack={liveTrackRack(i.audio, player)}
+              isRecording={rec}
+              recorderBusy={starting || encoding || takeBusy}
+              onRecordMix={(button) => void capture(button)}
+              onShowRack={() => { setExportEffectTarget('rack'); setStudioSection('mixer'); }}
+              onShowPrint={(trackId) => { setExportEffectTarget({ trackId }); setStudioSection('arrange'); }}
               onBusyChange={setStudioExportBusy}
               onBounceToTimeline={addBouncedTrack}
               onWavReady={(blob, filename) => presentWav(blob, filename, true, 'Studio export')}

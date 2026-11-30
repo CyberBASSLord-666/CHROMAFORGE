@@ -1,6 +1,6 @@
 # Live 12 Suite workflow coverage
 
-This engineering comparison is pinned to Ableton’s **version 12** manual. It covers all 43 manual chapters. The section numbers identify the actual reference topics. The device and library inventory is separate. An entry describes what a musician can do in CHROMAFORGE 1.12 and which acceptance test would close a remaining gap. A passing test for one task does not certify an entire chapter. The comparison uses the published reference and CHROMAFORGE’s implementation and tests. There has been no controlled head-to-head evaluation of musicians, audio drivers or both products on identical hardware.
+This engineering comparison is pinned to Ableton’s **version 12** manual. It covers all 43 manual chapters. The section numbers identify the actual reference topics. The device and library inventory is separate. An entry describes what a musician can do in CHROMAFORGE 1.13 and which acceptance test would close a remaining gap. A passing test for one task does not certify an entire chapter. The comparison uses the published reference and CHROMAFORGE’s implementation and tests. There has been no controlled head-to-head evaluation of musicians, audio drivers or both products on identical hardware.
 
 [Version 12 manual and contents](https://www.ableton.com/en/live-manual/12/welcome-to-live/) · [Version 12 release notes](https://www.ableton.com/en/release-notes/live-12/) · [Device and content inventory](SUITE-DEVICES.md) · [App verification](../VERIFICATION.md)
 
