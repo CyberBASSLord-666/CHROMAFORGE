@@ -131,6 +131,7 @@ export class MixStem {
     destination: AudioNode,
     private fault: (message: string) => void,
     measure = false,
+    sourceOnly = false,
   ) {
     this.dryDestination = destination;
     this.input = ctx.createGain();
@@ -139,7 +140,9 @@ export class MixStem {
     this.pan = ctx.createStereoPanner();
     this.level.gain.value = 0;
     const output = this.level.connect(this.pan);
-    output.connect(destination);
+    // Freeze stores the source before the mixer. A centered StereoPanner is
+    // not neutral for mono input: it attenuates each speaker by sqrt(1/2).
+    (sourceOnly ? this.input : output).connect(destination);
     if (measure) {
       this.splitter = ctx.createChannelSplitter(2);
       output.connect(this.splitter);
@@ -150,6 +153,10 @@ export class MixStem {
         this.meters.push(meter);
       }
     }
+  }
+  setSourceChannels(channels: 1 | 2) {
+    this.input.channelCountMode = 'explicit';
+    this.input.channelCount = channels;
   }
   private sendBases?: [number, number];
   setRouting(bus: ReturnBus, route: TrackRoute, forceSends = false) {

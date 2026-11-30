@@ -76,7 +76,7 @@ test('pointer and keyboard gates release, toggle stops, and launch controls surv
   await openSettings();
   await settings.getByLabel('Follow actions', { exact: true }).check();
   await settings.getByLabel('After beats', { exact: true }).fill('1.5');
-  await settings.getByLabel('Action B', { exact: true }).selectOption('stop');
+  await settings.getByRole('combobox', { name: 'Action B', exact: true }).selectOption('stop');
   await settings.getByLabel('Random seed', { exact: true }).fill('178');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });

@@ -8,14 +8,15 @@ import { neutralChannel } from '../src/studio/channelSettings';
 import { newTrackEffect, type TrackEffect } from '../src/studio/trackEffects';
 import { dismissWavReceipt } from './wav-receipt';
 
-function fixture(effects: TrackEffect[] = [], ramp = false, frequency = 220, amplitude = 5000) {
-  const rate = 22050, frames = rate * 4, data = Buffer.alloc(44 + frames * 2);
+function fixture(effects: TrackEffect[] = [], ramp = false, frequency = 220, amplitude = 5000, channels = 1) {
+  const rate = 22050, frames = rate * 4, data = Buffer.alloc(44 + frames * channels * 2);
   data.write('RIFF'); data.writeUInt32LE(data.length - 8, 4); data.write('WAVEfmt ', 8);
-  data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22);
-  data.writeUInt32LE(rate, 24); data.writeUInt32LE(rate * 2, 28);
-  data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34); data.write('data', 36);
-  data.writeUInt32LE(frames * 2, 40);
-  for (let i = 0; i < frames; i++) data.writeInt16LE(Math.round(amplitude * Math.sin(2 * Math.PI * frequency * i / rate)), 44 + i * 2);
+  data.writeUInt32LE(16, 16); data.writeUInt16LE(1, 20); data.writeUInt16LE(channels, 22);
+  data.writeUInt32LE(rate, 24); data.writeUInt32LE(rate * channels * 2, 28);
+  data.writeUInt16LE(channels * 2, 32); data.writeUInt16LE(16, 34); data.write('data', 36);
+  data.writeUInt32LE(frames * channels * 2, 40);
+  for (let i = 0; i < frames; i++) for (let c = 0; c < channels; c++)
+    data.writeInt16LE(Math.round(amplitude * Math.sin(2 * Math.PI * frequency * (c ? 1.5 : 1) * i / rate)), 44 + (i * channels + c) * 2);
   const studio = emptyStudio(), scene = studio.scenes[0], track = newTrack('sample', 'Signal', FACTORY_PRESETS[0]);
   scene.bars = 2;
   track.gain = 0.7;
@@ -123,6 +124,51 @@ test('serial effects edit real audio, reorder, bypass, survive project transfer 
   const frozen = await render(page);
   expect(frozen.tone(660) / beforeSaturation.tone(660)).toBeCloseTo(1, 3);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
+for (const scenario of [
+  { layout: 'mono', pan: .6, processed: false },
+  { layout: 'stereo', pan: -.35, processed: true },
+  { layout: 'mixed', pan: 1, processed: false },
+] as const) test(`raw freeze preserves ${scenario.layout} source PCM, ${scenario.processed ? 'serial inserts' : 'dry level'} and pan ${scenario.pan}`, async ({ page }, info) => {
+  test.setTimeout(90000);
+  const effects: TrackEffect[] = scenario.processed ? [
+    { ...newTrackEffect('filter'), kind: 'filter', type: 'lowpass', frequency: 350, q: Math.SQRT1_2 },
+    { ...newTrackEffect('saturation'), kind: 'saturation', drive: 24, mix: 1, output: -12 },
+  ] : [];
+  const project = fixture(effects, false, 220, 5000, scenario.layout === 'stereo' ? 2 : 1);
+  const studio = project.studio, track = studio.tracks[0];
+  track.pan = scenario.pan;
+  if (scenario.layout === 'mixed') {
+    // Only a later scene has true stereo PCM. The first and last mono passages
+    // must not change pan law when lookahead connects or releases that source.
+    studio.assets.push({ ...fixture([], false, 220, 5000, 2).studio.assets[0], id: 'stereo' });
+    studio.scenes[0].bars = 1;
+    studio.scenes.push({ id: 'stereo-scene', name: 'Stereo', bars: 1 }, { id: 'mono-again', name: 'Mono again', bars: 1 });
+    track.clips['stereo-scene'] = { kind: 'sample', assetId: 'stereo' };
+    track.clips['mono-again'] = { kind: 'sample', assetId: 'source' };
+    studio.arrangement.push({ id: 'stereo-region', sceneId: 'stereo-scene', repeats: 1 }, { id: 'mono-region', sceneId: 'mono-again', repeats: 1 });
+  }
+  const output = await open(page, project), before = await render(page);
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  const freeze = page.locator('.track-freeze');
+  await freeze.locator('summary').click();
+  await freeze.getByRole('button', { name: 'Freeze track', exact: true }).click();
+  await expect(freeze.getByRole('button', { name: 'Unfreeze track', exact: true })).toBeEnabled({ timeout: 30000 });
+  if (!(await output.evaluate(el => (el as HTMLDetailsElement).open))) await output.locator('summary').click();
+  await output.getByLabel('File to export').selectOption('track');
+  await output.getByLabel('Effects tail').selectOption('0');
+  const after = await render(page);
+  expect(after.frames).toBe(before.frames);
+  let energy = 0, error = 0, finite = true;
+  for (let i = 0; i < before.frames; i++) for (let c = 0; c < 2; c++) {
+    const a = before.sample(i, c), b = after.sample(i, c);
+    finite &&= Number.isFinite(b); energy += a * a; error += (a - b) ** 2;
+  }
+  const relativeRmsError = Math.sqrt(error / energy);
+  expect(finite).toBeTruthy(); expect(energy).toBeGreaterThan(1);
+  expect(relativeRmsError).toBeLessThan(.0001);
+  await writeFile(info.outputPath('freeze-source-measurements.json'), JSON.stringify({ ...scenario, frames: before.frames, relativeRmsError }, null, 2));
 });
 
 test('pan and tremolo follow song phase through tempo ramps, ranged WAVs and live recording', async ({ page }) => {

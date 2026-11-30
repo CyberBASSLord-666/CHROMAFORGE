@@ -270,10 +270,11 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const hasExpression = (part: Phrase) => part.layers.some((layer) =>
     layer.events.some(({ event }) => event.type === 'noteExpression' || event.type === 'zoneExpression'),
   );
-  // Launch behavior and serial effects change the performance, so older apps
-  // must reject these documents instead of silently discarding the settings.
+  // Launch behavior, serial effects and raw-cache channel layout change the
+  // performance, so older apps must reject documents containing these fields.
   const needsV17 = studio.tracks.some(track =>
     track.devices?.effects?.length ||
+    track.frozen?.sourceChannels !== undefined ||
     Object.values(track.clips).some(clip => clip.launch !== undefined));
   const needsV16 = needsExtendedSampler(patch.userInstrument) ||
     studio.tracks.some(track => needsExtendedSampler(track.patch.userInstrument) || track.devices?.parametric?.length ||

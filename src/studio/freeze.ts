@@ -10,8 +10,14 @@ export interface FrozenTrack {
   asset: TimelineAsset;
   sourceKey: string;
   bpm: number;
+  /** New caches tap the source before the mixer. The stereo WAV container can
+   * carry mono PCM; restore that channel layout before inserts and panning.
+   * Untagged caches retain the legacy stereo interpretation. */
+  sourceChannels?: 1 | 2;
   nativeInsert?: { plugin: NativePrint; latencyFrames: number; bypass: boolean };
 }
+export const freezeBufferKey = (frozen: FrozenTrack) =>
+  frozen.asset.id + ':' + (frozen.sourceChannels ?? 2);
 export const FREEZE_SECONDS = 120;
 export const FREEZE_TAIL = 12;
 export const FREEZE_POOL = 96 * 1024 * 1024;
@@ -53,6 +59,11 @@ export function parseFrozenTrack(raw: unknown): FrozenTrack {
     sourceKey: v.sourceKey,
     bpm: bounded(v.bpm, 30, 300, 'freeze tempo'),
   };
+  if (v.sourceChannels !== undefined) {
+    if (v.sourceChannels !== 1 && v.sourceChannels !== 2)
+      throw Error('Choose one or two frozen source channels.');
+    frozen.sourceChannels = v.sourceChannels;
+  }
   if (v.nativeInsert !== undefined) {
     const insert = record(v.nativeInsert);
     const plugin = parseNativePrint(insert.plugin);
@@ -60,6 +71,7 @@ export function parseFrozenTrack(raw: unknown): FrozenTrack {
     if (
       plugin.kind !== 'effect' ||
       plugin.tail !== 0 ||
+      frozen.sourceChannels === 1 ||
       !Number.isInteger(latencyFrames) ||
       typeof insert.bypass !== 'boolean'
     )

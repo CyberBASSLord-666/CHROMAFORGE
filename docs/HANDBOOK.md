@@ -702,8 +702,10 @@ python scripts/score-picture.py "Reference.webm" "My score.wav" "Finished movie.
 ### Freeze an arrangement track
 
 1. Open **Studio → Arrange** and select a region on the instrument, drum or sample lane. Expand **Track freeze** and choose **Freeze track**. After rendering, the panel shows **Frozen**.
-2. Play the arrangement. The cached stereo audio runs through the original channel’s fader, pan, inserts and master. You can still mute or solo the track. Session clip launches use the editable instrument.
+2. Play the arrangement. The cached source runs through the current channel inserts, fader, pan and master. New caches preserve the source’s mono or stereo layout so freezing keeps the same input level to the effects. You can still mute or solo the track. Session clip launches use the editable instrument.
 3. After changing its notes, timing or sound, the arrangement plays the updated source. Choose **Refresh freeze** to cache that version. **Unfreeze track** removes the cache reference. Undo and redo work for both operations.
 4. Use **Project → Export project bundle** to preserve the source instrument, regions and cached WAV on another computer.
 
 Freezing accepts direct-output tracks up to 108 seconds plus a 12-second effects tail. A project can hold 96 MiB of cached audio. For tracks with hardware MIDI, groups, crossfader assignments, sends, or a tail still ringing at the end of the render window, the panel explains the required change. Longer tracks can use **Bounce to Timeline**. Selected-range exports render from the source to preserve the exact release at the right locator.
+
+Caches created before 1.17 retain their original stereo interpretation. Unfreeze and freeze the track again to create a cache with explicit channel information. A project containing one of these new caches uses project format 17.

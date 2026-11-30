@@ -1,0 +1,142 @@
+{
+  "format": "chromaforge.audio-checks.v1",
+  "releaseCandidate": "1.17.0",
+  "browser": {
+    "description": "Managed cloud preview Chrome; exact browser build not captured",
+    "build": null
+  },
+  "audio": {
+    "context": "StudioPlayback offline renderer with AudioWorklet capture",
+    "sampleRate": 44100,
+    "outputChannels": 2,
+    "source": "Generated mono and stereo sine fixtures; no hardware input"
+  },
+  "scope": "Actual StudioPlayback.renderArrangement, raw pre-mixer freeze, persisted WAV reload, and frozen arrangement render. The diagnostic calls application modules directly; separate end-to-end tests exercise UI and project transfer.",
+  "diagnostic": "tests/browser/freeze-source.html",
+  "source": {
+    "baseCommit": "62231cf91e21d96d8da9164fa35065afee157381",
+    "workingTree": true,
+    "sha256": {
+      "src/audio/stem.ts": "d9f93ddef1282a7fb53f044cdc939fdcf6b1ec14785f71adaa7bfbdf97632c35",
+      "src/audio/channelDevices.ts": "4bcad71f63cf626fed99e1ef2d427b5e1f959eec2e3b77f333e0ece9472020f0",
+      "src/audio/trackEffects.ts": "49f14829b467205fb974e7b102d841ad136b16e9c60595378afb666c4fe528ab",
+      "src/studio/playback.ts": "0e648ff8269501409ffc272e3a6101f56590d23d4c794b3937577e9bf2ead356",
+      "src/studio/sourceChannels.ts": "1a25f8f474704e075e384f2403365d07f2a0bd33727e45e0ebbb20af50d9524c",
+      "src/studio/freeze.ts": "40fe33eb85d774cf7f00ab91ef1cce485342933f5150beaf4015454ed8a39b67",
+      "src/studio/FreezeTrack.tsx": "50b5f31c246c3cd5510b70c36e69ff7d23a22c511ab321b438124eefd8f1d8b2",
+      "src/model/project.ts": "425c48ac40938d9527daf32c4dbbb8c7c163b6195b0cbe9a0989a295f4455990",
+      "tests/browser/freeze-source.html": "1b4af76ac918ef9f9619f05659d2b53186d2b924d06aeff079b0d2b08d0fea9b"
+    }
+  },
+  "passed": 12,
+  "checks": [
+    {
+      "name": "mono dry pan 0",
+      "passed": true,
+      "sourceChannels": 1,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mono dry pan 0.6",
+      "passed": true,
+      "sourceChannels": 1,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mono wet pan 0.25",
+      "passed": true,
+      "sourceChannels": 1,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mono bypass pan -0.4",
+      "passed": true,
+      "sourceChannels": 1,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "stereo dry pan -0.35",
+      "passed": true,
+      "sourceChannels": 2,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "stereo wet pan 0.25",
+      "passed": true,
+      "sourceChannels": 2,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mixed dry pan 0",
+      "passed": true,
+      "sourceChannels": 2,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mixed dry pan 1",
+      "passed": true,
+      "sourceChannels": 2,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mixed dry pan -1",
+      "passed": true,
+      "sourceChannels": 2,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "mixed wet pan -0.3",
+      "passed": true,
+      "sourceChannels": 2,
+      "relativeRmsError": 0,
+      "requiredErrorBelow": 0.0001,
+      "harmonicRatio": 1,
+      "raw220": 0.1525902062246105
+    },
+    {
+      "name": "unprocessed mono retains its original equal-power pan law",
+      "passed": true,
+      "ratio": 1.0000009738740645,
+      "requiredRatioTolerance": 0.001
+    },
+    {
+      "name": "legacy untagged stereo cache keeps its existing level",
+      "passed": true,
+      "relativeRmsError": 5.304711970570385e-08,
+      "requiredErrorBelow": 0.0001
+    }
+  ],
+  "recordedAtUtc": "2026-11-30T21:58:01Z",
+  "limitations": [
+    "Browser build was not captured.",
+    "Measurements use synthetic PCM and browser rendering, not physical audio hardware.",
+    "Stable stereo layout for mixed-source tracks intentionally removes connection-dependent panning; see release notes."
+  ]
+}

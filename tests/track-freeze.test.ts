@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoStudio, parseStudio } from '../src/studio/model';
+import { demoStudio, emptyStudio, newTrack, parseStudio } from '../src/studio/model';
+import { FACTORY_PRESETS, makeProject, parseProject, serializeProject } from '../src/model';
+import { emptyPhrase } from '../src/loop/phrase';
+import { defaultMidiSettings } from '../src/midi/settings';
+import { trackSourceChannels } from '../src/studio/sourceChannels';
 import { defaultClipLaunch, defaultClipFollow } from '../src/studio/clipLaunch';
 import {
   FREEZE_TAIL,
   freezeActive,
+  freezeBufferKey,
   freezeCurrent,
   freezeReason,
   freezeSourceKey,
@@ -103,6 +108,8 @@ test('portable native track inserts retain their independent returns, bypass sta
   };
   const routed = { ...track, route: { group: 'bus', echo: 0.1, room: 0 }, frozen };
   assert.deepEqual(parseFrozenTrack(frozen), frozen);
+  assert.deepEqual(parseFrozenTrack({ ...frozen, sourceChannels: 2 }), { ...frozen, sourceChannels: 2 });
+  assert.throws(() => parseFrozenTrack({ ...frozen, sourceChannels: 1 }), /native/);
   assert.equal(freezeActive(studio, routed, 120), true);
   assert.equal(
     freezeActive(
@@ -130,6 +137,49 @@ test('portable native track inserts retain their independent returns, bypass sta
   );
 });
 
+test('raw freeze channel metadata is validated, preserved and requires project v17 independently of effects or launch settings', () => {
+  const studio = emptyStudio(), track = newTrack('sample', 'Mono', FACTORY_PRESETS[0]);
+  const frames = 44100;
+  const legacy = { bpm: 120, sourceKey: '0'.repeat(64), asset: {
+    id: 'e'.repeat(64), name: 'Source.wav', channels: 2 as const, sampleRate: 44100,
+    frames, duration: 1, bytes: 58 + frames * 8,
+  } };
+  studio.tracks = [{ ...track, frozen: legacy }];
+  const original = makeProject('Legacy cache', FACTORY_PRESETS[0], emptyPhrase(), defaultMidiSettings(), undefined, studio);
+  assert.ok(JSON.parse(serializeProject(original)).version < 17);
+  assert.equal(parseProject(serializeProject(original)).studio.tracks[0].frozen?.sourceChannels, undefined);
+  for (const sourceChannels of [1, 2] as const) {
+    const frozen = { ...legacy, sourceChannels };
+    assert.deepEqual(parseFrozenTrack(frozen), frozen);
+    const project = makeProject('Raw cache', FACTORY_PRESETS[0], emptyPhrase(), defaultMidiSettings(), undefined,
+      { ...studio, tracks: [{ ...track, frozen }] });
+    const wire = serializeProject(project);
+    assert.equal(JSON.parse(wire).version, 17);
+    assert.deepEqual(parseProject(wire).studio.tracks[0].frozen, frozen);
+  }
+  assert.notEqual(freezeBufferKey({ ...legacy, sourceChannels: 1 }), freezeBufferKey(legacy));
+  assert.equal(freezeBufferKey({ ...legacy, sourceChannels: 2 }), freezeBufferKey(legacy));
+  for (const sourceChannels of [0, 3, 1.5, '1', null])
+    assert.throws(() => parseFrozenTrack({ ...legacy, sourceChannels }), /source channels/);
+});
+
+test('source layouts preserve mono, stereo, mixed clips and panned pads independently of channel inserts', () => {
+  const track = newTrack('sample', 'Layout', FACTORY_PRESETS[0]);
+  track.clips = { a: { kind: 'sample', assetId: 'mono' } };
+  const channels = (id: string) => id === 'mono' ? 1 : id === 'stereo' ? 2 : undefined;
+  assert.equal(trackSourceChannels(track, channels), 1);
+  assert.equal(trackSourceChannels(track, () => undefined), 2); // Never downmix an unprepared stereo source.
+  assert.equal(trackSourceChannels({ ...track, clips: { ...track.clips, b: { kind: 'sample', assetId: 'stereo' } } }, channels), 2);
+  assert.equal(trackSourceChannels(newTrack('synth', 'Synth', FACTORY_PRESETS[0]), channels), 2);
+  const drums = newTrack('drums', 'Drums', FACTORY_PRESETS[0]);
+  assert.equal(trackSourceChannels(drums, channels), 1); // Built-in PercussionKit buffers are mono.
+  const pad = { note: 36, assetId: 'mono', gain: 1 };
+  assert.equal(trackSourceChannels({ ...drums, drumRack: [pad] }, channels), 1);
+  assert.equal(trackSourceChannels({ ...drums, drumRack: [{ ...pad, pan: 0 }] }, channels), 1);
+  assert.equal(trackSourceChannels({ ...drums, drumRack: [{ ...pad, pan: -.2 }] }, channels), 2);
+  assert.equal(trackSourceChannels({ ...drums, drumRack: [{ ...pad, assetId: 'stereo' }] }, channels), 2);
+});
+
 test('freeze prep reuses a device-rate buffer, retains source frame positions across blocks and restores exact native PCM after a clock change', async () => {
   await import('fake-indexeddb/auto');
   const { encodeWav } = await import('../src/audio/wav');
@@ -151,7 +201,7 @@ test('freeze prep reuses a device-rate buffer, retains source frame positions ac
     createBuffer(channels: number, length: number, sampleRate: number) {
       allocations++;
       const pcm = Array.from({length: channels}, () => new Float32Array(length));
-      return { sampleRate, length, duration: length / sampleRate,
+      return { sampleRate, length, numberOfChannels: channels, duration: length / sampleRate,
         copyToChannel: (data: Float32Array, ch: number, start: number) => pcm[ch].set(data, start),
         getChannelData: (ch: number) => pcm[ch] };
     },
@@ -161,6 +211,7 @@ test('freeze prep reuses a device-rate buffer, retains source frame positions ac
     const [first, second] = await Promise.all([player['loadFreeze'](track), player['loadFreeze'](track)]);
     assert.equal(first, second);
     assert.equal(allocations, 1);
+    assert.equal(first.numberOfChannels, 2); // Untagged legacy cache.
     assert.equal(first.sampleRate, 48000);
     assert.equal(first.length, Math.round(frames * 48000 / sourceRate));
     assert.ok(Math.abs(first.duration - asset.duration) <= .5 / 48000);
@@ -171,9 +222,21 @@ test('freeze prep reuses a device-rate buffer, retains source frame positions ac
       assert.ok(Math.abs(first.getChannelData(0)[i] - expected) < .002);
       assert.equal(first.getChannelData(0)[i] + first.getChannelData(1)[i], 0);
     }
+    // The exact same stored WAV may have two valid interpretations. Its mono
+    // load must not reuse the stereo AudioBuffer or erase that buffer's R plane.
+    const monoTrack = { ...track, frozen: { ...track.frozen, sourceChannels: 1 as const } };
+    const [mono, sameMono] = await Promise.all([player['loadFreeze'](monoTrack), player['loadFreeze'](monoTrack)]);
+    assert.equal(allocations, 2);
+    assert.equal(mono.numberOfChannels, 1);
+    assert.equal(mono, sameMono);
+    assert.notEqual(mono, first);
+    assert.deepEqual(mono.getChannelData(0), first.getChannelData(0));
+    const explicitStereo = await player['loadFreeze']({ ...track, frozen: { ...track.frozen, sourceChannels: 2 } });
+    assert.equal(explicitStereo, first);
+    assert.equal(allocations, 2);
     context.sampleRate = sourceRate;
     const native = await player['loadFreeze'](track);
-    assert.equal(allocations, 2);
+    assert.equal(allocations, 3);
     assert.equal(native.length, frames);
     for (let i = 0; i < frames; i++) {
       assert.equal(native.getChannelData(0)[i], input[i*2]);

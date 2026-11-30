@@ -1,0 +1,86 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Freeze source audio checks</title>
+<style>body{font:16px system-ui;background:#141821;color:#e7edf7;padding:30px}button{font:inherit;padding:12px}pre{white-space:pre-wrap}</style>
+</head><body><h1>Freeze source audio checks</h1><p>Actual Studio arrangement renderer, raw freeze, stored WAV reload, and frozen arrangement render.</p>
+<button id="run">Run freeze checks</button><pre id="results">Ready</pre>
+<script type="module">
+import { StudioPlayback } from '/src/studio/playback.ts';
+import { emptyStudio, newTrack } from '/src/studio/model.ts';
+import { FACTORY_PRESETS } from '/src/model/index.ts';
+import { neutralChannel } from '/src/studio/channelSettings.ts';
+import { freezeSourceKey } from '/src/studio/freeze.ts';
+import { storeTimelineAudio, openWavBlob } from '/src/timeline/assets.ts';
+import { encodeWav } from '/src/audio/wav.ts';
+import { MixStem } from '/src/audio/stem.ts';
+
+const effects=[{id:'filter',kind:'filter',enabled:true,type:'lowpass',frequency:350,q:Math.SQRT1_2},
+ {id:'sat',kind:'saturation',enabled:true,drive:24,mix:1,output:-12}];
+const rate=44100, amplitude=5000/32768;
+function source(channels,id){
+ const frames=rate*2,bytes=new Uint8Array(44+frames*channels*2),v=new DataView(bytes.buffer);
+ const label=(at,s)=>[...s].forEach((c,i)=>bytes[at+i]=c.charCodeAt(0));
+ label(0,'RIFF');v.setUint32(4,bytes.length-8,true);label(8,'WAVEfmt ');v.setUint32(16,16,true);
+ v.setUint16(20,1,true);v.setUint16(22,channels,true);v.setUint32(24,rate,true);v.setUint32(28,rate*channels*2,true);
+ v.setUint16(32,channels*2,true);v.setUint16(34,16,true);label(36,'data');v.setUint32(40,frames*channels*2,true);
+ for(let i=0;i<frames;i++)for(let c=0;c<channels;c++)v.setInt16(44+(i*channels+c)*2,Math.round(5000*Math.sin(2*Math.PI*(c?330:220)*i/rate)),true);
+ let binary='';for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+ return{id,name:id+'.wav',mime:'audio/wav',data:btoa(binary)};
+}
+function fixture(layout,devices,pan){
+ const state=emptyStudio(),track=newTrack('sample','Signal',FACTORY_PRESETS[0]);
+ track.gain=.7;track.pan=pan;if(devices!==undefined)track.devices=devices;
+ const layouts=layout==='mixed'?[1,2,1]:[layout==='mono'?1:2];
+ state.assets=[source(1,'mono'),source(2,'stereo')];state.scenes=[];
+ for(let i=0;i<layouts.length;i++){const id='scene'+i;state.scenes.push({id,name:id,bars:1});
+  track.clips[id]={kind:'sample',assetId:layouts[i]===1?'mono':'stereo'};
+  state.arrangement.push({id:'region'+i,sceneId:id,repeats:1});}
+ state.tracks=[track];return state;
+}
+async function samples(wav){const reader=await openWavBlob(wav);return reader.readFrames(0,(wav.size-58)/8);}
+function relative(a,b){let error=0,energy=0;for(let c=0;c<2;c++)for(let i=0;i<a[c].length;i++){
+ const x=a[c][i],y=b[c][i];if(!Number.isFinite(y))throw Error('Non-finite frozen PCM');error+=(x-y)**2;energy+=x*x;}
+ return Math.sqrt(error/energy);}
+function tone(a,hz,c=0,start=1){let re=0,im=0;const first=Math.round(start*rate),n=rate/2;
+ for(let i=0;i<n;i++){const p=2*Math.PI*hz*i/rate;re+=a[c][first+i]*Math.cos(p);im+=a[c][first+i]*Math.sin(p);}return 2*Math.hypot(re,im)/n;}
+document.querySelector('#run').onclick=async()=>{
+ const button=document.querySelector('#run'),output=document.querySelector('#results'),checks=[];button.disabled=true;
+ const context=new AudioContext({sampleRate:rate}),bus=context.createGain();bus.connect(context.destination);
+ const engine={get now(){return context.currentTime;},get state(){return context.state;},mixContext:context,masterMixInput:bus,
+ start:()=>context.resume(),onPanic:()=>()=>{},createMixStem:(fault,destination)=>new MixStem(context,destination??bus,fault)};
+ const player=new StudioPlayback(engine);
+ const check=(name,pass,values)=>{checks.push({name,pass,...values});output.textContent=JSON.stringify({checks},null,2);if(!pass)throw Error(name);};
+ try{
+  for(const [layout,mode,pan] of [['mono','dry',0],['mono','dry',.6],['mono','wet',.25],['mono','bypass',-.4],
+   ['stereo','dry',-.35],['stereo','wet',.25],['mixed','dry',0],['mixed','dry',1],['mixed','dry',-1],['mixed','wet',-.3]]){
+   output.textContent=JSON.stringify({running:[layout,mode,pan],checks},null,2);
+   const devices=mode==='dry'?undefined:{...neutralChannel,effects,enabled:mode==='wet'};
+   const state=fixture(layout,devices,pan),track=state.tracks[0];player.setSession(state);player.setTempo(120);
+   const options={trackId:track.id,tailSeconds:0,studioTrackOnlyLength:true};
+   const before=await samples(await player.renderArrangement(options));
+   let sourceChannels;
+   const raw=await player.renderArrangement({...options,freezeSource:true,onSourceChannels:n=>sourceChannels=n});
+   const rawPcm=await samples(raw),asset=await storeTimelineAudio(raw,'Freeze source check.wav');
+   const frozen={...track,frozen:{asset,bpm:120,sourceKey:freezeSourceKey(state,track,120),sourceChannels}};
+   player.setSession({...state,tracks:[frozen]});
+   const after=await samples(await player.renderArrangement(options)),relativeRmsError=relative(before,after);
+   const expectedChannels=layout==='mono'?1:2;
+   check(layout+' '+mode+' pan '+pan,sourceChannels===expectedChannels&&relativeRmsError<.0001,
+    {sourceChannels,relativeRmsError,harmonicRatio:tone(after,660)/tone(before,660),raw220:tone(rawPcm,220)});
+   if(layout==='mono'&&mode==='dry'&&pan===0){
+    const ratio=tone(before,220)/(amplitude*.7*Math.SQRT1_2);
+    check('unprocessed mono retains its original equal-power pan law',Math.abs(ratio-1)<.001,{ratio});
+    // Recreate an old centered-panner cache. No metadata must continue to mean
+    // stereo, including when the same content was already loaded as mono.
+    const legacy=new Float32Array(rawPcm[0].length*2);
+    for(let i=0;i<rawPcm[0].length;i++)legacy[i*2]=legacy[i*2+1]=rawPcm[0][i]*Math.SQRT1_2;
+    const legacyAsset=await storeTimelineAudio(encodeWav([legacy.buffer],rate,'float32'),'Legacy freeze.wav');
+    player.setSession({...state,tracks:[{...track,frozen:{asset:legacyAsset,bpm:120,sourceKey:freezeSourceKey(state,track,120)}}]});
+    const old=await samples(await player.renderArrangement(options)),legacyRelativeRmsError=relative(before,old);
+    check('legacy untagged stereo cache keeps its existing level',legacyRelativeRmsError<.0001,{relativeRmsError:legacyRelativeRmsError});
+   }
+  }
+  output.textContent=JSON.stringify({passed:checks.length,sampleRate:rate,scope:'StudioPlayback.renderArrangement → raw freeze → stored WAV → frozen StudioPlayback.renderArrangement; no UI automation',checks},null,2);
+ }catch(error){output.textContent=JSON.stringify({error:String(error),stack:error?.stack,checks},null,2);}
+ finally{player.dispose();bus.disconnect();await context.close();button.disabled=false;}
+};
+</script></body></html>

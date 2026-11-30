@@ -57,9 +57,11 @@ export function FreezeTrack({
     try {
       player.stop();
       const key = freezeSourceKey(studio, track, bpm);
+      let sourceChannels: 1 | 2 = 2;
       const wav = await player.renderArrangement({
         trackId: track.id,
         freezeSource: true,
+        onSourceChannels: channels => { sourceChannels = channels; },
         studioTrackOnlyLength: true,
         tailSeconds: FREEZE_TAIL,
         signal: abort.signal,
@@ -99,6 +101,7 @@ export function FreezeTrack({
                   asset: audio.ref,
                   sourceKey: key,
                   bpm,
+                  sourceChannels: printed ? 2 : sourceChannels,
                   ...(printed ? { nativeInsert: printed.nativeInsert } : {}),
                 },
               }

@@ -1,7 +1,9 @@
 import { reportLearnAction } from '../learn/model';
 import { defaultClipLaunch, followDestination, nextLaunchBeat, type LaunchGrid } from './clipLaunch';
 import { loadRenderDocument } from './renderDocument';
-import { freezeActive } from './freeze';
+import { freezeActive, freezeBufferKey } from './freeze';
+import { trackSampleIds } from './drumRack';
+import { trackSourceChannels, type SourceChannels } from './sourceChannels';
 import { openTimelinePCM } from '../timeline/assets';
 import { linearRegionLength, regionAt, type LinearRegion } from './linearRegions';
 import { chaseLayer } from './chase';
@@ -72,6 +74,8 @@ interface StudioAudio {
 export interface RenderOptions {
   /** Cache instrument audio before track gain, pan, inserts and the master limiter. */
   freezeSource?: boolean;
+  /** Channel interpretation of a raw cache, before inserts or the track panner. */
+  onSourceChannels?: (channels: SourceChannels) => void;
   /** A reinsertable range goes to its own stereo bus before master look-ahead. */
   timelineClip?: boolean;
   /** Encoding for a post-limiter stereo mix. All isolated stems retain float headroom. */
@@ -751,12 +755,13 @@ export class StudioPlayback {
         const t = state.tracks.find((t) => t.id === id),
           old = this.session.tracks.find((t) => t.id === id);
         return (
-          !t || t.frozen?.asset.id !== old?.frozen?.asset.id || !freezeActive(state, t, this.tempo)
+          !t || !t.frozen || !old?.frozen || freezeBufferKey(t.frozen) !== freezeBufferKey(old.frozen) ||
+          !freezeActive(state, t, this.tempo)
         );
       })
     )
       this.stop();
-    const keep = new Set(state.tracks.flatMap((t) => (t.frozen ? [t.frozen.asset.id] : [])));
+    const keep = new Set(state.tracks.flatMap((t) => (t.frozen ? [freezeBufferKey(t.frozen)] : [])));
     for (const id of this.frozenBuffers.keys())
       if (!keep.has(id)) {
         this.frozenBuffers.delete(id);
@@ -883,6 +888,22 @@ export class StudioPlayback {
     }
     return entry.reversed;
   }
+  private sourceChannels(track: StudioTrack): SourceChannels {
+    return trackSourceChannels(track, id => this.cached.get(id)?.buffer.numberOfChannels);
+  }
+  private async prepareSourceChannels(track: StudioTrack) {
+    if (track.kind === 'synth' || track.drumRack?.some(pad => !!pad.pan)) return;
+    // Session launches can prepare just one scene, while a later scene may use
+    // stereo audio. Resolve the whole track's layout once before its strip is
+    // created so lookahead, seeks and frozen playback use the same panning law.
+    const ids = [...new Set(trackSampleIds(track))];
+    if (ids.some(id => (this.cached.get(id)?.buffer.numberOfChannels ?? 0) > 1)) return;
+    for (const id of ids) {
+      const asset = this.session.assets.find(a => a.id === id);
+      if (!asset) throw Error('A track refers to an unavailable sample.');
+      if ((await this.getAsset(asset)).numberOfChannels > 1) return;
+    }
+  }
   private drumDraftEpoch = 0;
   private drumDraftSource?: AudioBufferSourceNode;
   private drumDraftEnded?: () => void;
@@ -949,6 +970,7 @@ export class StudioPlayback {
       this.stopSampleAudition();
       this.fail(message);
     }));
+    stem.setSourceChannels?.(this.sourceChannels(track));
     if (this.liveTrackGraph) {
       // The preview owns its voices, so Stop pad sound cannot cut the playing clip.
       // Its sample feeds the same pre-insert input as the transport.
@@ -996,6 +1018,8 @@ export class StudioPlayback {
       if (!track || epoch !== this.auditionEpoch || !track.drumRack?.some(p => p.note === note && p.assetId === pad.assetId)) return;
     }
     const buffer = pad ? this.sourceBuffer(pad.assetId) : this.drumBank().sample(note);
+    await this.prepareSourceChannels(track);
+    if (epoch !== this.auditionEpoch) return;
     const { stem, destination } = this.auditionMix(track);
     const level = velocity * (pad?.gain ?? 1);
     const started = stem.percussion(buffer, this.engine.now, level, note, note, pad, destination);
@@ -1054,6 +1078,8 @@ export class StudioPlayback {
     const track = this.session.tracks.find((t) => t.id === trackId);
     if (!track || !this.session.assets.some((a) => a.id === asset.id && a.data === asset.data))
       return;
+    await this.prepareSourceChannels(track);
+    if (epoch !== this.auditionEpoch) return;
     const { stem, destination } = this.auditionMix(track);
     const region = this.sampleRegion(clip, asset.id, pad, 0);
     if (region) return stem.sample(region.buffer, this.engine.now, (clip.gain ?? 1) * velocity,
@@ -1114,33 +1140,34 @@ export class StudioPlayback {
   private frozenRate = 0;
   private activeFrozen = new Set<string>();
   private async loadFreeze(track: StudioTrack): Promise<AudioBuffer> {
-    const asset = track.frozen!.asset;
+    const frozen = track.frozen!, asset = frozen.asset, key = freezeBufferKey(frozen);
     const context = this.engine.mixContext, rate = context.sampleRate;
     if (this.frozenRate !== rate) {
       this.frozenBuffers.clear();
       this.preparedFrozen.clear();
       this.frozenRate = rate;
     }
-    const previous = this.frozenBuffers.get(asset.id);
+    const previous = this.frozenBuffers.get(key);
     if (previous) return previous;
     const load = (async () => {
       // WebKit's cross-rate BufferSource playback attenuates treble. Convert once
       // off the transport clock, so the native source runs at exactly one frame per frame.
       const data = pcmReaderAtRate(asset, rate, await openTimelinePCM(asset));
       const frames = Math.round(asset.frames * rate / asset.sampleRate);
-      const buffer = context.createBuffer(2, frames, rate);
+      const channels = frozen.sourceChannels ?? 2;
+      const buffer = context.createBuffer(channels, frames, rate);
       for (let start = 0; start < frames; start += 32768) {
         const block = await data.readFrames(start, Math.min(32768, frames - start));
         buffer.copyToChannel(block[0] as Float32Array<ArrayBuffer>, 0, start);
-        buffer.copyToChannel(block[1] as Float32Array<ArrayBuffer>, 1, start);
+        if (channels === 2) buffer.copyToChannel(block[1] as Float32Array<ArrayBuffer>, 1, start);
       }
       return buffer;
     })();
-    this.frozenBuffers.set(asset.id, load);
+    this.frozenBuffers.set(key, load);
     try {
       return await load;
     } catch (error) {
-      if (this.frozenBuffers.get(asset.id) === load) this.frozenBuffers.delete(asset.id);
+      if (this.frozenBuffers.get(key) === load) this.frozenBuffers.delete(key);
       throw Error(
         'The frozen WAV for ' +
           track.name +
@@ -1163,7 +1190,7 @@ export class StudioPlayback {
         fromBeat !== undefined &&
         this.useFrozen(t)
       ) {
-        const id = t.frozen!.asset.id,
+        const id = freezeBufferKey(t.frozen!),
           buffer = await this.loadFreeze(t);
         if (this.frozenBuffers.has(id) && buffer.sampleRate === this.frozenRate) this.preparedFrozen.set(id, buffer);
         continue;
@@ -1204,6 +1231,10 @@ export class StudioPlayback {
       const a = this.session.assets.find((x) => x.id === id);
       if (!a) throw Error('A clip refers to an unavailable sample.');
       await this.getAsset(a);
+    }
+    for (const track of this.session.tracks) {
+      if ((onlyTrack && track.id !== onlyTrack) || (fromBeat !== undefined && this.useFrozen(track))) continue;
+      await this.prepareSourceChannels(track);
     }
     // Warm the first playable regions before starting the transport clock.
     for (const clip of textures) {
@@ -1298,6 +1329,8 @@ export class StudioPlayback {
     }
   }
   private mixStrip(stem: MixStem, track: StudioTrack, beat: number) {
+    stem.setSourceChannels?.(this.activeFrozen.has(track.id)
+      ? (track.frozen?.sourceChannels ?? 2) : this.sourceChannels(track));
     const lanes = this.arranged
       ? this.session.automation?.filter((lane) => !this.mixCapture.overrides(lane))
       : undefined;
@@ -1680,7 +1713,7 @@ export class StudioPlayback {
       if (mode === 'arrangement' && this.allowFreeze)
         for (const track of this.session.tracks) {
           if (!track.frozen || !this.useFrozen(track)) continue;
-          const buffer = this.preparedFrozen.get(track.frozen.asset.id);
+          const buffer = this.preparedFrozen.get(freezeBufferKey(track.frozen));
           if (!buffer) continue;
           this.activeFrozen.add(track.id);
           this.strip(track, startBeat).playFrozen(
@@ -2416,7 +2449,7 @@ export class StudioPlayback {
       createMixStem: (_fault, destination) =>
         new MixStem(offline, destination ?? raw ?? trackBus, (message) => {
           fault = message;
-        }),
+        }, false, !!raw),
     };
     const player = new StudioPlayback(virtual, true);
     player.detectorOnly = keyGroup;
@@ -2504,6 +2537,7 @@ export class StudioPlayback {
       (raw ?? (single ? trackBus : ceiling)).connect(capture.node);
       abort();
       await player.playArrangement();
+      if (raw) options.onSourceChannels?.(player.sourceChannels(scoped.tracks[0]));
       if (player.automationOutput) {
         takeBus.disconnect();
         takeBus.gain.value = 1;
