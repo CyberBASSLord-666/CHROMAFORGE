@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import {
   makeProject,
   serializeProject,
@@ -90,7 +90,7 @@ function stereoEnergy(data: Buffer, findOnset: boolean) {
     mid += (l + r) ** 2;
     side += (l - r) ** 2;
   }
-  return { mid: Math.sqrt(mid), side: Math.sqrt(side) };
+  return { rate, mid: Math.sqrt(mid), side: Math.sqrt(side) };
 }
 
 test('channel EQ, width, dynamics and bypass change the rendered stereo signal', async ({
@@ -145,6 +145,32 @@ test('editable parametric bands shape real stereo playback, mixer and isolated W
   page,
 }) => {
   test.setTimeout(100000);
+  // Exercise a common 48 kHz device clock even on runners that default to
+  // 44.1 kHz. The Studio freeze and master remain at their actual export rate.
+  await page.addInitScript(() => {
+    const measurement = Object.assign(window, { eqCapturedFrames: 0 });
+    window.AudioWorkletNode = new Proxy(window.AudioWorkletNode, {
+      construct(target, args) {
+        const node = Reflect.construct(target, args) as AudioWorkletNode;
+        if (args[1] === 'chromaforge-capture') {
+          node.port.addEventListener('message', ({data}) => {
+            if (data.type !== 'pcm') return;
+            // Observe the actual recorder's default 16-bit stereo PCM. Ignore any
+            // silence while the device-rate freeze is being prepared.
+            const pcm = new Int16Array(data.data);
+            const first = measurement.eqCapturedFrames > 0 ? 0 : pcm.findIndex(v => Math.abs(v) > 66);
+            if (first >= 0) measurement.eqCapturedFrames += pcm.length / 2 - Math.floor(first / 2);
+          });
+        }
+        return node;
+      },
+    });
+    window.AudioContext = new Proxy(window.AudioContext, {
+      construct(target, args) {
+        return Reflect.construct(target, [{ ...args[0], sampleRate: 48000 }]);
+      },
+    });
+  });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
@@ -203,12 +229,23 @@ test('editable parametric bands shape real stereo playback, mixer and isolated W
   expect(frozen.side / wet.side).toBeCloseTo(1, 2);
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
   await page.getByRole('button', { name: 'Play arrangement', exact: true }).click();
-  await expect(page.getByText('Arrangement live', { exact: true })).toBeVisible();
-  await page.waitForTimeout(1100);
+  // A short song can finish between UI observations. Keep the take running
+  // until it actually contains a full second after the first sounding frame.
+  await page.waitForFunction(
+    () => (window as Window & { eqCapturedFrames: number }).eqCapturedFrames >= 48000,
+    undefined,
+    { timeout: 30000 },
+  );
   const [live] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: 'Finish WAV', exact: true }).click(),
   ]);
-  const heard = stereoEnergy(await readFile((await live.path())!), true);
-  expect(heard.mid / heard.side / (wet.mid / wet.side)).toBeCloseTo(1, 1);
+  const liveBytes = await readFile((await live.path())!);
+  const heard = stereoEnergy(liveBytes, true);
+  const ratio = heard.mid / heard.side / (wet.mid / wet.side);
+  const evidence = { dry, wet, stem, frozen, heard, ratio };
+  await writeFile(test.info().outputPath('eq-cross-rate.json'), JSON.stringify(evidence, null, 2));
+  expect(frozen.rate).toBe(44100);
+  expect(heard.rate).toBe(48000);
+  expect(ratio).toBeCloseTo(1, 2);
 });

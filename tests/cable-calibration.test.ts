@@ -170,6 +170,15 @@ test('the shipped probe emits exactly three bounded bursts on the chosen wire, i
   assert.deepEqual(wire, reference);
   if (!captured) throw Error('Probe did not send its captured PCM');
   assert.equal(measureReturn(captured, rate).frames, lag);
+  const unplugged = new Probe(options);
+  const openWire = new Float32Array(reference.length);
+  for (let pos = 0; pos < frames; pos += 128) {
+    const right = new Float32Array(128);
+    assert.equal(unplugged.process([[]], [[new Float32Array(128), right]]), pos + 128 < frames);
+    openWire.set(right, pos);
+  }
+  assert.deepEqual(openWire, reference);
+  assert.throws(() => measureReturn(captured!, rate), /No usable return/);
   const stopped = new Probe(options);
   stopped.port.onmessage();
   const silent = new Float32Array(128);
@@ -219,6 +228,9 @@ test('an unverified sink, unavailable output channel or late microphone permissi
       /expose that output channel/,
     );
     assert.equal(attempts, 0);
+    // Web Audio uses maxChannelCount = 0 for fixed destinations. A fixed
+    // stereo sink can still send the right channel when channelCount is two.
+    Object.defineProperty(ctx.destination, 'maxChannelCount', { value: 0 });
     const waiting = measureCable(ctx, 'line-in', 'interface', 0, 1, ac.signal, destination);
     assert.equal(attempts, 1);
     ac.abort();

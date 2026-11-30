@@ -61,6 +61,12 @@ async function installInterface(page: Page) {
           bench.ctx = this;
           bench.sink = id;
           if (!bench.delay && id) {
+            // The named virtual interface has two independent output terminals;
+            // the host's headless system-default sink can report zero or mono.
+            Object.defineProperties(this.destination, {
+              channelCount: { configurable: true, value: 2 },
+              maxChannelCount: { configurable: true, value: 2 },
+            });
             if (!bench.master || bench.master.context !== this)
               throw Error('Native master meter was not connected');
             const channels = this.createChannelSplitter(2),
@@ -92,7 +98,10 @@ async function installInterface(page: Page) {
       };
       return inputTap as unknown as MediaStreamAudioSourceNode;
     };
-    Object.defineProperties(navigator.mediaDevices, {
+    // WebKit can omit navigator.mediaDevices entirely in a browser with no
+    // authorized capture hardware. Provide the whole simulated device boundary.
+    const devices = new EventTarget();
+    Object.defineProperties(devices, {
       enumerateDevices: { configurable: true, value: async () => [input, output] },
       selectAudioOutput: { configurable: true, value: async () => output },
       getUserMedia: {
@@ -112,31 +121,35 @@ async function installInterface(page: Page) {
               'NotAllowedError',
             );
           if (!bench.ctx || !bench.delay) throw Error('The named output was not activated');
-          const physical = bench.ctx.createMediaStreamDestination();
-          bench.delay.connect(physical);
-          const track = physical.stream.getAudioTracks()[0],
-            raw = track.getSettings.bind(track);
-          Object.defineProperty(track, 'getSettings', {
-            value: () => ({
-              ...raw(),
+          // The track carries the device identity and lifecycle. Its samples come
+          // from the native cable DelayNode when the application opens this stream.
+          // Headless WebKit can run Web Audio without creating OS capture tracks.
+          const track = Object.assign(new EventTarget(), {
+            kind: 'audio',
+            label: input.label,
+            readyState: 'live',
+            getSettings: () => ({
               deviceId: input.deviceId,
               channelCount: 1,
               echoCancellation: false,
               noiseSuppression: false,
               autoGainControl: false,
             }),
-          });
-          const stop = track.stop.bind(track);
-          track.stop = () => {
-            bench.delay!.disconnect(physical);
-            stop();
-          };
-          streams.set(physical.stream, bench.delay);
+            stop() {
+              this.readyState = 'ended';
+            },
+          }) as unknown as MediaStreamTrack;
+          const stream = {
+            getAudioTracks: () => [track],
+            getTracks: () => [track],
+          } as unknown as MediaStream;
+          streams.set(stream, bench.delay);
           bench.tracks.push(track);
-          return physical.stream;
+          return stream;
         },
       },
     });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, get: () => devices });
   });
 }
 
@@ -169,7 +182,10 @@ function gridWav() {
 }
 async function runAudio(page: Page, seconds: number) {
   const target = await page.evaluate((s) => window.calibrationBench.ctx!.currentTime + s, seconds);
-  await page.waitForFunction((at) => window.calibrationBench.ctx!.currentTime >= at, target);
+  await page.waitForFunction((at) => window.calibrationBench.ctx!.currentTime >= at, target, {
+    polling: 32,
+    timeout: 9000,
+  });
 }
 
 test('a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard', async ({
@@ -179,6 +195,13 @@ test('a musician retries microphone permission, calibrates a named cable and rec
   await installInterface(page);
   await installSimulatedInput(page, 'Bench keyboard');
   await page.goto('./');
+  // Fail at device installation with its actual inventory instead of waiting for
+  // an unavailable <option> for the duration of the run.
+  expect(
+    await page.evaluate(async () =>
+      (await navigator.mediaDevices?.enumerateDevices())?.map((d) => d.deviceId),
+    ),
+  ).toEqual(['cable-input', 'cable-output']);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Start audio').click();
   await button('Connect MIDI').click();
@@ -205,6 +228,15 @@ test('a musician retries microphone permission, calibrates a named cable and rec
   expect(
     await page.evaluate(() => localStorage.getItem('chromaforge.cable-calibration.v1')),
   ).toBeNull();
+  // Only the right terminal is cabled. A probe on the left must complete
+  // without inventing or saving a measurement, then allow the correct route.
+  await panel.getByLabel('Physical send output channel').selectOption('0');
+  await button('Measure cable round trip').click();
+  await expect(receipt).toContainText('No usable return', { timeout: 12000 });
+  expect(
+    await page.evaluate(() => localStorage.getItem('chromaforge.cable-calibration.v1')),
+  ).toBeNull();
+  await panel.getByLabel('Physical send output channel').selectOption('1');
   await button('Measure cable round trip').click();
   await expect(receipt).toContainText('Measured and saved', { timeout: 14000 });
   const reading = await page.evaluate(

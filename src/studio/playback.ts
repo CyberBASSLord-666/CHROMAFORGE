@@ -28,7 +28,7 @@ import { crossfadeGain, directRoute, defaultRouting } from './routing';
 import { sliceBounds } from './sampleSlices';
 import { StudioStageFrames } from './stageFrames';
 import { canContinue, clipEvents, phraseFingerprint } from './continuity';
-import { linkedTimelineSeconds } from '../timeline/dsp';
+import { linkedTimelineSeconds, pcmReaderAtRate } from '../timeline/dsp';
 import { queuePCM, RenderStream, TimelinePlayer } from '../timeline/render';
 import {
   arrangementEndBeat,
@@ -1041,16 +1041,26 @@ export class StudioPlayback {
       : freezeActive(this.session, track, this.tempo));
   }
   private frozenBuffers = new Map<string, Promise<AudioBuffer>>();
+  private frozenRate = 0;
   private activeFrozen = new Set<string>();
   private async loadFreeze(track: StudioTrack): Promise<AudioBuffer> {
     const asset = track.frozen!.asset;
+    const context = this.engine.mixContext, rate = context.sampleRate;
+    if (this.frozenRate !== rate) {
+      this.frozenBuffers.clear();
+      this.preparedFrozen.clear();
+      this.frozenRate = rate;
+    }
     const previous = this.frozenBuffers.get(asset.id);
     if (previous) return previous;
     const load = (async () => {
-      const data = await openTimelinePCM(asset);
-      const buffer = this.engine.mixContext.createBuffer(2, asset.frames, asset.sampleRate);
-      for (let start = 0; start < asset.frames; start += 32768) {
-        const block = await data.readFrames(start, Math.min(32768, asset.frames - start));
+      // WebKit's cross-rate BufferSource playback attenuates treble. Convert once
+      // off the transport clock, so the native source runs at exactly one frame per frame.
+      const data = pcmReaderAtRate(asset, rate, await openTimelinePCM(asset));
+      const frames = Math.round(asset.frames * rate / asset.sampleRate);
+      const buffer = context.createBuffer(2, frames, rate);
+      for (let start = 0; start < frames; start += 32768) {
+        const block = await data.readFrames(start, Math.min(32768, frames - start));
         buffer.copyToChannel(block[0] as Float32Array<ArrayBuffer>, 0, start);
         buffer.copyToChannel(block[1] as Float32Array<ArrayBuffer>, 1, start);
       }
@@ -1060,7 +1070,7 @@ export class StudioPlayback {
     try {
       return await load;
     } catch (error) {
-      this.frozenBuffers.delete(asset.id);
+      if (this.frozenBuffers.get(asset.id) === load) this.frozenBuffers.delete(asset.id);
       throw Error(
         'The frozen WAV for ' +
           track.name +
@@ -1085,7 +1095,7 @@ export class StudioPlayback {
       ) {
         const id = t.frozen!.asset.id,
           buffer = await this.loadFreeze(t);
-        if (this.frozenBuffers.has(id)) this.preparedFrozen.set(id, buffer);
+        if (this.frozenBuffers.has(id) && buffer.sampleRate === this.frozenRate) this.preparedFrozen.set(id, buffer);
         continue;
       }
       for (const id of fromBeat !== undefined && t.regions

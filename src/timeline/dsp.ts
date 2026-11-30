@@ -59,6 +59,37 @@ function resampleKernel(ratio: number) {
     return weights;
   });
 }
+type SourceReader = Awaited<ReturnType<OpenPCM>>;
+type Kernel = ReturnType<typeof resampleKernel>;
+async function readRateConverted(
+  asset: TimelineAsset, reader: SourceReader, ratio: number, kernel: Kernel, start: number, count: number,
+) {
+  const from = Math.max(0, Math.floor(start * ratio) - 12);
+  const raw = await reader.readFrames(from, Math.max(0, Math.ceil((start + count) * ratio) + 12 - from));
+  const out = Array.from({ length: asset.channels }, () => new Float32Array(count));
+  for (let j = 0; j < count; j++) {
+    const src = (start + j) * ratio;
+    if (src >= asset.frames) break;
+    const floor = Math.floor(src), pos = floor - 11 - from;
+    const weights = kernel[Math.floor((src - floor) * 128)];
+    for (let ch = 0; ch < out.length; ch++) {
+      let sum = 0;
+      const input = raw[ch];
+      for (let k = Math.max(0, -pos), end = Math.min(24, input.length - pos); k < end; k++)
+        sum += input[pos + k] * weights[k];
+      out[ch][j] = sum;
+    }
+  }
+  return out;
+}
+
+/** Keep the original PCM path at unity and carry the same fractional source clock across blocks. */
+export function pcmReaderAtRate(asset: TimelineAsset, rate: number, reader: SourceReader): SourceReader {
+  const ratio = asset.sampleRate / rate;
+  if (ratio === 1) return reader;
+  const kernel = resampleKernel(ratio);
+  return { readFrames: (start, count) => readRateConverted(asset, reader, ratio, kernel, start, count) };
+}
 class Sources {
   private readers = new Map<string, Awaited<ReturnType<OpenPCM>>>();
   private blocks = new Map<string, Float32Array[]>();
@@ -85,31 +116,12 @@ class Sources {
     let out: Float32Array[];
     if (ratio === 1) out = await reader.readFrames(base, BLOCK);
     else {
-      const from = Math.max(0, Math.floor(base * ratio) - 12);
-      const raw = await reader.readFrames(
-        from,
-        Math.max(0, Math.ceil((base + BLOCK) * ratio) + 12 - from),
-      );
       let kernel = this.kernels.get(ratio);
       if (!kernel) {
         kernel = resampleKernel(ratio);
         this.kernels.set(ratio, kernel);
       }
-      out = Array.from({ length: a.channels }, () => new Float32Array(BLOCK));
-      for (let j = 0; j < BLOCK; j++) {
-        const src = (base + j) * ratio;
-        if (src >= a.frames) break;
-        const floor = Math.floor(src),
-          pos = floor - 11 - from,
-          weights = kernel[Math.floor((src - floor) * 128)];
-        for (let ch = 0; ch < out.length; ch++) {
-          let sum = 0;
-          const input = raw[ch];
-          for (let k = Math.max(0, -pos), end = Math.min(24, input.length - pos); k < end; k++)
-            sum += input[pos + k] * weights[k];
-          out[ch][j] = sum;
-        }
-      }
+      out = await readRateConverted(a, reader, ratio, kernel, base, BLOCK);
     }
     this.blocks.set(key, out);
     if (this.blocks.size > 128) this.blocks.delete(this.blocks.keys().next().value!);

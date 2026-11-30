@@ -148,7 +148,57 @@ async function finishColdStart(page: Page, fail = false) {
   ).toBeVisible();
 }
 
-test('a held key survives cold audio startup while released taps stay silent', async ({ page }) => {
+interface ColdNoteProbe {
+  sent: { type: string; id: string; note: number; at: number }[];
+  soundingAt?: number;
+  silentAt?: number;
+  lastFrame: number;
+  masterPeak: number;
+  consumedRelease: boolean;
+}
+type ColdNoteWindow = Window & { coldNote: ColdNoteProbe };
+
+async function observeColdNote(page: Page) {
+  await page.addInitScript(() => {
+    const probe: ColdNoteProbe = { sent: [], lastFrame: 0, masterPeak: 0, consumedRelease: false };
+    (window as ColdNoteWindow).coldNote = probe;
+    window.AudioWorkletNode = new Proxy(AudioWorkletNode, {
+      construct(WorkletNode, args) {
+        const node = Reflect.construct(WorkletNode, args) as AudioWorkletNode;
+        if (args[1] === 'chromaforge-instrument') {
+          node.port.postMessage = new Proxy(node.port.postMessage, {
+            apply(send, port, args) {
+              const { event, at } = args[0];
+              if (event?.source === 'keys' && (event.type === 'noteOn' || event.type === 'noteOff')) {
+                probe.sent.push({ type: event.type, id: event.id, note: event.note, at });
+              }
+              return Reflect.apply(send, port, args);
+            },
+          });
+          node.port.addEventListener('message', ({ data }) => {
+            if (!Array.isArray(data.voices)) return;
+            probe.lastFrame = data.time;
+            if (data.voices.some((v: { source: string }) => v.source === 'keys')) {
+              probe.soundingAt ??= data.time;
+            } else if (probe.soundingAt !== undefined) {
+              probe.silentAt ??= data.time;
+            }
+          });
+          node.port.start();
+        } else if (args[1] === 'chromaforge-capture') {
+          node.port.addEventListener('message', ({ data }) => {
+            if (data.type === 'meter') probe.masterPeak = Math.max(probe.masterPeak, data.peak);
+          });
+          node.port.start();
+        }
+        return node;
+      },
+    });
+  });
+}
+
+test('a held key survives cold audio startup while released taps stay silent', async ({ page }, info) => {
+  await observeColdNote(page);
   await gateInstrumentDownload(page);
   await page.goto('./');
   await beginColdStart(page);
@@ -161,8 +211,37 @@ test('a held key survives cold audio startup while released taps stay silent', a
   await finishColdStart(page);
   await expect(page.locator('.cf-field-notes')).toHaveText('C3');
   await expect(page.getByTestId('synth-voice-count')).toHaveText('1 voice');
+  // A widget that owns the new focus can handle keyup. The instrument still owns the key already held.
+  await page.getByLabel('Field view').evaluate((select) => {
+    (select as HTMLElement).focus();
+    select.addEventListener('keyup', (event) => {
+      (window as ColdNoteWindow).coldNote.consumedRelease = true;
+      event.stopPropagation();
+    }, { once: true });
+  });
   await page.keyboard.up('a');
-  await expect(page.getByTestId('synth-voice-count')).toHaveText('0 voices');
+  const releaseLimit = FACTORY_PRESETS[0].release + 0.35;
+  try {
+    // Measure release in actual worklet time. A missed note-off or a stuck voice fails even when the page is busy.
+    await page.waitForFunction((limit) => {
+      const p = (window as ColdNoteWindow).coldNote;
+      if (!p.consumedRelease) return false;
+      const off = p.sent.find((e) => e.type === 'noteOff');
+      return !off || p.silentAt !== undefined || p.lastFrame > off.at + limit;
+    }, releaseLimit, { timeout: 15_000 });
+    const p = await page.evaluate(() => (window as ColdNoteWindow).coldNote);
+    expect(p.sent.map((e) => [e.type, e.note])).toEqual([['noteOn', 48], ['noteOff', 48]]);
+    expect(p.sent[1].id).toBe(p.sent[0].id);
+    expect(p.masterPeak).toBeGreaterThan(0.001);
+    expect(p.soundingAt).toBeDefined();
+    expect(p.silentAt).toBeDefined();
+    expect(p.silentAt! - p.sent[1].at).toBeGreaterThan(0);
+    expect(p.silentAt! - p.sent[1].at).toBeLessThanOrEqual(releaseLimit);
+    await expect(page.getByTestId('synth-voice-count')).toHaveText('0 voices');
+  } finally {
+    const result = await page.evaluate(() => (window as ColdNoteWindow).coldNote);
+    await info.attach('cold-key-audio-clock', { body: JSON.stringify(result), contentType: 'application/json' });
+  }
 });
 
 test('MIDI and pointer holds survive cold audio startup and release independently', async ({

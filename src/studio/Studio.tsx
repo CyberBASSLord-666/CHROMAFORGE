@@ -207,7 +207,8 @@ export function Studio({
   const [trackId, setTrackId] = useState(''),
     [sceneId, setSceneId] = useState(''),
     [addKind, setAddKind] = useState<TrackKind>('synth');
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<'arrange' | 'scene' | 'clip' | 'import'>();
+  const busy = pendingAction !== undefined;
   const [demoName, setDemoName] = useState('Circuit Bloom');
   const [loadingDemo, setLoadingDemo] = useState(false);
   const pendingDemo = useRef<AbortController | null>(null);
@@ -327,7 +328,7 @@ export function Studio({
     startStep = 0,
   ) {
     if (busy) return;
-    setBusy(true);
+    setPendingAction(kind);
     try {
       await startAudio();
       if (kind === 'arrange') await playback.playArrangement(startStep);
@@ -341,7 +342,7 @@ export function Studio({
     } catch (e) {
       notify(errorMessage(e));
     } finally {
-      setBusy(false);
+      setPendingAction(undefined);
     }
   }
   function capture() {
@@ -388,7 +389,7 @@ export function Studio({
     const id = track.id,
       slot = scene.id,
       previousClip = track.clips[slot];
-    setBusy(true);
+    setPendingAction('import');
     try {
       const asset = await playback.importSample(file);
       if (!mounted.current) return;
@@ -426,7 +427,7 @@ export function Studio({
     } catch (e) {
       notify(errorMessage(e));
     } finally {
-      setBusy(false);
+      setPendingAction(undefined);
     }
   }
   function append() {
@@ -516,12 +517,14 @@ export function Studio({
           )}
         </div>
         <div className="studio-transport">
-          <span className="studio-mode">
-            {transport.mode === 'stopped'
-              ? 'Stopped'
-              : transport.mode === 'scene'
-                ? 'Session live'
-                : 'Arrangement live'}
+          <span className="studio-mode" aria-live="polite">
+            {pendingAction === 'arrange' && transport.mode === 'stopped'
+              ? 'Preparing arrangement…'
+              : transport.mode === 'stopped'
+                ? 'Stopped'
+                : transport.mode === 'scene'
+                  ? 'Session live'
+                  : 'Arrangement live'}
           </span>
           {liveScene && transport.mode !== 'stopped' && (
             <span>

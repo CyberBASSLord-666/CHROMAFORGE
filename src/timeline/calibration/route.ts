@@ -93,9 +93,10 @@ export async function measureCable(
     throw Error('The selected Timeline playback route is no longer active.');
   if (!navigator.mediaDevices?.getUserMedia)
     throw Error('Microphone access requires a supported standalone browser on HTTPS or localhost.');
+  // A zero maximum denotes a fixed layout. Its actual channelCount still applies.
   if (
     ctx.destination.channelCount <= outputChannel ||
-    ctx.destination.maxChannelCount <= outputChannel
+    (ctx.destination.maxChannelCount > 0 && ctx.destination.maxChannelCount <= outputChannel)
   )
     throw Error('The playback device did not expose that output channel.');
   const opening = navigator.mediaDevices.getUserMedia({

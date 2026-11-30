@@ -19,6 +19,10 @@ The tests below exercise the released application's entry points and check the r
 | Separate a finished mix | The optional desktop model estimates vocals, drums, bass and other. Known-source measurements and the upright-bass exception are reported in the [separation guide](docs/STEM-SEPARATION.md). The browser imports aligned float WAVs, exports them unchanged in a project and undoes their placement together. [Grouped import](e2e/aligned-stems.spec.ts) |
 | Compatibility | The 1.15 readers reopen legacy instrument, preset-bank and project files. New instrument v2, preset bank v3 and project v16 guard settings older readers would otherwise discard. [Persistence tests](tests/project-v16-persistence.test.ts) |
 
+A cross-rate playback test froze at 44.1 kHz and played through a 48 kHz output. The original frozen playback attenuated the 7 kHz component against the 80 Hz reference in macOS WebKit. Local Linux WebKit reproduced the live-to-render ratio of 1.084. After preparing the buffer at the device rate, the measured ratio was 0.99995, with a pass criterion of 1.000 ± 0.005. Same-rate playback remains sample-exact. [Cross-rate regression](e2e/channel-devices.spec.ts) · [Sample and timing checks](tests/track-freeze.test.ts)
+
+The virtual-cable browser test exercises microphone denial, a disconnected cable, reconnection, and actual overdub placement in an exported WAV. At 44.1 kHz local WebKit measured 4,626 frames and aligned the independently recorded transients to within 2.77 ms. [Virtual cable and recorded PCM](e2e/cable-calibration.spec.ts)
+
 ## Version 1.15.0
 
 Both six-track demo sessions reopened in fresh browser profiles. Their saved MIDI arrangements matched the app exports byte for byte. The stereo 44.1 kHz, 24-bit release masters measured −14.4 LUFS and −1.2 dBTP for Last Train Through Lehi, and −16.0 LUFS and −1.4 dBTP for The Long Way Back. Neither file contained clipped samples. These are offline signal measurements.

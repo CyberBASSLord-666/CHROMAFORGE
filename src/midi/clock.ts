@@ -12,7 +12,6 @@ type ClockPort = Pick<MIDIOutput, 'send'> & { clear?: () => void };
 interface PendingMessage {
   at: number;
   bytes: number[];
-  timer?: ReturnType<typeof setTimeout>;
 }
 export class MidiClockSender implements ArrangementMidiClock {
   private port?: ClockPort;
@@ -21,6 +20,7 @@ export class MidiClockSender implements ArrangementMidiClock {
   private engaged = false;
   private next = 0;
   private future: PendingMessage[] = [];
+  private timer?: ReturnType<typeof setTimeout>;
   private pendingStop: number | null = null;
   constructor(
     private readonly fail: (reason: string, timingOnly?: boolean) => void,
@@ -56,26 +56,41 @@ export class MidiClockSender implements ArrangementMidiClock {
   private write(bytes: number[], at?: number) {
     const port = this.port;
     if (!port) return false;
-    const delay = at === undefined ? 0 : at - this.now();
-    if (at === undefined || delay <= 0) return this.emit(port, bytes, at);
+    if (at === undefined) return this.emit(port, bytes);
     const entry: PendingMessage = { bytes, at };
     if (typeof port.clear === 'function') {
       if (!this.emit(port, bytes, at)) return false;
-    } else {
-      // Some Chromium MIDIOutput implementations have send() but no clear().
-      // Keep these in application-owned timeouts so Panic can retract them.
-      // The original audio-mapped timestamp is still supplied to the driver.
-      entry.timer = setTimeout(() => {
-        this.future = this.future.filter((item) => item !== entry);
-        if (this.port === port) this.emit(port, bytes, at);
-      }, Math.ceil(delay));
+      if (at > this.now()) this.future.push(entry);
+      return true;
     }
-    this.future.push(entry);
+    // Ports without clear() need a retractable queue. Preserve wire order for
+    // equal timestamps (position, continue, pulse), even across a timer tick.
+    const index = this.future.findIndex((message) => message.at > at);
+    if (index === -1) this.future.push(entry);
+    else this.future.splice(index, 0, entry);
+    if (index === 0 || this.timer === undefined || this.future[0].at <= this.now())
+      return this.flush(port);
+    return true;
+  }
+  private flush(port: ClockPort) {
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    while (this.future.length) {
+      const first = this.future[0];
+      const delay = first.at - this.now();
+      if (delay > 0) {
+        this.timer = setTimeout(() => this.flush(port), Math.ceil(delay));
+        break;
+      }
+      this.future.shift();
+      if (!this.emit(port, first.bytes, first.at)) return false;
+    }
     return true;
   }
   private prune() {
     const t = this.now();
-    this.future = this.future.filter((e) => e.timer !== undefined || e.at > t);
+    if (typeof this.port?.clear === 'function')
+      this.future = this.future.filter((e) => e.at > t);
     if (
       this.pendingStop !== null &&
       this.pendingStop <= t &&
@@ -84,7 +99,8 @@ export class MidiClockSender implements ArrangementMidiClock {
       this.pendingStop = null;
   }
   private clear() {
-    for (const item of this.future) if (item.timer !== undefined) clearTimeout(item.timer);
+    clearTimeout(this.timer);
+    this.timer = undefined;
     this.future = [];
     try {
       this.port?.clear?.();

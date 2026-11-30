@@ -111,21 +111,19 @@ test('blank studio accepts programmable drums and an embedded WAV clip and rejec
       Math.round(8000 * Math.sin((i * 2 * Math.PI * 220) / rate)),
       44 + i * 2,
     );
-  const file = studio.locator('input[type=file]');
-  await file.setInputFiles({
-    name: 'sine.wav',
-    mimeType: 'audio/wav',
-    buffer: bytes,
-  });
+  const chooseSample = async (name: string, buffer: Buffer) => {
+    const [picker] = await Promise.all([
+      page.waitForEvent('filechooser'),
+      button('Import audio sample').click(),
+    ]);
+    await picker.setFiles({ name, mimeType: 'audio/wav', buffer });
+  };
+  await chooseSample('sine.wav', bytes);
   await expect(studio.locator('.studio-sample > p')).toHaveText('sine.wav');
   await button('Launch Sample 1 in Scene 1').click();
   await expect(studio.locator('.studio-slot.is-playing')).toHaveCount(1);
   await button('Stop studio').click();
-  await file.setInputFiles({
-    name: 'invalid.wav',
-    mimeType: 'audio/wav',
-    buffer: Buffer.from('invalid'),
-  });
+  await chooseSample('invalid.wav', Buffer.from('invalid'));
   await expect(
     page.getByText(
       /could not read this sample|could not read the sample duration/i,

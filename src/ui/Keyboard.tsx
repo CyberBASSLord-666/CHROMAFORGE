@@ -188,10 +188,11 @@ export function Keyboard({
       gestures.end('kbd:' + e.code);
     }
     window.addEventListener('keydown', down);
-    window.addEventListener('keyup', up);
+    // Physical keys can be released over a different control. Retire owned gestures before a focused widget consumes keyup.
+    window.addEventListener('keyup', up, true);
     return () => {
       window.removeEventListener('keydown', down);
-      window.removeEventListener('keyup', up);
+      window.removeEventListener('keyup', up, true);
     };
   }, [available, base, canType, chords, gestures, pedal, velocity, keymap]);
 

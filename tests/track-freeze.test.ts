@@ -115,3 +115,55 @@ test('portable native track inserts retain their independent returns, bypass sta
     /native/,
   );
 });
+
+test('freeze prep reuses a device-rate buffer, retains source frame positions across blocks and restores exact native PCM after a clock change', async () => {
+  await import('fake-indexeddb/auto');
+  const { encodeWav } = await import('../src/audio/wav');
+  const { storeTimelineAudio } = await import('../src/timeline/assets');
+  const { StudioPlayback } = await import('../src/studio/playback');
+  const sourceRate = 44100, frames = 44507;
+  const input = new Float32Array(frames * 2);
+  for (let i = 0; i < frames; i++) {
+    const angle = 2 * Math.PI * 7000 * i / sourceRate;
+    input[i * 2] = Math.sin(angle) * .2;
+    input[i * 2 + 1] = -input[i * 2];
+  }
+  const asset = await storeTimelineAudio(encodeWav([input.buffer], sourceRate, 'float32'), 'Clock test.wav');
+  const studio = demoStudio(), track = studio.tracks[0];
+  track.frozen = { asset, bpm: 120, sourceKey: freezeSourceKey(studio, track, 120) };
+  let allocations = 0;
+  const context = {
+    sampleRate: 48000,
+    createBuffer(channels: number, length: number, sampleRate: number) {
+      allocations++;
+      const pcm = Array.from({length: channels}, () => new Float32Array(length));
+      return { sampleRate, length, duration: length / sampleRate,
+        copyToChannel: (data: Float32Array, ch: number, start: number) => pcm[ch].set(data, start),
+        getChannelData: (ch: number) => pcm[ch] };
+    },
+  };
+  const player = new StudioPlayback({ mixContext: context, onPanic: () => () => {} } as never);
+  try {
+    const [first, second] = await Promise.all([player['loadFreeze'](track), player['loadFreeze'](track)]);
+    assert.equal(first, second);
+    assert.equal(allocations, 1);
+    assert.equal(first.sampleRate, 48000);
+    assert.equal(first.length, Math.round(frames * 48000 / sourceRate));
+    assert.ok(Math.abs(first.duration - asset.duration) <= .5 / 48000);
+    // Cross the 32768-frame preparation block and test signed stereo samples,
+    // not just total energy. A restarted fractional phase produces a seam here.
+    for (let i = 32600; i < 33000; i++) {
+      const expected = .2 * Math.sin(2 * Math.PI * 7000 * i / 48000);
+      assert.ok(Math.abs(first.getChannelData(0)[i] - expected) < .002);
+      assert.equal(first.getChannelData(0)[i] + first.getChannelData(1)[i], 0);
+    }
+    context.sampleRate = sourceRate;
+    const native = await player['loadFreeze'](track);
+    assert.equal(allocations, 2);
+    assert.equal(native.length, frames);
+    for (let i = 0; i < frames; i++) {
+      assert.equal(native.getChannelData(0)[i], input[i*2]);
+      assert.equal(native.getChannelData(1)[i], input[i*2 + 1]);
+    }
+  } finally { player.dispose(); }
+});

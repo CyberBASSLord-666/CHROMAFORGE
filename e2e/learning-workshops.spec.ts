@@ -206,14 +206,15 @@ test('a producer adjusts a real FM envelope, saves a project, and receives credi
   await button(studio, 'Play arrangement').click();
   await head(page, 'Balance one channel');
   await button(coach(page), 'Show Mixer').click();
-  await studio
-    .getByRole('slider', { name: / level$/ })
-    .first()
-    .press('ArrowLeft');
+  const channel = studio.locator('article.studio-strip').first();
+  const track = await channel.locator(':scope > strong').innerText();
+  await channel.getByRole('slider', { name: track + ' level', exact: true }).press('ArrowLeft');
   await head(page, 'Shape that channel');
-  const strip = studio.locator('.channel-devices').first();
-  await strip.locator('summary').click();
-  await strip.getByRole('checkbox').check();
+  await channel.getByLabel('Channel devices for ' + track, { exact: true }).click();
+  const compressor = channel.getByRole('checkbox', { name: 'Compressor on ' + track, exact: true });
+  await expect(compressor).not.toBeChecked();
+  await compressor.check();
+  await expect(compressor).toBeChecked();
   await head(page, 'Export the processed track');
   await button(studio, 'Stop studio').click();
   await button(coach(page), 'Show Export song').click();

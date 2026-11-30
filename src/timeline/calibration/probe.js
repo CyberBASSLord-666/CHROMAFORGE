@@ -17,9 +17,11 @@ class CableProbe extends AudioWorkletProcessor {
     if (this.ended) return false;
     const input = inputs[0]?.[0],
       out = outputs[0]?.[this.channel];
-    if (!input || !out) return true;
-    const size = Math.min(input.length, this.data.length - this.pos);
-    this.data.set(input.subarray(0, size), this.pos);
+    if (!out) return true;
+    // Engines may omit a channel's buffer while its input is silent. Keep
+    // emitting on the render clock, leaving those incoming samples at zero.
+    const size = Math.min(out.length, this.data.length - this.pos);
+    if (input) this.data.set(input.subarray(0, size), this.pos);
     for (const beat of this.starts) {
       const first = Math.max(0, beat - this.pos),
         end = Math.min(size, beat + this.ref.length - this.pos);

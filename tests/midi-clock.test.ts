@@ -167,3 +167,20 @@ test('a browser output without clear cancels unsent clocks on panic and never re
   assert.deepEqual(messages.slice(-2), [[250], [248]]);
   sender.stop();
 });
+
+test('position, continue and pulse keep wire order when their shared deadline passes during scheduling', () => {
+  let now = 999;
+  const messages: number[][] = [];
+  const sender = new MidiClockSender((reason) => assert.fail(reason), () => now);
+  sender.attach({ send: (data) => messages.push(Array.from(data)) });
+  sender.arm(true);
+  sender.begin();
+  let scheduled = 0;
+  sender.window(40, 40 + 1 / 24, () => {
+    if (++scheduled === 2) now = 1001;
+    return 1000;
+  });
+  assert.deepEqual(messages, [[0xf2, 32, 1], [0xfb], [0xf8]]);
+  sender.stop();
+  assert.deepEqual(messages.at(-1), [0xfc]);
+});
