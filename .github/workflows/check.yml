@@ -1,168 +1,90 @@
-name: Instrument checks
+name: CHROMAFORGE 1.13 Windows release qualification
 on:
   push:
-  pull_request:
+    branches:
+      - qualification/windows-1.13.0
 permissions:
   contents: read
+  actions: read
 jobs:
-  verify:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - channel: chrome
-            binary: /opt/google/chrome/chrome
-          - channel: msedge
-            binary: /opt/microsoft/msedge/msedge
+  qualify-windows:
+    name: Windows Edge qualification of the pinned distribution
+    runs-on: windows-2025
+    timeout-minutes: 36
+    defaults:
+      run:
+        working-directory: studio
+    env:
+      PLATFORM_BROWSER: msedge
+      DISTRIBUTION_DIR: .platform-input
+      EXPECT_NATIVE_WORKFLOW: '1'
+      EXPECTED_ARCHIVE_SHA256: 8517706ebc31e5d280ed9cafebe4c72c138240de4c44f41bc040fa73b589fa79
+      EVIDENCE_DIR: platform-evidence
+      RELEASE_COMMIT: 964816fe1669f7f9c638272ff146bb5ee19e7935
+      RELEASE_TREE: 02567b44a06ce1822834f644b688e4341bf8debd
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Check out the immutable release source
+        uses: actions/checkout@v4
         with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - name: Provide the tools used by the scored-movie regression
-        run: |
-          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
-            sudo apt-get update -qq
-            sudo apt-get install -y --no-install-recommends ffmpeg
-          fi
-          python3 --version
-          ffmpeg -version
-          ffprobe -version
-      - run: npm test
-      - run: npm run build
-      - name: Check the browser build against the submitted release checksum
-        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
-        run: bash scripts/verify-release.sh
-      - run: npx playwright install --with-deps ${{ matrix.channel }}
-      - name: Test the production instrument
-        run: |
-          "$CHROMAFORGE_BROWSER" --version
-          npm run test:e2e
-        env:
-          CHROMAFORGE_BROWSER: ${{ matrix.binary }}
-      - name: Preserve screenshots and page state for failed browser scenarios
-        if: failure()
-        uses: actions/upload-artifact@v4
+          ref: 964816fe1669f7f9c638272ff146bb5ee19e7935
+          path: studio
+          persist-credentials: false
+      - name: Check out the independent qualification harness
+        uses: actions/checkout@v4
         with:
-          name: browser-failure-${{ matrix.channel }}-${{ github.run_attempt }}
-          path: |
-            test-results/**/error-context.md
-            test-results/**/test-failed-*.png
-          retention-days: 7
-          if-no-files-found: ignore
-      - name: Preserve the synthetic mixer capture and measurements on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: synthetic-mixer-failure-${{ matrix.channel }}-${{ github.run_attempt }}
-          path: |
-            test-results/mixer-automation-*/live-section-chase.wav
-            test-results/mixer-automation-*/live-section-chase-measurements.json
-          retention-days: 7
-          if-no-files-found: ignore
-  release-candidate:
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      digest: ${{ steps.check.outputs.digest }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
+          ref: ${{ github.sha }}
+          path: harness
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - name: Verify the submitted release package
-        id: check
-        run: bash scripts/verify-release.sh
-      - name: Preserve the checksum-pinned distribution
-        uses: actions/upload-artifact@v4
-        with:
-          name: tested-distribution
-          path: dist/CHROMAFORGE-*.zip
-          if-no-files-found: error
-          retention-days: 7
-
-  platform-smoke:
-    needs: release-candidate
-    uses: ./.github/workflows/platforms.yml
-    with:
-      archive_sha256: ${{ needs.release-candidate.outputs.digest }}
-    permissions:
-      contents: read
-
-  release:
-    needs: [verify, release-candidate, platform-smoke]
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && startsWith(github.event.head_commit.message, 'Release CHROMAFORGE ')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
+          cache-dependency-path: studio/package-lock.json
       - uses: actions/download-artifact@v4
         with:
           name: tested-distribution
-          path: dist
-      - name: Publish the verified release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERIFIED_DIGEST: ${{ needs.release-candidate.outputs.digest }}
-        shell: bash
+          path: studio/.platform-input
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: 46343336932
+      - name: Verify upstream source and archive
+        shell: pwsh
         run: |
-          set -euo pipefail
-          version=$(node -p "require('./package.json').version")
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          [[ "$(git show -s --format=%s HEAD)" == "Release CHROMAFORGE $version" ]]
-          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]]
-          tag="v$version"
-          asset="CHROMAFORGE-$version.zip"
-          echo "$VERIFIED_DIGEST  dist/$asset" | sha256sum --check
-          unzip -tq "dist/$asset"
-          unzip -p "dist/$asset" "CHROMAFORGE-$version/package.json" | cmp - package.json
-          # A superseded candidate may only read back a tag already bound to it.
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" != "$GITHUB_SHA" ]]; then
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]] || {
-              echo "::error::The default branch has advanced since this release candidate."
-              exit 1
-            }
-          fi
-          # Create a lightweight tag only once. A retry must keep the original commit.
-          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" >/dev/null; then
-            [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
-          fi
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-            if ! gh release view "$tag" --json assets | jq -e --arg name "$asset" '.assets[] | select(.name == $name)' >/dev/null; then
-              gh release upload "$tag" "dist/$asset"
-            fi
-          else
-            notes=(--notes "Includes the runnable instrument, source and setup guide. Extract the ZIP and run node scripts/play.mjs to play locally.")
-            if [[ -f "docs/releases/$version.md" ]]; then notes=(--notes-file "docs/releases/$version.md"); fi
-            gh release create "$tag" "dist/$asset" --verify-tag --title "CHROMAFORGE $version" "${notes[@]}"
-          fi
-          mkdir -p "$RUNNER_TEMP/release-check"
-          gh release download "$tag" --pattern "$asset" --dir "$RUNNER_TEMP/release-check" --clobber
-          cmp "dist/$asset" "$RUNNER_TEMP/release-check/$asset"
-          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" == "$GITHUB_SHA" ]]
-          bytes=$(wc -c < "dist/$asset")
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" |
-            jq -e --arg asset "$asset" --arg digest "$VERIFIED_DIGEST" --arg commit "$GITHUB_SHA" --argjson bytes "$bytes" '
-              .tag_name as $tag | .html_url as $url | .assets[] |
-              select(.name == $asset and .size == $bytes and .digest == ("sha256:" + $digest)) |
-              {tag: $tag, url: $url, sourceCommit: $commit, asset: .name, assetId: .id, bytes: .size, sha256: $digest}
-            ' > release-readback.json
-      - name: Retain published download verification
+          if ((git rev-parse HEAD) -ne $env:RELEASE_COMMIT) { throw 'Release source mismatch' }
+          if ((git rev-parse 'HEAD^{tree}') -ne $env:RELEASE_TREE) { throw 'Release source tree mismatch' }
+          $zip = Get-Item .platform-input/CHROMAFORGE-1.13.0.zip
+          if ($zip.Length -ne 16177576 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:EXPECTED_ARCHIVE_SHA256) { throw 'Release download mismatch' }
+      - run: npm ci
+      - name: Build the unmodified release checkout on Windows
+        run: npm run build
+      - name: Report the native Edge version
+        shell: pwsh
+        run: |
+          $edge = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\Edge\Application\msedge.exe'
+          if (-not (Test-Path $edge)) { throw 'Native Microsoft Edge is absent' }
+          (Get-Item $edge).VersionInfo | Select-Object ProductName, ProductVersion
+      - name: Apply the independently reviewed acceptance files
+        shell: pwsh
+        run: |
+          $paths = @('e2e/platform/release-smoke.mjs','e2e/wav-commands.spec.ts')
+          foreach ($p in $paths) { Copy-Item (Join-Path '..\harness' $p) $p -Force }
+          New-Item -ItemType Directory -Path platform-evidence -Force | Out-Null
+          $proof = [ordered]@{releaseCommit=$env:RELEASE_COMMIT;releaseTree=$env:RELEASE_TREE;qualificationCommit=$env:GITHUB_SHA;archiveSha256=$env:EXPECTED_ARCHIVE_SHA256;upstreamRun=46343336932;runner=$env:RUNNER_OS;harnessFiles=$paths}
+          $proof | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8 platform-evidence/qualification-source.json
+      - name: Play, record, reload and run all native cases against the exact ZIP
+        run: node e2e/platform/release-smoke.mjs
+      - name: Check inventory and terminal results
+        shell: pwsh
+        run: |
+          $result = Get-Content platform-evidence/release-features.json -Raw | ConvertFrom-Json
+          $evidence = Get-Content platform-evidence/evidence.json -Raw | ConvertFrom-Json
+          if ($result.stats.expected -ne 87 -or $result.stats.unexpected -ne 0 -or $result.stats.skipped -ne 0 -or $result.stats.flaky -ne 0) { throw 'Incomplete or failed native test results' }
+          if ($evidence.status -ne 'passed' -or $evidence.archive.sha256 -ne $env:EXPECTED_ARCHIVE_SHA256) { throw 'Native tests did not qualify pinned package' }
+      - name: Retain native evidence including partial failures
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: published-asset-readback
-          path: release-readback.json
+          name: qualified-native-windows-1.13
+          path: studio/platform-evidence
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 14
