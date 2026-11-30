@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 async function command(page: Page, label: string) {
@@ -11,7 +12,7 @@ async function command(page: Page, label: string) {
   await expect(dialog).toBeHidden();
 }
 
-test('command search starts and finishes an audible take and returns focus after download', async ({ page }) => {
+test('command search starts and finishes an audible take and returns focus after download', async ({ page }, testInfo) => {
   await page.goto('/');
   await command(page, 'Record WAV');
   await expect(page.getByRole('button', { name: 'Finish WAV', exact: true })).toBeVisible();
@@ -33,9 +34,32 @@ test('command search starts and finishes an audible take and returns focus after
   const download = receipt.getByRole('link', { name: 'Download WAV' });
   await expect(download).toBeFocused();
   await expect(download).toHaveAccessibleDescription(take.suggestedFilename());
-  const copy = page.waitForEvent('download');
-  await page.keyboard.press('Enter');
-  expect(await readFile((await (await copy).path())!)).toEqual(pcm);
+  const heading = receipt.getByRole('heading', { name: 'Your WAV recording', exact: true });
+  const documentFocused = () => page.evaluate(() => document.hasFocus());
+  const initialWindowFocus = await documentFocused();
+  if (!initialWindowFocus) {
+    await page.bringToFront();
+    await heading.click();
+  }
+  // Verify the real keyboard-activated link even when the first download raised browser UI.
+  const [copy] = await Promise.all([page.waitForEvent('download'), download.press('Enter')]);
+  const duplicate = await readFile((await copy.path())!);
+  const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
+  const copyWindowFocus = await documentFocused();
+  await testInfo.attach('wav-downloads', {
+    contentType: 'application/json',
+    body: JSON.stringify({
+      initialWindowFocus, copyWindowFocus, bytes: pcm.length, duplicateBytes: duplicate.length,
+      pcmPeak: peak, originalSha256: sha256(pcm), duplicateSha256: sha256(duplicate),
+    }),
+  });
+  expect(duplicate.equals(pcm), 'Both disk downloads must contain exactly the same PCM').toBe(true);
+  // Edge can display its native Downloads surface after the file reaches disk. Re-enter
+  // the receipt as a user would, without assigning focus to the expected return key.
+  await page.bringToFront();
+  await heading.click();
+  await expect.poll(documentFocused).toBe(true);
+  await expect(receipt).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(receipt).toBeHidden();
   await expect(key).toBeFocused();
