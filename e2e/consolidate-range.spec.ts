@@ -8,6 +8,7 @@ import { emptyPhrase } from '../src/loop/phrase';
 import { emptyStudio, newTrack } from '../src/studio/model';
 import type { TimelineState } from '../src/timeline/model';
 import { encodeWav } from '../src/audio/wav';
+import { measureStereoImpulse, assertStereoImpulse } from './stereo-impulse';
 
 const button = (page: Page | Locator, name: string) =>
   page.getByRole('button', { name, exact: true });
@@ -71,10 +72,12 @@ test('a mixed Studio and audio range produces two aligned playable float clips, 
   expect(printed.readUInt32LE(24)).toBe(rate);
   expect(printed.readUInt32LE(46)).toBe(rate);
   const pulse = originalPulse - 0.75 * rate;
-  expect(printed.readFloatLE(58 + 8 * pulse)).toBeCloseTo(0.5, 6);
-  expect(printed.readFloatLE(62 + 8 * pulse)).toBeCloseTo(-0.25, 6);
-  // On an incorrectly post-limiter print the impulses would be late by several milliseconds.
-  for (const d of [-1, 1]) expect(printed.readFloatLE(58 + 8 * (pulse + d))).toBe(0);
+  // Preserve the browser's actual float samples even if the alignment check fails.
+  await writeFile(info.outputPath('printed-stereo-impulse.wav'), printed);
+  expect(printed.length).toBe(58 + rate * 8);
+  const impulse = measureStereoImpulse(printed.subarray(58), pulse);
+  await writeFile(info.outputPath('impulse-measurement.json'), JSON.stringify(impulse, null, 2));
+  assertStereoImpulse(impulse);
   await button(panel, 'Preview Stereo impulse · consolidated').click();
   const audio = panel.locator('audio');
   await expect.poll(() => audio.evaluate((el) => el.readyState)).toBeGreaterThanOrEqual(2);
@@ -143,7 +146,6 @@ test('a mixed Studio and audio range produces two aligned playable float clips, 
     await fresh.close();
   }
   await writeFile(info.outputPath('printed-kick.wav'), printedKick);
-  await writeFile(info.outputPath('printed-stereo-impulse.wav'), printed);
   await writeFile(
     info.outputPath('consolidated-range.json'),
     JSON.stringify(
