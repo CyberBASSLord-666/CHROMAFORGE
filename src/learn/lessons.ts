@@ -327,7 +327,7 @@ export const LESSONS: readonly Lesson[] = [
     steps: [
       step(
         'Use part of a take',
-        'Record or import two performances onto the same Timeline track. Select a take lane and set the start and end beats you want to keep. Choose Use take in range. You can choose a different take for the next range and still return to the originals.',
+        'Record or import two performances onto the same Timeline track. Select a take lane and set the start and end beats you want to keep. Choose Use take in range. You can choose a different take for the next range and still return to the originals. To reuse an excerpt as a sample, select its lane and range, then choose Save selection as new WAV.',
         'timeline-comped',
         'timeline',
       ),

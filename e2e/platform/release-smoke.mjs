@@ -177,6 +177,7 @@ async function releaseFeatureChecks(base) {
     'e2e/midi.spec.ts',
     'e2e/content-collections.spec.ts',
     'e2e/clip-volume-envelope.spec.ts',
+    'e2e/timeline-selection-wav.spec.ts',
     'e2e/piano-roll-rows.spec.ts',
     'e2e/groove-pool.spec.ts',
     'e2e/track-freeze.spec.ts',

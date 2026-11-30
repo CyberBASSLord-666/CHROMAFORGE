@@ -143,7 +143,7 @@ export const LESSON_TERMS: Readonly<Record<string, string>> = {
   'automate-phrase': 'draw controller lane control changes mod wheel automation',
   'fm-articulation': 'FM frequency modulation ratio timbre bell mallet release decay sound design',
   'recall-take': 'forgot to record lost melody retrospective capture',
-  'timeline-comp': 'comping takes lanes punch edit vocal performance',
+  'timeline-comp': 'comping takes lanes punch edit vocal performance crop sample raw source selection export WAV',
   'timeline-warp': 'stretch audio tempo warp markers',
   'studio-midi-song': 'SMF file .mid demo songs multitrack import',
   'save-project': 'backup portable project recovery bundle JSON',

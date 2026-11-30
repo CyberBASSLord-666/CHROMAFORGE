@@ -1,4 +1,5 @@
 import { TempoRampField } from '../ui/TempoRampField';
+import { SaveTakeSelection } from './SaveTakeSelection';
 import { ClipEnvelopeEditor } from './ClipEnvelopeEditor';
 import { MultiClipEditor } from './MultiClipEditor';
 import { TrackOrganizer } from '../ui/TrackOrganizer';
@@ -573,6 +574,13 @@ export function TimelineEditor({
             <button type="button" className="tl-pick" onClick={() => commitRange(false)}>
               Use take in range
             </button>
+            <SaveTakeSelection
+              asset={s.assets.find((a) => a.id === take.assetId)!}
+              take={take}
+              startBeat={rangeStart}
+              endBeat={rangeEnd}
+              notify={notify}
+            />
             <button type="button" disabled={!section} onClick={() => commitRange(true)}>
               Apply section
             </button>
@@ -617,8 +625,8 @@ export function TimelineEditor({
             </button>
           </div>
           <p className="tl-hint">
-            Range positions are session beats, starting at 0. A take can be used anywhere within its
-            lane.
+            Drag on a take or enter session beats above. Save selection copies the source audio at its
+            recorded speed, before clip fades, gain and effects. The original take stays in your project.
           </p>
           {section && sectionTake && <ClipEnvelopeEditor
             key={section.id}

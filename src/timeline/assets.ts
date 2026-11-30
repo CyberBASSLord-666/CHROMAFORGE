@@ -10,6 +10,7 @@ const AUDIO = 'audio',
   DRAFTS = 'drafts',
   PARTS = 'parts';
 interface Layout {
+  formatChunk?: { offset: number; bytes: number };
   offset: number;
   frameBytes: number;
   bits: number;
@@ -125,6 +126,7 @@ async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
   );
   const end = head.getUint32(4, true) + 8;
   assert(end <= blob.size && end >= 44, 'Incomplete WAV container.');
+  let formatChunk: Layout['formatChunk'];
   let pos = 12,
     format = 0,
     bits = 0,
@@ -144,6 +146,7 @@ async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
     assert(pos + n <= end, 'Truncated WAV chunk.');
     if (id === 0x666d7420) {
       assert(!format && n >= 16, 'Invalid WAV format chunk.');
+      formatChunk = { offset: pos - 8, bytes: 8 + n + (n % 2) };
       const f = await view(blob, pos, Math.min(40, n));
       format = f.getUint16(0, true);
       channels = f.getUint16(2, true);
@@ -182,6 +185,7 @@ async function wavLayout(blob: Blob, signal?: AbortSignal): Promise<Layout> {
   assert(frames / sampleRate <= MAX_AUDIO_SECONDS, 'The maximum length per take is two hours.');
   return {
     offset,
+    formatChunk,
     format,
     channels: channels as 1 | 2,
     frameBytes,
@@ -444,7 +448,8 @@ function requireAudio(v: StoredAudio | undefined, id: string): StoredAudio {
 // Read manifest and slices in one snapshot, including during a concurrent repair.
 // The normal decoder asks only for its source window. Whole-file export retains
 // immutable Blob pieces instead of allocating one contiguous 512 MiB buffer.
-async function storedSlice(id: string, offset = 0, length?: number) {
+async function storedSlice(id: string, offset = 0, length?: number, signal?: AbortSignal) {
+  signal?.throwIfAborted();
   return transact<Blob>([AUDIO], 'readonly', (tx, done, fail) => {
     const store = tx.objectStore(AUDIO),
       request = store.get(id);
@@ -459,6 +464,7 @@ async function storedSlice(id: string, offset = 0, length?: number) {
           parts: Blob[] = [];
         const cursor = store.openCursor(chunkRange(v.chunks, index, last));
         cursor.onsuccess = () => {
+          if (signal?.aborted) return fail(signal.reason);
           const entry = cursor.result;
           if (!entry) {
             if (index <= last)
@@ -490,6 +496,48 @@ async function storedSlice(id: string, offset = 0, length?: number) {
       }
     };
   });
+}
+/** Copy source frames verbatim, keeping the original format chunk and interleaved channels. */
+export async function selectionWav(asset: TimelineAsset, first: number, end: number, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const entry = requireAudio(await get<StoredAudio>(AUDIO, asset.id), asset.id);
+  assert(sameAudio(entry.ref, asset), 'Audio reference does not match the stored WAV.');
+  const layout = entry.layout;
+  assert(Number.isSafeInteger(first) && Number.isSafeInteger(end) &&
+    first >= 0 && end <= layout.frames && end > first, 'Select at least one complete frame within the take.');
+  const read = (offset: number, bytes: number): Promise<Blob> => {
+    signal?.throwIfAborted();
+    return 'blob' in entry ? Promise.resolve(entry.blob.slice(offset, offset + bytes))
+      : storedSlice(asset.id, offset, bytes, signal);
+  };
+  // Keep the exact format descriptor, including extensible WAV channel routing. Source
+  // markers and loops describe the original file and cannot be copied into the excerpt.
+  let descriptor = layout.formatChunk;
+  // Files retained by an earlier version already have a validated sample layout.
+  // Locate only the format chunk that those versions did not index.
+  for (let offset = 12, i = 0; !descriptor && i < 1024 && offset + 8 <= asset.bytes; i++) {
+    const chunk = new DataView(await (await read(offset, 8)).arrayBuffer());
+    const bytes = chunk.getUint32(4, true);
+    if (chunk.getUint32(0) === 0x666d7420) {
+      descriptor = { offset, bytes: 8 + bytes + (bytes & 1) };
+      break;
+    }
+    offset += 8 + bytes + (bytes & 1);
+  }
+  if (!descriptor) throw Error('The source WAV format is missing. Restore the project audio.');
+  const formatChunk = await read(descriptor.offset, descriptor.bytes);
+  const uint32LE = (n: number) => {
+    const bytes = new ArrayBuffer(4);
+    new DataView(bytes).setUint32(0, n, true);
+    return bytes;
+  };
+  const frames = end - first, bytes = frames * layout.frameBytes;
+  const fact = layout.format === 3 ? new Blob(['fact', uint32LE(4), uint32LE(frames)]) : new Blob();
+  const data = await read(layout.offset + first * layout.frameBytes, bytes);
+  assert(data.size === bytes, 'The selected source audio is incomplete.');
+  const pad = new Uint8Array(bytes & 1);
+  return new Blob(['RIFF', uint32LE(4 + formatChunk.size + fact.size + 8 + bytes + pad.length),
+    'WAVE', formatChunk, fact, 'data', uint32LE(bytes), data, pad], { type: 'audio/wav' });
 }
 export async function storedAudio(id: string): Promise<PreparedAudio> {
   const v = requireAudio(await get<StoredAudio>(AUDIO, id), id);
