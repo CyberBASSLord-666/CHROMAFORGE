@@ -553,10 +553,10 @@ export class StudioPlayback {
       this.refreshCapturedMix();
     }
   }
-  finishMixCapture(reason = 'Mixer take ready to review.') {
+  finishMixCapture(reason = 'Mixer take ready to review.', beat?: number) {
     if (!this.mixCapture.active) return;
     const source = this.mixCapture.source;
-    this.mixCapture.finish(this.planned ? this.audibleBeat() : this.snapshot.songBeat, reason);
+    this.mixCapture.finish(beat ?? (this.planned ? this.audibleBeat() : this.snapshot.songBeat), reason);
     if (source) this.setSession(source);
     this.refreshCapturedMix();
   }
@@ -2617,7 +2617,10 @@ export class StudioPlayback {
     this.patches.clear();
   }
   stop(invalidate = true) {
-    this.finishMixCapture(invalidate ? 'Playback stopped.' : 'Playback restarted.');
+    // Finishing the mixer restores and re-chases the original mix. The audio
+    // clock can advance during that work, so both takes must share this boundary.
+    const beat = this.planned ? this.audibleBeat() : this.snapshot.songBeat;
+    this.finishMixCapture(invalidate ? 'Playback stopped.' : 'Playback restarted.', beat);
     this.stopDrumDraft();
     this.rangeAudition.stop();
     if (invalidate && this.bankContext) {
@@ -2625,7 +2628,7 @@ export class StudioPlayback {
       this.bankContext = undefined;
     }
     if (invalidate && this.sceneCapture.active)
-      this.sceneCapture.stop(this.planned ? this.audibleBeat() : 0);
+      this.sceneCapture.stop(beat);
     this.deviceClock?.stop();
     this.hardware?.stop();
     this.stopSampleAudition();

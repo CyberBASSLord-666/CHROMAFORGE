@@ -1,0 +1,3350 @@
+{
+  "description": "Focused macOS WebKit acceptance of the original corrected 1.17.0 app with instrumented source-checkout tests.",
+  "workflowRun": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46530402806",
+  "identity": {
+    "status": "passed",
+    "appCommit": "9481ac9ffd30e6d144f663dcf370a0163628f58d",
+    "testCommit": "96048d11b42659796ddfd36de17890a21231d1ab",
+    "sourceRun": 46523216423,
+    "artifactId": 15428138254,
+    "host": {
+      "platform": "darwin",
+      "release": "24.6.0",
+      "arch": "arm64",
+      "node": "v24.22.3"
+    },
+    "physicalHardwareTested": false,
+    "scope": "Instrumented source-checkout tests against the original checksum-pinned packaged application; no rebuild or release-gate substitution.",
+    "archive": {
+      "file": "CHROMAFORGE-1.17.0.zip",
+      "bytes": 44574547,
+      "sha256": "92f3cf22b284bad6d3dfb1a97e50e5800a5d1a7c52f7023ec40b72cdc0d66b29"
+    },
+    "testFiles": {
+      "e2e/returns-and-display.spec.ts": "0c06bc58353d3983d52af484f94b828290467d74ca8eeaa58430becf7c091a6d",
+      "e2e/user-multisample.spec.ts": "aa06f77a551f40980c336177f210942078b5abb5fcedee8341d3a045ded3fd28",
+      "e2e/scene-capture.spec.ts": "b89215ba0fda1862cfef048242e59dd246df6842bb0cd9bf6892989300695cb6"
+    },
+    "exit": {
+      "code": 0,
+      "signal": null
+    },
+    "results": {
+      "startTime": "2026-11-30T22:47:08.321Z",
+      "duration": 80977.913,
+      "expected": 12,
+      "skipped": 0,
+      "unexpected": 0,
+      "flaky": 0
+    },
+    "finishedAtUtc": "2026-11-30T22:48:29.385Z"
+  },
+  "retries": 0,
+  "sourceSha256": {
+    "src/instrument.ts": "515d1a00782cfd5b782954cf22f15e8acd790afafe46ff458a3ca27b8202c51f",
+    "src/App.tsx": "c795c719e4224e468add327552085b00e8466b3952b21c211b9cb9c532bdd938",
+    "src/ui/Keyboard.tsx": "12dfb42965ce34848a03b0344f3f14bc0952d489d5653bfb4ee8b473beaffdbb",
+    "src/ui/keyGestures.ts": "9dffe5948ec77d9d2d71dafc6f790e18d6647385d8ddc5a92775726d9073cbe1",
+    "src/audio/instrument.js": "3063f1b95887958584c04d7319116cdaaf2acee7e280cbf8e608c007a246d1cb",
+    "src/audio/index.ts": "120299d999524124e76ebf2ca20b1d29528c8d27614f8a1d5d42f02316d96c54"
+  },
+  "cases": [
+    "held key survives cold startup",
+    "failed startup, Panic and blur discard pending attacks",
+    "captured bar-quantized Session performance",
+    "layered live and restored Studio master"
+  ],
+  "repetitionsPerCase": 3,
+  "startupRepeats": [
+    {
+      "repeat": 1,
+      "audioReleaseSeconds": 1.1093333333333333,
+      "wallSecondsFromNoteOffToSilentFrameReceipt": 1.444,
+      "probe": {
+        "releaseLimit": 1.4500000000000002,
+        "sent": [
+          {
+            "wallMs": 1001,
+            "contextSeconds": 0.0026666666666666666,
+            "contextState": "running",
+            "type": "noteOn",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.0026666666666666666
+          },
+          {
+            "wallMs": 1548,
+            "contextSeconds": 0.23733333333333334,
+            "contextState": "running",
+            "type": "noteOff",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.23733333333333334
+          }
+        ],
+        "lastFrame": 1.432,
+        "masterPeak": 0.14916980266571045,
+        "consumedRelease": false,
+        "keys": [
+          {
+            "wallMs": 574,
+            "type": "keydown",
+            "key": "a",
+            "code": "KeyA",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 847,
+            "type": "keydown",
+            "key": "s",
+            "code": "KeyS",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 855,
+            "type": "keydown",
+            "key": "Escape",
+            "code": "Escape",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 865,
+            "type": "keyup",
+            "key": "Escape",
+            "code": "Escape",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 871,
+            "type": "keydown",
+            "key": "d",
+            "code": "KeyD",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 999,
+            "contextSeconds": 0.0026666666666666666,
+            "contextState": "running",
+            "type": "keydown",
+            "key": "f",
+            "code": "KeyF",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 1548,
+            "contextSeconds": 0.23733333333333334,
+            "contextState": "running",
+            "type": "keyup",
+            "key": "f",
+            "code": "KeyF",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          }
+        ],
+        "states": [
+          {
+            "wallMs": 439,
+            "type": "focus",
+            "hidden": false,
+            "focused": true
+          },
+          {
+            "wallMs": 883,
+            "type": "blur",
+            "hidden": false,
+            "focused": true
+          }
+        ],
+        "messages": [
+          {
+            "wallMs": 927,
+            "contextSeconds": 0.0026666666666666666,
+            "contextState": "running",
+            "type": "patch",
+            "at": 0.0026666666666666666,
+            "release": 1.1
+          },
+          {
+            "wallMs": 927,
+            "contextSeconds": 0.0026666666666666666,
+            "contextState": "running",
+            "type": "tempo",
+            "at": 0.0026666666666666666,
+            "value": 120
+          },
+          {
+            "wallMs": 1001,
+            "contextSeconds": 0.0026666666666666666,
+            "contextState": "running",
+            "type": "noteOn",
+            "source": "keys",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.0026666666666666666
+          },
+          {
+            "wallMs": 1548,
+            "contextSeconds": 0.23733333333333334,
+            "contextState": "running",
+            "type": "noteOff",
+            "source": "keys",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.23733333333333334
+          }
+        ],
+        "frames": [
+          {
+            "wallMs": 1308,
+            "contextSeconds": 0.005333333333333333,
+            "contextState": "running",
+            "time": 0.0026666666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.02057448052218352
+              }
+            ]
+          },
+          {
+            "wallMs": 1337,
+            "contextSeconds": 0.02666666666666667,
+            "contextState": "running",
+            "time": 0.024,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.18517032469964761
+              }
+            ]
+          },
+          {
+            "wallMs": 1357,
+            "contextSeconds": 0.048,
+            "contextState": "running",
+            "time": 0.04533333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.34976616887711054
+              }
+            ]
+          },
+          {
+            "wallMs": 1379,
+            "contextSeconds": 0.06933333333333333,
+            "contextState": "running",
+            "time": 0.06666666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5143620130545998
+              }
+            ]
+          },
+          {
+            "wallMs": 1400,
+            "contextSeconds": 0.09066666666666667,
+            "contextState": "running",
+            "time": 0.088,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.678957857232111
+              }
+            ]
+          },
+          {
+            "wallMs": 1422,
+            "contextSeconds": 0.112,
+            "contextState": "running",
+            "time": 0.10933333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8435537014096222
+              }
+            ]
+          },
+          {
+            "wallMs": 1443,
+            "contextSeconds": 0.13333333333333333,
+            "contextState": "running",
+            "time": 0.13066666666666665,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8240242503220837
+              }
+            ]
+          },
+          {
+            "wallMs": 1468,
+            "contextSeconds": 0.15733333333333333,
+            "contextState": "running",
+            "time": 0.152,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8011467813250196
+              }
+            ]
+          },
+          {
+            "wallMs": 1486,
+            "contextSeconds": 0.176,
+            "contextState": "running",
+            "time": 0.17333333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7806327378950313
+              }
+            ]
+          },
+          {
+            "wallMs": 1511,
+            "contextSeconds": 0.2,
+            "contextState": "running",
+            "time": 0.19466666666666665,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7622379592636399
+              }
+            ]
+          },
+          {
+            "wallMs": 1529,
+            "contextSeconds": 0.21866666666666668,
+            "contextState": "running",
+            "time": 0.216,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7457435084230428
+              }
+            ]
+          },
+          {
+            "wallMs": 1550,
+            "contextSeconds": 0.24,
+            "contextState": "running",
+            "time": 0.23733333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7309530663098337
+              }
+            ]
+          },
+          {
+            "wallMs": 1572,
+            "contextSeconds": 0.2613333333333333,
+            "contextState": "running",
+            "time": 0.25866666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7167770068420345
+              }
+            ]
+          },
+          {
+            "wallMs": 1592,
+            "contextSeconds": 0.2826666666666667,
+            "contextState": "running",
+            "time": 0.28,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7026009473742353
+              }
+            ]
+          },
+          {
+            "wallMs": 1615,
+            "contextSeconds": 0.304,
+            "contextState": "running",
+            "time": 0.30133333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6884248879064361
+              }
+            ]
+          },
+          {
+            "wallMs": 1635,
+            "contextSeconds": 0.3253333333333333,
+            "contextState": "running",
+            "time": 0.32266666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6742488284386369
+              }
+            ]
+          },
+          {
+            "wallMs": 1658,
+            "contextSeconds": 0.3466666666666667,
+            "contextState": "running",
+            "time": 0.344,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6600727689708377
+              }
+            ]
+          },
+          {
+            "wallMs": 1680,
+            "contextSeconds": 0.37066666666666664,
+            "contextState": "running",
+            "time": 0.36533333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6458967095030385
+              }
+            ]
+          },
+          {
+            "wallMs": 1698,
+            "contextSeconds": 0.3893333333333333,
+            "contextState": "running",
+            "time": 0.38666666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6317206500352393
+              }
+            ]
+          },
+          {
+            "wallMs": 1720,
+            "contextSeconds": 0.4106666666666667,
+            "contextState": "running",
+            "time": 0.408,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6175445905674402
+              }
+            ]
+          },
+          {
+            "wallMs": 1743,
+            "contextSeconds": 0.432,
+            "contextState": "running",
+            "time": 0.42933333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.603368531099641
+              }
+            ]
+          },
+          {
+            "wallMs": 1767,
+            "contextSeconds": 0.456,
+            "contextState": "running",
+            "time": 0.45066666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5891924716318417
+              }
+            ]
+          },
+          {
+            "wallMs": 1784,
+            "contextSeconds": 0.4746666666666667,
+            "contextState": "running",
+            "time": 0.472,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5750164121640425
+              }
+            ]
+          },
+          {
+            "wallMs": 1805,
+            "contextSeconds": 0.496,
+            "contextState": "running",
+            "time": 0.49333333333333335,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5608403526962433
+              }
+            ]
+          },
+          {
+            "wallMs": 1829,
+            "contextSeconds": 0.5173333333333333,
+            "contextState": "running",
+            "time": 0.5146666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5466642932284441
+              }
+            ]
+          },
+          {
+            "wallMs": 1848,
+            "contextSeconds": 0.5386666666666666,
+            "contextState": "running",
+            "time": 0.536,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5324882337606449
+              }
+            ]
+          },
+          {
+            "wallMs": 1869,
+            "contextSeconds": 0.56,
+            "contextState": "running",
+            "time": 0.5573333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5183121742928457
+              }
+            ]
+          },
+          {
+            "wallMs": 1891,
+            "contextSeconds": 0.5813333333333334,
+            "contextState": "running",
+            "time": 0.5786666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5041361148250465
+              }
+            ]
+          },
+          {
+            "wallMs": 1921,
+            "contextSeconds": 0.6106666666666667,
+            "contextState": "running",
+            "time": 0.6,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4899600553572473
+              }
+            ]
+          },
+          {
+            "wallMs": 1936,
+            "contextSeconds": 0.6266666666666667,
+            "contextState": "running",
+            "time": 0.6213333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4757839958894481
+              }
+            ]
+          },
+          {
+            "wallMs": 1962,
+            "contextSeconds": 0.6506666666666666,
+            "contextState": "running",
+            "time": 0.6426666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4616079364216489
+              }
+            ]
+          },
+          {
+            "wallMs": 1995,
+            "contextSeconds": 0.6853333333333333,
+            "contextState": "running",
+            "time": 0.664,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.44743187695384967
+              }
+            ]
+          },
+          {
+            "wallMs": 1998,
+            "contextSeconds": 0.688,
+            "contextState": "running",
+            "time": 0.6853333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.43325581748605047
+              }
+            ]
+          },
+          {
+            "wallMs": 2023,
+            "contextSeconds": 0.7093333333333334,
+            "contextState": "running",
+            "time": 0.7066666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.41907975801823333
+              }
+            ]
+          },
+          {
+            "wallMs": 2042,
+            "contextSeconds": 0.7306666666666667,
+            "contextState": "running",
+            "time": 0.728,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4049036985503859
+              }
+            ]
+          },
+          {
+            "wallMs": 2061,
+            "contextSeconds": 0.752,
+            "contextState": "running",
+            "time": 0.7493333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.39072763908253844
+              }
+            ]
+          },
+          {
+            "wallMs": 2083,
+            "contextSeconds": 0.7733333333333333,
+            "contextState": "running",
+            "time": 0.7706666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.376551579614691
+              }
+            ]
+          },
+          {
+            "wallMs": 2104,
+            "contextSeconds": 0.7946666666666666,
+            "contextState": "running",
+            "time": 0.792,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.36237552014684354
+              }
+            ]
+          },
+          {
+            "wallMs": 2128,
+            "contextSeconds": 0.8186666666666667,
+            "contextState": "running",
+            "time": 0.8133333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3481994606789961
+              }
+            ]
+          },
+          {
+            "wallMs": 2150,
+            "contextSeconds": 0.84,
+            "contextState": "running",
+            "time": 0.8346666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.33402340121114865
+              }
+            ]
+          },
+          {
+            "wallMs": 2171,
+            "contextSeconds": 0.8586666666666667,
+            "contextState": "running",
+            "time": 0.856,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3198473417433012
+              }
+            ]
+          },
+          {
+            "wallMs": 2193,
+            "contextSeconds": 0.8826666666666667,
+            "contextState": "running",
+            "time": 0.8773333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.30567128227545376
+              }
+            ]
+          },
+          {
+            "wallMs": 2211,
+            "contextSeconds": 0.9013333333333333,
+            "contextState": "running",
+            "time": 0.8986666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2914952228076063
+              }
+            ]
+          },
+          {
+            "wallMs": 2363,
+            "contextSeconds": 0.9226666666666666,
+            "contextState": "running",
+            "time": 0.92,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.27731916333975887
+              }
+            ]
+          },
+          {
+            "wallMs": 2384,
+            "contextSeconds": 0.944,
+            "contextState": "running",
+            "time": 0.9413333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2631431038719114
+              }
+            ]
+          },
+          {
+            "wallMs": 2405,
+            "contextSeconds": 0.9653333333333334,
+            "contextState": "running",
+            "time": 0.9626666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.248967044404064
+              }
+            ]
+          },
+          {
+            "wallMs": 2626,
+            "contextSeconds": 0.9866666666666667,
+            "contextState": "running",
+            "time": 0.984,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.23479098493621656
+              }
+            ]
+          },
+          {
+            "wallMs": 2647,
+            "contextSeconds": 1.008,
+            "contextState": "running",
+            "time": 1.0053333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2206149254683691
+              }
+            ]
+          },
+          {
+            "wallMs": 2669,
+            "contextSeconds": 1.0293333333333334,
+            "contextState": "running",
+            "time": 1.0266666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.20643886600053143
+              }
+            ]
+          },
+          {
+            "wallMs": 2691,
+            "contextSeconds": 1.0506666666666666,
+            "contextState": "running",
+            "time": 1.048,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.19226280653270814
+              }
+            ]
+          },
+          {
+            "wallMs": 2710,
+            "contextSeconds": 1.072,
+            "contextState": "running",
+            "time": 1.0693333333333332,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.1780867470648848
+              }
+            ]
+          },
+          {
+            "wallMs": 2732,
+            "contextSeconds": 1.0933333333333333,
+            "contextState": "running",
+            "time": 1.0906666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.16391068759706148
+              }
+            ]
+          },
+          {
+            "wallMs": 2753,
+            "contextSeconds": 1.1146666666666667,
+            "contextState": "running",
+            "time": 1.112,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.14973462812923816
+              }
+            ]
+          },
+          {
+            "wallMs": 2775,
+            "contextSeconds": 1.136,
+            "contextState": "running",
+            "time": 1.1333333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.13555856866141483
+              }
+            ]
+          },
+          {
+            "wallMs": 2797,
+            "contextSeconds": 1.1573333333333333,
+            "contextState": "running",
+            "time": 1.1546666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.1213825091935915
+              }
+            ]
+          },
+          {
+            "wallMs": 2818,
+            "contextSeconds": 1.1786666666666668,
+            "contextState": "running",
+            "time": 1.176,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.10720644972576819
+              }
+            ]
+          },
+          {
+            "wallMs": 2840,
+            "contextSeconds": 1.2,
+            "contextState": "running",
+            "time": 1.1973333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.09303039025794486
+              }
+            ]
+          },
+          {
+            "wallMs": 2860,
+            "contextSeconds": 1.2213333333333334,
+            "contextState": "running",
+            "time": 1.2186666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.07885433079012154
+              }
+            ]
+          },
+          {
+            "wallMs": 2882,
+            "contextSeconds": 1.2426666666666666,
+            "contextState": "running",
+            "time": 1.24,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.06467827132229821
+              }
+            ]
+          },
+          {
+            "wallMs": 2903,
+            "contextSeconds": 1.264,
+            "contextState": "running",
+            "time": 1.2613333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.05050221185447381
+              }
+            ]
+          },
+          {
+            "wallMs": 2924,
+            "contextSeconds": 1.2853333333333334,
+            "contextState": "running",
+            "time": 1.2826666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.03632615238664446
+              }
+            ]
+          },
+          {
+            "wallMs": 2948,
+            "contextSeconds": 1.3093333333333332,
+            "contextState": "running",
+            "time": 1.304,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.022150092918816033
+              }
+            ]
+          },
+          {
+            "wallMs": 2967,
+            "contextSeconds": 1.328,
+            "contextState": "running",
+            "time": 1.3253333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.007974033450989697
+              }
+            ]
+          },
+          {
+            "wallMs": 2992,
+            "contextSeconds": 1.352,
+            "contextState": "running",
+            "time": 1.3466666666666667,
+            "voices": []
+          },
+          {
+            "wallMs": 3009,
+            "contextSeconds": 1.3706666666666667,
+            "contextState": "running",
+            "time": 1.368,
+            "voices": []
+          },
+          {
+            "wallMs": 3155,
+            "contextSeconds": 1.392,
+            "contextState": "running",
+            "time": 1.3893333333333333,
+            "voices": []
+          },
+          {
+            "wallMs": 3175,
+            "contextSeconds": 1.4133333333333333,
+            "contextState": "running",
+            "time": 1.4106666666666667,
+            "voices": []
+          },
+          {
+            "wallMs": 3196,
+            "contextSeconds": 1.4346666666666668,
+            "contextState": "running",
+            "time": 1.432,
+            "voices": []
+          }
+        ],
+        "sampleRate": 48000,
+        "soundingAt": 0.0026666666666666666,
+        "silentAt": 1.3466666666666667,
+        "finalClock": {
+          "wallMs": 3204,
+          "contextSeconds": 1.4426666666666668,
+          "contextState": "running"
+        },
+        "uiVoiceCount": "0 voices"
+      }
+    },
+    {
+      "repeat": 2,
+      "audioReleaseSeconds": 1.1199999999999999,
+      "wallSecondsFromNoteOffToSilentFrameReceipt": 2.005,
+      "probe": {
+        "releaseLimit": 1.4500000000000002,
+        "sent": [
+          {
+            "wallMs": 1083,
+            "contextSeconds": 0.22666666666666666,
+            "contextState": "running",
+            "type": "noteOn",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.22666666666666666
+          },
+          {
+            "wallMs": 1295,
+            "contextSeconds": 0.43733333333333335,
+            "contextState": "running",
+            "type": "noteOff",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.43733333333333335
+          }
+        ],
+        "lastFrame": 1.7066666666666668,
+        "masterPeak": 0.14102619886398315,
+        "consumedRelease": false,
+        "keys": [
+          {
+            "wallMs": 647,
+            "type": "keydown",
+            "key": "a",
+            "code": "KeyA",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 854,
+            "type": "keydown",
+            "key": "s",
+            "code": "KeyS",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 866,
+            "type": "keydown",
+            "key": "Escape",
+            "code": "Escape",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 873,
+            "type": "keyup",
+            "key": "Escape",
+            "code": "Escape",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 891,
+            "type": "keydown",
+            "key": "d",
+            "code": "KeyD",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 1083,
+            "contextSeconds": 0.22666666666666666,
+            "contextState": "running",
+            "type": "keydown",
+            "key": "f",
+            "code": "KeyF",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 1295,
+            "contextSeconds": 0.43733333333333335,
+            "contextState": "running",
+            "type": "keyup",
+            "key": "f",
+            "code": "KeyF",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          }
+        ],
+        "states": [
+          {
+            "wallMs": 523,
+            "type": "focus",
+            "hidden": false,
+            "focused": true
+          },
+          {
+            "wallMs": 939,
+            "type": "blur",
+            "hidden": false,
+            "focused": true
+          }
+        ],
+        "messages": [
+          {
+            "wallMs": 975,
+            "contextSeconds": 0.128,
+            "contextState": "running",
+            "type": "patch",
+            "at": 0.128,
+            "release": 1.1
+          },
+          {
+            "wallMs": 975,
+            "contextSeconds": 0.128,
+            "contextState": "running",
+            "type": "tempo",
+            "at": 0.128,
+            "value": 120
+          },
+          {
+            "wallMs": 1083,
+            "contextSeconds": 0.22666666666666666,
+            "contextState": "running",
+            "type": "noteOn",
+            "source": "keys",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.22666666666666666
+          },
+          {
+            "wallMs": 1295,
+            "contextSeconds": 0.43733333333333335,
+            "contextState": "running",
+            "type": "noteOff",
+            "source": "keys",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.43733333333333335
+          }
+        ],
+        "frames": [
+          {
+            "wallMs": 1011,
+            "contextSeconds": 0.15466666666666667,
+            "contextState": "running",
+            "time": 0.128,
+            "voices": []
+          },
+          {
+            "wallMs": 1011,
+            "contextSeconds": 0.15466666666666667,
+            "contextState": "running",
+            "time": 0.14933333333333335,
+            "voices": []
+          },
+          {
+            "wallMs": 1036,
+            "contextSeconds": 0.17866666666666667,
+            "contextState": "running",
+            "time": 0.17066666666666666,
+            "voices": []
+          },
+          {
+            "wallMs": 1051,
+            "contextSeconds": 0.19466666666666665,
+            "contextState": "running",
+            "time": 0.192,
+            "voices": []
+          },
+          {
+            "wallMs": 1073,
+            "contextSeconds": 0.216,
+            "contextState": "running",
+            "time": 0.21333333333333335,
+            "voices": []
+          },
+          {
+            "wallMs": 1095,
+            "contextSeconds": 0.23733333333333334,
+            "contextState": "running",
+            "time": 0.23466666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.0822979220887333
+              }
+            ]
+          },
+          {
+            "wallMs": 1119,
+            "contextSeconds": 0.2613333333333333,
+            "contextState": "running",
+            "time": 0.256,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.24689376626619622
+              }
+            ]
+          },
+          {
+            "wallMs": 1138,
+            "contextSeconds": 0.28,
+            "contextState": "running",
+            "time": 0.2773333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.41148961044365917
+              }
+            ]
+          },
+          {
+            "wallMs": 1164,
+            "contextSeconds": 0.30666666666666664,
+            "contextState": "running",
+            "time": 0.2986666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5760854546211664
+              }
+            ]
+          },
+          {
+            "wallMs": 1180,
+            "contextSeconds": 0.32266666666666666,
+            "contextState": "running",
+            "time": 0.32,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7406812987986776
+              }
+            ]
+          },
+          {
+            "wallMs": 1202,
+            "contextSeconds": 0.344,
+            "contextState": "running",
+            "time": 0.3413333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8396425667959392
+              }
+            ]
+          },
+          {
+            "wallMs": 1222,
+            "contextSeconds": 0.36533333333333334,
+            "contextState": "running",
+            "time": 0.3626666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8151516007606449
+              }
+            ]
+          },
+          {
+            "wallMs": 1247,
+            "contextSeconds": 0.38666666666666666,
+            "contextState": "running",
+            "time": 0.384,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7931907474444437
+              }
+            ]
+          },
+          {
+            "wallMs": 1265,
+            "contextSeconds": 0.408,
+            "contextState": "running",
+            "time": 0.4053333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7734986259625631
+              }
+            ]
+          },
+          {
+            "wallMs": 1289,
+            "contextSeconds": 0.432,
+            "contextState": "running",
+            "time": 0.4266666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7558408581666706
+              }
+            ]
+          },
+          {
+            "wallMs": 1314,
+            "contextSeconds": 0.456,
+            "contextState": "running",
+            "time": 0.448,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7404577999689478
+              }
+            ]
+          },
+          {
+            "wallMs": 1360,
+            "contextSeconds": 0.504,
+            "contextState": "running",
+            "time": 0.4693333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.725956790422408
+              }
+            ]
+          },
+          {
+            "wallMs": 1360,
+            "contextSeconds": 0.504,
+            "contextState": "running",
+            "time": 0.49066666666666664,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7114557808758682
+              }
+            ]
+          },
+          {
+            "wallMs": 1372,
+            "contextSeconds": 0.5146666666666667,
+            "contextState": "running",
+            "time": 0.512,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6969547713293285
+              }
+            ]
+          },
+          {
+            "wallMs": 1393,
+            "contextSeconds": 0.536,
+            "contextState": "running",
+            "time": 0.5333333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6824537617827887
+              }
+            ]
+          },
+          {
+            "wallMs": 1421,
+            "contextSeconds": 0.5626666666666666,
+            "contextState": "running",
+            "time": 0.5546666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.667952752236249
+              }
+            ]
+          },
+          {
+            "wallMs": 1436,
+            "contextSeconds": 0.5786666666666667,
+            "contextState": "running",
+            "time": 0.576,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6534517426897092
+              }
+            ]
+          },
+          {
+            "wallMs": 1457,
+            "contextSeconds": 0.6,
+            "contextState": "running",
+            "time": 0.5973333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6389507331431694
+              }
+            ]
+          },
+          {
+            "wallMs": 1478,
+            "contextSeconds": 0.6213333333333333,
+            "contextState": "running",
+            "time": 0.6186666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6244497235966295
+              }
+            ]
+          },
+          {
+            "wallMs": 1502,
+            "contextSeconds": 0.6453333333333333,
+            "contextState": "running",
+            "time": 0.64,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6099487140500898
+              }
+            ]
+          },
+          {
+            "wallMs": 1521,
+            "contextSeconds": 0.664,
+            "contextState": "running",
+            "time": 0.6613333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.59544770450355
+              }
+            ]
+          },
+          {
+            "wallMs": 1543,
+            "contextSeconds": 0.6853333333333333,
+            "contextState": "running",
+            "time": 0.6826666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5809466949570102
+              }
+            ]
+          },
+          {
+            "wallMs": 1567,
+            "contextSeconds": 0.7093333333333334,
+            "contextState": "running",
+            "time": 0.704,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5664456854104705
+              }
+            ]
+          },
+          {
+            "wallMs": 1585,
+            "contextSeconds": 0.728,
+            "contextState": "running",
+            "time": 0.7253333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5519446758639307
+              }
+            ]
+          },
+          {
+            "wallMs": 1606,
+            "contextSeconds": 0.7493333333333333,
+            "contextState": "running",
+            "time": 0.7466666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5374436663173909
+              }
+            ]
+          },
+          {
+            "wallMs": 1627,
+            "contextSeconds": 0.7706666666666667,
+            "contextState": "running",
+            "time": 0.768,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5229426567708512
+              }
+            ]
+          },
+          {
+            "wallMs": 1649,
+            "contextSeconds": 0.792,
+            "contextState": "running",
+            "time": 0.7893333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5084416472243114
+              }
+            ]
+          },
+          {
+            "wallMs": 1670,
+            "contextSeconds": 0.8133333333333334,
+            "contextState": "running",
+            "time": 0.8106666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.49394063767777163
+              }
+            ]
+          },
+          {
+            "wallMs": 1691,
+            "contextSeconds": 0.8346666666666667,
+            "contextState": "running",
+            "time": 0.832,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.47943962813123187
+              }
+            ]
+          },
+          {
+            "wallMs": 1713,
+            "contextSeconds": 0.856,
+            "contextState": "running",
+            "time": 0.8533333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4649386185846921
+              }
+            ]
+          },
+          {
+            "wallMs": 1734,
+            "contextSeconds": 0.8773333333333333,
+            "contextState": "running",
+            "time": 0.8746666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.45043760903815233
+              }
+            ]
+          },
+          {
+            "wallMs": 1755,
+            "contextSeconds": 0.8986666666666666,
+            "contextState": "running",
+            "time": 0.896,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.43593659949161256
+              }
+            ]
+          },
+          {
+            "wallMs": 1777,
+            "contextSeconds": 0.92,
+            "contextState": "running",
+            "time": 0.9173333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4214355899450728
+              }
+            ]
+          },
+          {
+            "wallMs": 1798,
+            "contextSeconds": 0.9413333333333334,
+            "contextState": "running",
+            "time": 0.9386666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.40693458039853303
+              }
+            ]
+          },
+          {
+            "wallMs": 1821,
+            "contextSeconds": 0.9626666666666667,
+            "contextState": "running",
+            "time": 0.96,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.39243357085199326
+              }
+            ]
+          },
+          {
+            "wallMs": 1841,
+            "contextSeconds": 0.984,
+            "contextState": "running",
+            "time": 0.9813333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3779325613054535
+              }
+            ]
+          },
+          {
+            "wallMs": 1864,
+            "contextSeconds": 1.0053333333333334,
+            "contextState": "running",
+            "time": 1.0026666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3634315517589137
+              }
+            ]
+          },
+          {
+            "wallMs": 1886,
+            "contextSeconds": 1.0293333333333334,
+            "contextState": "running",
+            "time": 1.024,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3489305422123739
+              }
+            ]
+          },
+          {
+            "wallMs": 1905,
+            "contextSeconds": 1.048,
+            "contextState": "running",
+            "time": 1.0453333333333332,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.33442953266583414
+              }
+            ]
+          },
+          {
+            "wallMs": 1926,
+            "contextSeconds": 1.0693333333333332,
+            "contextState": "running",
+            "time": 1.0666666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3199285231192944
+              }
+            ]
+          },
+          {
+            "wallMs": 1953,
+            "contextSeconds": 1.096,
+            "contextState": "running",
+            "time": 1.088,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3054275135727546
+              }
+            ]
+          },
+          {
+            "wallMs": 1969,
+            "contextSeconds": 1.112,
+            "contextState": "running",
+            "time": 1.1093333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.29092650402621484
+              }
+            ]
+          },
+          {
+            "wallMs": 1990,
+            "contextSeconds": 1.1333333333333333,
+            "contextState": "running",
+            "time": 1.1306666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.27642549447967507
+              }
+            ]
+          },
+          {
+            "wallMs": 2011,
+            "contextSeconds": 1.1546666666666667,
+            "contextState": "running",
+            "time": 1.152,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2619244849331353
+              }
+            ]
+          },
+          {
+            "wallMs": 2036,
+            "contextSeconds": 1.1786666666666668,
+            "contextState": "running",
+            "time": 1.1733333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2474234753865955
+              }
+            ]
+          },
+          {
+            "wallMs": 2054,
+            "contextSeconds": 1.1973333333333334,
+            "contextState": "running",
+            "time": 1.1946666666666668,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.23292246584005574
+              }
+            ]
+          },
+          {
+            "wallMs": 2075,
+            "contextSeconds": 1.2186666666666666,
+            "contextState": "running",
+            "time": 1.216,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.21842145629351598
+              }
+            ]
+          },
+          {
+            "wallMs": 2103,
+            "contextSeconds": 1.2453333333333334,
+            "contextState": "running",
+            "time": 1.2373333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.20392044674698995
+              }
+            ]
+          },
+          {
+            "wallMs": 2118,
+            "contextSeconds": 1.2613333333333334,
+            "contextState": "running",
+            "time": 1.2586666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.1894194372004743
+              }
+            ]
+          },
+          {
+            "wallMs": 2139,
+            "contextSeconds": 1.2826666666666666,
+            "contextState": "running",
+            "time": 1.28,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.17491842765395865
+              }
+            ]
+          },
+          {
+            "wallMs": 2161,
+            "contextSeconds": 1.304,
+            "contextState": "running",
+            "time": 1.3013333333333332,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.16041741810744298
+              }
+            ]
+          },
+          {
+            "wallMs": 2186,
+            "contextSeconds": 1.328,
+            "contextState": "running",
+            "time": 1.3226666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.14591640856092733
+              }
+            ]
+          },
+          {
+            "wallMs": 2207,
+            "contextSeconds": 1.3493333333333333,
+            "contextState": "running",
+            "time": 1.344,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.13141539901441168
+              }
+            ]
+          },
+          {
+            "wallMs": 2225,
+            "contextSeconds": 1.368,
+            "contextState": "running",
+            "time": 1.3653333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.11691438946789603
+              }
+            ]
+          },
+          {
+            "wallMs": 2247,
+            "contextSeconds": 1.3893333333333333,
+            "contextState": "running",
+            "time": 1.3866666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.10241337992138039
+              }
+            ]
+          },
+          {
+            "wallMs": 2267,
+            "contextSeconds": 1.4106666666666667,
+            "contextState": "running",
+            "time": 1.408,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.08791237037486474
+              }
+            ]
+          },
+          {
+            "wallMs": 2289,
+            "contextSeconds": 1.432,
+            "contextState": "running",
+            "time": 1.4293333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.07341136082834909
+              }
+            ]
+          },
+          {
+            "wallMs": 2320,
+            "contextSeconds": 1.4533333333333334,
+            "contextState": "running",
+            "time": 1.4506666666666668,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.05891035128183344
+              }
+            ]
+          },
+          {
+            "wallMs": 3211,
+            "contextSeconds": 1.4746666666666666,
+            "contextState": "running",
+            "time": 1.472,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.04440934173531779
+              }
+            ]
+          },
+          {
+            "wallMs": 3232,
+            "contextSeconds": 1.496,
+            "contextState": "running",
+            "time": 1.4933333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.029908332188802136
+              }
+            ]
+          },
+          {
+            "wallMs": 3253,
+            "contextSeconds": 1.5173333333333334,
+            "contextState": "running",
+            "time": 1.5146666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.015407322642286487
+              }
+            ]
+          },
+          {
+            "wallMs": 3274,
+            "contextSeconds": 1.5386666666666666,
+            "contextState": "running",
+            "time": 1.536,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.0009063130957708363
+              }
+            ]
+          },
+          {
+            "wallMs": 3300,
+            "contextSeconds": 1.5653333333333332,
+            "contextState": "running",
+            "time": 1.5573333333333332,
+            "voices": []
+          },
+          {
+            "wallMs": 3318,
+            "contextSeconds": 1.5813333333333333,
+            "contextState": "running",
+            "time": 1.5786666666666667,
+            "voices": []
+          },
+          {
+            "wallMs": 3338,
+            "contextSeconds": 1.6026666666666667,
+            "contextState": "running",
+            "time": 1.6,
+            "voices": []
+          },
+          {
+            "wallMs": 3360,
+            "contextSeconds": 1.624,
+            "contextState": "running",
+            "time": 1.6213333333333333,
+            "voices": []
+          },
+          {
+            "wallMs": 3380,
+            "contextSeconds": 1.6453333333333333,
+            "contextState": "running",
+            "time": 1.6426666666666667,
+            "voices": []
+          },
+          {
+            "wallMs": 3402,
+            "contextSeconds": 1.6666666666666667,
+            "contextState": "running",
+            "time": 1.664,
+            "voices": []
+          },
+          {
+            "wallMs": 3425,
+            "contextSeconds": 1.6906666666666668,
+            "contextState": "running",
+            "time": 1.6853333333333333,
+            "voices": []
+          },
+          {
+            "wallMs": 3446,
+            "contextSeconds": 1.7093333333333334,
+            "contextState": "running",
+            "time": 1.7066666666666668,
+            "voices": []
+          }
+        ],
+        "sampleRate": 48000,
+        "soundingAt": 0.23466666666666666,
+        "silentAt": 1.5573333333333332,
+        "finalClock": {
+          "wallMs": 3484,
+          "contextSeconds": 1.728,
+          "contextState": "running"
+        },
+        "uiVoiceCount": "0 voices"
+      }
+    },
+    {
+      "repeat": 3,
+      "audioReleaseSeconds": 1.112,
+      "wallSecondsFromNoteOffToSilentFrameReceipt": 1.113,
+      "probe": {
+        "releaseLimit": 1.4500000000000002,
+        "sent": [
+          {
+            "wallMs": 1117,
+            "contextSeconds": 0.2613333333333333,
+            "contextState": "running",
+            "type": "noteOn",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.2613333333333333
+          },
+          {
+            "wallMs": 1281,
+            "contextSeconds": 0.424,
+            "contextState": "running",
+            "type": "noteOff",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.424
+          }
+        ],
+        "lastFrame": 1.664,
+        "masterPeak": 0.14132380485534668,
+        "consumedRelease": false,
+        "keys": [
+          {
+            "wallMs": 608,
+            "type": "keydown",
+            "key": "a",
+            "code": "KeyA",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 866,
+            "type": "keydown",
+            "key": "s",
+            "code": "KeyS",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 929,
+            "type": "keydown",
+            "key": "Escape",
+            "code": "Escape",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 934,
+            "type": "keyup",
+            "key": "Escape",
+            "code": "Escape",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 941,
+            "type": "keydown",
+            "key": "d",
+            "code": "KeyD",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 1116,
+            "contextSeconds": 0.25866666666666666,
+            "contextState": "running",
+            "type": "keydown",
+            "key": "f",
+            "code": "KeyF",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          },
+          {
+            "wallMs": 1281,
+            "contextSeconds": 0.424,
+            "contextState": "running",
+            "type": "keyup",
+            "key": "f",
+            "code": "KeyF",
+            "repeat": false,
+            "trusted": true,
+            "target": "SECTION learn-performance Instrument controls"
+          }
+        ],
+        "states": [
+          {
+            "wallMs": 531,
+            "type": "focus",
+            "hidden": false,
+            "focused": true
+          },
+          {
+            "wallMs": 953,
+            "type": "blur",
+            "hidden": false,
+            "focused": true
+          }
+        ],
+        "messages": [
+          {
+            "wallMs": 1008,
+            "contextSeconds": 0.14933333333333335,
+            "contextState": "running",
+            "type": "patch",
+            "at": 0.14933333333333335,
+            "release": 1.1
+          },
+          {
+            "wallMs": 1008,
+            "contextSeconds": 0.14933333333333335,
+            "contextState": "running",
+            "type": "tempo",
+            "at": 0.14933333333333335,
+            "value": 120
+          },
+          {
+            "wallMs": 1117,
+            "contextSeconds": 0.2613333333333333,
+            "contextState": "running",
+            "type": "noteOn",
+            "source": "keys",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.2613333333333333
+          },
+          {
+            "wallMs": 1281,
+            "contextSeconds": 0.424,
+            "contextState": "running",
+            "type": "noteOff",
+            "source": "keys",
+            "id": "key-4",
+            "note": 53,
+            "at": 0.424
+          }
+        ],
+        "frames": [
+          {
+            "wallMs": 1023,
+            "contextSeconds": 0.16533333333333333,
+            "contextState": "running",
+            "time": 0.14933333333333335,
+            "voices": []
+          },
+          {
+            "wallMs": 1029,
+            "contextSeconds": 0.17333333333333334,
+            "contextState": "running",
+            "time": 0.17066666666666666,
+            "voices": []
+          },
+          {
+            "wallMs": 1050,
+            "contextSeconds": 0.19466666666666665,
+            "contextState": "running",
+            "time": 0.192,
+            "voices": []
+          },
+          {
+            "wallMs": 1073,
+            "contextSeconds": 0.216,
+            "contextState": "running",
+            "time": 0.21333333333333335,
+            "voices": []
+          },
+          {
+            "wallMs": 1098,
+            "contextSeconds": 0.24266666666666667,
+            "contextState": "running",
+            "time": 0.23466666666666666,
+            "voices": []
+          },
+          {
+            "wallMs": 1115,
+            "contextSeconds": 0.25866666666666666,
+            "contextState": "running",
+            "time": 0.256,
+            "voices": []
+          },
+          {
+            "wallMs": 1136,
+            "contextSeconds": 0.28,
+            "contextState": "running",
+            "time": 0.2773333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.1440213636552819
+              }
+            ]
+          },
+          {
+            "wallMs": 1158,
+            "contextSeconds": 0.30133333333333334,
+            "contextState": "running",
+            "time": 0.2986666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3086172078327448
+              }
+            ]
+          },
+          {
+            "wallMs": 1178,
+            "contextSeconds": 0.32266666666666666,
+            "contextState": "running",
+            "time": 0.32,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.473213052010222
+              }
+            ]
+          },
+          {
+            "wallMs": 1216,
+            "contextSeconds": 0.36,
+            "contextState": "running",
+            "time": 0.3413333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6378088961877332
+              }
+            ]
+          },
+          {
+            "wallMs": 1222,
+            "contextSeconds": 0.36533333333333334,
+            "contextState": "running",
+            "time": 0.3626666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8024047403652443
+              }
+            ]
+          },
+          {
+            "wallMs": 1246,
+            "contextSeconds": 0.3893333333333333,
+            "contextState": "running",
+            "time": 0.384,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8301441489823177
+              }
+            ]
+          },
+          {
+            "wallMs": 1264,
+            "contextSeconds": 0.408,
+            "contextState": "running",
+            "time": 0.4053333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.8066344454944812
+              }
+            ]
+          },
+          {
+            "wallMs": 1291,
+            "contextSeconds": 0.43466666666666665,
+            "contextState": "running",
+            "time": 0.4266666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.786154158125028
+              }
+            ]
+          },
+          {
+            "wallMs": 1306,
+            "contextSeconds": 0.45066666666666666,
+            "contextState": "running",
+            "time": 0.448,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7708704806888517
+              }
+            ]
+          },
+          {
+            "wallMs": 1328,
+            "contextSeconds": 0.472,
+            "contextState": "running",
+            "time": 0.4693333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7555868032526754
+              }
+            ]
+          },
+          {
+            "wallMs": 1351,
+            "contextSeconds": 0.49333333333333335,
+            "contextState": "running",
+            "time": 0.49066666666666664,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.740303125816499
+              }
+            ]
+          },
+          {
+            "wallMs": 1372,
+            "contextSeconds": 0.5146666666666667,
+            "contextState": "running",
+            "time": 0.512,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7250194483803227
+              }
+            ]
+          },
+          {
+            "wallMs": 1393,
+            "contextSeconds": 0.536,
+            "contextState": "running",
+            "time": 0.5333333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.7097357709441464
+              }
+            ]
+          },
+          {
+            "wallMs": 1416,
+            "contextSeconds": 0.56,
+            "contextState": "running",
+            "time": 0.5546666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6944520935079701
+              }
+            ]
+          },
+          {
+            "wallMs": 1438,
+            "contextSeconds": 0.5813333333333334,
+            "contextState": "running",
+            "time": 0.576,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6791684160717938
+              }
+            ]
+          },
+          {
+            "wallMs": 1456,
+            "contextSeconds": 0.6,
+            "contextState": "running",
+            "time": 0.5973333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6638847386356175
+              }
+            ]
+          },
+          {
+            "wallMs": 1477,
+            "contextSeconds": 0.6213333333333333,
+            "contextState": "running",
+            "time": 0.6186666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6486010611994412
+              }
+            ]
+          },
+          {
+            "wallMs": 1499,
+            "contextSeconds": 0.6426666666666667,
+            "contextState": "running",
+            "time": 0.64,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6333173837632649
+              }
+            ]
+          },
+          {
+            "wallMs": 1522,
+            "contextSeconds": 0.6666666666666666,
+            "contextState": "running",
+            "time": 0.6613333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6180337063270885
+              }
+            ]
+          },
+          {
+            "wallMs": 1541,
+            "contextSeconds": 0.6853333333333333,
+            "contextState": "running",
+            "time": 0.6826666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.6027500288909122
+              }
+            ]
+          },
+          {
+            "wallMs": 1562,
+            "contextSeconds": 0.7066666666666667,
+            "contextState": "running",
+            "time": 0.704,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5874663514547359
+              }
+            ]
+          },
+          {
+            "wallMs": 1584,
+            "contextSeconds": 0.728,
+            "contextState": "running",
+            "time": 0.7253333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5721826740185596
+              }
+            ]
+          },
+          {
+            "wallMs": 1606,
+            "contextSeconds": 0.7493333333333333,
+            "contextState": "running",
+            "time": 0.7466666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5568989965823833
+              }
+            ]
+          },
+          {
+            "wallMs": 1627,
+            "contextSeconds": 0.7706666666666667,
+            "contextState": "running",
+            "time": 0.768,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.541615319146207
+              }
+            ]
+          },
+          {
+            "wallMs": 1648,
+            "contextSeconds": 0.792,
+            "contextState": "running",
+            "time": 0.7893333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5263316417100307
+              }
+            ]
+          },
+          {
+            "wallMs": 1669,
+            "contextSeconds": 0.8133333333333334,
+            "contextState": "running",
+            "time": 0.8106666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.5110479642738543
+              }
+            ]
+          },
+          {
+            "wallMs": 1690,
+            "contextSeconds": 0.8346666666666667,
+            "contextState": "running",
+            "time": 0.832,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.49576428683767804
+              }
+            ]
+          },
+          {
+            "wallMs": 1712,
+            "contextSeconds": 0.856,
+            "contextState": "running",
+            "time": 0.8533333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4804806094015017
+              }
+            ]
+          },
+          {
+            "wallMs": 1733,
+            "contextSeconds": 0.8773333333333333,
+            "contextState": "running",
+            "time": 0.8746666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.46519693196532547
+              }
+            ]
+          },
+          {
+            "wallMs": 1754,
+            "contextSeconds": 0.8986666666666666,
+            "contextState": "running",
+            "time": 0.896,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.44991325452914915
+              }
+            ]
+          },
+          {
+            "wallMs": 1778,
+            "contextSeconds": 0.9226666666666666,
+            "contextState": "running",
+            "time": 0.9173333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.43462957709297284
+              }
+            ]
+          },
+          {
+            "wallMs": 1797,
+            "contextSeconds": 0.9413333333333334,
+            "contextState": "running",
+            "time": 0.9386666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.4193458996567807
+              }
+            ]
+          },
+          {
+            "wallMs": 1820,
+            "contextSeconds": 0.9626666666666667,
+            "contextState": "running",
+            "time": 0.96,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.40406222222055616
+              }
+            ]
+          },
+          {
+            "wallMs": 1840,
+            "contextSeconds": 0.984,
+            "contextState": "running",
+            "time": 0.9813333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3887785447843316
+              }
+            ]
+          },
+          {
+            "wallMs": 1863,
+            "contextSeconds": 1.0053333333333334,
+            "contextState": "running",
+            "time": 1.0026666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.37349486734810705
+              }
+            ]
+          },
+          {
+            "wallMs": 1882,
+            "contextSeconds": 1.0266666666666666,
+            "contextState": "running",
+            "time": 1.024,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3582111899118825
+              }
+            ]
+          },
+          {
+            "wallMs": 1908,
+            "contextSeconds": 1.0506666666666666,
+            "contextState": "running",
+            "time": 1.0453333333333332,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.34292751247565795
+              }
+            ]
+          },
+          {
+            "wallMs": 1925,
+            "contextSeconds": 1.0693333333333332,
+            "contextState": "running",
+            "time": 1.0666666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.3276438350394334
+              }
+            ]
+          },
+          {
+            "wallMs": 1946,
+            "contextSeconds": 1.0906666666666667,
+            "contextState": "running",
+            "time": 1.088,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.31236015760320884
+              }
+            ]
+          },
+          {
+            "wallMs": 1968,
+            "contextSeconds": 1.112,
+            "contextState": "running",
+            "time": 1.1093333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2970764801669843
+              }
+            ]
+          },
+          {
+            "wallMs": 1995,
+            "contextSeconds": 1.1386666666666667,
+            "contextState": "running",
+            "time": 1.1306666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.28179280273075974
+              }
+            ]
+          },
+          {
+            "wallMs": 2011,
+            "contextSeconds": 1.1546666666666667,
+            "contextState": "running",
+            "time": 1.152,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2665091252945352
+              }
+            ]
+          },
+          {
+            "wallMs": 2032,
+            "contextSeconds": 1.176,
+            "contextState": "running",
+            "time": 1.1733333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.25122544785831064
+              }
+            ]
+          },
+          {
+            "wallMs": 2059,
+            "contextSeconds": 1.2026666666666668,
+            "contextState": "running",
+            "time": 1.1946666666666668,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.23594177042208606
+              }
+            ]
+          },
+          {
+            "wallMs": 2074,
+            "contextSeconds": 1.2186666666666666,
+            "contextState": "running",
+            "time": 1.216,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2206580929858615
+              }
+            ]
+          },
+          {
+            "wallMs": 2096,
+            "contextSeconds": 1.24,
+            "contextState": "running",
+            "time": 1.2373333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.2053744155496477
+              }
+            ]
+          },
+          {
+            "wallMs": 2117,
+            "contextSeconds": 1.2613333333333334,
+            "contextState": "running",
+            "time": 1.2586666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.19009073811344726
+              }
+            ]
+          },
+          {
+            "wallMs": 2138,
+            "contextSeconds": 1.2826666666666666,
+            "contextState": "running",
+            "time": 1.28,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.17480706067724686
+              }
+            ]
+          },
+          {
+            "wallMs": 2160,
+            "contextSeconds": 1.304,
+            "contextState": "running",
+            "time": 1.3013333333333332,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.15952338324104642
+              }
+            ]
+          },
+          {
+            "wallMs": 2181,
+            "contextSeconds": 1.3253333333333333,
+            "contextState": "running",
+            "time": 1.3226666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.144239705804846
+              }
+            ]
+          },
+          {
+            "wallMs": 2203,
+            "contextSeconds": 1.3466666666666667,
+            "contextState": "running",
+            "time": 1.344,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.12895602836864556
+              }
+            ]
+          },
+          {
+            "wallMs": 2223,
+            "contextSeconds": 1.368,
+            "contextState": "running",
+            "time": 1.3653333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.11367235093244513
+              }
+            ]
+          },
+          {
+            "wallMs": 2245,
+            "contextSeconds": 1.3893333333333333,
+            "contextState": "running",
+            "time": 1.3866666666666667,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.09838867349623862
+              }
+            ]
+          },
+          {
+            "wallMs": 2266,
+            "contextSeconds": 1.4106666666666667,
+            "contextState": "running",
+            "time": 1.408,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.08310499606002612
+              }
+            ]
+          },
+          {
+            "wallMs": 2291,
+            "contextSeconds": 1.4346666666666668,
+            "contextState": "running",
+            "time": 1.4293333333333333,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.06782131862381363
+              }
+            ]
+          },
+          {
+            "wallMs": 2309,
+            "contextSeconds": 1.4533333333333334,
+            "contextState": "running",
+            "time": 1.4506666666666668,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.05253764118760134
+              }
+            ]
+          },
+          {
+            "wallMs": 2330,
+            "contextSeconds": 1.4746666666666666,
+            "contextState": "running",
+            "time": 1.472,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.03725396375139488
+              }
+            ]
+          },
+          {
+            "wallMs": 2353,
+            "contextSeconds": 1.496,
+            "contextState": "running",
+            "time": 1.4933333333333334,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.02197028631518752
+              }
+            ]
+          },
+          {
+            "wallMs": 2379,
+            "contextSeconds": 1.5226666666666666,
+            "contextState": "running",
+            "time": 1.5146666666666666,
+            "voices": [
+              {
+                "source": "keys",
+                "id": "key-4",
+                "note": 53,
+                "level": 0.006686608878978046
+              }
+            ]
+          },
+          {
+            "wallMs": 2394,
+            "contextSeconds": 1.5386666666666666,
+            "contextState": "running",
+            "time": 1.536,
+            "voices": []
+          },
+          {
+            "wallMs": 2416,
+            "contextSeconds": 1.56,
+            "contextState": "running",
+            "time": 1.5573333333333332,
+            "voices": []
+          },
+          {
+            "wallMs": 2437,
+            "contextSeconds": 1.5813333333333333,
+            "contextState": "running",
+            "time": 1.5786666666666667,
+            "voices": []
+          },
+          {
+            "wallMs": 2459,
+            "contextSeconds": 1.6026666666666667,
+            "contextState": "running",
+            "time": 1.6,
+            "voices": []
+          },
+          {
+            "wallMs": 2481,
+            "contextSeconds": 1.624,
+            "contextState": "running",
+            "time": 1.6213333333333333,
+            "voices": []
+          },
+          {
+            "wallMs": 2501,
+            "contextSeconds": 1.6453333333333333,
+            "contextState": "running",
+            "time": 1.6426666666666667,
+            "voices": []
+          },
+          {
+            "wallMs": 2522,
+            "contextSeconds": 1.6666666666666667,
+            "contextState": "running",
+            "time": 1.664,
+            "voices": []
+          }
+        ],
+        "sampleRate": 48000,
+        "soundingAt": 0.2773333333333333,
+        "silentAt": 1.536,
+        "finalClock": {
+          "wallMs": 2540,
+          "contextSeconds": 1.6826666666666668,
+          "contextState": "running"
+        },
+        "uiVoiceCount": "0 voices"
+      }
+    }
+  ],
+  "interpretation": [
+    "Every focused case passed on all three repetitions without retries.",
+    "Native F3 key events and outgoing synth note IDs matched; pending A/S/D attacks never reached the synth.",
+    "Observed audio release was 1.109333\u20131.120000 seconds against a 1.450000-second ceiling; all final UI counts were zero.",
+    "Wall-clock receipt lag and audio time diverged, but this diagnostic did not reproduce the original five-second UI timeout or establish its sole cause.",
+    "The scene label is polled more frequently than its short visible interval; sampler export asserts an open panel and visible, enabled render button.",
+    "This focused diagnostic does not replace the final release gates or physical hardware acceptance."
+  ]
+}

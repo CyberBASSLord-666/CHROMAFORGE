@@ -4,31 +4,63 @@ on:
     branches: [diagnostic/webkit-1-17]
 permissions:
   contents: read
-  actions: read
 jobs:
   diagnostic:
     if: startsWith(github.event.head_commit.message, 'Diagnose CHROMAFORGE WebKit')
     runs-on: macos-15
     timeout-minutes: 12
+    env:
+      # Independently audited candidate and deterministic package identity.
+      # The diagnostic commit retains that app commit as its second parent.
+      CHROMAFORGE_APP_COMMIT: 'e0f5215ae748b942d18f2def79d09d82df64fcea'
+      EXPECTED_ARCHIVE_SHA256: '0f779478bd84f90fef65fca9bf2fd3e3819d4b89e64511202634f1edd7fe864a'
+      EXPECTED_ARCHIVE_BYTES: '44586339'
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-      - uses: actions/download-artifact@v4
+      - name: Validate the audited app and package identities
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import { mkdirSync, writeFileSync } from 'node:fs';
+          const configuration = {
+            appCommit: process.env.CHROMAFORGE_APP_COMMIT,
+            expectedArchiveSha256: process.env.EXPECTED_ARCHIVE_SHA256,
+            expectedArchiveBytes: process.env.EXPECTED_ARCHIVE_BYTES,
+            testCommit: process.env.GITHUB_SHA,
+          };
+          mkdirSync('diagnostic-evidence', { recursive: true });
+          writeFileSync('diagnostic-evidence/configuration.json', JSON.stringify(configuration, null, 2) + '\n');
+          assert.match(configuration.appCommit, /^[a-f0-9]{40}$/, 'Supply the audited candidate commit');
+          assert.match(configuration.expectedArchiveSha256, /^[a-f0-9]{64}$/, 'Supply the audited ZIP SHA-256');
+          assert.match(configuration.expectedArchiveBytes, /^[1-9][0-9]*$/, 'Supply the audited ZIP byte size');
+          assert(Number.isSafeInteger(Number(configuration.expectedArchiveBytes)));
+          JS
+      - name: Check out the separate application candidate
+        uses: actions/checkout@v4
         with:
-          artifact-ids: '15428138254'
-          run-id: '46523216423'
-          repository: CyberBASSLord-666/CHROMAFORGE
-          github-token: ${{ github.token }}
-          merge-multiple: true
-          path: .diagnostic-input
+          ref: ${{ env.CHROMAFORGE_APP_COMMIT }}
+          path: app-source
+          persist-credentials: false
+      - name: Install the application candidate's locked dependencies
+        working-directory: app-source
+        run: |
+          set -euo pipefail
+          npm ci 2>&1 | tee ../diagnostic-evidence/app-npm-ci.log
+      - name: Build the candidate's original release ZIP
+        working-directory: app-source
+        run: |
+          set -euo pipefail
+          npm run build 2>&1 | tee ../diagnostic-evidence/app-build.log
       - run: npm ci
       - run: npx --no-install playwright install webkit
-      - name: Inspect the pinned app with focused instrumented tests
+      - name: Check both mixer capture scenarios three times against the pinned package
         run: node e2e/platform/webkit-diagnostic.mjs
       - uses: actions/upload-artifact@v4
         if: always()
