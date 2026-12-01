@@ -119,6 +119,23 @@ try {
   await report.close();
   evidence.exit = { code, signal };
   evidence.results = JSON.parse(await readFile(path.join(evidenceDir, 'results.json'), 'utf8')).stats;
+  // The main CI failure globs require real files, not body-only reporter attachments.
+  evidence.retainedFiles = [];
+  if (code === 0) {
+    const output = path.join(evidenceDir, 'test-results');
+    const cases = (await readdir(output, { withFileTypes: true }))
+      .filter(entry => entry.isDirectory() && entry.name.startsWith('mix-capture-'));
+    assert.equal(cases.length, repetitions, 'Each repetition must retain a concrete output directory');
+    const names = ['mixer-live.wav', 'mixer-captured-project.json', 'mixer-live-measurements.json',
+      'mixer-rendered.wav', 'mixer-rendered-measurements.json'];
+    for (const entry of cases) for (const name of names) {
+      const file = path.join(output, entry.name, name), bytes = await readFile(file);
+      assert(bytes.length > 0, 'Retained mixer evidence must not be empty: ' + name);
+      evidence.retainedFiles.push({ file: path.relative(evidenceDir, file).split(path.sep).join('/'),
+        bytes: bytes.length, sha256: hash(bytes) });
+    }
+    assert.equal(evidence.retainedFiles.length, repetitions * names.length);
+  }
   const complete = code === 0 && evidence.results.expected === expectedTests &&
     evidence.results.unexpected === 0 && evidence.results.skipped === 0 && evidence.results.flaky === 0;
   evidence.status = complete ? 'passed' : 'failed';

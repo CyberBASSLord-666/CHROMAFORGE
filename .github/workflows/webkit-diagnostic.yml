@@ -12,9 +12,9 @@ jobs:
     env:
       # Independently audited candidate and deterministic package identity.
       # The diagnostic commit retains that app commit as its second parent.
-      CHROMAFORGE_APP_COMMIT: 'f362427c827ce5a51ccccbfb8bf623b5ac7d457a'
-      EXPECTED_ARCHIVE_SHA256: 'b3e7ddbb721421d28896c4e9aa014fe0c632d04852feac5cd16df3088ec538a5'
-      EXPECTED_ARCHIVE_BYTES: '44589962'
+      CHROMAFORGE_APP_COMMIT: 'b1cf677dec78874c48a1922d4d780869092e925d'
+      EXPECTED_ARCHIVE_SHA256: '32b5a96a9066c774dab7c6cba170e6de04c155b35c3c0f0496ed6bcd66e1dad5'
+      EXPECTED_ARCHIVE_BYTES: '44594013'
       CHROMAFORGE_BROWSER: /opt/google/chrome/chrome
     steps:
       - uses: actions/checkout@v4
