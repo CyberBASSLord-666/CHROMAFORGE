@@ -5,16 +5,28 @@
   "baselineSiteSourceCommit": "df37090e100a1a38696cec8ab429affe5a521c59",
   "files": [
     {
+      "path": "docs/dependencies/npm.cdx.json",
+      "sha256": "6112c385c766b097d6f9746aca56d5418f3b70ebec31bcfadeba3866b8c94af4"
+    },
+    {
       "path": "e2e/optional-panels.spec.ts",
-      "sha256": "0cec937b346e8c7bbea1f3f89f981b65003844c07e701586b2312328d3120d0b"
+      "sha256": "08d91370a22b511bf31618206300cc56b85275347a3b4ce45f1ed5f8310140ba"
     },
     {
       "path": "package-lock.json",
-      "sha256": "2ac29d02858bc8d68a6f1a0d4faaece5155bc541256a205002ee320e53a69298"
+      "sha256": "8f9b98c4dec3074fb930a1d8fef0c4ccfd823b52efc1e0b246b826090fa327d4"
     },
     {
       "path": "package.json",
-      "sha256": "96b1836c9b35ad2be60f9815be6dcfd7c84a317354f90c78d4e0c2cfabd931ca"
+      "sha256": "3ecf3c1a4503ce61856fc5e5dd4842cf1f0d57cf95ce66e2de10d7b767829ca6"
+    },
+    {
+      "path": "public/licenses/focus-trap.txt",
+      "sha256": "b8d0347312c547c22802b39e495bc8f75d1a27bd69a51950fe5dcf8529b05070"
+    },
+    {
+      "path": "public/licenses/tabbable.txt",
+      "sha256": "8e714750725e75c8b31172ef84c0805f94873f86e3b5cfca8a948553f0778fa1"
     },
     {
       "path": "scripts/measure-startup.mjs",
@@ -33,8 +45,28 @@
       "sha256": "efd4ac00e0fada8f65ae3e52e9e2ecd891d4a014024c458c08ca620af3e68a6f"
     },
     {
+      "path": "src/stage/Stage.tsx",
+      "sha256": "b6d3e90688b060e75a6ef15c7c85f647f83ecb95aec77636987fba8da03d2869"
+    },
+    {
+      "path": "src/ui/Dialog.tsx",
+      "sha256": "5fb372c83a745e2635d31182bb7bfd4fbf7977d9f2a688345a356b61fe530a5e"
+    },
+    {
       "path": "src/ui/OptionalPanelBoundary.tsx",
       "sha256": "c122434b568a87d01eacb6ccc3d5e04e0cdc56da592882d091f0f6c074489385"
+    },
+    {
+      "path": "src/ui/modalVisibility.ts",
+      "sha256": "192945530bf71fed4beded547832e95e726c57aeeb2a7ec1e2eb0198e1fd7c82"
+    },
+    {
+      "path": "tests/browser/dialog-focus.html",
+      "sha256": "fadefed4c9f94493d8d63563fc4c8a6fb22dd6b4128d64e877e5aac823d11c9d"
+    },
+    {
+      "path": "tests/browser/dialog-focus.tsx",
+      "sha256": "e4934daf8e048166553cb94b6dafae264a786d59cba6a090759ddbea1cdea0a0"
     },
     {
       "path": "tests/browser/optional-panels.html",
@@ -49,8 +81,12 @@
       "sha256": "4512295439811dd9e0b75cfd5af86b451154f3bf2eeb34d0d7f7a85df8fc845a"
     },
     {
+      "path": "tests/midi-oracle-guard.test.ts",
+      "sha256": "eb2fe6cc0ce11977611dadfb28fa10cc41a09a31c2368898dbc62ba875aa91bb"
+    },
+    {
       "path": "tests/read-midi.ts",
-      "sha256": "3b688b74c3d28b0c8395e246461f1d0bb8a5bffe115177c510bf77d2d41b0533"
+      "sha256": "55ddc999ab96d61ec12b94e82d7ba387c56bdee1b88a42acd2a3589af53f593d"
     },
     {
       "path": "vite.config.ts",
@@ -58,19 +94,20 @@
     }
   ],
   "modelTests": {
-    "total": 648,
-    "passed": 648,
+    "total": 652,
+    "passed": 652,
     "failed": 0,
     "cancelled": 0,
     "skipped": 0,
     "todo": 0,
-    "durationMilliseconds": 125012.854107
+    "durationMilliseconds": 128867.815871
   },
   "focusedMidiTests": {
-    "passed": 69,
-    "total": 69,
-    "files": 14,
-    "strictTypes": "passed"
+    "passed": 73,
+    "total": 73,
+    "files": 15,
+    "strictTypes": "passed",
+    "guardExperiment": "midi-oracle-guard-checkpoint.json"
   },
   "build": {
     "modulePaths": "passed",
@@ -99,18 +136,94 @@
     "Project Close focus and Escape",
     "MIDI connections first-open loading and Close",
     "Phrase editor Add note and Undo",
-    "Phrase editor transient snap reset from0.5 to0.25 on close/reopen"
+    "Phrase editor transient snap reset from0.5 to0.25 on close/reopen",
+    "Corrected Project keyboard open and five immediate Tab presses stay inside the real desk",
+    "Project to Recordings nested dialog: five forward and five reverse Tab presses, Escape returns to Recordings opener, outer Escape returns to Project",
+    "Actual generated WAV receipt initially focuses Download WAV; Escape returns to Record WAV",
+    "Stage field settings: five forward and five reverse Tab presses, Escape returns to Open field settings",
+    "Learning library: five forward and five reverse Tab presses, Escape returns to All lessons; 67 lessons remain visible"
   ],
   "startupEvidence": [
     "startup-1.18.0.json",
     "startup-1.18.1.json"
   ],
-  "independentStartupReview": "Both before archive and after build static import closures independently parsed; asset bytes, gzip and SHA-256 exactly matched",
+  "independentStartupReview": "Final baseline archive and current build static import closures independently reviewed; see startup-1.18.0.json and startup-1.18.1.json. Entry plus React and factory voice chunks comprise both closures.",
   "npmAudit": "npm-audit-2026-12-01.json",
-  "qualification": "Local development UI/model/build evidence; hosted release gates recorded separately. No new physical hardware, first-paint timing, CPU or audio dropout qualification is inferred.",
+  "qualification": "Local development UI/model/build evidence, with manual native-keyboard checks after the modal correction; hosted release gates are recorded separately. No new physical hardware, first-paint timing, CPU or audio dropout qualification is inferred.",
   "productionRegression": {
     "file": "e2e/optional-panels.spec.ts",
-    "discovery": "1 test found",
-    "execution": "not included in this local checkpoint; hosted release gate records the result"
-  }
+    "tests": 2,
+    "discovery": "11 tests across optional-panels and unchanged device-acceptance specs",
+    "execution": "Not run with local Playwright binaries in this environment. Required hosted release gates record the production test results for the corrected immutable source."
+  },
+  "modalBrowserFixture": {
+    "urlPath": "/tests/browser/dialog-focus.html",
+    "environment": "managed Chrome development preview; native keyboard input; React Strict Mode",
+    "result": "passed",
+    "uncaughtErrors": 0,
+    "expectedLocalErrors": 1,
+    "checks": [
+      {
+        "condition": "Loading with Close and stable Refresh",
+        "tabPresses": 5,
+        "shiftTabPresses": 5,
+        "result": "focus always inside dialog"
+      },
+      {
+        "condition": "Rejected lazy body",
+        "tabPresses": 5,
+        "shiftTabPresses": 5,
+        "result": "focus always inside dialog; Escape restores loading opener"
+      },
+      {
+        "condition": "Loading with Close only",
+        "tabPresses": 5,
+        "shiftTabPresses": 5,
+        "result": "Close remains focused"
+      },
+      {
+        "condition": "Same body resolves with F8",
+        "tabPresses": 5,
+        "shiftTabPresses": 5,
+        "result": "new controls join tab order; Close returns to opener"
+      },
+      {
+        "condition": "Nested Dialog",
+        "tabPresses": 5,
+        "shiftTabPresses": 5,
+        "result": "preferred anchor and React focus callback receive autofocus; Escape and Return button each restore exact nested opener"
+      },
+      {
+        "condition": "Nested raw native modal",
+        "tabPresses": 5,
+        "shiftTabPresses": 5,
+        "result": "native input and React callback receive autofocus; direct native close and unmount each restore exact opener"
+      },
+      {
+        "condition": "Parent after direct native close",
+        "tabPresses": 6,
+        "shiftTabPresses": 6,
+        "result": "parent focus containment resumes"
+      },
+      {
+        "condition": "Parent backdrop",
+        "result": "pointer outside dialog closes it and restores original parent opener"
+      }
+    ],
+    "developmentCorrection": "Initial passive cleanup caused nested return to the parent Close control. Layout cleanup now closes the connected native dialog before React removes it; exact-opener checks were rerun and passed."
+  },
+  "dependencyInventory": {
+    "format": "CycloneDX 1.5",
+    "generator": "npm 11.19.1",
+    "components": 86,
+    "rootName": "chromaforge",
+    "newRuntime": [
+      "focus-trap@8.2.6",
+      "tabbable@6.5.2"
+    ],
+    "newDevelopment": [
+      "midi-file@1.2.4"
+    ]
+  },
+  "rejectedCandidate": "1.18.1-rejected-candidate.json"
 }

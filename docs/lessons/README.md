@@ -43,4 +43,4 @@ For each exercise, keep the editable project and listen to its exported audio. A
 
 ## Developer workshops
 
-[Reuse a foundation and measure the result](engineering-iteration.md) walks through React panel loading and failure containment, Vite startup measurements, independent MIDI interoperability checks and the standard dependency inventory. This engineering workshop is separate from the 67 musician lessons and does not change their IDs, activity checks or saved progress.
+[Reuse a foundation and measure the result](engineering-iteration.md) walks through React panel loading and failure containment, focus-trap integration and modal cleanup, Vite startup measurements, independent MIDI interoperability checks with strict export guards, and the standard dependency inventory. This engineering workshop is separate from the 67 musician lessons and does not change their IDs, activity checks or saved progress.

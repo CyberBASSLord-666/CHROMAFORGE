@@ -1,8 +1,86 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { FACTORY_PRESETS, makeProject } from '../src/model';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
 import { recording } from './wav-spectrum';
+
+const projectDeskChunk = /\/assets\/ProjectDesk-[^/?]+\.js(?:\?.*)?$/;
+
+async function tabsStayInside(page: Page, dialog: Locator) {
+  for (const key of ['Tab', 'Shift+Tab']) {
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.press(key);
+      expect(await dialog.evaluate((element) => element.contains(document.activeElement)), key)
+        .toBe(true);
+    }
+  }
+}
+
+test('cold Project loading loops keyboard focus and restores it through nested dialogs', async ({
+  page,
+}) => {
+  const requested: string[] = [], uncaught: string[] = [];
+  let release!: () => void;
+  const withheld = new Promise<void>((resolve) => { release = resolve; });
+  page.on('pageerror', (error) => uncaught.push(error.message));
+  await page.route(projectDeskChunk, async (route) => {
+    requested.push(route.request().url());
+    await withheld;
+    await route.continue();
+  });
+  try {
+    await page.goto('/');
+    expect(requested).toHaveLength(0);
+    const trigger = page.getByRole('button', { name: 'Project', exact: true });
+    await trigger.focus();
+    await trigger.press('Enter');
+    const desk = page.getByRole('dialog', { name: 'Project desk', exact: true });
+    const close = desk.getByRole('button', { name: 'Close dialog', exact: true });
+    await expect(desk).toBeVisible();
+    await expect(desk.getByRole('status').filter({ hasText: 'Opening Project desk' })).toBeVisible();
+    await expect(desk.getByLabel('Session name')).toHaveCount(0);
+    await expect(close).toBeFocused();
+    await expect.poll(() => requested.length).toBe(1);
+    // The body cannot load until release(): these assertions exercise the shell.
+    await tabsStayInside(page, desk);
+    await page.keyboard.press('Escape');
+    await expect(desk).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+
+    await trigger.press('Enter');
+    await expect(desk.getByRole('status').filter({ hasText: 'Opening Project desk' })).toBeVisible();
+    await tabsStayInside(page, desk);
+    expect(requested, 'Reopening shares the pending lazy import').toHaveLength(1);
+    release();
+    const name = desk.getByLabel('Session name');
+    await expect(name).toBeVisible();
+    await name.fill('Keyboard focus survived loading');
+    await expect(name).toHaveValue('Keyboard focus survived loading');
+    await tabsStayInside(page, desk);
+
+    const recordings = desk.getByRole('button', { name: 'Recordings', exact: true });
+    await recordings.focus();
+    await recordings.press('Enter');
+    const nested = page.getByRole('dialog', { name: 'Recordings', exact: true });
+    await expect(nested).toBeVisible();
+    await tabsStayInside(page, nested);
+    await page.keyboard.press('Escape');
+    await expect(nested).toHaveCount(0);
+    await expect(desk).toBeVisible();
+    await expect(recordings).toBeFocused();
+    await tabsStayInside(page, desk);
+
+    const bounds = await desk.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThan(5);
+    await page.mouse.click(5, 5);
+    await expect(desk).toHaveCount(0);
+    await expect(trigger).toBeFocused();
+    expect(uncaught).toEqual([]);
+  } finally {
+    release();
+  }
+});
 
 test('a failed Project desk chunk stays local while the original phrase keeps sounding', async ({
   page,
@@ -49,7 +127,7 @@ test('a failed Project desk chunk stays local while the original phrase keeps so
   const aborted: string[] = [];
   const uncaught: string[] = [];
   page.on('pageerror', (error) => uncaught.push(error.message));
-  await page.route(/\/assets\/ProjectDesk-[^/?]+\.js(?:\?.*)?$/, async (route) => {
+  await page.route(projectDeskChunk, async (route) => {
     aborted.push(route.request().url());
     await route.abort('failed');
   });
@@ -77,6 +155,7 @@ test('a failed Project desk chunk stays local while the original phrase keeps so
   await expect(page.getByRole('heading', { name: 'The instrument could not open' })).toHaveCount(0);
   const close = desk.getByRole('button', { name: 'Close dialog', exact: true });
   await expect(close).toBeEnabled();
+  await tabsStayInside(page, desk);
   await close.focus();
   await expect(close).toBeFocused();
   await close.press('Enter');

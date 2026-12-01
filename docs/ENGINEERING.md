@@ -81,21 +81,43 @@ Keep the shell, dialog close control, audio engine and unrelated workspaces
 mounted while a panel loads. Contain failed optional loads with a local React
 error boundary; never reload the page or dispose the instrument automatically.
 
+Use the shared native modal helper for modal focus management. Its pinned
+`focus-trap` adapter keeps Tab and Shift+Tab inside the current dialog while
+content loads, fails or changes. Keep native dialog cancellation, inertness and
+focus restoration as the single owners of those behaviors. Exercise nested
+modals and real keyboard events; a click-through smoke check does not establish
+the cold-loading keyboard contract.
+
+Close native dialogs in layout-effect cleanup, before React detaches their DOM
+elements. This allows native opener restoration to complete before the library
+resumes an underlying trap. A paused parent must also allow the new native
+dialog's initial focus event through, including the target's React callback.
+
 ## Dependency inventory and updates
 
 npm already generates the standard CycloneDX format. Regenerate the committed
 inventory after changing the lockfile:
 
 ```sh
-mkdir -p docs/dependencies
-npm sbom --sbom-format=cyclonedx --sbom-type=application --package-lock-only --include=dev --include=optional --include=peer > docs/dependencies/npm.cdx.json
+chromaforge_sbom_dir=$(mktemp -d)
+mkdir -p "$chromaforge_sbom_dir/chromaforge" docs/dependencies
+cp package.json package-lock.json "$chromaforge_sbom_dir/chromaforge/"
+npm --prefix "$chromaforge_sbom_dir/chromaforge" sbom --sbom-format=cyclonedx --sbom-type=application --package-lock-only --include=dev --include=optional --include=peer > docs/dependencies/npm.cdx.json
+rm -r "$chromaforge_sbom_dir"
 ```
+
+The temporary prefix contains byte-identical manifest and lockfile copies. npm
+uses the directory basename for the root component's display name, so the
+canonical `chromaforge` prefix keeps that name aligned with its package URL and
+BOM reference when a checkout has a different name. The standard npm output is
+not rewritten; dependency records and the graph are unchanged by this prefix.
 
 The explicit include flags retain development, optional and peer components even
 when the local npm configuration normally omits them. The lockfile inventory
 includes development tools and platform-specific optional packages. It is not a
 claim that every listed package ships in the browser. The initial inventory was
-generated with npm 11.19.1 in CycloneDX 1.5 format and contains 84 components.
+generated with npm 11.19.1 in CycloneDX 1.5 format; the updated inventory contains
+86 components, including the two modal-focus runtime packages.
 The deployment scopes and upstream licenses are summarized in
 [Dependency decisions](DEPENDENCY-DECISIONS.md). Runtime notices live in
 `public/licenses`; development-only notices live in `docs/licenses`.
@@ -132,5 +154,6 @@ released cross-platform evidence.
 
 - [React lazy](https://react.dev/reference/react/lazy)
 - [React Suspense](https://react.dev/reference/react/Suspense)
+- [React useLayoutEffect](https://react.dev/reference/react/useLayoutEffect)
 - [Vite build manifest](https://vite.dev/guide/backend-integration)
 - [npm SBOM command](https://docs.npmjs.com/cli/v11/commands/npm-sbom/)

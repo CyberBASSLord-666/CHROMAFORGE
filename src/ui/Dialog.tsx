@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { showAppModal } from './modalVisibility';
 export function Dialog({
@@ -11,7 +11,9 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  // Close while the native dialog is still attached, so its opener can regain
+  // focus before the underlying modal trap resumes.
+  useLayoutEffect(() => {
     const d = ref.current!;
     const trigger = document.activeElement;
     const close = showAppModal(d);

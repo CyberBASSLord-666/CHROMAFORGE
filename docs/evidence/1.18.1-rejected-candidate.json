@@ -1,0 +1,98 @@
+{
+  "version": "1.18.1",
+  "kind": "rejected-release-candidate",
+  "date": "2026-12-01",
+  "commit": "90f21a43f780f88405282e38fd59de360459312e",
+  "tree": "86382fe4ed98cfaaf65b9f7a218d83e8b8ebc02f",
+  "workflow": {
+    "id": 46637360827,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46637360827",
+    "conclusion": "failure"
+  },
+  "distribution": {
+    "bytes": 44987137,
+    "sha256": "8ef0e50c719bd832a028fe3144d49c0396b4b6691ba0b7f047a3d3a7189d498e",
+    "published": false
+  },
+  "failure": {
+    "test": "e2e/device-acceptance.spec.ts:169",
+    "assertion": "The Project desk must contain document.activeElement after each of five Tab presses immediately after opening.",
+    "browsers": [
+      "chrome",
+      "msedge"
+    ],
+    "passedInEachBrowser": 280,
+    "failedInEachBrowser": 1,
+    "observed": "Keyboard focus leaves the native dialog while the lazy Project desk body is still loading.",
+    "correction": "Use pinned focus-trap through the shared native modal helper; retain the original keyboard assertion and add deterministic loading, failure and nested-dialog coverage."
+  },
+  "jobs": [
+    {
+      "id": 142607273108,
+      "name": "release-candidate",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607273378,
+      "name": "verify (chrome, /opt/google/chrome/chrome)",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "id": 142607273728,
+      "name": "verify (msedge, /opt/microsoft/msedge/msedge)",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    {
+      "id": 142607681679,
+      "name": "platform-smoke / Native VST3 render on macos-15",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607681708,
+      "name": "platform-smoke / Native VST3 render on windows-2025",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607681718,
+      "name": "platform-smoke / Native macOS WebKit package smoke",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607681727,
+      "name": "platform-smoke / Android system WebView package smoke",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607681845,
+      "name": "platform-smoke / Native Windows Edge package smoke",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607681935,
+      "name": "platform-smoke / Native macOS Chrome CoreMIDI input",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142607682135,
+      "name": "platform-smoke / Native VST3 render on ubuntu-24.04",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 142621153111,
+      "name": "release",
+      "status": "completed",
+      "conclusion": "skipped"
+    }
+  ],
+  "outcome": "Release job skipped. No GitHub release or Site deployment published this candidate. Passing platform results are retained as candidate-specific evidence; the corrected source must pass its own required release gates."
+}

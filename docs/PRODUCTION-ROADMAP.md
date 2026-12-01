@@ -4,7 +4,7 @@ Updated **1 December 2026**. This ledger tracks the implementation work followin
 
 ## Current implementation
 
-The 1.18.1 engineering iteration applies established React loading/error boundaries, an independent Standard MIDI File codec for verification, Vite manifest measurements and npm's CycloneDX inventory. It reduces the static startup payload and strengthens interoperability evidence. It does not close the remaining instrument, audio-device or native-ecosystem gaps below. See [engineering practice](ENGINEERING.md), [dependency decisions and candidate adoption criteria](DEPENDENCY-DECISIONS.md), and the [developer walkthrough](lessons/engineering-iteration.md).
+The 1.18.1 engineering iteration applies established React loading/error boundaries, focus-trap modal keyboard containment, an independent Standard MIDI File codec with strict export guards, Vite manifest measurements and npm's CycloneDX inventory. It reduces the static startup payload and strengthens accessibility and interoperability evidence. It does not close the remaining instrument, audio-device or native-ecosystem gaps below. See [engineering practice](ENGINEERING.md), [dependency decisions and candidate adoption criteria](DEPENDENCY-DECISIONS.md), and the [developer walkthrough](lessons/engineering-iteration.md).
 
 | Area | Implemented scope | Acceptance evidence | Remaining work |
 | --- | --- | --- | --- |

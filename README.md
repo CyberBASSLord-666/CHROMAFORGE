@@ -1,6 +1,6 @@
 # CHROMAFORGE
 
-**New in 1.18.1** — Optional editors and connection panels load when opened, reducing initial JavaScript by 7.83% (7.45% with gzip). Local panel errors keep surrounding controls available. MIDI interoperability checks now use an independent open-source codec. The engineering guide, dependency decisions and reproducible measurements document the approach. [Loading and interoperability](docs/releases/1.18.1.md)
+**New in 1.18.1** — Optional editors and connection panels load when opened, reducing initial JavaScript by 5.99% (5.54% with gzip), including the new focus-trap adapter. Keyboard focus stays in loading, failed and nested dialogs; local panel errors keep surrounding controls available. MIDI interoperability checks now use an independent open-source codec with strict export guards. The engineering guide, dependency decisions and reproducible measurements document the approach. [Loading and interoperability](docs/releases/1.18.1.md)
 
 **New in 1.18.0** — Build parallel effect racks with eight macros and named variations. Automate device parameters, process individual drum pads and recorded tracks, share grooves across clips, and perform held repeats or scene follow actions. Design four-operator FM sounds and preserve stereo recordings in sampled instruments. The desktop companion can retain independent native chains, programs and parameter movements. Twenty-four new workshops accompany the production tools. [Production tools, tutorials and compatibility](docs/releases/1.18.0.md)
 
@@ -144,7 +144,7 @@ Use `npm run dev` during development. For static hosting, serve the contents of 
 
 ### Contributing and continuing development
 
-Follow [the engineering guide](docs/ENGINEERING.md) and [repository instructions](AGENTS.md): prefer established libraries, SDKs and standard protocols; measure the affected behavior; implement and refactor in bounded iterations; update tests, documentation and relevant tutorials together. [Dependency decisions](docs/DEPENDENCY-DECISIONS.md) distinguish adopted packages from candidates that still require qualification. The [developer workshop](docs/lessons/engineering-iteration.md) explains the optional-panel refactor, independent MIDI checks and startup measurements. `npm run measure:startup` reports the production build's static JavaScript/CSS payload using Vite's manifest.
+Follow [the engineering guide](docs/ENGINEERING.md) and [repository instructions](AGENTS.md): prefer established libraries, SDKs and standard protocols; measure the affected behavior; implement and refactor in bounded iterations; update tests, documentation and relevant tutorials together. [Dependency decisions](docs/DEPENDENCY-DECISIONS.md) distinguish adopted packages from candidates that still require qualification. The [developer workshop](docs/lessons/engineering-iteration.md) explains the optional-panel refactor, modal keyboard lifecycle, strict independent MIDI checks and startup measurements. `npm run measure:startup` reports the production build's static JavaScript/CSS payload using Vite's manifest.
 
 ## Storage, timing and interoperability
 

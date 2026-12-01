@@ -46,7 +46,63 @@ This is failure containment, not an automatic retry mechanism. React caches a
 lazy component's rejected promise. The interface offers reload guidance without
 reloading or discarding work automatically.
 
-## 3. Measure the whole initial JavaScript set
+## 3. Preserve keyboard access while content changes
+
+The first release candidate caught a gap that a click-through review missed:
+Tab left the Project desk while its body was loading. Native modality prevented
+background interaction, but did not keep every Tab stop in the document's dialog.
+The existing keyboard test failed in both Chrome and Edge, so the candidate was
+not published.
+
+Read `src/ui/modalVisibility.ts`. Its small adapter uses pinned `focus-trap` and
+`tabbable` for Tab navigation and nested focus scopes. All native modal callers
+use this helper, including Learn and Stage settings. Native `showModal()` and
+`close()` continue to manage modality, initial focus and return focus. The trap
+must not independently consume Escape or move focus back to a second target.
+
+The modal lifecycle uses `useLayoutEffect`. Its cleanup closes the native dialog
+before React removes the element. A passive effect had run too late during a
+nested close: the child was already detached, so native opener restoration was
+lost and the resumed parent trap focused its first control. Closing before
+detachment repairs that lifecycle using the framework rather than adding another
+custom return-focus router.
+
+Open the manual development fixture:
+
+```text
+/tests/browser/dialog-focus.html
+```
+
+Choose **Open loading dialog**. The stable Refresh control matches the Project
+recovery shell; uncheck it before opening to test a Close-only shell. Use **F8**
+to resolve the delayed body or **F9** to reject it. These fixture-only shortcuts
+leave the loading shell free of extra test buttons. In a resolved body, open
+**Open nested Dialog** and **Open nested native modal**. The preferred link and
+native input must receive initial focus, and the visible React autofocus counters
+must increment. Exercise **Call native close directly** as well as
+**Close by unmounting**. Strict Mode also exercises immediate cleanup and
+reopening of the same element.
+
+Verify the shell while its content is still loading, after a rejection, and after
+controls appear. Press Tab and Shift+Tab repeatedly; focus must remain inside
+the current dialog. Open a nested dialog, close it, and verify the underlying
+dialog resumes keyboard navigation before closing it and returning to the
+original opener. Use actual browser keyboard input: dispatched DOM key events
+cannot prove the browser's default focus traversal works.
+
+Keep the original failing assertion. Fixing a loading-state defect by waiting
+until loading finishes would remove the behavior the test is meant to protect.
+The [dependency decision](../DEPENDENCY-DECISIONS.md#adopted-modal-keyboard-containment-through-focus-trap)
+records the integration boundary and alternatives.
+
+The production regression in `e2e/optional-panels.spec.ts` withholds the actual
+Project desk module request until after its keyboard checks. It then resolves the
+request, edits the session name, opens Project → Recordings and checks nested
+return focus. Its separate failed-load test checks the error shell while an
+already-playing phrase remains audible. The established keyboard and WAV receipt
+tests stay unchanged.
+
+## 4. Measure the whole initial JavaScript set
 
 From a source checkout with locked dependencies installed:
 
@@ -61,8 +117,8 @@ separately. Compare the totals, not only the main entry file:
 
 | Static JavaScript | 1.18.0 baseline | 1.18.1 | Reduction |
 | --- | ---: | ---: | ---: |
-| Raw bytes | 1,159,459 | 1,068,619 | 90,840 / 7.83% |
-| Per-file gzip bytes | 379,411 | 351,136 | 28,275 / 7.45% |
+| Raw bytes | 1,159,459 | 1,090,016 | 69,443 / 5.99% |
+| Per-file gzip bytes | 379,411 | 358,401 | 21,010 / 5.54% |
 
 The [baseline](../evidence/startup-1.18.0.json) and
 [after measurement](../evidence/startup-1.18.1.json) retain asset SHA-256 values and
@@ -76,7 +132,7 @@ real network compression. A startup-time benchmark needs a fixed browser,
 device, profile, cache/network conditions, repetitions and a defined event to
 measure. Do not turn a byte reduction into an unsupported time claim.
 
-## 4. Check a standard format with an independent codec
+## 5. Check a standard format with an independent codec
 
 Read `tests/read-midi.ts` and `tests/midi-interop.test.ts`. The test adapter now
 delegates binary event parsing to pinned `midi-file` 1.2.4. It only maps the
@@ -99,7 +155,7 @@ The production importer still rejects unsupported formats, invalid channel bytes
 oversized input and truncated files. A widely used codec is useful evidence of
 interoperability, but its presence does not replace application input validation.
 
-## 5. Record the dependency and keep the evidence current
+## 6. Record the dependency and keep the evidence current
 
 Use the [engineering guide](../ENGINEERING.md#dependency-inventory-and-updates) to
 regenerate npm's standard CycloneDX inventory when the lockfile changes. Review
@@ -107,10 +163,42 @@ the exact version, upstream maintenance, license and deployment scope in the
 [decision ledger](../DEPENDENCY-DECISIONS.md).
 
 The MIDI codec is a development-only dependency. React and Vite were already
-installed; this loading improvement added no runtime package. The broader audio
-libraries listed in the ledger remain candidates until their adapters, measured
-behavior and platform checks exist.
+installed; deferred loading itself adds no runtime package. The corrected modal
+behavior adds `focus-trap` and its `tabbable` dependency, whose notices and measured
+payload cost are included. The broader audio libraries listed in the ledger
+remain candidates until their adapters, measured behavior and platform checks
+exist.
 
 At each iteration, update the measured evidence and relevant tutorial alongside
 the implementation. Retain the released results separately from checks performed
 on a new development candidate, and batch hosted checks to conserve CI minutes.
+
+## Follow-up: preserve strictness around a permissive codec
+
+A separate development review found that the independent codec normalizes two
+malformed encodings: a pitch-bend data byte outside seven bits, and a five-byte
+zero delta. Current production output is already bounded, but an export oracle
+should still catch a future regression that emits those bytes.
+
+The development helper now bounds every decoded delta to `0..0x0fffffff` before
+calling the codec's writer. After the existing container, message and end-of-track
+checks, `writeMidi(decoded)` must reproduce the original bytes exactly. Its
+default options preserve parsed running status and note-on-zero wire decisions.
+This restores the lost checks using the established codec, without another
+handwritten binary event reader.
+
+The comparison is deliberately specific to canonical CHROMAFORGE exports. It
+rejects nonminimal variable-length fields and time-signature encodings that the
+codec normalizes. It does not make the production importer less tolerant of valid
+external files. The numeric bound must precede encoding because the upstream
+signed-shift writer is not safe for arbitrary unbounded values.
+
+Four literal-wire regression cases were run against the old helper: three failed
+as expected, while the production writer's existing bound passed. After the
+guard, all 73 focused MIDI tests across 15 files and the explicit strict type
+check passed. [Checkpoint evidence](../evidence/midi-oracle-guard-checkpoint.json)
+retains the commands, before/after result and hashes. The guard was first verified
+on a separate development branch and then included
+in the corrected 1.18.1 candidate. The checkpoint records that original
+before/after experiment; the main verification record reports integration results.
+

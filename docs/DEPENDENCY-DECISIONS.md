@@ -34,6 +34,62 @@ Primary references: [React lazy](https://react.dev/reference/react/lazy),
 [React Suspense](https://react.dev/reference/react/Suspense),
 [Vite build manifest](https://vite.dev/guide/backend-integration).
 
+## Adopted: modal keyboard containment through focus-trap
+
+**Problem:** the first 1.18.1 candidate failed the existing five-Tab Project desk
+contract in both Chrome and Edge. Native `showModal()` supplies modality and
+background inertness, but Tab could move focus into browser chrome while the
+optional body was still loading. A visible Close control alone did not establish
+keyboard containment.
+
+**Decision:** pin [`focus-trap` 8.2.6](https://github.com/focus-trap/focus-trap), with
+locked `tabbable` 6.5.2, at the shared `showAppModal` boundary. The library owns
+dynamic Tab/Shift+Tab containment and the nested-trap stack. Native dialog
+behavior retains initial focus, inertness, cancellation and focus restoration;
+the existing component retains its Close and backdrop actions. Integrating the
+shared helper also covers Learn and Stage settings instead of creating competing
+modal systems. There is no React wrapper or additional peer dependency.
+
+**Alternatives:** retaining only native modality failed the established keyboard
+contract. A component-level React focus scope would require adapting every
+imperative modal and coordinating its stack. A handwritten Tab walker would
+duplicate the established library's visibility, disabled-control, radio-group
+and dynamic-content handling.
+
+**Lifecycle adapter:** pause an active parent around native opening so its trap
+cannot intercept the child's autofocus callback; let the library manage stack
+resumption. Use React layout-effect cleanup to close the child before DOM removal,
+then deactivate its trap. This preserves native return to the actual opener,
+including nested dialogs and direct native close events.
+
+**License and scope:** both packages are MIT and ship in the browser. Exact
+installed notices are in `public/licenses/focus-trap.txt` and
+`public/licenses/tabbable.txt`; archive integrity hashes remain in the lockfile.
+The startup measurement includes their actual runtime cost. Upstream browser
+support is not a substitute for CHROMAFORGE's own device and packaging gates.
+
+**Maintenance:** official npm registry metadata identified these as the current
+releases at review time, published on 22 November and 14 November 2026,
+respectively. The
+[focus-trap 8.2.6 release](https://github.com/focus-trap/focus-trap/releases/tag/v8.2.6)
+addresses delayed focus restoration interfering with a newer trap. The adapter
+still keeps native dialogs responsible for return focus and verifies nested
+behavior independently.
+
+**Acceptance:** preserve the original cold-open keyboard test; explicitly check
+forward/reverse Tab during loading and a rejected load, dynamically resolved
+controls, nested modal open/close, Escape, backdrop/Close actions and return to
+the opener. Use real browser key events rather than synthetic DOM key dispatch.
+The original rejected candidate is retained in
+[its evidence record](evidence/1.18.1-rejected-candidate.json).
+
+**Rollback:** remove the narrow helper adapter and its two notices only alongside
+a replacement that passes the same modal contract. Do not revert to the observed
+focus escape merely to recover a small bundle reduction.
+
+Primary references: [focus-trap API](https://github.com/focus-trap/focus-trap),
+[tabbable API](https://github.com/focus-trap/tabbable).
+
 ## Adopted: independent Standard MIDI File codec for verification
 
 **Problem:** export assertions depended on a second locally handwritten binary
@@ -68,6 +124,13 @@ files and running status import correctly; malformed and oversized input still
 fail at the production boundary. Unknown events in the test adapter must fail
 explicitly rather than disappear from assertions.
 
+The codec is permissive about some malformed wire encodings. The export-only
+adapter bounds decoded deltas before encoding and requires an exact codec
+round-trip of canonical CHROMAFORGE exports. Literal malformed pitch-bend and
+five-byte delta fixtures ensure normalization cannot conceal an export defect.
+This restriction belongs to the test oracle; it does not narrow valid external
+imports. See the [guard experiment](evidence/midi-oracle-guard-checkpoint.json).
+
 **Rollback:** remove the test adapter dependency and choose another independent
 codec; no saved project, audio output or production file format changes.
 
@@ -90,6 +153,7 @@ Primary reference: [npm SBOM](https://docs.npmjs.com/cli/v11/commands/npm-sbom/)
 | Component | Reviewed locked version | Purpose and deployed scope | License/notice |
 | --- | --- | --- | --- |
 | React, React DOM; scheduler | 19.3.1; 0.28.0 | Browser interface and rendering | MIT; `public/licenses/react.txt`, `react-dom.txt`, `scheduler.txt` |
+| focus-trap; tabbable | 8.2.6; 6.5.2 | Browser modal keyboard containment | MIT; `public/licenses/focus-trap.txt`, `tabbable.txt` |
 | fflate | 0.8.3 | Archive compression/decompression and release packaging | MIT; `public/licenses/fflate.txt` |
 | saxes; xmlchars | 6.0.0; 2.2.0 | Bounded Live XML import adapter | ISC; MIT; `public/licenses/live-xml-tools.txt` |
 | lucide-react | 0.577.0 | Tree-shaken interface icons | ISC and included Feather MIT notices; `public/licenses/lucide-react.txt` |

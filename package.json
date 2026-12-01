@@ -21,6 +21,7 @@
     "@fontsource/dm-sans": "^5.2.0",
     "@fontsource/ibm-plex-mono": "^5.2.0",
     "fflate": "^0.8.3",
+    "focus-trap": "8.2.6",
     "lucide-react": "^0.577.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

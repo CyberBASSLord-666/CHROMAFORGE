@@ -2,8 +2,8 @@
   "checkedDate": "2026-12-01",
   "packageVersion": "1.18.1",
   "npmVersion": "11.19.1",
-  "command": "npm audit --json",
-  "scope": "all npm scopes; registry advisories only",
+  "command": "npm audit --json --package-lock-only --include=dev --include=optional --include=peer",
+  "scope": "all npm lockfile scopes; registry advisories only",
   "result": {
     "auditReportVersion": 2,
     "vulnerabilities": {},
@@ -17,12 +17,12 @@
         "total": 0
       },
       "dependencies": {
-        "prod": 11,
+        "prod": 13,
         "dev": 74,
         "optional": 53,
         "peer": 0,
         "peerOptional": 0,
-        "total": 84
+        "total": 86
       }
     }
   }

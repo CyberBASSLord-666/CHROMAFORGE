@@ -2,12 +2,13 @@
 
 ## Version 1.18.1
 
-The local patch checkpoint passed **648/648 model, scheduling, DSP, persistence
+The local patch checkpoint passed **652/652 model, scheduling, DSP, persistence
 and lifecycle tests**, with no failures, skips, cancellations or TODOs. This adds
-five independent MIDI interoperability cases to the 1.18.0 suite. The focused
-MIDI set separately passed **69/69 tests across 14 files**; explicit strict
-TypeScript checks covered the test adapter and new fixtures. Module-path checks,
-application TypeScript and the production build passed.
+five independent MIDI interoperability cases and four literal-wire oracle guards
+to the 1.18.0 suite. The focused MIDI set separately passed **73/73 tests across
+15 files**; explicit strict TypeScript checks covered the test adapter and new
+fixtures. Module-path checks, application TypeScript and the production build
+passed.
 
 The [local checkpoint](docs/evidence/1.18.1-engineering-checkpoint.json) retains
 the affected runtime/test hashes and actual local results.
@@ -20,22 +21,49 @@ failure invokes only the local caught-error handler, successful loading remains
 independent, and Close cleans up the timer. This is a generated UI failure test,
 not a physical audio dropout measurement.
 
+The [modal lifecycle fixture](tests/browser/dialog-focus.html) passed manual
+checks with actual native keyboard input in managed Chrome, with React Strict
+Mode enabled. Five Tab and five Shift+Tab presses each stayed inside a loading
+shell with Refresh, a rejected body, a Close-only shell, a resolved body, a nested
+Dialog and a nested raw native modal. Preferred autofocus targets received their
+React callbacks. Escape, child buttons, direct native close and unmount returned
+to the exact opener; the resumed parent also passed six presses in each
+direction. A backdrop click closed the parent and restored its original opener.
+
+That review found and corrected a second lifecycle issue: passive cleanup could
+close a dialog after React had detached it. Layout-effect cleanup now closes it
+before removal, preserving native nested-opener restoration without another
+custom focus router.
+
 The real development app was also exercised through Project and MIDI first-open
 loading, Project keyboard focus/Escape, MIDI Close, and Phrase editor Add note,
-Undo and close/reopen transient Snap reset. Existing MIDI permission behavior is
-unchanged; the panel check does not qualify a connected physical controller.
+Undo and close/reopen transient Snap reset. After the modal correction, actual
+Project → Recordings keyboard navigation and exact return focus passed. An actual
+generated WAV receipt initially focused Download WAV and returned to Record WAV;
+Stage settings and Learning passed forward/reverse Tab and opener-return checks.
+Existing MIDI permission behavior is unchanged; the panel check does not qualify
+a connected physical controller.
 
-The production static JavaScript graph fell from **1,159,459 to 1,068,619 bytes**
-(**7.83%**) and from **379,411 to 351,136 per-file gzip bytes** (**7.45%**). The
+The production static JavaScript graph fell from **1,159,459 to 1,090,016 bytes**
+(**5.99%**) and from **379,411 to 358,401 per-file gzip bytes** (**5.54%**). The
 four optional components are dynamic manifest entries. These are payload counts,
 not startup-time or full-package-size measurements. See the
 [method and hashes](docs/BENCHMARKS.md#initial-javascript-payload-in-1181).
 
-The reviewed npm graph contains 84 dependency components in the generated
+The reviewed npm graph contains 86 dependency components in the generated
 CycloneDX 1.5 inventory. `npm audit` reported **zero known vulnerabilities** on
 1 December 2026 across all scopes. That is a dated registry-advisory result, not
-a general security guarantee. Runtime dependency versions and existing browser
-notices remain unchanged; pinned `midi-file` is development-only.
+a general security guarantee. Pinned focus-trap 8.2.6 and locked tabbable 6.5.2
+ship with exact MIT notices; pinned `midi-file` 1.2.4 is development-only. The
+payload totals above include the focus adapter and its runtime dependencies.
+
+The [first 1.18.1 candidate](docs/evidence/1.18.1-rejected-candidate.json) was
+rejected: both Chrome and Edge passed 280 scenarios and failed the existing
+five-Tab cold-loading Project desk assertion. Its platform jobs passed, but its
+release job was skipped and no release or Site deployment was published from
+that candidate. The corrected source retains the original assertion and adds
+a withheld-chunk loading/nested-focus regression, plus error-shell keyboard
+checks around the continuing-audio regression.
 
 The local results above are separate from the release workflow. The patch's
 [release record](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v1.18.1)

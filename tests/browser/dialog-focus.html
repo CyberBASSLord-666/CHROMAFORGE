@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Native dialog focus lifecycle</title>
+  <style>
+    body{font:16px/1.5 system-ui;background:#141821;color:#e7edf7;padding:24px}
+    main{max-width:880px;margin:auto}button,input,a{font:inherit}button,input{margin:6px;padding:8px 12px}
+    dialog{width:min(620px,calc(100vw - 80px));max-height:75vh;overflow:auto;background:#202736;color:inherit;border:1px solid #8094b7;border-radius:12px;padding:24px}
+    dialog::backdrop{background:#0009}button,a,input{outline-offset:4px}*:focus-visible{outline:3px solid #c5f780}
+    .dialog-head{display:flex;align-items:center;justify-content:space-between;gap:20px}.dialog-head h2{font-size:22px}
+    .dialog-content label{display:block}a{color:#c5f780}output{display:block;margin:16px 0}code{color:#c5f780}
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Native dialog focus lifecycle</h1>
+    <p>Use real Tab, Shift+Tab, Escape and pointer input. The dialogs use the production modal helper and optional-panel boundary.</p>
+    <p>In a loading dialog, <kbd>F8</kbd> resolves its body and <kbd>F9</kbd> rejects it. These fixture-only keys keep the loading shell free of extra controls.</p>
+    <div id="fixture"></div>
+    <p id="fixture-errors" role="status">No uncaught errors.</p>
+  </main>
+  <script type="module" src="./dialog-focus.tsx"></script>
+</body>
+</html>

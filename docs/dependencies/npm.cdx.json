@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:40949116-077f-40d4-b40c-5dac9f1bd564",
+  "serialNumber": "urn:uuid:a7f972b2-3a34-4bd8-8bdd-536ecb521a4c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-01T11:21:36.813Z",
+    "timestamp": "2026-12-01T12:04:54.617Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -21,7 +21,7 @@
     "component": {
       "bom-ref": "chromaforge@1.18.1",
       "type": "application",
-      "name": ".sites-checkout",
+      "name": "chromaforge",
       "version": "1.18.1",
       "scope": "required",
       "description": "Play color. A browser-native spectral synthesizer and phrase workstation.",
@@ -2129,6 +2129,34 @@
       ]
     },
     {
+      "bom-ref": "focus-trap@8.2.6",
+      "type": "library",
+      "name": "focus-trap",
+      "version": "8.2.6",
+      "scope": "required",
+      "purl": "pkg:npm/focus-trap@8.2.6",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/focus-trap/-/focus-trap-8.2.6.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e15eee4dfffb031df29df6decba2b7a3c34e7c8cfe828f5ab4a36d154f8a08fe4d5a1caf9f633f424e0763ef643a2f0d5ae8e98254467b4cba1b7aff2f933f3f"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "fsevents@2.3.3",
       "type": "library",
       "name": "fsevents",
@@ -2599,6 +2627,34 @@
       ]
     },
     {
+      "bom-ref": "tabbable@6.5.2",
+      "type": "library",
+      "name": "tabbable",
+      "version": "6.5.2",
+      "scope": "required",
+      "purl": "pkg:npm/tabbable@6.5.2",
+      "properties": [],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tabbable/-/tabbable-6.5.2.tgz"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "5e07670759c653a294e1580c9d93da642c7b335841acbc8489961abb61b682af544f477b778154065357eefbcf966fc1d6f9353e3af3241c7d2dbbf87eca92f6"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
       "bom-ref": "tinyglobby@0.2.17",
       "type": "library",
       "name": "tinyglobby",
@@ -2767,6 +2823,7 @@
         "@fontsource/dm-sans@5.3.0",
         "@fontsource/ibm-plex-mono@5.3.0",
         "fflate@0.8.3",
+        "focus-trap@8.2.6",
         "lucide-react@0.577.0",
         "react@19.3.1",
         "react-dom@19.3.1",
@@ -3073,6 +3130,12 @@
       "dependsOn": []
     },
     {
+      "ref": "focus-trap@8.2.6",
+      "dependsOn": [
+        "tabbable@6.5.2"
+      ]
+    },
+    {
       "ref": "fsevents@2.3.3",
       "dependsOn": []
     },
@@ -3172,6 +3235,10 @@
     },
     {
       "ref": "source-map-js@1.2.4",
+      "dependsOn": []
+    },
+    {
+      "ref": "tabbable@6.5.2",
       "dependsOn": []
     },
     {

@@ -4,7 +4,7 @@ import { optionalSoundDefault } from '../model/types';
 import { drawSpectrum, drawTuner } from './analyzerViews';
 import { PitchDetector, spectrumPeak } from './analyzerMath';
 import type { AnalysisView, AnalysisFrame } from '../audio/masterAnalysis';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import { CONTROL_LABELS, CONTROL_TARGETS, getControl } from '../model/types';
 import type { ControlTarget, Patch, VisualConfig } from '../model/types';
@@ -107,7 +107,7 @@ function Settings({
   const dlg = useRef<HTMLDialogElement>(null);
   const [pc, setPc] = useState(0);
   const labelId = useId();
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = dlg.current;
     if (dialog) return showAppModal(dialog);
   }, []);
