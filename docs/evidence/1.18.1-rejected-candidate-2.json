@@ -1,0 +1,1208 @@
+{
+  "version": "1.18.1",
+  "kind": "rejected-release-candidate",
+  "candidateNumber": 2,
+  "date": "2026-12-01",
+  "observedAt": "2026-12-01 12:36:59 UTC",
+  "commit": "41fbfb7749dcec84885db52cb945ecf74ea1b3dc",
+  "tree": "73cf362ea6c0b574dbb58e1eb8ad9ed30aee20a5",
+  "workflow": {
+    "id": 46645482939,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939",
+    "attempt": 1,
+    "branch": "root",
+    "event": "push",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-01T12:22:28Z",
+    "startedAt": "2026-12-01T12:22:28Z",
+    "updatedAt": "2026-12-01T12:28:15Z",
+    "cancellation": "Cancellation was requested through the owner account after completed platform jobs exposed download regressions. The assistant acted on the owner's authorized behalf. The terminal status was independently read back through the GitHub connector."
+  },
+  "distribution": {
+    "filename": "CHROMAFORGE-1.18.1.zip",
+    "sha256": "a19bcbab129bac194a01ecd19c619f903364a7fd42486578ea18d9c72931ebcd",
+    "bytes": 45014864,
+    "entries": 1318,
+    "published": false,
+    "publicationEvidence": "The release job was cancelled with zero steps; this run did not execute release publication."
+  },
+  "jobSummary": {
+    "total": 11,
+    "allTerminal": true,
+    "cancelled": 4,
+    "success": 3,
+    "failure": 4
+  },
+  "jobs": [
+    {
+      "id": 142635463377,
+      "name": "verify (chrome, /opt/google/chrome/chrome)",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635463377",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:22:31Z",
+      "completedAt": "2026-12-01T12:28:12Z",
+      "relevantSteps": [
+        {
+          "name": "Run npm test",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:22:51Z",
+          "completedAt": "2026-12-01T12:24:18Z"
+        },
+        {
+          "name": "Run npm run build",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:24:18Z",
+          "completedAt": "2026-12-01T12:24:32Z"
+        },
+        {
+          "name": "Check the browser build against the submitted release checksum",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:24:32Z",
+          "completedAt": "2026-12-01T12:24:32Z"
+        },
+        {
+          "name": "Test the production instrument",
+          "conclusion": "cancelled",
+          "startedAt": "2026-12-01T12:24:48Z",
+          "completedAt": "2026-12-01T12:28:10Z"
+        }
+      ],
+      "scope": "Model-test, production-build and checksum steps completed successfully. The production-browser suite was cancelled before completion.",
+      "productionBrowserFinalCounts": null,
+      "countsNote": "No final browser result is claimed from a cancelled suite; its job logs were not fetched for this receipt."
+    },
+    {
+      "id": 142635463828,
+      "name": "verify (msedge, /opt/microsoft/msedge/msedge)",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635463828",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:22:31Z",
+      "completedAt": "2026-12-01T12:28:12Z",
+      "relevantSteps": [
+        {
+          "name": "Run npm test",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:18Z",
+          "completedAt": "2026-12-01T12:25:17Z"
+        },
+        {
+          "name": "Run npm run build",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:25:17Z",
+          "completedAt": "2026-12-01T12:25:33Z"
+        },
+        {
+          "name": "Check the browser build against the submitted release checksum",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:25:33Z",
+          "completedAt": "2026-12-01T12:25:33Z"
+        },
+        {
+          "name": "Test the production instrument",
+          "conclusion": "cancelled",
+          "startedAt": "2026-12-01T12:25:56Z",
+          "completedAt": "2026-12-01T12:28:10Z"
+        }
+      ],
+      "scope": "Model-test, production-build and checksum steps completed successfully. The production-browser suite was cancelled before completion.",
+      "productionBrowserFinalCounts": null,
+      "countsNote": "No final browser result is claimed from a cancelled suite; its job logs were not fetched for this receipt."
+    },
+    {
+      "id": 142635463848,
+      "name": "release-candidate",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635463848",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:22:31Z",
+      "completedAt": "2026-12-01T12:23:09Z",
+      "relevantSteps": [
+        {
+          "name": "Run npm run build",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:22:50Z",
+          "completedAt": "2026-12-01T12:23:04Z"
+        },
+        {
+          "name": "Verify the submitted release package",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:04Z",
+          "completedAt": "2026-12-01T12:23:05Z"
+        },
+        {
+          "name": "Preserve the checksum-pinned distribution",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:05Z",
+          "completedAt": "2026-12-01T12:23:07Z"
+        }
+      ]
+    },
+    {
+      "id": 142635860346,
+      "name": "platform-smoke / Android system WebView package smoke",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860346",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:23:13Z",
+      "completedAt": "2026-12-01T12:28:14Z",
+      "relevantSteps": [
+        {
+          "name": "Play from the ZIP in the Android system WebView",
+          "conclusion": "cancelled",
+          "startedAt": "2026-12-01T12:23:27Z",
+          "completedAt": "2026-12-01T12:28:10Z"
+        }
+      ],
+      "scope": "Android WebView execution was cancelled. No completed Android acceptance result is claimed."
+    },
+    {
+      "id": 142635860404,
+      "name": "platform-smoke / Native macOS Chrome CoreMIDI input",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860404",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-01T12:23:14Z",
+      "completedAt": "2026-12-01T12:24:12Z",
+      "relevantSteps": [
+        {
+          "name": "Play the verified ZIP through a native virtual MIDI source",
+          "conclusion": "failure",
+          "startedAt": "2026-12-01T12:23:28Z",
+          "completedAt": "2026-12-01T12:24:07Z"
+        }
+      ]
+    },
+    {
+      "id": 142635860409,
+      "name": "platform-smoke / Native VST3 render on macos-15",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860409",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:23:14Z",
+      "completedAt": "2026-12-01T12:25:02Z",
+      "relevantSteps": [
+        {
+          "name": "Load native plug-ins and inspect the audio rendered by the packaged companion",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:26Z",
+          "completedAt": "2026-12-01T12:24:56Z"
+        }
+      ]
+    },
+    {
+      "id": 142635860453,
+      "name": "platform-smoke / Native macOS WebKit package smoke",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860453",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-01T12:23:12Z",
+      "completedAt": "2026-12-01T12:24:35Z",
+      "relevantSteps": [
+        {
+          "name": "Build the source checkout on the native desktop",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:27Z",
+          "completedAt": "2026-12-01T12:23:48Z"
+        },
+        {
+          "name": "Play and record from the unpacked release",
+          "conclusion": "failure",
+          "startedAt": "2026-12-01T12:23:59Z",
+          "completedAt": "2026-12-01T12:24:30Z"
+        }
+      ]
+    },
+    {
+      "id": 142635860524,
+      "name": "platform-smoke / Native VST3 render on ubuntu-24.04",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860524",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-01T12:23:12Z",
+      "completedAt": "2026-12-01T12:27:45Z",
+      "relevantSteps": [
+        {
+          "name": "Load native plug-ins and inspect the audio rendered by the packaged companion",
+          "conclusion": "failure",
+          "startedAt": "2026-12-01T12:24:11Z",
+          "completedAt": "2026-12-01T12:27:42Z"
+        }
+      ]
+    },
+    {
+      "id": 142635860641,
+      "name": "platform-smoke / Native VST3 render on windows-2025",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860641",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:23:12Z",
+      "completedAt": "2026-12-01T12:24:12Z",
+      "relevantSteps": [
+        {
+          "name": "Load native plug-ins and inspect the audio rendered by the packaged companion",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:26Z",
+          "completedAt": "2026-12-01T12:24:07Z"
+        }
+      ]
+    },
+    {
+      "id": 142635860779,
+      "name": "platform-smoke / Native Windows Edge package smoke",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860779",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-01T12:23:12Z",
+      "completedAt": "2026-12-01T12:24:30Z",
+      "relevantSteps": [
+        {
+          "name": "Build the source checkout on the native desktop",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:23:38Z",
+          "completedAt": "2026-12-01T12:23:57Z"
+        },
+        {
+          "name": "Play and record from the unpacked release",
+          "conclusion": "failure",
+          "startedAt": "2026-12-01T12:23:57Z",
+          "completedAt": "2026-12-01T12:24:25Z"
+        }
+      ]
+    },
+    {
+      "id": 142638827451,
+      "name": "release",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142638827451",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:28:14Z",
+      "completedAt": "2026-12-01T12:28:14Z",
+      "relevantSteps": [],
+      "execution": "not reached",
+      "stepsExecuted": 0
+    }
+  ],
+  "failedGates": {
+    "windowsEdge": {
+      "jobId": 142635860779,
+      "host": {
+        "platform": "win32",
+        "arch": "x64",
+        "release": "10.0.26100",
+        "kernel": "Windows Server 2025 Datacenter",
+        "node": "v24.22.3"
+      },
+      "browser": "msedge",
+      "browserVersion": "158.0.4370.33",
+      "completedSmokeChecks": [
+        "Launched the extracted ZIP with its own server and standalone marker",
+        "Downloaded an audible PCM WAV and recovered identical bytes after reload",
+        "Launched and stopped the multitrack factory demo",
+        "Reopened named project after reload"
+      ],
+      "completedSmokeCheckCount": 4,
+      "firstRecordedWave": {
+        "sha256": "455a443c31748ae5f278aa3d7538fd869b149ee62272efe703115cfd11c586a5",
+        "bytes": 162348,
+        "rateHz": 44100,
+        "durationSeconds": 0.9200907029478458,
+        "peak": 0.3448486328125,
+        "rms": 0.08886585468336344
+      },
+      "failure": {
+        "action": "Export project bundle",
+        "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/41fbfb7749dcec84885db52cb945ecf74ea1b3dc/e2e/platform/release-smoke.mjs",
+        "lines": [
+          417,
+          418,
+          419
+        ],
+        "error": "page.waitForEvent: Timeout 15000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+      },
+      "packagedFeatureSuite": {
+        "selectedCases": 133,
+        "status": "not reached",
+        "executedCases": 0,
+        "passedCases": 0,
+        "explanation": "The initial package smoke failed before feature-suite launch."
+      },
+      "notReached": [
+        "Portable project bundle download and fresh-context import",
+        "The subsequent packaged feature suite"
+      ],
+      "physicalAudioOrMidiHardwareTested": false
+    },
+    "macosWebKit": {
+      "jobId": 142635860453,
+      "host": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "release": "24.6.0",
+        "kernel": "Darwin Kernel Version 24.6.0: Sun Oct 11 23:44:11 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_ARM64_VMAPPLE",
+        "node": "v24.22.3"
+      },
+      "browser": "webkit",
+      "browserVersion": "27.2",
+      "completedSmokeChecks": [
+        "Launched the extracted ZIP with its own server and standalone marker",
+        "Downloaded an audible PCM WAV and recovered identical bytes after reload",
+        "Launched and stopped the multitrack factory demo",
+        "Reopened named project after reload"
+      ],
+      "completedSmokeCheckCount": 4,
+      "firstRecordedWave": {
+        "sha256": "24ac416c165fb62def521a9b1412d586d67bb699963dc1544d9240bfbbd27ba5",
+        "bytes": 181804,
+        "rateHz": 48000,
+        "durationSeconds": 0.9466666666666667,
+        "peak": 0.34918212890625,
+        "rms": 0.08687335828548716
+      },
+      "failure": {
+        "action": "Export project bundle",
+        "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/41fbfb7749dcec84885db52cb945ecf74ea1b3dc/e2e/platform/release-smoke.mjs",
+        "lines": [
+          417,
+          418,
+          419
+        ],
+        "error": "page.waitForEvent: Timeout 15000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+      },
+      "packagedFeatureSuite": {
+        "selectedCases": 133,
+        "status": "not reached",
+        "executedCases": 0,
+        "passedCases": 0,
+        "explanation": "The initial package smoke failed before feature-suite launch."
+      },
+      "notReached": [
+        "Portable project bundle download and fresh-context import",
+        "The subsequent packaged feature suite"
+      ],
+      "physicalAudioOrMidiHardwareTested": false
+    },
+    "macosCoreMidi": {
+      "jobId": 142635860404,
+      "host": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "release": "24.6.0",
+        "kernel": "Darwin Kernel Version 24.6.0: Sun Oct 11 23:44:11 PDT 2026; root:xnu-11417.140.69.713.47~2/RELEASE_ARM64_VMAPPLE",
+        "node": "v24.22.3"
+      },
+      "browserVersion": "158.0.8127.37",
+      "completedSmokeChecks": [
+        "Launched the extracted ZIP with its own server and standalone marker"
+      ],
+      "nativeMidi": {
+        "method": "CoreMIDI virtual source, native MIDI 1.0 UMP into the macOS MIDI server, released application UI in branded Chrome headless; real browser MIDI permission granted through Playwright",
+        "macos": "15.8.2",
+        "compiler": "Apple clang version 17.0.0 (clang-1700.0.13.5)",
+        "fixtureSha256": "1204e95faa64de1129985bd7ee0bd6a4d51c62d93563346490a5c89440d0e211",
+        "initialSource": {
+          "uniqueId": 1743748423,
+          "displayName": "CHROMAFORGE CoreMIDI Fixture"
+        },
+        "permission": {
+          "standard": "granted",
+          "systemExclusive": "granted"
+        },
+        "initialConnection": {
+          "browserId": "1743748423",
+          "automaticSelection": true
+        },
+        "firstTake": {
+          "sha256": "e19b4126b16814d835128b487e435aff42ef8b818aa946dbbd237c9c802ff88d",
+          "bytes": 664620,
+          "sampleRate": 48000,
+          "frames": 166144,
+          "peak": 0.25103759765625,
+          "rms": 0.05042710228985806,
+          "amplitudeByNote": [
+            {
+              "note": 57,
+              "hertz": 220,
+              "maximum": 0.06718613613372039
+            },
+            {
+              "note": 64,
+              "hertz": 329.6275569128699,
+              "maximum": 0.08099758590314175
+            },
+            {
+              "note": 69,
+              "hertz": 440,
+              "maximum": 0.10984443969704798
+            }
+          ]
+        }
+      },
+      "failure": {
+        "action": "Export JSON after the first native chord take",
+        "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/41fbfb7749dcec84885db52cb945ecf74ea1b3dc/e2e/platform/coremidi/acceptance.mjs",
+        "lines": [
+          295,
+          296,
+          297
+        ],
+        "error": "page.waitForEvent: Timeout 15000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================"
+      },
+      "notReached": [
+        "Downloaded phrase parsing and MIDI event verification",
+        "Later disconnect/reconnect and MPE acceptance"
+      ],
+      "physicalAudioOrMidiHardwareTested": false
+    },
+    "linuxNativeBrowser": {
+      "jobId": 142635860524,
+      "launcherTests": {
+        "passed": 3
+      },
+      "nativeContractTests": {
+        "passed": 8
+      },
+      "stemSeparationContractTests": {
+        "passed": 5
+      },
+      "priorCompletedBrowserChecks": {
+        "instrument": {
+          "kind": "instrument",
+          "browser": "158.0.8127.88",
+          "source": "Installed plug-in + authenticated loopback WebSocket audio blocks + browser WAV recorder",
+          "successfulBlocks": 100,
+          "frames": 90368,
+          "changedControl": false,
+          "rate": 44100,
+          "rms": 0.0750472016671045,
+          "peak": 0.445526123046875,
+          "timing": [
+            "Aligned monitoring delay",
+            "92.9 ms",
+            "Plug-in reported delay",
+            "0 frames",
+            "Last block round trip",
+            "0.5 ms",
+            "Missed blocks",
+            "0",
+            "Processed blocks",
+            "100",
+            "Control updates applied",
+            "0",
+            "Native peak",
+            "-331.6 dBFS"
+          ],
+          "pageErrors": [],
+          "sha256": "4d7bba1bd248f1f48c782386a710cc9c319c47c4f9c28f25f89bfb7b31f46573"
+        },
+        "effect": {
+          "kind": "effect",
+          "browser": "158.0.8127.88",
+          "source": "Installed plug-in + authenticated loopback WebSocket audio blocks + browser WAV recorder",
+          "successfulBlocks": 111,
+          "frames": 88704,
+          "changedControl": true,
+          "rate": 44100,
+          "rms": 0.050710385075388074,
+          "peak": 0.3082275390625,
+          "timing": [
+            "Aligned monitoring delay",
+            "93.7 ms",
+            "Plug-in reported delay",
+            "37 frames",
+            "Last block round trip",
+            "1.4 ms",
+            "Missed blocks",
+            "0",
+            "Processed blocks",
+            "111",
+            "Control updates applied",
+            "1",
+            "Native peak",
+            "-17.8 dBFS"
+          ],
+          "pageErrors": [],
+          "sha256": "7a6a66512ce2acb345efa06c1e095af7f684dd1a21c66791abaae808a2eb8c0e"
+        }
+      },
+      "rackScenario": {
+        "title": "an installed two-channel VST3 rack shapes the recorded mix, aligns attacks and reopens saved assignments",
+        "file": "e2e/live-track-rack.spec.ts",
+        "line": 161,
+        "status": "timedOut",
+        "durationMs": 160183,
+        "retry": 0,
+        "counts": {
+          "passed": 0,
+          "failed": 1,
+          "skipped": 0,
+          "flaky": 0
+        },
+        "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/41fbfb7749dcec84885db52cb945ecf74ea1b3dc/e2e/live-track-rack.spec.ts",
+        "failureLine": 276,
+        "action": "Export JSON",
+        "errors": [
+          {
+            "message": "Test timeout of 160000ms exceeded."
+          },
+          {
+            "message": "Error: page.waitForEvent: Test timeout of 160000ms exceeded.\n=========================== logs ===========================\nwaiting for event \"download\"\n============================================================\n\n  274 |   const desk = page.getByRole('dialog', { name: 'Project desk' });\n  275 |   const [down] = await Promise.all([\n> 276 |     page.waitForEvent('download'),\n      |          ^\n  277 |     btn(desk, 'Export JSON').click(),\n  278 |   ]);\n  279 |   const bytes = await readFile((await down.path())!);\n    at /tmp/chromaforge-host-check-fq_8tbbt/CHROMAFORGE-1.18.1/e2e/live-track-rack.spec.ts:276:10",
+            "location": {
+              "file": "e2e/live-track-rack.spec.ts",
+              "line": 276,
+              "column": 10
+            }
+          }
+        ],
+        "retainedPriorMeasurements": {
+          "source": "Installed CHOW Tape Model, two persistent instances and real browser recorder",
+          "channelLatency": [
+            {
+              "trackId": "ac36925f-ab83-461a-970b-943154bba29c",
+              "latencyFrames": 33
+            },
+            {
+              "trackId": "007f9ef5-0c0a-4b67-bfc7-ad8d96b6d612",
+              "latencyFrames": 38
+            }
+          ],
+          "gainPercent": {
+            "normal": [
+              50,
+              55
+            ],
+            "quiet": [
+              22,
+              55
+            ],
+            "bypassed": [
+              "bypassed",
+              30
+            ]
+          },
+          "normal": {
+            "rate": 44100,
+            "frames": 128768,
+            "channels": [
+              {
+                "attackFrame": 28509,
+                "level": 0.041658386417131564,
+                "fundamental": 0.05711680609050245,
+                "otherPitch": 2.804994347616504e-7
+              },
+              {
+                "attackFrame": 28509,
+                "level": 0.058649402040732525,
+                "fundamental": 0.08091036337598348,
+                "otherPitch": 1.9976707008035297e-7
+              }
+            ],
+            "onsetDifferenceMs": 0,
+            "sha256": "880f9a5ed7a71b1fecd84337adf3b7e6c09879e7404b4fdbb2887480e250848e"
+          },
+          "quiet": {
+            "rate": 44100,
+            "frames": 128768,
+            "channels": [
+              {
+                "attackFrame": 27846,
+                "level": 0.006025538424417141,
+                "fundamental": 0.008256171626439992,
+                "otherPitch": 7.334406212918803e-8
+              },
+              {
+                "attackFrame": 27846,
+                "level": 0.05868821282716951,
+                "fundamental": 0.08091004911872315,
+                "otherPitch": 2.1556378415797974e-7
+              }
+            ],
+            "onsetDifferenceMs": 0,
+            "sha256": "d0d9b13e771fe3ccc55c2cc9d1ab546e1d5d90d1e729afbc8ce15702c720e1ec"
+          },
+          "bypassed": {
+            "rate": 44100,
+            "frames": 127872,
+            "channels": [
+              {
+                "attackFrame": 27625,
+                "level": 0.055279611372608145,
+                "fundamental": 0.07575084167843836,
+                "otherPitch": 3.501852426433857e-7
+              },
+              {
+                "attackFrame": 27625,
+                "level": 0.010436766830704214,
+                "fundamental": 0.014388224327110352,
+                "otherPitch": 1.454407774226312e-7
+              }
+            ],
+            "onsetDifferenceMs": 0,
+            "sha256": "b9741348b86d8774afb33d9b20ffa3bb0e6f6579b67f2de38f6ee58fcdb63f20"
+          }
+        },
+        "notReached": [
+          "Download and parse the exported native-monitor assignments",
+          "Fresh-context reopening and saved control/bypass assertions"
+        ],
+        "qualification": "The complete browser rack scenario failed; its prior PCM measurements are partial evidence, not a passed gate."
+      },
+      "evidence": {
+        "artifactId": 15487023407,
+        "report": "live-track-rack/browser-results.json",
+        "measurement": "live-track-rack/artifacts/live-track-rack-an-install-0dfa8-d-reopens-saved-assignments/two-channel-measurements.json"
+      }
+    }
+  },
+  "passedNativeGates": {
+    "windows": {
+      "jobId": 142635860641,
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "python": "3.12.10",
+      "pedalboard": "0.9.26",
+      "launcherTests": {
+        "passed": 3
+      },
+      "nativeContractTests": {
+        "passed": 8
+      },
+      "browserIntegrationEnabled": false,
+      "scope": "Actual installed native plug-in fixtures and companion protocol/PCM checks. This job did not run the native browser integration.",
+      "instrument": {
+        "file": "native-instrument.wav",
+        "sha256": "c7d162ed643ad481d1c3d182b4880e46c870e3bd441f5dcfb78bc470269ae6f9",
+        "sampleRate": 44100,
+        "channels": 2,
+        "frames": 33075,
+        "peak": 0.12545442581176758,
+        "rms": 0.041338583306758096,
+        "instrument": "Dexed",
+        "parameters": 184,
+        "preNotePeak": 0,
+        "noteRms": 0.06207837536931038
+      },
+      "effect": {
+        "file": "native-effect.wav",
+        "sha256": "938bde9f5464c89c59a713c846633bf078b1f21d12686e940a03a5e0f728b274",
+        "sampleRate": 44100,
+        "channels": 2,
+        "frames": 26460,
+        "peak": 0.30116331577301025,
+        "rms": 0.15052077345120446,
+        "effect": "CHOWTapeModel",
+        "parameters": 28,
+        "dryDifferenceRms": 0.09143411368131638,
+        "control": "output_gain_db",
+        "quiet": {
+          "file": "native-effect-quiet.wav",
+          "sha256": "823b7b528069be1ec7d2b2b47c311b7776271bf32b66a939d39d1b8d4f1b2635",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 26460,
+          "peak": 0.11765360832214355,
+          "rms": 0.035876112466386126
+        },
+        "framedEffect": {
+          "file": "native-effect-framed.wav",
+          "sha256": "938bde9f5464c89c59a713c846633bf078b1f21d12686e940a03a5e0f728b274",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 26460,
+          "peak": 0.30116331577301025,
+          "rms": 0.15052077345120446
+        },
+        "loudToQuietRms": 4.195570899501273
+      },
+      "liveInstrument": {
+        "name": "Dexed",
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "blocks": 64,
+        "reportedLatencyFrames": 0,
+        "blockRoundTripMsP50": 0.8022999999894864,
+        "blockRoundTripMsP95": 0.8902150000167807,
+        "beforeNoteRms": 0,
+        "heldAcrossBlocksRms": 0.04941502586007118,
+        "releasedRms": 0,
+        "sha256": "5e57138f0f76adf0c00f940a419f66057c97467a76f116c9faa5470b2df084ba",
+        "authenticatedWebSocket": true
+      },
+      "liveEffect": {
+        "name": "CHOWTapeModel",
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "blocks": 64,
+        "reportedLatencyFrames": 39,
+        "blockRoundTripMsP50": 1.3216999999912105,
+        "blockRoundTripMsP95": 1.6221050000012835,
+        "correlationPeakDelayFrames": 38,
+        "outMinusInRms": 0.05795880779623985,
+        "liveControlGainRatio": 63.09578209980583,
+        "sha256": "7a2a7ac451e80c077758b37bea539681a56efaaf17a8fc9b3070d92ea3c8683d",
+        "authenticatedWebSocket": true
+      },
+      "independentLiveRack": {
+        "plugin": "CHOWTapeModel",
+        "kind": "effect",
+        "format": "VST3",
+        "rate": 48000,
+        "framesPerBlock": 512,
+        "orderedBlocksPerTrack": 96,
+        "independentNativeProcesses": 2,
+        "maxLatencyFrames": 41,
+        "channels": [
+          {
+            "trackId": "room-mic",
+            "reportedLatencyFrames": 36,
+            "measuredCorrelationPeakFrames": 34,
+            "ownInputCorrelation": 0.9055711627006531,
+            "otherInputPeakCorrelation": 0.027272075414657593,
+            "earlyTransferRms": 0.10822153836488724,
+            "lateTransferRms": 5.230631351470947,
+            "wav": "native-rack-room-mic.wav",
+            "fileSha256": "9d6e84e45898bd97219a4a3f79536785cfbf0172e64905737d4c4f9832647518"
+          },
+          {
+            "trackId": "synth-bus",
+            "reportedLatencyFrames": 41,
+            "measuredCorrelationPeakFrames": 40,
+            "ownInputCorrelation": 0.5762099027633667,
+            "otherInputPeakCorrelation": 0.02281312085688114,
+            "earlyTransferRms": 5.119892120361328,
+            "lateTransferRms": 0.1071452870965004,
+            "wav": "native-rack-synth-bus.wav",
+            "fileSha256": "e516cd1f0673c0e4e23db4cd1a425067791f93f81b785e0309ef32239b053dda"
+          }
+        ],
+        "stalledWorkerStopSeconds": 0.26599999999999113,
+        "pairedSocketRoundTripMsMedian": 0.9962500000000318,
+        "pairedSocketRoundTripMsP95": 1.0518750000159116,
+        "cases": [
+          "authorization",
+          "same origin",
+          "exclusive rack",
+          "bounded track count",
+          "unique channels",
+          "per-channel parameter changes",
+          "separate plugin delays",
+          "no cross-channel bleed",
+          "bad sequence terminates rack",
+          "half-started rack reaped",
+          "stale stop rejected",
+          "idle rack reaped",
+          "fresh rack opened after failure",
+          "four channels opened and streamed",
+          "concurrent startup excluded",
+          "abandoned authenticated startup reaped",
+          "dynamic plug-in latency invalidates rack",
+          "socket disconnect releases all channels",
+          "stalled pipe writer interrupted and all children reaped",
+          "matching stop acknowledged after stream failure, disconnect and repeated stop",
+          "new rack or single monitor invalidates the prior stop receipt",
+          "failed cleanup blocks new workers and shutdown retries release"
+        ]
+      },
+      "alignedStudioTrack": {
+        "file": "native-track-compensated.wav",
+        "sha256": "ee1245dcdcc71812225abd2d64a698a541f648d2be9d4538b22383554e05360f",
+        "compensatedFrames": 37,
+        "residualCorrelationOffsetFrames": -1,
+        "correlation": 0.6449632084013921,
+        "sampleRate": 44100,
+        "frames": 44137,
+        "channels": 2,
+        "format": "float32",
+        "mismatchedChainRejected": true
+      },
+      "nativeInsertChain": {
+        "plugins": [
+          "Dexed",
+          "CHOWTapeModel"
+        ],
+        "loudToQuietRms": 5.192215403224702,
+        "quiet": {
+          "file": "native-insert-quiet.wav",
+          "sha256": "bca61790de7045ccaa6b8918957ef0de8528170e8a45122021bbc0917cdfe40a",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 33075,
+          "peak": 0.0579761266708374,
+          "rms": 0.014138801601043957
+        },
+        "loud": {
+          "file": "native-insert-loud.wav",
+          "sha256": "54dd98bf32cb09628c28316553ad801e985c1ce91420677a28a0f7558b78dc35",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 33075,
+          "peak": 0.20408833026885986,
+          "rms": 0.0734117034560785
+        }
+      },
+      "vendorStateRestore": {
+        "effect": "CHOWTapeModel",
+        "outputGain": 0.3700000047683716,
+        "programBytes": 3600,
+        "mismatchedInstrumentRejected": true
+      }
+    },
+    "macos": {
+      "jobId": 142635860409,
+      "platform": "macOS-15.8.2-arm64-arm-64bit",
+      "python": "3.12.10",
+      "pedalboard": "0.9.26",
+      "launcherTests": {
+        "passed": 3
+      },
+      "nativeContractTests": {
+        "passed": 8
+      },
+      "browserIntegrationEnabled": false,
+      "scope": "Actual installed native plug-in fixtures and companion protocol/PCM checks. This job did not run the native browser integration.",
+      "instrument": {
+        "file": "native-instrument.wav",
+        "sha256": "b263a2803912ee0fd3a5fcaa8df5f7f8daebe5c7ffe739b8fe883a304416c2e5",
+        "sampleRate": 44100,
+        "channels": 2,
+        "frames": 33075,
+        "peak": 0.12545442581176758,
+        "rms": 0.041338583282811175,
+        "instrument": "Dexed",
+        "parameters": 184,
+        "preNotePeak": 0,
+        "noteRms": 0.06207837164402008
+      },
+      "effect": {
+        "file": "native-effect.wav",
+        "sha256": "afdf6936b32eee6d7ff6e174b03be0b4a690f664fe1ea8df3e8b213325a0ffa4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "frames": 26460,
+        "peak": 0.30120134353637695,
+        "rms": 0.14027379350356378,
+        "effect": "CHOWTapeModel",
+        "parameters": 44,
+        "dryDifferenceRms": 0.10702318698167801,
+        "control": "output_gain",
+        "quiet": {
+          "file": "native-effect-quiet.wav",
+          "sha256": "0b922a6689d35735ab97917d88260ec4fbc5a9914e167f2fadd7bda8050edc69",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 26460,
+          "peak": 0.09243392944335938,
+          "rms": 0.02759660429920302
+        },
+        "framedEffect": {
+          "file": "native-effect-framed.wav",
+          "sha256": "afdf6936b32eee6d7ff6e174b03be0b4a690f664fe1ea8df3e8b213325a0ffa4",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 26460,
+          "peak": 0.30120134353637695,
+          "rms": 0.14027379350356378
+        },
+        "loudToQuietRms": 5.083009198621398
+      },
+      "audioUnit": {
+        "file": "native-au.wav",
+        "sha256": "afdf6936b32eee6d7ff6e174b03be0b4a690f664fe1ea8df3e8b213325a0ffa4",
+        "sampleRate": 44100,
+        "channels": 2,
+        "frames": 26460,
+        "peak": 0.30120134353637695,
+        "rms": 0.14027379350356378,
+        "effect": "CHOWTapeModel",
+        "parameters": 42,
+        "dryDifferenceRms": 0.10702318698167801,
+        "control": "output_gain",
+        "quiet": {
+          "file": "native-au-quiet.wav",
+          "sha256": "0b922a6689d35735ab97917d88260ec4fbc5a9914e167f2fadd7bda8050edc69",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 26460,
+          "peak": 0.09243392944335938,
+          "rms": 0.02759660429920302
+        },
+        "framedEffect": {
+          "file": "native-au-framed.wav",
+          "sha256": "afdf6936b32eee6d7ff6e174b03be0b4a690f664fe1ea8df3e8b213325a0ffa4",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 26460,
+          "peak": 0.30120134353637695,
+          "rms": 0.14027379350356378
+        },
+        "loudToQuietRms": 5.083009198621398
+      },
+      "liveInstrument": {
+        "name": "Dexed",
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "blocks": 64,
+        "reportedLatencyFrames": 0,
+        "blockRoundTripMsP50": 0.6491670000059457,
+        "blockRoundTripMsP95": 1.067647299984742,
+        "beforeNoteRms": 0,
+        "heldAcrossBlocksRms": 0.04941502586007118,
+        "releasedRms": 0,
+        "sha256": "44ffbe831d9ff902a60f9b8f1d7c076b1d8a71020553211f62af27cd77605f12",
+        "authenticatedWebSocket": true
+      },
+      "liveEffect": {
+        "name": "CHOWTapeModel",
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "blocks": 64,
+        "reportedLatencyFrames": 39,
+        "blockRoundTripMsP50": 1.806291499988788,
+        "blockRoundTripMsP95": 3.392851849984878,
+        "correlationPeakDelayFrames": 38,
+        "outMinusInRms": 0.05795881524682045,
+        "liveControlGainRatio": 63.09578164216967,
+        "sha256": "91f4f26d392bb518a387615417f3908ea099514afe26c590e3d74f67a265fb07",
+        "authenticatedWebSocket": true
+      },
+      "independentLiveRack": {
+        "plugin": "CHOWTapeModel",
+        "kind": "effect",
+        "format": "VST3",
+        "rate": 48000,
+        "framesPerBlock": 512,
+        "orderedBlocksPerTrack": 96,
+        "independentNativeProcesses": 2,
+        "maxLatencyFrames": 41,
+        "channels": [
+          {
+            "trackId": "room-mic",
+            "reportedLatencyFrames": 36,
+            "measuredCorrelationPeakFrames": 34,
+            "ownInputCorrelation": 0.905590295791626,
+            "otherInputPeakCorrelation": 0.027274422347545624,
+            "earlyTransferRms": 0.10822061449289322,
+            "lateTransferRms": 5.2307000160217285,
+            "wav": "native-rack-room-mic.wav",
+            "fileSha256": "a0ea30366187864e05c27985fca9eeddfba1347651303259004a3c9ae7a8a7a6"
+          },
+          {
+            "trackId": "synth-bus",
+            "reportedLatencyFrames": 41,
+            "measuredCorrelationPeakFrames": 40,
+            "ownInputCorrelation": 0.5762169361114502,
+            "otherInputPeakCorrelation": 0.022812142968177795,
+            "earlyTransferRms": 5.119915962219238,
+            "lateTransferRms": 0.10714535415172577,
+            "wav": "native-rack-synth-bus.wav",
+            "fileSha256": "40b6b15dbfbff9cbc340dd7b6ff51ed9ac5a3df716a33d783f8b64e4ba3ff8a1"
+          }
+        ],
+        "stalledWorkerStopSeconds": 0.27116379199998164,
+        "pairedSocketRoundTripMsMedian": 1.4681875000093214,
+        "pairedSocketRoundTripMsP95": 3.682708500015508,
+        "cases": [
+          "authorization",
+          "same origin",
+          "exclusive rack",
+          "bounded track count",
+          "unique channels",
+          "per-channel parameter changes",
+          "separate plugin delays",
+          "no cross-channel bleed",
+          "bad sequence terminates rack",
+          "half-started rack reaped",
+          "stale stop rejected",
+          "idle rack reaped",
+          "fresh rack opened after failure",
+          "four channels opened and streamed",
+          "concurrent startup excluded",
+          "abandoned authenticated startup reaped",
+          "dynamic plug-in latency invalidates rack",
+          "socket disconnect releases all channels",
+          "stalled pipe writer interrupted and all children reaped",
+          "matching stop acknowledged after stream failure, disconnect and repeated stop",
+          "new rack or single monitor invalidates the prior stop receipt",
+          "failed cleanup blocks new workers and shutdown retries release"
+        ]
+      },
+      "alignedStudioTrack": {
+        "file": "native-track-compensated.wav",
+        "sha256": "dc59ba04ff24f3db11dd7f948ab29bb474f4e9a7accabb7a745ba72478a71cef",
+        "compensatedFrames": 37,
+        "residualCorrelationOffsetFrames": -1,
+        "correlation": 0.6449644163153043,
+        "sampleRate": 44100,
+        "frames": 44137,
+        "channels": 2,
+        "format": "float32",
+        "mismatchedChainRejected": true
+      },
+      "nativeInsertChain": {
+        "plugins": [
+          "Dexed",
+          "CHOWTapeModel"
+        ],
+        "loudToQuietRms": 5.2817894269156405,
+        "quiet": {
+          "file": "native-insert-quiet.wav",
+          "sha256": "662027d96dc77fb99412de0e64dc69edb8016309b25ce31eb67645b0cb60f9aa",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 33075,
+          "peak": 0.053046584129333496,
+          "rms": 0.013722685261510714
+        },
+        "loud": {
+          "file": "native-insert-loud.wav",
+          "sha256": "049ef2ad81af5b010343578a74f310200eab431634b0618b789d89d490de5add",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 33075,
+          "peak": 0.20405423641204834,
+          "rms": 0.07248033392313838
+        }
+      },
+      "vendorStateRestore": {
+        "effect": "CHOWTapeModel",
+        "outputGain": 0.3700000047683716,
+        "programBytes": 4374,
+        "mismatchedInstrumentRejected": true
+      }
+    }
+  },
+  "downloadMechanism": {
+    "classification": "Production regression identified by dependency and call-site inspection, consistent with all four completed failing gates.",
+    "application": {
+      "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/41fbfb7749dcec84885db52cb945ecf74ea1b3dc/src/ui/Sessions.ts",
+      "lines": [
+        120,
+        128
+      ],
+      "behavior": "download() appends a temporary anchor to document.body, sets its Blob URL and download filename, calls anchor.click(), and removes it."
+    },
+    "adapter": {
+      "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/41fbfb7749dcec84885db52cb945ecf74ea1b3dc/src/ui/modalVisibility.ts",
+      "library": "focus-trap",
+      "version": "8.2.6",
+      "tabbableVersion": "6.5.2",
+      "candidateConfiguration": "allowOutsideClick is omitted, so the default outside-click cancellation applies while the modal trap is active."
+    },
+    "dependency": {
+      "upstreamRepository": "https://github.com/focus-trap/focus-trap",
+      "installedSource": "node_modules/focus-trap/index.js",
+      "handler": "checkClick",
+      "lines": [
+        873,
+        890
+      ],
+      "behavior": "For an outside target, with neither clickOutsideDeactivates nor allowOutsideClick enabled, checkClick calls preventDefault() and stopImmediatePropagation(). The body-mounted export anchor is outside the modal container."
+    },
+    "contrastInObservedEvidence": "Initial WAV downloads used a receipt link inside the modal and succeeded; Project desk exports used the body-mounted download helper and timed out.",
+    "proposedCorrection": {
+      "option": "allowOutsideClick: true",
+      "scope": "Retain native showModal background inertness and the library's focusin/Tab handling. Keep clickOutsideDeactivates false and native dismissal/return-focus ownership unchanged.",
+      "regression": "Await a real Project desk JSON download, verify its filename and parsed project content, then require the still-open dialog to contain five Tab and five Shift+Tab presses.",
+      "qualification": "This correction is not part of rejected candidate 2 and is not qualified by this run."
+    },
+    "primaryReferences": [
+      "https://html.spec.whatwg.org/multipage/interaction.html#inert-subtrees",
+      "https://html.spec.whatwg.org/multipage/interaction.html#dom-click"
+    ],
+    "limits": [
+      "The failed CI logs do not contain a direct event trace of defaultPrevented; the mechanism is established by the matching application and pinned dependency paths.",
+      "A bundle timeout being investigated after the option change is outside this candidate's evidence and is not classified by this receipt."
+    ]
+  },
+  "artifacts": [
+    {
+      "jobId": 142635860404,
+      "id": 15487797171,
+      "name": "platform-evidence-macos-coremidi-1",
+      "bytes": 726279,
+      "sha256": "084b3bd0a9a0428c24b92498856c92400ecc2f0cd59fa08fedc7c2e90160765b",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/artifacts/15487797171"
+    },
+    {
+      "jobId": 142635860453,
+      "id": 15487617520,
+      "name": "platform-evidence-webkit-1",
+      "bytes": 860076,
+      "sha256": "0293c071888c1719f070f2b9007cded741c869129c7b33d5acb276890a5742e6",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/artifacts/15487617520"
+    },
+    {
+      "jobId": 142635860779,
+      "id": 15486838169,
+      "name": "platform-evidence-msedge-1",
+      "bytes": 478084,
+      "sha256": "c0405b057989c88afa13f5c08e33b11229113aa1e22cdf4912fe0e2bbbb2f2f1",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/artifacts/15486838169"
+    },
+    {
+      "jobId": 142635860641,
+      "id": 15488235233,
+      "name": "native-companion-windows-2025-1",
+      "bytes": 1902651,
+      "sha256": "0de9a013ade91e0b5519c723a419d7aef248fa3e811b56fc82ffa7db70c23c9a",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/artifacts/15488235233"
+    },
+    {
+      "jobId": 142635860409,
+      "id": 15487197788,
+      "name": "native-companion-macos-15-1",
+      "bytes": 2406695,
+      "sha256": "ab8942b424f44d9e42ed979a97881d695b2dffa06b6380a35be26a1cb6a94dd9",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/artifacts/15487197788"
+    },
+    {
+      "jobId": 142635860524,
+      "id": 15487023407,
+      "name": "native-companion-ubuntu-24.04-1",
+      "bytes": 2793789,
+      "sha256": "f74a94da84b4f17082cfa36a1aea653783b6a34c0cf46eae25f0d5fb2921765f",
+      "downloadedBytesAndSha256IndependentlyVerified": true,
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/artifacts/15487023407"
+    }
+  ],
+  "provenance": {
+    "statusApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939",
+    "jobsApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/jobs?per_page=100",
+    "completedLogsReviewed": [
+      {
+        "jobId": 142635860404,
+        "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860404"
+      },
+      {
+        "jobId": 142635860409,
+        "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860409"
+      },
+      {
+        "jobId": 142635860453,
+        "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860453"
+      },
+      {
+        "jobId": 142635860524,
+        "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860524"
+      },
+      {
+        "jobId": 142635860641,
+        "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860641"
+      },
+      {
+        "jobId": 142635860779,
+        "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46645482939/job/142635860779"
+      }
+    ],
+    "method": "Terminal run and job metadata came from GitHub connector readback. Existing completed-job logs supplied the platform reports and upload hashes. Only the Linux artifact was additionally downloaded to read its captured Playwright JSON, and its archive size/SHA-256 matched the job log.",
+    "limits": [
+      "No final main Chrome or Edge browser count is inferred from cancellation.",
+      "Neither packaged desktop's 133-case feature suite started.",
+      "Windows/macOS native successes do not substitute for the failed Linux native browser scenario.",
+      "No new physical audio or MIDI hardware qualification is claimed.",
+      "Passing results remain attached to this exact rejected commit and archive; corrected source requires its own release gates."
+    ]
+  },
+  "outcome": "Rejected. Four platform jobs failed at Project desk download boundaries. Cancellation was requested through the owner account for the remaining work; the release job executed no steps. Partial and completed successes are retained as candidate-specific evidence."
+}

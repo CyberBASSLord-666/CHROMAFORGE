@@ -10,7 +10,7 @@
     },
     {
       "path": "e2e/optional-panels.spec.ts",
-      "sha256": "08d91370a22b511bf31618206300cc56b85275347a3b4ce45f1ed5f8310140ba"
+      "sha256": "6acb05028f3f51cab58bede60e7b74c58ee7f0313034db9b70bac763856af6bd"
     },
     {
       "path": "package-lock.json",
@@ -58,7 +58,7 @@
     },
     {
       "path": "src/ui/modalVisibility.ts",
-      "sha256": "192945530bf71fed4beded547832e95e726c57aeeb2a7ec1e2eb0198e1fd7c82"
+      "sha256": "b14ed6747bd12557320b939e54d0aa3182ea358dd98d471d98e32c2a304325b3"
     },
     {
       "path": "tests/browser/dialog-focus.html",
@@ -113,7 +113,8 @@
     "modulePaths": "passed",
     "typescript": "passed",
     "vite": "passed",
-    "standaloneArchive": "created"
+    "standaloneArchive": "created",
+    "source": "Final runtime with allowOutsideClick integration; application TypeScript, module paths and production Vite build passed."
   },
   "browserFixture": {
     "urlPath": "/tests/browser/optional-panels.html",
@@ -141,7 +142,10 @@
     "Project to Recordings nested dialog: five forward and five reverse Tab presses, Escape returns to Recordings opener, outer Escape returns to Project",
     "Actual generated WAV receipt initially focuses Download WAV; Escape returns to Record WAV",
     "Stage field settings: five forward and five reverse Tab presses, Escape returns to Open field settings",
-    "Learning library: five forward and five reverse Tab presses, Escape returns to All lessons; 67 lessons remain visible"
+    "Learning library: five forward and five reverse Tab presses, Escape returns to All lessons; 67 lessons remain visible",
+    "After allowOutsideClick correction: actual Project JSON download completed while the Project desk stayed open",
+    "After allowOutsideClick correction: actual asynchronous portable project bundle download completed and the app showed Project bundle exported with audio",
+    "After bundle export, five Tab and five Shift+Tab presses all stayed in Project; Escape closed it and restored the exact Project opener"
   ],
   "startupEvidence": [
     "startup-1.18.0.json",
@@ -154,7 +158,16 @@
     "file": "e2e/optional-panels.spec.ts",
     "tests": 2,
     "discovery": "11 tests across optional-panels and unchanged device-acceptance specs",
-    "execution": "Not run with local Playwright binaries in this environment. Required hosted release gates record the production test results for the corrected immutable source."
+    "execution": "Not run with local Playwright binaries in this environment. Required hosted release gates record the production test results for the corrected immutable source.",
+    "strictTypes": "passed with existing primary-runtime Node type definitions; no dependency install",
+    "coverage": [
+      "withheld optional body and reopened pending import",
+      "resolved and rejected panel keyboard containment",
+      "completed JSON and asynchronous bundle downloads with filename and decoded format/name checks",
+      "post-export keyboard containment",
+      "nested return focus and backdrop dismissal",
+      "continuing audible phrase after local chunk failure"
+    ]
   },
   "modalBrowserFixture": {
     "urlPath": "/tests/browser/dialog-focus.html",
@@ -225,5 +238,21 @@
       "midi-file@1.2.4"
     ]
   },
-  "rejectedCandidate": "1.18.1-rejected-candidate.json"
+  "exportObservation": {
+    "environment": "managed Chrome development preview",
+    "jsonDownload": "completed",
+    "bundleDownload": "completed on unchanged retry",
+    "earlierBundleObservation": "An earlier download observation timed out; the unchanged retry completed. No permission, source or state change was made to explain the difference, and its cause was not established.",
+    "manualContentParsing": "Not performed in this managed-browser observation; the immutable-source E2E regression verifies JSON and unzipped bundle contents.",
+    "postBundleFocus": {
+      "tabPresses": 5,
+      "shiftTabPresses": 5,
+      "allInside": true,
+      "escapeReturn": "Project opener"
+    }
+  },
+  "rejectedCandidates": [
+    "1.18.1-rejected-candidate.json",
+    "1.18.1-rejected-candidate-2.json"
+  ]
 }

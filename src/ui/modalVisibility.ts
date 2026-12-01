@@ -12,6 +12,9 @@ export function showAppModal(element: HTMLDialogElement) {
     trapStack: traps,
     fallbackFocus: element,
     escapeDeactivates: false,
+    // Native modality blocks outside pointer interaction. Let programmatic
+    // clicks reach body-mounted export links without releasing keyboard focus.
+    allowOutsideClick: true,
     returnFocusOnDeactivate: false,
     delayInitialFocus: false,
     delayReturnFocus: false,

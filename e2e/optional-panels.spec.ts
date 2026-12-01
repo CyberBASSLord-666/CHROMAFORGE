@@ -1,4 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { unzipSync } from 'fflate';
 import { FACTORY_PRESETS, makeProject } from '../src/model';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
@@ -56,6 +58,44 @@ test('cold Project loading loops keyboard focus and restores it through nested d
     await expect(name).toBeVisible();
     await name.fill('Keyboard focus survived loading');
     await expect(name).toHaveValue('Keyboard focus survived loading');
+    await tabsStayInside(page, desk);
+
+    // The export helper clicks a body-mounted download link while this native
+    // modal stays open. Focus containment must not cancel that default action.
+    const [exported] = await Promise.all([
+      page.waitForEvent('download'),
+      desk.getByRole('button', { name: 'Export JSON', exact: true }).click(),
+    ]);
+    expect(await exported.failure()).toBeNull();
+    expect(exported.suggestedFilename()).toBe('Keyboard-focus-survived-loading.chromaforge.json');
+    const exportedPath = await exported.path();
+    expect(exportedPath).not.toBeNull();
+    expect(JSON.parse(await readFile(exportedPath!, 'utf8'))).toMatchObject({
+      format: 'chromaforge.project', name: 'Keyboard focus survived loading',
+    });
+    await expect(desk).toBeVisible();
+    await tabsStayInside(page, desk);
+
+    // Bundle construction also awaits the package module and document hashing
+    // before reaching the same download helper. Exercise that asynchronous path.
+    const [bundle] = await Promise.all([
+      page.waitForEvent('download'),
+      desk.getByRole('button', { name: 'Export project bundle', exact: true }).click(),
+    ]);
+    expect(await bundle.failure()).toBeNull();
+    expect(bundle.suggestedFilename()).toBe('Keyboard-focus-survived-loading.chromaforge');
+    const bundlePath = await bundle.path();
+    expect(bundlePath).not.toBeNull();
+    const members = unzipSync(await readFile(bundlePath!));
+    expect(members['manifest.json']).toBeDefined();
+    expect(members['project.json']).toBeDefined();
+    expect(JSON.parse(Buffer.from(members['manifest.json']).toString('utf8'))).toMatchObject({
+      format: 'chromaforge.package', version: 1,
+    });
+    expect(JSON.parse(Buffer.from(members['project.json']).toString('utf8'))).toMatchObject({
+      format: 'chromaforge.project', name: 'Keyboard focus survived loading',
+    });
+    await expect(desk).toBeVisible();
     await tabsStayInside(page, desk);
 
     const recordings = desk.getByRole('button', { name: 'Recordings', exact: true });

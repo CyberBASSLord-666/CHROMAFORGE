@@ -102,6 +102,24 @@ return focus. Its separate failed-load test checks the error shell while an
 already-playing phrase remains audible. The established keyboard and WAV receipt
 tests stay unchanged.
 
+The second candidate exposed a different integration boundary: the library's
+default outside-click guard cancelled the export helper's temporary download
+anchors, which are appended to `document.body`. The WAV receipt passed because
+its download link lives inside the dialog. Read `allowOutsideClick` in the modal
+adapter: native modality still owns background pointer targeting, while this
+option permits synthetic download activation without releasing the keyboard
+trap. No custom anchor whitelist or replacement downloader is needed.
+
+Open **Project**, choose **Export JSON**, then **Export project bundle**. Confirm
+each browser download completes and the downloaded project has the expected name
+and format. The bundle path also exercises asynchronous packaging. After each
+download, keep the dialog open and repeat Tab and Shift+Tab, then press Escape
+and confirm focus returns to **Project**. The production regression performs
+these checks and decodes the bundle with the already-installed `fflate` library.
+Record a failed or cancelled release against its own commit; keep required gates
+for the corrected candidate and cancel remaining known-bad work to conserve CI
+minutes.
+
 ## 4. Measure the whole initial JavaScript set
 
 From a source checkout with locked dependencies installed:
@@ -117,8 +135,8 @@ separately. Compare the totals, not only the main entry file:
 
 | Static JavaScript | 1.18.0 baseline | 1.18.1 | Reduction |
 | --- | ---: | ---: | ---: |
-| Raw bytes | 1,159,459 | 1,090,016 | 69,443 / 5.99% |
-| Per-file gzip bytes | 379,411 | 358,401 | 21,010 / 5.54% |
+| Raw bytes | 1,159,459 | 1,090,037 | 69,422 / 5.99% |
+| Per-file gzip bytes | 379,411 | 358,406 | 21,005 / 5.54% |
 
 The [baseline](../evidence/startup-1.18.0.json) and
 [after measurement](../evidence/startup-1.18.1.json) retain asset SHA-256 values and

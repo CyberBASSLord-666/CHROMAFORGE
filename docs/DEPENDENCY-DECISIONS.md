@@ -62,6 +62,16 @@ resumption. Use React layout-effect cleanup to close the child before DOM remova
 then deactivate its trap. This preserves native return to the actual opener,
 including nested dialogs and direct native close events.
 
+**Download integration:** enable `allowOutsideClick` while leaving
+`clickOutsideDeactivates` disabled. Native `showModal()` already makes the
+background inert to pointer targeting. The library's default document click
+guard also cancelled synthetic activation of temporary download anchors appended
+to `document.body`; those anchors do not take focus. Letting their clicks through
+preserves the app's export helper and the library's keyboard containment. The
+[second rejected candidate](evidence/1.18.1-rejected-candidate-2.json) records the
+actual packaged-browser, CoreMIDI and native-rack export failures that established
+this integration requirement.
+
 **License and scope:** both packages are MIT and ship in the browser. Exact
 installed notices are in `public/licenses/focus-trap.txt` and
 `public/licenses/tabbable.txt`; archive integrity hashes remain in the lockfile.
@@ -80,6 +90,8 @@ behavior independently.
 forward/reverse Tab during loading and a rejected load, dynamically resolved
 controls, nested modal open/close, Escape, backdrop/Close actions and return to
 the opener. Use real browser key events rather than synthetic DOM key dispatch.
+Require completed JSON and asynchronous bundle downloads, inspect their contents,
+and repeat keyboard containment while the exporting dialog remains open.
 The original rejected candidate is retained in
 [its evidence record](evidence/1.18.1-rejected-candidate.json).
 

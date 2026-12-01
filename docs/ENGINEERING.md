@@ -88,6 +88,13 @@ focus restoration as the single owners of those behaviors. Exercise nested
 modals and real keyboard events; a click-through smoke check does not establish
 the cold-loading keyboard contract.
 
+Keep `allowOutsideClick: true` in this native-modal adapter. Native modality owns
+background pointer targeting; the focus library must allow the export helper's
+temporary body-mounted download links to receive their synthetic clicks. This
+option does not deactivate the trap. Verify actual JSON and asynchronous project
+bundle downloads while the dialog remains open, then repeat keyboard navigation.
+Testing only an in-dialog WAV link does not cover this export path.
+
 Close native dialogs in layout-effect cleanup, before React detaches their DOM
 elements. This allows native opener restoration to complete before the library
 resumes an underlying trap. A paused parent must also allow the new native

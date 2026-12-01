@@ -41,11 +41,17 @@ Undo and close/reopen transient Snap reset. After the modal correction, actual
 Project → Recordings keyboard navigation and exact return focus passed. An actual
 generated WAV receipt initially focused Download WAV and returned to Record WAV;
 Stage settings and Learning passed forward/reverse Tab and opener-return checks.
+After the outside-click integration correction, actual Project JSON and portable
+bundle downloads completed in managed Chrome. Five Tab and five Shift+Tab presses
+after bundle export stayed in the open dialog, and Escape returned to Project.
+An earlier bundle observation timed out; the unchanged retry completed and showed
+the success notice. Its cause was not established, so the local observation is
+retained separately from the required immutable-source browser gates.
 Existing MIDI permission behavior is unchanged; the panel check does not qualify
 a connected physical controller.
 
-The production static JavaScript graph fell from **1,159,459 to 1,090,016 bytes**
-(**5.99%**) and from **379,411 to 358,401 per-file gzip bytes** (**5.54%**). The
+The production static JavaScript graph fell from **1,159,459 to 1,090,037 bytes**
+(**5.99%**) and from **379,411 to 358,406 per-file gzip bytes** (**5.54%**). The
 four optional components are dynamic manifest entries. These are payload counts,
 not startup-time or full-package-size measurements. See the
 [method and hashes](docs/BENCHMARKS.md#initial-javascript-payload-in-1181).
@@ -64,6 +70,17 @@ release job was skipped and no release or Site deployment was published from
 that candidate. The corrected source retains the original assertion and adds
 a withheld-chunk loading/nested-focus regression, plus error-shell keyboard
 checks around the continuing-audio regression.
+
+The [second candidate](docs/evidence/1.18.1-rejected-candidate-2.json) reproduced
+its submitted ZIP but failed actual Project download boundaries in packaged
+Windows Edge, macOS WebKit, virtual CoreMIDI and the Linux native-rack browser
+scenario. The library's default outside-click guard cancelled the download
+helper's body-mounted anchor. Its two native-only platform jobs passed; the main
+Chrome/Edge suites, Android gate and release job were cancelled after diagnosis.
+The packaged 133-case feature suites were not reached. No release was published.
+The adapter now allows these synthetic clicks while native modality owns pointer
+inertness. The original cold-load test remains unchanged, and the added regression
+checks completed JSON and bundle contents plus repeated keyboard containment.
 
 The local results above are separate from the release workflow. The patch's
 [release record](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v1.18.1)
