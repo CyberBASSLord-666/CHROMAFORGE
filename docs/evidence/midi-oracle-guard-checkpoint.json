@@ -1,0 +1,103 @@
+{
+  "scope": "Test-only development checkpoint after the frozen 1.18.1 candidate; separate branch, not a new runtime release.",
+  "sourceCheckout": "/workspace/scratch/a3ef58346818/chromaforge/.sites-checkout",
+  "sourceCheckoutHead": "df37090e100a1a38696cec8ab429affe5a521c59",
+  "sourceFilesCompared": 18,
+  "sourceFileHashesUnchanged": true,
+  "patchFiles": [
+    "tests/read-midi.ts",
+    "tests/midi-oracle-guard.test.ts"
+  ],
+  "patchSha256": "3cdd90822ee3112838be0c1cd35087f2a273454687acf1fe01e82e5f54a116e7",
+  "before": {
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/midi-oracle-guard.test.ts"
+    ],
+    "tests": 4,
+    "passed": 1,
+    "failed": 3,
+    "purpose": "Three new oracle rejection assertions reproduce the unmodified helper gaps; production bound already passes."
+  },
+  "after": {
+    "cwd": "/tmp/chromaforge-midi-guard",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "tests/midi-oracle-guard.test.ts",
+      "tests/midi-interop.test.ts",
+      "tests/smf.test.ts",
+      "tests/songMidi.test.ts",
+      "tests/studio-continuity.test.ts",
+      "tests/note-variation.test.ts",
+      "tests/song-time-clipboard.test.ts",
+      "tests/original-songs.test.ts",
+      "tests/timed-percussion.test.ts",
+      "tests/linear-arrangement.test.ts",
+      "tests/studio-batch-notes.test.ts",
+      "tests/song-time-studio.test.ts",
+      "tests/song-import.test.ts",
+      "tests/native-performance.test.ts",
+      "tests/mpe-edit-file.test.ts"
+    ],
+    "exitCode": 0,
+    "tests": 73,
+    "passed": 73,
+    "failed": 0,
+    "skipped": 0
+  },
+  "typecheck": {
+    "cwd": "/tmp/chromaforge-midi-guard",
+    "command": [
+      "node",
+      "node_modules/typescript/bin/tsc",
+      "--noEmit",
+      "--strict",
+      "--skipLibCheck",
+      "--target",
+      "ES2022",
+      "--module",
+      "ESNext",
+      "--moduleResolution",
+      "Bundler",
+      "--lib",
+      "ES2022,DOM,DOM.Iterable",
+      "--jsx",
+      "react-jsx",
+      "--allowJs",
+      "--esModuleInterop",
+      "--types",
+      "node",
+      "--typeRoots",
+      "/opt/codex/runtimes/codex-primary-runtime/dependencies/node/node_modules/@types",
+      "tests/read-midi.ts",
+      "tests/midi-interop.test.ts",
+      "tests/midi-oracle-guard.test.ts"
+    ],
+    "exitCode": 0
+  },
+  "patchApplyCheck": {
+    "cwd": "/tmp/chromaforge-midi-guard/baseline",
+    "exitCode": 0,
+    "whitespace": "error"
+  },
+  "canonicalRestriction": "Export-only helper rejects nonminimal VLQs and time-signature encodings normalized by the codec (two-byte FF58 or zero thirtyseconds); production import tolerance is unchanged.",
+  "baseGitHubCommit": "90f21a43f780f88405282e38fd59de360459312e",
+  "frozenReleasePackageSha256": "8ef0e50c719bd832a028fe3144d49c0396b4b6691ba0b7f047a3d3a7189d498e",
+  "changedFiles": [
+    {
+      "path": "tests/read-midi.ts",
+      "sha256": "55ddc999ab96d61ec12b94e82d7ba387c56bdee1b88a42acd2a3589af53f593d"
+    },
+    {
+      "path": "tests/midi-oracle-guard.test.ts",
+      "sha256": "eb2fe6cc0ce11977611dadfb28fa10cc41a09a31c2368898dbc62ba875aa91bb"
+    }
+  ],
+  "hostedCI": "Not triggered for this isolated test-only checkpoint; focused local verification is recorded. Full release gates remain attached to the immutable 1.18.1 candidate."
+}

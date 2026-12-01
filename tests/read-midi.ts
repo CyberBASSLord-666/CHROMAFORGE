@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
-import { parseMidi, type MidiEvent } from 'midi-file';
+import { parseMidi, writeMidi, type MidiEvent } from 'midi-file';
 
 // Independent SMF codec for export assertions. Keep only container framing and
 // the legacy test view here; production's bounded import parser stays separate.
+// This helper requires canonical CHROMAFORGE exports, not arbitrary valid SMFs:
+// nonminimal VLQs and normalized time-signature encodings fail exact comparison.
 export type Message = { tick: number; status: number; meta?: number; bytes: number[] };
 function message(event: MidiEvent, tick: number): Message {
   const meta = (kind: number, bytes: number[]): Message => ({ tick, status: 255, meta: kind, bytes });
@@ -79,7 +81,10 @@ export function readFile(raw: Uint8Array) {
   const tracks = decoded.tracks.map((events) => {
     let tick = 0;
     const messages = events.map((event) => {
-      assert.ok(Number.isSafeInteger(event.deltaTime) && event.deltaTime >= 0);
+      assert.ok(
+        Number.isSafeInteger(event.deltaTime) && event.deltaTime >= 0 && event.deltaTime <= 0x0fffffff,
+        'MIDI delta exceeds the four-byte range',
+      );
       tick += event.deltaTime;
       assert.ok(Number.isSafeInteger(tick));
       return message(event, tick);
@@ -88,5 +93,12 @@ export function readFile(raw: Uint8Array) {
     assert.equal(messages.at(-1)?.meta, 47);
     return messages;
   });
+  // Validate every delta before the codec's signed-shift VLQ writer runs.
+  // Its defaults retain parsed running-status and byte9 choices. Comparing the
+  // original bytes also rejects malformed data that parseMidi normalizes away.
+  assert.ok(
+    Buffer.from(writeMidi(decoded)).equals(data),
+    'SMF export changes under an independent exact-wire round trip',
+  );
   return { ppq, tracks };
 }

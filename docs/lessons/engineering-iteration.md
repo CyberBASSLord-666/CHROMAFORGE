@@ -114,3 +114,30 @@ behavior and platform checks exist.
 At each iteration, update the measured evidence and relevant tutorial alongside
 the implementation. Retain the released results separately from checks performed
 on a new development candidate, and batch hosted checks to conserve CI minutes.
+
+## Follow-up: preserve strictness around a permissive codec
+
+A separate development review found that the independent codec normalizes two
+malformed encodings: a pitch-bend data byte outside seven bits, and a five-byte
+zero delta. Current production output is already bounded, but an export oracle
+should still catch a future regression that emits those bytes.
+
+The development helper now bounds every decoded delta to `0..0x0fffffff` before
+calling the codec's writer. After the existing container, message and end-of-track
+checks, `writeMidi(decoded)` must reproduce the original bytes exactly. Its
+default options preserve parsed running status and note-on-zero wire decisions.
+This restores the lost checks using the established codec, without another
+handwritten binary event reader.
+
+The comparison is deliberately specific to canonical CHROMAFORGE exports. It
+rejects nonminimal variable-length fields and time-signature encodings that the
+codec normalizes. It does not make the production importer less tolerant of valid
+external files. The numeric bound must precede encoding because the upstream
+signed-shift writer is not safe for arbitrary unbounded values.
+
+Four literal-wire regression cases were run against the old helper: three failed
+as expected, while the production writer's existing bound passed. After the
+guard, all 73 focused MIDI tests across 15 files and the explicit strict type
+check passed. [Checkpoint evidence](../evidence/midi-oracle-guard-checkpoint.json)
+retains the commands, before/after result and hashes. These results belong to the
+separate development checkpoint and are not part of the 1.18.1 released ZIP.
