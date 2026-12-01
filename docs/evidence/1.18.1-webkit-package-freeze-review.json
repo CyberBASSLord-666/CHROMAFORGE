@@ -1,0 +1,332 @@
+{
+  "scope": "Read-only independent comparison of full-package raw-freeze before, after, actual embedded cache and input project against retained isolated cases. No application execution or source changes.",
+  "runId": 46657255791,
+  "jobId": 142676936926,
+  "artifactId": 15492693227,
+  "artifactPath": "/tmp/chromaforge-webkit-package-diagnostic.zip",
+  "artifactBytes": 67178503,
+  "artifactSha256": "a3ffb967481b507a9956b00300bd31308dd8526bbe97d4d5a1df38acbda812bf",
+  "cases": [
+    {
+      "layout": "mixed",
+      "caseDirectory": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit",
+      "fileHashes": {
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702",
+        "freeze-input-project.json": "dd14049b3e12ab6d45b5864957e90222a0ef673feb20b0fcbf9f9ce02c4fa9fc",
+        "freeze-frozen-project.chromaforge.json": "a5b31084213ab20c3cea06ab7a46e15712498c91019e06d63a1f795984e157f0",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+      },
+      "inputStudioPreservedExceptFrozenMetadata": true,
+      "gain": 0.7,
+      "pan": 1,
+      "projectVersion": 17,
+      "frozenSourceChannels": 2,
+      "frozenSourceKey": "8ec75b7fca2cdf463cc5dbcf0aba3c8809ba8ca8ac42cf14cd8649ccbc1e19d7",
+      "before": {
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "wholeWavByteIdentical": true,
+      "pcmByteIdentical": true,
+      "squaredError": 0.0,
+      "relativeRmsError": 0.0,
+      "maximumAbsoluteError": 0.0,
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "cache": {
+        "member": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "metadataMatches": true,
+        "nonfiniteSamples": 0,
+        "tailStartFrame": 264600,
+        "tailNonzeroBitPatterns": 0,
+        "firstMonoChannelBitsIdentical": true,
+        "lastMonoChannelBitsIdentical": true,
+        "middleChannelBitsIdentical": false
+      },
+      "comparedWithIsolatedCases": [
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8"
+        },
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8"
+        },
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8"
+        }
+      ]
+    },
+    {
+      "layout": "stereo",
+      "caseDirectory": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit",
+      "fileHashes": {
+        "freeze-source-measurements.json": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6",
+        "freeze-input-project.json": "1f602048aa7695dde6c819e3afd74a1b59bb1467250f3be072a48f3c8eb6d8ad",
+        "freeze-frozen-project.chromaforge.json": "8df410e963fb63705a97e17355b73af03c0acdf65061d5c5f6a95aff0641c65f",
+        "freeze-before.wav": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+        "freeze-after.wav": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+      },
+      "inputStudioPreservedExceptFrozenMetadata": true,
+      "gain": 0.7,
+      "pan": -0.35,
+      "projectVersion": 17,
+      "frozenSourceChannels": 2,
+      "frozenSourceKey": "fd8a07b7ab6b23ed42748b0e0628e999b21526e0fb0fda9a81721f4c5d81e2bf",
+      "before": {
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "wholeWavByteIdentical": true,
+      "pcmByteIdentical": true,
+      "squaredError": 0.0,
+      "relativeRmsError": 0.0,
+      "maximumAbsoluteError": 0.0,
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "cache": {
+        "member": "audio/b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad.wav",
+        "sha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad",
+        "bytes": 5644858,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 705600,
+        "metadataMatches": true,
+        "nonfiniteSamples": 0,
+        "tailStartFrame": 176400,
+        "tailNonzeroBitPatterns": 0
+      },
+      "comparedWithIsolatedCases": [
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad"
+        },
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad"
+        },
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "b12ebf7df63caff034d374082a98374dc1b3cf56a77360278009ca799e720bad"
+        }
+      ]
+    },
+    {
+      "layout": "mono",
+      "caseDirectory": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit",
+      "fileHashes": {
+        "freeze-source-measurements.json": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048",
+        "freeze-input-project.json": "911a812b888743ee0a1db7ed6639b7e29e6e9c8f5780021615ada293be5afbbc",
+        "freeze-frozen-project.chromaforge.json": "acf215d7d5102213c922516328257ff0134af37ac5f4a9236ba032fabbf84418",
+        "freeze-before.wav": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+        "freeze-after.wav": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+      },
+      "inputStudioPreservedExceptFrozenMetadata": true,
+      "gain": 0.7,
+      "pan": 0.6,
+      "projectVersion": 17,
+      "frozenSourceChannels": 1,
+      "frozenSourceKey": "2704db381cb0950c372f8af1ec0a726896510f3624e5cc18a1e33a3769f54e0a",
+      "before": {
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "wholeWavByteIdentical": true,
+      "pcmByteIdentical": true,
+      "squaredError": 0.0,
+      "relativeRmsError": 0.0,
+      "maximumAbsoluteError": 0.0,
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "cache": {
+        "member": "audio/d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4.wav",
+        "sha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4",
+        "bytes": 5644858,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 705600,
+        "metadataMatches": true,
+        "nonfiniteSamples": 0,
+        "tailStartFrame": 176400,
+        "tailNonzeroBitPatterns": 0
+      },
+      "comparedWithIsolatedCases": [
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4"
+        },
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4"
+        },
+        {
+          "caseDirectory": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4"
+        },
+        {
+          "caseDirectory": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2",
+          "beforeWavByteIdentical": true,
+          "afterWavByteIdentical": true,
+          "rawCacheWavByteIdentical": true,
+          "rawCacheSha256": "d5592c4b4270a7f515a505a12c748147a2887616a62293e58b6e0ff5b0cde2b4"
+        }
+      ]
+    }
+  ],
+  "comparisonMethod": "WAV container and complete decoded IEEE float32 PCM compared bitwise. Relative RMS independently calculated from float64 sums. Cache content decoded from exported portable project ZIP, not inferred from result JSON. All isolated comparisons are exact byte comparisons; no spectral estimates or tolerance loosening used.",
+  "workerContext": {
+    "source": "release_audit inspected retained suite JSONs",
+    "originalRun": 46648560688,
+    "originalMixedCase": {
+      "number": 119,
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "outcome": "failed",
+      "precedingWorkerFailure": false
+    },
+    "fullReplayMixedCase": {
+      "number": 119,
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "outcome": "passed",
+      "startTime": "2026-12-01T13:40:51.915Z",
+      "durationMs": 5715
+    },
+    "restart": "Worker 0 ran cases 1\u20134; cable-calibration case 4 failed. Worker 1 then ran cases 5\u2013133."
+  },
+  "limits": [
+    "The original mixed-source failure retained no WAV or cache, so this analysis cannot determine its audio cause or establish a fix.",
+    "The full replay used the same candidate runtime, but its worker restarted after case 4. It does not reproduce the original uninterrupted worker history.",
+    "The whole replay is not green: recorder cable-calibration case 4 failed with Importing a module script failed.",
+    "No native source trace was enabled in the full-package run; source timing conclusions remain limited to the separate isolated traces.",
+    "Artifact runtime/test identities and complete suite/failure history are recorded independently by release_audit; this note covers actual signal/cache comparisons."
+  ]
+}

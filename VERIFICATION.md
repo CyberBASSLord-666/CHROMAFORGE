@@ -82,6 +82,71 @@ The adapter now allows these synthetic clicks while native modality owns pointer
 inertness. The original cold-load test remains unchanged, and the added regression
 checks completed JSON and bundle contents plus repeated keyboard containment.
 
+The [third candidate](docs/evidence/1.18.1-rejected-candidate-3.json) passed the
+packaged Windows Edge gate, including all **133/133 feature scenarios**, and the
+Windows native, Linux native/browser and Android gates. WebKit passed **132/133**
+but failed the mixed mono/stereo raw-freeze PCM comparison with relative RMS
+error **1.065880395570743**, against the unchanged **0.0001** ceiling. Both main
+browser jobs had passed **652/652 model tests**; their browser suites and the
+queued macOS native/CoreMIDI jobs were cancelled after the failure. The candidate
+was not released. The failing WAVs were not retained, so the error cannot be
+assigned to source rendering, the stored cache or replay from that run.
+
+An [isolated WebKit diagnostic](docs/evidence/1.18.1-webkit-freeze-diagnostic.json)
+served that exact rejected ZIP without rebuilding its runtime. Mono, stereo and
+mixed-source cases each passed three untraced repetitions and three separately
+traced repetitions: **18/18**, with zero retries or skips. Every retained
+before/after WAV pair was byte-identical, with relative RMS error zero. The nine
+bounded traces retained all **20,388 events**, with zero drops. This does not
+establish the original failure's cause: the isolated repetitions used fresh
+workers, whereas the original failed case followed more than nine minutes of
+work in the full suite's browser worker. The regression now retains the actual
+WAVs, input/frozen projects and channel/section measurements before asserting
+PCM equality. No audio algorithm or assertion threshold changed.
+
+An [independent cache review](docs/evidence/1.18.1-webkit-freeze-cache-review.json)
+decoded the six retained mixed-source portable projects. All contained the same
+44.1 kHz stereo float cache: six seconds of source followed by twelve seconds of
+exact silence. The six source/replay pairs were byte-identical across the
+untraced and traced runs. These are observations of successful diagnostic
+captures; they do not reconstruct the missing failed capture.
+
+The [complete packaged WebKit replay](docs/evidence/1.18.1-webkit-package-diagnostic.json)
+then completed six smoke checks and **132/133 feature cases** on the same ZIP.
+It failed a different boundary: after successful cable calibration, enabling the
+input reported **“Importing a module script failed.”** instead of Input ready.
+The original five-second assertion observed the caught rejection repeatedly;
+increasing its timeout would not repair that error. The artifact did not retain
+request or console evidence, so it cannot distinguish a failed fetch from native
+worklet evaluation or context failure.
+
+All three raw-freeze cases passed, and the
+[separate cache review](docs/evidence/1.18.1-webkit-package-freeze-review.json)
+found their WAVs and actual caches byte-identical to all six corresponding
+isolated trials. The cable failure at case 4 restarted the browser worker, so
+cases 5–133 ran in worker 1. This does not recreate the original uninterrupted
+worker 0 history through case 119. Both causes remain unestablished from those
+artifacts; the full replay is recorded as failed.
+
+The production test configuration now uses Playwright's standard
+`retain-on-failure` traces with requests, console messages, actions, DOM snapshots
+and source references. Periodic trace screenshots are disabled; the existing
+failure screenshot remains. Zero retries and all acceptance thresholds are
+unchanged. The cable test separately attaches the input context, device-call and
+track state after the original readiness assertion without wrapping native
+promises or changing the input lifecycle.
+
+A [focused module diagnostic](docs/evidence/1.18.1-webkit-module-diagnostic.json)
+then ran the original first four feature cases in three separate invocations:
+**12/12 passed**, with zero retries, skips or worker restarts within any sequence.
+Each cable trace retained the actual recorder request: HTTP 200, JavaScript MIME,
+`nosniff`, and a 4,697-byte response identical to the source asset. Each attachment
+showed a running 48 kHz context and Input ready; the subsequent generated-cable
+recording and WAV alignment assertions passed. The empty main-window resource
+lists did not imply absent requests: the standard traces contained them. These
+successful observations establish neither the earlier rejection's cause nor a
+runtime fix, and do not substitute for the complete release gates.
+
 The local results above are separate from the release workflow. The patch's
 [release record](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v1.18.1)
 and [workflow runs](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions)

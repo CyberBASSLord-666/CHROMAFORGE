@@ -100,6 +100,38 @@ elements. This allows native opener restoration to complete before the library
 resumes an underlying trap. A paused parent must also allow the new native
 dialog's initial focus event through, including the target's React callback.
 
+## Diagnose audio failures from retained output
+
+Start with the installed Playwright test runner's standard failure trace. The
+production configuration uses `retain-on-failure` because retries are disabled.
+It retains actions, console messages, network activity, DOM snapshots and source
+references for the original failed attempt. Periodic trace screenshots are off;
+the existing failure screenshot and page-state artifact remain. Open a retained
+trace with `npx --no-install playwright show-trace path/to/trace.zip`.
+Use this existing SDK before adding a custom network or browser-event recorder.
+Tracing adds test overhead and is not a production performance measurement.
+
+Keep the actual before/after WAVs and measurements before asserting PCM equality.
+For a freeze comparison, also export the frozen project through the ordinary
+Project interface: its portable archive contains the cache that playback used.
+This separates source rendering, cache persistence and frozen replay without
+adding a diagnostic API to the application. Global, per-channel and per-section
+errors help distinguish a gain change, missing channel, shifted source or scene
+boundary. Preserve the original threshold and the rejected candidate's identity.
+
+`e2e/track-effects.spec.ts` retains this evidence for each raw-freeze scenario.
+The normal browser failure artifacts include its WAV and JSON files; packaged
+desktop jobs retain the complete feature-result directory. The optional
+`CHROMAFORGE_TRACE_FREEZE=1` observer records native source and offline-context
+events in a bounded test-only store. Run ordinary cases before traced cases:
+observing promise settlement and event delivery can affect wall-clock timing.
+The observer's rejection handler also marks a native promise handled; traced
+runs cannot qualify unhandled-rejection reporting, although awaiting the
+original promise still receives its original rejection.
+Record dropped events, exact source/archive hashes, browser build, repetitions
+and retries alongside the result. An isolated pass does not establish the cause
+of an earlier failure or replace the full release gates.
+
 ## Dependency inventory and updates
 
 npm already generates the standard CycloneDX format. Regenerate the committed
@@ -164,3 +196,4 @@ released cross-platform evidence.
 - [React useLayoutEffect](https://react.dev/reference/react/useLayoutEffect)
 - [Vite build manifest](https://vite.dev/guide/backend-integration)
 - [npm SBOM command](https://docs.npmjs.com/cli/v11/commands/npm-sbom/)
+- [Playwright trace viewer](https://playwright.dev/docs/trace-viewer)

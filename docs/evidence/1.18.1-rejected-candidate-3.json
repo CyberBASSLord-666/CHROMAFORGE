@@ -1,0 +1,707 @@
+{
+  "version": "1.18.1",
+  "candidateNumber": 3,
+  "kind": "rejected-release-candidate",
+  "recordedAt": "2026-12-01T13:03:22.965Z",
+  "commit": "64c122e07be1664dc140a618331941b9dd457bac",
+  "tree": "e089bb8d04bbbc8ab86840c0ba7a30c516695a80",
+  "distribution": {
+    "filename": "CHROMAFORGE-1.18.1.zip",
+    "sha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6",
+    "bytes": 45029119,
+    "entries": 1319,
+    "publishedByThisRun": false,
+    "identityVerifiedBy": [
+      "Independent hosted builder log",
+      "Packaged Windows Edge report",
+      "Packaged WebKit report",
+      "Android WebView report"
+    ]
+  },
+  "workflow": {
+    "id": 46648560688,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688",
+    "attempt": 1,
+    "branch": "root",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "createdAt": "2026-12-01T12:40:58Z",
+    "startedAt": "2026-12-01T12:40:58Z",
+    "updatedAt": "2026-12-01T12:56:27Z",
+    "cancellation": "Cancellation was requested through the owner account after the WebKit PCM assertion failure, on the owner's authorized behalf, to conserve the remaining hosted minutes. Terminal run/job status was read back through the GitHub connector.",
+    "releaseExecuted": false
+  },
+  "jobSummary": {
+    "total": 11,
+    "success": 5,
+    "failure": 1,
+    "cancelled": 5
+  },
+  "jobs": [
+    {
+      "id": 142646231197,
+      "name": "release-candidate",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646231197",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:41:01Z",
+      "completedAt": "2026-12-01T12:41:35Z",
+      "relevantSteps": [
+        {
+          "name": "Run npm run build",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:41:12Z",
+          "completedAt": "2026-12-01T12:41:29Z"
+        },
+        {
+          "name": "Verify the submitted release package",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:41:29Z",
+          "completedAt": "2026-12-01T12:41:30Z"
+        }
+      ],
+      "reportedStepCount": 10
+    },
+    {
+      "id": 142646231578,
+      "name": "verify (msedge, /opt/microsoft/msedge/msedge)",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646231578",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:41:01Z",
+      "completedAt": "2026-12-01T12:56:25Z",
+      "relevantSteps": [
+        {
+          "name": "Run npm test",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:41:51Z",
+          "completedAt": "2026-12-01T12:43:34Z"
+        },
+        {
+          "name": "Run npm run build",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:43:34Z",
+          "completedAt": "2026-12-01T12:43:48Z"
+        },
+        {
+          "name": "Check the browser build against the submitted release checksum",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:43:48Z",
+          "completedAt": "2026-12-01T12:43:49Z"
+        },
+        {
+          "name": "Test the production instrument",
+          "conclusion": "cancelled",
+          "startedAt": "2026-12-01T12:44:05Z",
+          "completedAt": "2026-12-01T12:56:24Z"
+        }
+      ],
+      "reportedStepCount": 15
+    },
+    {
+      "id": 142646231707,
+      "name": "verify (chrome, /opt/google/chrome/chrome)",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646231707",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:41:01Z",
+      "completedAt": "2026-12-01T12:56:26Z",
+      "relevantSteps": [
+        {
+          "name": "Run npm test",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:41:24Z",
+          "completedAt": "2026-12-01T12:42:49Z"
+        },
+        {
+          "name": "Run npm run build",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:42:49Z",
+          "completedAt": "2026-12-01T12:43:02Z"
+        },
+        {
+          "name": "Check the browser build against the submitted release checksum",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:43:02Z",
+          "completedAt": "2026-12-01T12:43:02Z"
+        },
+        {
+          "name": "Test the production instrument",
+          "conclusion": "cancelled",
+          "startedAt": "2026-12-01T12:43:15Z",
+          "completedAt": "2026-12-01T12:56:23Z"
+        }
+      ],
+      "reportedStepCount": 15
+    },
+    {
+      "id": 142646594993,
+      "name": "platform-smoke / Native VST3 render on windows-2025",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646594993",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:41:38Z",
+      "completedAt": "2026-12-01T12:42:35Z",
+      "relevantSteps": [
+        {
+          "name": "Load native plug-ins and inspect the audio rendered by the packaged companion",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:41:50Z",
+          "completedAt": "2026-12-01T12:42:30Z"
+        }
+      ],
+      "reportedStepCount": 12
+    },
+    {
+      "id": 142646595019,
+      "name": "platform-smoke / Native Windows Edge package smoke",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646595019",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:41:39Z",
+      "completedAt": "2026-12-01T12:50:25Z",
+      "relevantSteps": [
+        {
+          "name": "Play and record from the unpacked release",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:42:20Z",
+          "completedAt": "2026-12-01T12:50:16Z"
+        }
+      ],
+      "reportedStepCount": 13
+    },
+    {
+      "id": 142646595040,
+      "name": "platform-smoke / Native VST3 render on ubuntu-24.04",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646595040",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:41:39Z",
+      "completedAt": "2026-12-01T12:44:01Z",
+      "relevantSteps": [
+        {
+          "name": "Load native plug-ins and inspect the audio rendered by the packaged companion",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:42:30Z",
+          "completedAt": "2026-12-01T12:43:56Z"
+        }
+      ],
+      "reportedStepCount": 13
+    },
+    {
+      "id": 142646595063,
+      "name": "platform-smoke / Native VST3 render on macos-15",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646595063",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:41:35Z",
+      "completedAt": "2026-12-01T12:56:11Z",
+      "relevantSteps": [],
+      "reportedStepCount": 0
+    },
+    {
+      "id": 142646595104,
+      "name": "platform-smoke / Native macOS WebKit package smoke",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646595104",
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAt": "2026-12-01T12:41:40Z",
+      "completedAt": "2026-12-01T12:54:03Z",
+      "relevantSteps": [
+        {
+          "name": "Play and record from the unpacked release",
+          "conclusion": "failure",
+          "startedAt": "2026-12-01T12:42:39Z",
+          "completedAt": "2026-12-01T12:53:51Z"
+        }
+      ],
+      "reportedStepCount": 13
+    },
+    {
+      "id": 142646595116,
+      "name": "platform-smoke / Android system WebView package smoke",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646595116",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:41:38Z",
+      "completedAt": "2026-12-01T12:45:58Z",
+      "relevantSteps": [
+        {
+          "name": "Play from the ZIP in the Android system WebView",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T12:41:56Z",
+          "completedAt": "2026-12-01T12:45:55Z"
+        }
+      ],
+      "reportedStepCount": 12
+    },
+    {
+      "id": 142646595133,
+      "name": "platform-smoke / Native macOS Chrome CoreMIDI input",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142646595133",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:41:35Z",
+      "completedAt": "2026-12-01T12:56:11Z",
+      "relevantSteps": [],
+      "reportedStepCount": 0
+    },
+    {
+      "id": 142655438828,
+      "name": "release",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/job/142655438828",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "startedAt": "2026-12-01T12:56:27Z",
+      "completedAt": "2026-12-01T12:56:26Z",
+      "relevantSteps": [],
+      "reportedStepCount": 0
+    }
+  ],
+  "hostedBuilder": {
+    "jobId": 142646231197,
+    "verifiedSha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6",
+    "matchesSubmittedDigest": true,
+    "artifactId": 15488172510,
+    "artifactHashScope": "The tested-distribution artifact is an outer ZIP containing the app ZIP; its bytes/digest are distinct from the distribution identity above."
+  },
+  "cancelledMainBrowsers": {
+    "chrome": {
+      "jobId": 142646231707,
+      "planned": 282,
+      "workers": 1,
+      "visiblePassedMarkers": 160,
+      "markerGroups": [
+        30,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        35,
+        4,
+        80
+      ],
+      "caseNamesNotReported": true,
+      "rawFreezeMixedStatus": "not established by this cancelled run's dot-reporter log",
+      "optionalPanelsStatus": "not established by this cancelled run's dot-reporter log",
+      "models": {
+        "passed": 652,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "modelDurationMs": 84937.34166,
+      "browserVersion": "158.0.8127.88",
+      "productionBuildAndChecksum": "passed"
+    },
+    "edge": {
+      "jobId": 142646231578,
+      "planned": 282,
+      "workers": 1,
+      "visiblePassedMarkers": 160,
+      "markerGroups": [
+        30,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        35,
+        4,
+        80
+      ],
+      "caseNamesNotReported": true,
+      "rawFreezeMixedStatus": "not established by this cancelled run's dot-reporter log",
+      "optionalPanelsStatus": "not established by this cancelled run's dot-reporter log",
+      "models": {
+        "passed": 652,
+        "failed": 0,
+        "cancelled": 0,
+        "skipped": 0,
+        "todo": 0
+      },
+      "modelDurationMs": 102870.457864,
+      "browserVersion": "158.0.4370.45",
+      "productionBuildAndChecksum": "passed"
+    },
+    "scope": "Both browser jobs were cancelled. The captured dot reporter exposes 160 visible successful completion markers per job, not a final suite result or individually named outcomes. The raw-freeze mixed and optional-panel export cases cannot be classified from these logs alone."
+  },
+  "passedPlatformGates": {
+    "windowsNative": {
+      "jobId": 142646594993,
+      "platform": "Windows-2025Server-10.0.26100-SP0",
+      "python": "3.12.10",
+      "pedalboard": "0.9.26",
+      "launcherTestsPassed": 3,
+      "nativeContractsPassed": 8,
+      "independentRackCasesPassed": 22,
+      "nativePlugins": [
+        "Dexed",
+        "CHOWTapeModel"
+      ],
+      "liveInstrument": {
+        "blocks": 64,
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "authenticatedWebSocket": true
+      },
+      "liveEffect": {
+        "blocks": 64,
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "authenticatedWebSocket": true
+      },
+      "vendorStateRestore": {
+        "effect": "CHOWTapeModel",
+        "outputGain": 0.3700000047683716,
+        "programBytes": 3600,
+        "mismatchedInstrumentRejected": true
+      },
+      "browserIntegration": false
+    },
+    "linuxNative": {
+      "jobId": 142646595040,
+      "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+      "python": "3.12.16",
+      "pedalboard": "0.9.26",
+      "launcherTestsPassed": 3,
+      "nativeContractsPassed": 8,
+      "independentRackCasesPassed": 22,
+      "nativePlugins": [
+        "Dexed",
+        "CHOWTapeModel"
+      ],
+      "liveInstrument": {
+        "blocks": 64,
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "authenticatedWebSocket": true
+      },
+      "liveEffect": {
+        "blocks": 64,
+        "sampleRate": 48000,
+        "framesPerBlock": 1024,
+        "authenticatedWebSocket": true
+      },
+      "vendorStateRestore": {
+        "effect": "CHOWTapeModel",
+        "outputGain": 0.3700000047683716,
+        "programBytes": 4374,
+        "mismatchedInstrumentRejected": true
+      },
+      "stemSeparationContractsPassed": 5,
+      "browserVersion": "158.0.8127.88",
+      "nativeBrowserChecks": [
+        {
+          "kind": "instrument",
+          "source": "Installed plug-in + authenticated loopback WebSocket audio blocks + browser WAV recorder",
+          "successfulBlocks": 88,
+          "rate": 44100,
+          "frames": 89088,
+          "rms": 0.07427328294920744,
+          "peak": 0.445526123046875,
+          "pageErrors": [],
+          "sha256": "14936d3482c795efb114c01cdd62e77c9d38eb44a0499826801d46e7a1bf8d24"
+        },
+        {
+          "kind": "effect",
+          "source": "Installed plug-in + authenticated loopback WebSocket audio blocks + browser WAV recorder",
+          "successfulBlocks": 114,
+          "rate": 44100,
+          "frames": 92160,
+          "rms": 0.05164754429050234,
+          "peak": 0.312225341796875,
+          "pageErrors": [],
+          "sha256": "ed5c97d95093b009982f9a682c3efad9f1c9abd862e96dd887a07a93f5433358"
+        }
+      ],
+      "liveTrackRackBrowser": {
+        "casesPassed": 1,
+        "evidenceDirectory": "live-track-rack",
+        "shutdown": {
+          "plugin": "CHOWTapeModel",
+          "pendingOpens": 0,
+          "activeRack": false,
+          "activeSingleMonitor": false
+        }
+      }
+    },
+    "android": {
+      "jobId": 142646595116,
+      "browserVersion": "Mozilla/5.0 (Linux; Android 15; Android SDK built for x86_64 Build/AE3A.240806.019; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/124.0.6367.219 Mobile Safari/537.36",
+      "completedChecks": [
+        "Launched the extracted ZIP with its own server and standalone marker",
+        "Native touch played the pad; original and reopened stereo WAV export bytes match after reload",
+        "Launched the factory Pulse scene and observed the live and stopped transports",
+        "Tapped the project name on Android, entered it with WebView Input.insertText, saved by native touch and verified its restoration after reload"
+      ],
+      "completedCheckCount": 4,
+      "wave": {
+        "sha256": "878b96651e32a88815c15b934c2a32c37aa84f2edc419feaec855f0efc05ccb9",
+        "bytes": 1430060,
+        "rateHz": 48000,
+        "durationSeconds": 7.448,
+        "peak": 0.3648681640625,
+        "rms": 0.04586028743838821
+      },
+      "physicalAudioOrMidiHardwareTested": false
+    },
+    "windowsEdge": {
+      "jobId": 142646595019,
+      "browserVersion": "158.0.4370.33",
+      "completedChecks": [
+        "Launched the extracted ZIP with its own server and standalone marker",
+        "Downloaded an audible PCM WAV and recovered identical bytes after reload",
+        "Launched and stopped the multitrack factory demo",
+        "Reopened named project after reload",
+        "Imported the portable bundle into a clean profile and played the restored scene",
+        "Verified explicit Web MIDI unavailable fallback",
+        "Played the recorded guitar, recovered WAVs, measured exported levels, rendered Borrowed Daylight, verified cold-start input, edited a mixed arrangement, authored a multisample instrument, edited MPE notes, processed a MIDI device, reopened a large session, imported MIDI song tracks and punched in a replacement take"
+      ],
+      "completedCheckCount": 7,
+      "featureCases": {
+        "planned": 133,
+        "passed": 133,
+        "durationMs": 460629.82
+      },
+      "projectBundle": {
+        "sha256": "155b6c25d1306435101bcd8533030f181c7302cd73eb1cf6ef213bab687bf34e",
+        "bytes": 13278,
+        "tracks": 3,
+        "sections": 4
+      },
+      "physicalAudioOrMidiHardwareTested": false
+    }
+  },
+  "failedWebKitGate": {
+    "jobId": 142646595104,
+    "browserVersion": "27.2",
+    "completedSmokeChecks": [
+      "Launched the extracted ZIP with its own server and standalone marker",
+      "Downloaded an audible PCM WAV and recovered identical bytes after reload",
+      "Launched and stopped the multitrack factory demo",
+      "Reopened named project after reload",
+      "Imported the portable bundle into a clean profile and played the restored scene",
+      "Verified explicit Web MIDI unavailable fallback"
+    ],
+    "projectBundle": {
+      "sha256": "9d32a14045fa722aebbd09a60e7e7e8067d60449d6959a72e1be58eb62f3a088",
+      "bytes": 13278,
+      "tracks": 3,
+      "sections": 4
+    },
+    "featureResults": {
+      "planned": 133,
+      "passed": 132,
+      "failed": 1,
+      "skipped": 0,
+      "flaky": 0,
+      "retries": 0,
+      "startTime": "2026-12-01T12:43:03.721Z",
+      "durationMs": 645000.7699999999
+    },
+    "failure": {
+      "caseIndex": 119,
+      "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+      "source": "https://github.com/CyberBASSLord-666/CHROMAFORGE/blob/64c122e07be1664dc140a618331941b9dd457bac/e2e/track-effects.spec.ts",
+      "file": "e2e/track-effects.spec.ts",
+      "line": 170,
+      "column": 28,
+      "status": "failed",
+      "startTime": "2026-12-01T12:52:22.864Z",
+      "durationMs": 5712,
+      "retry": 0,
+      "assertion": "expect(relativeRmsError).toBeLessThan(.0001)",
+      "expected": {
+        "lessThan": 0.0001
+      },
+      "received": 1.065880395570743,
+      "message": "Error: expect(received).toBeLessThan(expected)\n\nExpected: < 0.0001\nReceived:   1.065880395570743"
+    },
+    "precedingCases": [
+      {
+        "caseIndex": 116,
+        "title": "serial effects edit real audio, reorder, bypass, survive project transfer and process frozen stems once",
+        "status": "passed",
+        "durationMs": 7637
+      },
+      {
+        "caseIndex": 117,
+        "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+        "status": "passed",
+        "durationMs": 3036
+      },
+      {
+        "caseIndex": 118,
+        "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+        "status": "passed",
+        "durationMs": 4501
+      }
+    ],
+    "priorAssertionsPassedBySequentialSource": [
+      "Frozen and original output frame counts match",
+      "Frozen samples are finite",
+      "Original output energy is greater than 1"
+    ],
+    "observedPageState": {
+      "studioView": "Arrange",
+      "transport": "Stopped",
+      "arrangementBars": 3,
+      "arrangementSections": [
+        "Scene 1",
+        "Stereo",
+        "Mono again"
+      ],
+      "freezeStatus": "Frozen",
+      "track": "Signal",
+      "unfreezeControlPresent": true,
+      "exportKind": "One track stem · WAV",
+      "renderRange": "Entire song",
+      "effectsTailSeconds": 0,
+      "exportDescription": "44.1 kHz stereo · 32-bit float",
+      "arrangementSeconds": 6,
+      "pendingModal": false
+    },
+    "retainedFiles": [
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/error-context.md",
+        "bytes": 32699,
+        "sha256": "89f75b44b50fac502504afbe5614721c30803c0dfc23ef621259c0795a2e4caa",
+        "localPath": "/tmp/chromaforge-1.18.1-candidate3-webkit-failure/error-context.md"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/test-failed-1.png",
+        "bytes": 563424,
+        "sha256": "1903f65c996f2f70a8c0b6a709cbd97f23257f5a177122371be3d32bfc57e520",
+        "localPath": "/tmp/chromaforge-1.18.1-candidate3-webkit-failure/test-failed-1.png"
+      }
+    ],
+    "missingEvidence": {
+      "beforeWav": true,
+      "frozenWav": true,
+      "exportedProject": true,
+      "freezeSourceMeasurementsJson": true,
+      "explanation": "The failing case's artifact directory contains only its screenshot and error context. render() reads temporary browser downloads without preserving them, and freeze-source-measurements.json is written after the failed assertion."
+    },
+    "diagnosis": "Unresolved strict PCM mismatch. The retained UI state confirms a frozen Signal track and the expected export selection, but the missing before/frozen PCM prevents distinguishing timing, source-layout, render, or measurement causes from this run. No tolerance was changed and no rerun was requested by this audit."
+  },
+  "infrastructure": {
+    "macosArm64Capacity": {
+      "affectedJobs": [
+        142646595063,
+        142646595133
+      ],
+      "notice": "GitHub displayed a macOS arm64 capacity-constraint notice.",
+      "provenance": "Observed on the signed-in GitHub workflow page by the root assistant and communicated to this audit; the connector job snapshots showed both jobs queued, then cancelled with zero steps.",
+      "classification": "Runner capacity/queue delay, separate from the WebKit source/test failure."
+    }
+  },
+  "artifacts": [
+    {
+      "id": 15488172510,
+      "jobId": 142646231197,
+      "name": "tested-distribution",
+      "bytes": 44899229,
+      "sha256": "ede22bdb201147df945f451f63eb23de88525e1133cef0a6fce5ea72c9d709e6",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/artifacts/15488172510"
+    },
+    {
+      "id": 15489765916,
+      "jobId": 142646594993,
+      "name": "native-companion-windows-2025-1",
+      "bytes": 1902648,
+      "sha256": "c53cb568351affde0f5b26f11409018bd74ca8d0dcad2691f5e08ffffe8f786d",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/artifacts/15489765916"
+    },
+    {
+      "id": 15490155781,
+      "jobId": 142646595040,
+      "name": "native-companion-ubuntu-24.04-1",
+      "bytes": 2604062,
+      "sha256": "0d4ad06323f62bfa2aaf6dd3528ebe859da05880967ac99a4c0072ca205cede7",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/artifacts/15490155781"
+    },
+    {
+      "id": 15489806599,
+      "jobId": 142646595116,
+      "name": "platform-evidence-android-webview-1",
+      "bytes": 535345,
+      "sha256": "19b9e30a143168dda88a34b9c287307b57b5915d48a02554005b7664c8765656",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/artifacts/15489806599"
+    },
+    {
+      "id": 15489982122,
+      "jobId": 142646595019,
+      "name": "platform-evidence-msedge-1",
+      "bytes": 51735513,
+      "sha256": "b33bccc0b15524a6042638d1204be2d45f77e1d95af7582a07576a6fdcd217df",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/artifacts/15489982122"
+    },
+    {
+      "id": 15490202561,
+      "jobId": 142646595104,
+      "name": "platform-evidence-webkit-1",
+      "bytes": 53493032,
+      "sha256": "14de22804c9295152065d40c086004e974c365eca2156ce0f6e5870ffc038bfb",
+      "downloadVerified": true,
+      "localPath": "/tmp/chromaforge-1.18.1-candidate3-webkit.zip",
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/artifacts/15490202561"
+    }
+  ],
+  "provenance": {
+    "runApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688",
+    "jobsApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46648560688/jobs?per_page=100",
+    "logsFetchedOnceForJobs": [
+      142646231197,
+      142646594993,
+      142646595040,
+      142646595116,
+      142646595019,
+      142646595104,
+      142646231707,
+      142646231578
+    ],
+    "targetedDownloadedArtifact": 15490202561,
+    "statusObservedAt": "2026-12-01T12:57:33.345Z",
+    "fileWrites": "Only diagnostic evidence under /tmp was written; the frozen source tree was not changed."
+  },
+  "limitations": [
+    "Main Chrome and Edge production-browser gates were cancelled; no complete cross-browser acceptance is claimed.",
+    "macOS native and CoreMIDI did not execute any steps because they remained queued until cancellation.",
+    "The Linux installed-plugin browser rack and packaged Windows Edge checks passed for this exact candidate; they do not establish why the WebKit mixed-source freeze comparison failed.",
+    "No physical audio or MIDI hardware qualification is claimed.",
+    "The release job executed no steps and this run did not publish the candidate."
+  ],
+  "outcome": "Candidate rejected pending diagnosis of the WebKit mixed-source freeze PCM mismatch. Five jobs passed, one failed, and five were cancelled. Preserve all existing required release gates for any corrected candidate.",
+  "currentDisposition": {
+    "recordedAt": "2026-12-01T13:11:17.165373Z",
+    "status": "Rejected; isolated diagnostic pending",
+    "finding": "Real PCM mismatch in the WebKit mixed-source raw-freeze comparison.",
+    "cause": "Unresolved",
+    "diagnostic": {
+      "status": "pending",
+      "scope": "An isolated WebKit-only diagnostic against candidate 3's exact ZIP is being prepared on a separate diagnostic branch.",
+      "commit": "64c122e07be1664dc140a618331941b9dd457bac",
+      "distributionBytes": 45029119,
+      "distributionSha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6"
+    },
+    "runtimeFix": "No runtime fix is established or inferred from this terminal record.",
+    "releaseRetry": "No retry of the rejected default-branch release run is inferred from the planned isolated diagnostic.",
+    "releaseGates": "Default-branch release gates remain unchanged and required before publication.",
+    "evidenceBoundary": "This immutable receipt records candidate 3's terminal outcomes. Subsequent diagnostic results must be recorded separately."
+  }
+}

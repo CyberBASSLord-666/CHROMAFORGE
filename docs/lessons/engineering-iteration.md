@@ -191,6 +191,101 @@ At each iteration, update the measured evidence and relevant tutorial alongside
 the implementation. Retain the released results separately from checks performed
 on a new development candidate, and batch hosted checks to conserve CI minutes.
 
+## 7. Retain the evidence before an audio assertion fails
+
+A later candidate exposed a different problem: one packaged WebKit mixed-source
+freeze comparison reported relative RMS error `1.065880395570743` against the
+unchanged `0.0001` ceiling. The test had checked every frame, but wrote its JSON
+only after the assertion and left the WAVs in temporary download storage. The
+failure therefore established a real mismatch without preserving enough evidence
+to locate it. A screenshot of the correct project controls could not explain the
+audio.
+
+Read the raw-freeze cases in `e2e/track-effects.spec.ts`. They now write both WAVs,
+the input project and global, channel and two-second section measurements before
+the PCM assertions. They then use **Project → Export JSON** to retain the actual
+frozen project. Its portable archive includes the cache WAV, which can be compared
+with the source and replay using the existing archive tools. No runtime export
+format or PCM tolerance changed.
+
+Serve the checksum-verified ZIP under investigation on port 4181, then run the
+installed Playwright WebKit build from the source checkout:
+
+```sh
+CHROMAFORGE_URL=http://127.0.0.1:4181 npx --no-install playwright test e2e/track-effects.spec.ts --browser webkit --grep 'raw freeze preserves' --workers=1 --retries=0 --output test-results/freeze-untraced
+```
+
+Each case retains `freeze-before.wav`, `freeze-after.wav`,
+`freeze-input-project.json`, `freeze-source-measurements.json` and
+`freeze-frozen-project.chromaforge.json` in its Playwright result directory.
+Compare sample rates, frame counts, finite samples, energy and channel/section
+errors before forming a theory. A global error number alone cannot tell whether
+source rendering, the saved cache or replay changed.
+The [retained cache review](../evidence/1.18.1-webkit-freeze-cache-review.json)
+shows this distinction on the six successful mixed-source captures, separating
+bitwise PCM comparisons from approximate frequency and gain measurements.
+
+For a separate timing observation, enable the observer and use a different output
+directory. Playwright clears its selected output directory at the start of a
+run; reusing it would discard the untraced evidence.
+
+```sh
+CHROMAFORGE_TRACE_FREEZE=1 CHROMAFORGE_URL=http://127.0.0.1:4181 npx --no-install playwright test e2e/track-effects.spec.ts --browser webkit --grep 'raw freeze preserves' --workers=1 --retries=0 --output test-results/freeze-traced
+```
+
+The test-only helper in `e2e/freeze-trace.ts` records native source
+start/stop/end/disconnect events and offline suspend/resume/render calls and
+settlements. It uses audio clocks as well as wall-clock times, preserves original
+arguments and return values, and caps the event store at 8,192 records. Inspect
+the dropped-event count. Attaching a rejection observer marks the native promise
+handled, so traced runs cannot qualify unhandled-rejection reporting. Awaiting
+the original promise still receives the original rejection. An application's
+existing `onended` callback may run
+before the observer's listener, so a disconnect logged before an end event at the
+same audio time does not establish premature cleanup.
+
+Keep untraced and traced observations separate, and preserve the exact archive
+hash. If a failure does not reproduce, report that limit explicitly. Do not
+invent a cause, add a speculative audio change, relax the assertion or turn a
+passing diagnostic into release qualification. Investigate relevant differences
+in the real suite before submitting another candidate.
+
+## 8. Use standard browser traces at a module-loading boundary
+
+The complete packaged replay reached all three freeze comparisons successfully,
+but an earlier cable-calibration case failed while opening its recorder input.
+Calibration had saved a valid measurement; the input status then repeatedly
+reported “Importing a module script failed.” Waiting longer for Input ready would
+not resolve that caught rejection. The screenshot alone could not establish why
+the recorder worklet module failed.
+
+Use the installed Playwright runner's trace facility instead of writing a new
+network or console recorder. `playwright.config.ts` now uses
+`retain-on-failure` with zero retries. It records the failed attempt's actions,
+console, requests, DOM snapshots and source references. Periodic trace screenshots
+are disabled to avoid that additional capture work; a failure still retains its
+ordinary screenshot. Open the downloaded trace locally:
+
+```sh
+npx --no-install playwright show-trace path/to/trace.zip
+```
+
+Inspect the failing action, the module request's status and headers, related
+console messages and the source that requested it. The cable scenario also
+attaches `virtual-interface-input-opening.json` after its original readiness
+assertion. That attachment reads the test interface's context state, audio clock,
+device call count, track lifecycle and available resource timing. It does not
+replace native promises or alter the audio path. A worklet's request need not
+appear in the main window's resource list; use the trace as complementary evidence.
+
+For a focused investigation, `--trace on` keeps successful observations as well.
+Use separate output directories for separate runs. When prior work may matter,
+run the entire relevant multi-file sequence in each invocation rather than using
+per-test repetition as a substitute for that sequence. Read the report's actual
+worker indices: a preceding failed test restarts Playwright's worker and changes
+the later browser history. Record that limitation even when a later audio
+comparison passes.
+
 ## Follow-up: preserve strictness around a permissive codec
 
 A separate development review found that the independent codec normalizes two

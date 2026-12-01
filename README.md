@@ -144,7 +144,7 @@ Use `npm run dev` during development. For static hosting, serve the contents of 
 
 ### Contributing and continuing development
 
-Follow [the engineering guide](docs/ENGINEERING.md) and [repository instructions](AGENTS.md): prefer established libraries, SDKs and standard protocols; measure the affected behavior; implement and refactor in bounded iterations; update tests, documentation and relevant tutorials together. [Dependency decisions](docs/DEPENDENCY-DECISIONS.md) distinguish adopted packages from candidates that still require qualification. The [developer workshop](docs/lessons/engineering-iteration.md) explains the optional-panel refactor, modal keyboard lifecycle, strict independent MIDI checks and startup measurements. `npm run measure:startup` reports the production build's static JavaScript/CSS payload using Vite's manifest.
+Follow [the engineering guide](docs/ENGINEERING.md) and [repository instructions](AGENTS.md): prefer established libraries, SDKs and standard protocols; measure the affected behavior; implement and refactor in bounded iterations; update tests, documentation and relevant tutorials together. [Dependency decisions](docs/DEPENDENCY-DECISIONS.md) distinguish adopted packages from candidates that still require qualification. The [developer workshop](docs/lessons/engineering-iteration.md) explains the optional-panel refactor, modal keyboard lifecycle, strict independent MIDI checks, startup measurements and retention of WAV/cache evidence for audio regressions. `npm run measure:startup` reports the production build's static JavaScript/CSS payload using Vite's manifest.
 
 ## Storage, timing and interoperability
 

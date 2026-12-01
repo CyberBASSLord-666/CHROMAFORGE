@@ -7,6 +7,7 @@ import { emptyStudio, newTrack } from '../src/studio/model';
 import { neutralChannel } from '../src/studio/channelSettings';
 import { newTrackEffect, type TrackEffect } from '../src/studio/trackEffects';
 import { dismissWavReceipt } from './wav-receipt';
+import { attachFreezeTrace } from './freeze-trace';
 
 function fixture(effects: TrackEffect[] = [], ramp = false, frequency = 220, amplitude = 5000, channels = 1) {
   const rate = 22050, frames = rate * 4, data = Buffer.alloc(44 + frames * channels * 2);
@@ -72,7 +73,41 @@ async function render(page: Page) {
   const [download] = await Promise.all([page.waitForEvent('download'),
     page.getByRole('button', { name: 'Render WAV', exact: true }).click()]);
   await dismissWavReceipt(page, download.suggestedFilename());
-  return pcm(await readFile((await download.path())!));
+  const bytes = await readFile((await download.path())!);
+  return { ...pcm(bytes), bytes };
+}
+function freezeMeasurements(before: ReturnType<typeof pcm>, after: ReturnType<typeof pcm>) {
+  const frames = Math.min(before.frames, after.frames);
+  function measure(start: number, end: number, channels = [0, 1]) {
+    let beforeEnergy = 0, afterEnergy = 0, squaredError = 0;
+    let beforePeak = 0, afterPeak = 0, maximumError = 0;
+    let nonfiniteBefore = 0, nonfiniteAfter = 0;
+    let firstDifference: number | null = null, lastDifference: number | null = null;
+    for (let i = start; i < end; i++) for (const channel of channels) {
+      const a = before.sample(i, channel), b = after.sample(i, channel);
+      if (!Number.isFinite(a)) nonfiniteBefore++;
+      if (!Number.isFinite(b)) nonfiniteAfter++;
+      beforeEnergy += a * a; afterEnergy += b * b; squaredError += (a - b) ** 2;
+      beforePeak = Math.max(beforePeak, Math.abs(a)); afterPeak = Math.max(afterPeak, Math.abs(b));
+      maximumError = Math.max(maximumError, Math.abs(a - b));
+      if (a !== b) { firstDifference ??= i; lastDifference = i; }
+    }
+    return { startFrame: start, endFrame: end, channels, beforeEnergy, afterEnergy, squaredError,
+      relativeRmsError: beforeEnergy ? Math.sqrt(squaredError / beforeEnergy) : null,
+      beforePeak, afterPeak, maximumError, firstDifference, lastDifference, nonfiniteBefore, nonfiniteAfter };
+  }
+  return {
+    before: { sampleRate: before.rate, frames: before.frames },
+    after: { sampleRate: after.rate, frames: after.frames },
+    comparedFrames: frames,
+    global: measure(0, frames),
+    channels: [0, 1].map(channel => measure(0, frames, [channel])),
+    sections: Array.from({ length: Math.ceil(frames / (2 * before.rate)) }, (_, index) => {
+      const start = index * 2 * before.rate, end = Math.min(frames, start + 2 * before.rate);
+      return { startSeconds: index * 2, endSeconds: end / before.rate,
+        ...measure(start, end), channels: [0, 1].map(channel => measure(start, end, [channel])) };
+    }),
+  };
 }
 async function value(page: Page, name: string, next: number) {
   const input = page.getByRole('spinbutton', { name: name + ' on Signal value', exact: true });
@@ -132,6 +167,7 @@ for (const scenario of [
   { layout: 'mixed', pan: 1, processed: false },
 ] as const) test(`raw freeze preserves ${scenario.layout} source PCM, ${scenario.processed ? 'serial inserts' : 'dry level'} and pan ${scenario.pan}`, async ({ page }, info) => {
   test.setTimeout(90000);
+  const readTrace = process.env.CHROMAFORGE_TRACE_FREEZE === '1' ? await attachFreezeTrace(page) : undefined;
   const effects: TrackEffect[] = scenario.processed ? [
     { ...newTrackEffect('filter'), kind: 'filter', type: 'lowpass', frequency: 350, q: Math.SQRT1_2 },
     { ...newTrackEffect('saturation'), kind: 'saturation', drive: 24, mix: 1, output: -12 },
@@ -159,6 +195,23 @@ for (const scenario of [
   await output.getByLabel('File to export').selectOption('track');
   await output.getByLabel('Effects tail').selectOption('0');
   const after = await render(page);
+  // Preserve the actual renders before a PCM assertion can end the test. The
+  // two-second windows distinguish a global shift from mono/stereo scene seams.
+  await writeFile(info.outputPath('freeze-before.wav'), before.bytes);
+  await writeFile(info.outputPath('freeze-after.wav'), after.bytes);
+  await writeFile(info.outputPath('freeze-input-project.json'), JSON.stringify(project, null, 2));
+  await writeFile(info.outputPath('freeze-source-measurements.json'), JSON.stringify({
+    ...scenario, ...freezeMeasurements(before, after),
+  }, null, 2));
+  if (readTrace) await writeFile(info.outputPath('freeze-native-trace.json'), JSON.stringify(await readTrace(), null, 2));
+  // The normal portable JSON includes the persisted freeze WAV, so a failed
+  // replay can be compared with the exact cache without reaching into the app.
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  const desk = page.getByRole('dialog', { name: 'Project desk', exact: true });
+  const [frozenProject] = await Promise.all([page.waitForEvent('download'),
+    desk.getByRole('button', { name: 'Export JSON', exact: true }).click()]);
+  await frozenProject.saveAs(info.outputPath('freeze-frozen-project.chromaforge.json'));
+  await desk.getByRole('button', { name: 'Close dialog', exact: true }).click();
   expect(after.frames).toBe(before.frames);
   let energy = 0, error = 0, finite = true;
   for (let i = 0; i < before.frames; i++) for (let c = 0; c < 2; c++) {
@@ -168,7 +221,6 @@ for (const scenario of [
   const relativeRmsError = Math.sqrt(error / energy);
   expect(finite).toBeTruthy(); expect(energy).toBeGreaterThan(1);
   expect(relativeRmsError).toBeLessThan(.0001);
-  await writeFile(info.outputPath('freeze-source-measurements.json'), JSON.stringify({ ...scenario, frames: before.frames, relativeRmsError }, null, 2));
 });
 
 test('pan and tremolo follow song phase through tempo ramps, ranged WAVs and live recording', async ({ page }) => {

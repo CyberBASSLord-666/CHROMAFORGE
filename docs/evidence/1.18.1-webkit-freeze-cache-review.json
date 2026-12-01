@@ -1,0 +1,1120 @@
+{
+  "kind": "independent-mixed-freeze-cache-review",
+  "recordedAt": "2026-12-01T13:38:34.894868+00:00",
+  "scope": "Read-only analysis of six mixed-source diagnostic cases, decoding their actual portable cache WAVs and inspecting three optional native timing traces. No application execution, source changes or new CI runs.",
+  "identity": {
+    "workflow": {
+      "id": 46654476956,
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46654476956",
+      "attempt": 1,
+      "branch": "work/webkit-freeze-diagnostic-20261201",
+      "diagnosticCommit": "2c5a829317b9764399dbc90b98b3bacee5292d6d",
+      "diagnosticTree": "b5962d3ad0bd448571f7b257b51825ba835ded69",
+      "status": "completed",
+      "conclusion": "success",
+      "createdAt": "2026-12-01T13:15:47Z",
+      "updatedAt": "2026-12-01T13:23:17Z"
+    },
+    "candidateSourceCommit": "64c122e07be1664dc140a618331941b9dd457bac",
+    "candidateSourceTree": "e089bb8d04bbbc8ab86840c0ba7a30c516695a80",
+    "diagnosticTestCommit": "2c5a829317b9764399dbc90b98b3bacee5292d6d",
+    "diagnosticTestTree": "b5962d3ad0bd448571f7b257b51825ba835ded69",
+    "testedDistribution": {
+      "candidateCommit": "64c122e07be1664dc140a618331941b9dd457bac",
+      "candidateTree": "e089bb8d04bbbc8ab86840c0ba7a30c516695a80",
+      "originatingRun": 46648560688,
+      "originatingArtifact": 15488172510,
+      "filename": "CHROMAFORGE-1.18.1.zip",
+      "bytes": 45029119,
+      "sha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6",
+      "runtimeEntry": "dist/assets/index-FfbUkflF.js",
+      "runtimeEntrySha256": "9678f8ca57cab4e59f6f36b3860c2a3884c94eb768492c194b641be2611c9bc6",
+      "runtimeRebuilt": false,
+      "verification": "The completed identity step asserted ZIP size, SHA-256, archive CRCs, safe entry paths, and the runtime entry hash before serving the extracted package."
+    },
+    "environment": {
+      "os": "macOS 15.8.2",
+      "osBuild": "24H232",
+      "runnerImage": "macos-15-arm64",
+      "runnerImageVersion": "20261123.0558.1",
+      "node": "24.22.3",
+      "playwright": "1.65.1",
+      "browser": "WebKit",
+      "browserVersion": "27.2",
+      "playwrightBrowserRevision": "2388",
+      "versionEvidence": "Job log downloaded webkit/2388/webkit-mac-15-arm64.zip as WebKit 27.2; the retained reports identify Playwright 1.65.1."
+    },
+    "evidenceArtifact": {
+      "path": "/tmp/chromaforge-freeze-diagnostic.zip",
+      "bytes": 79653060,
+      "sha256": "fc1929a24d38503fd0c46d748ae160bf099043f9064bc68bf924d33bca1182a3",
+      "id": 15491913605,
+      "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46654476956/artifacts/15491913605",
+      "matchesIndependentAuditSizeAndSha256": true
+    },
+    "sourceOfPinnedRuntimeIdentity": {
+      "path": "/tmp/chromaforge-freeze-diagnostic-evidence.json",
+      "sha256": "a758b7eb6024d60dbb7e23c477842ab90651beac703fa22588b6e7f3b5304f2a",
+      "note": "Candidate archive and runtime entry hashes come from the independent release audit of the workflow identity step. Diagnostic test commit is also present in both retained Playwright reports. Source/test identity hashes here are commit/tree hashes, not unverified hashes of a later local working tree."
+    },
+    "reportSha256": {
+      "untraced": "e8136a1e306276e66704557b55a255b74cc489ea6f557ae5f80c2d043d253801",
+      "traced": "f7ff1ffc1aaa1593c2b699bc81b80eb1cdacf466fa114dfa07860fcfcba4d95b"
+    }
+  },
+  "invariants": {
+    "mixedCases": 6,
+    "beforeAfterWavPairsBitwiseIdentical": true,
+    "allTwelveStemWavsByteIdenticalAcrossPhasesAndRepetitions": true,
+    "allSixRawCacheWavsByteIdentical": true,
+    "commonStemWavSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+    "commonRawCacheWavSha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+    "studioUnchangedExceptCacheInEveryCase": true,
+    "tracedStartsLate": 0,
+    "tracedSourceStartLeadFrames": [
+      0,
+      2184,
+      2320
+    ],
+    "suspendResolutionsPerMixedTrace": 645,
+    "allSuspendResolutionAudioTimesExact": true
+  },
+  "approximateSignalChecks": {
+    "method": "Float64 sine/cosine projections over one-second windows containing integer cycles at 220 and 330 Hz. These are approximate spectral measurements, separate from exact PCM byte comparisons.",
+    "representativeCache": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+    "cacheSections": [
+      {
+        "startFrame": 22050,
+        "endFrame": 66150,
+        "tones": [
+          {
+            "channel": 0,
+            "220HzAmplitude": 0.15258749027407628,
+            "330HzAmplitude": 1.7624945134965067e-07
+          },
+          {
+            "channel": 1,
+            "220HzAmplitude": 0.15258749027407628,
+            "330HzAmplitude": 1.7624945134965067e-07
+          }
+        ]
+      },
+      {
+        "startFrame": 110250,
+        "endFrame": 154350,
+        "tones": [
+          {
+            "channel": 0,
+            "220HzAmplitude": 0.15258749027407628,
+            "330HzAmplitude": 1.7624945134965067e-07
+          },
+          {
+            "channel": 1,
+            "220HzAmplitude": 3.410305989327637e-17,
+            "330HzAmplitude": 0.15258879549535034
+          }
+        ]
+      },
+      {
+        "startFrame": 198450,
+        "endFrame": 242550,
+        "tones": [
+          {
+            "channel": 0,
+            "220HzAmplitude": 0.15258749027407628,
+            "330HzAmplitude": 1.7624945134965067e-07
+          },
+          {
+            "channel": 1,
+            "220HzAmplitude": 0.15258749027407628,
+            "330HzAmplitude": 1.7624945134965067e-07
+          }
+        ]
+      }
+    ],
+    "steadyHardRightModel": {
+      "method": "Fit stem right channel to gain times raw-cache left-plus-right, at the predicted native master lookahead of 264 frames. Uses only 0.2–1.9, 2.2–3.9 and 4.2–5.9 second output windows, excluding startup/fade seams.",
+      "testedDelayFrames": 264,
+      "fittedGain": 0.699990059847978,
+      "nominalGain": 0.7,
+      "relativeResidualWithFittedGain": 3.458740353788958e-08,
+      "relativeErrorWithNominalGain": 1.4200460946511054e-05,
+      "steadyLeftMaximumAbsoluteSample": 6.5403057588102825e-18
+    },
+    "rawFirstVsLastMonoSectionMaximumAbsoluteDifference": 2.60770320892334e-08
+  },
+  "timingInterpretation": {
+    "traceEventsPerMixedCase": 2620,
+    "droppedEventsAcrossMixedCases": 0,
+    "nativeAndObserverErrorsAcrossMixedCases": 0,
+    "normalAndRawSourceStarts": "Requested 0, 2 and 4 seconds; logged source starts are identical between normal and raw rendering. The later starts are queued 2184 and 2320 frames ahead, respectively.",
+    "cleanupAudioTimeOffsetRangeFrames": [
+      -24,
+      1912
+    ],
+    "cleanupQuantumObservation": "Observed disconnect/ended currentTime values are 128-frame aligned. Negative offsets of 16 or 24 frames fall in the render quantum containing the scheduled stop, and retained PCM remains identical. These main-thread readings do not establish sample-thread truncation.",
+    "listenerOrdering": "The diagnostic ended listener is added on the first source call. The application onended handler may disconnect first; the offline audio clock can advance between these observations.",
+    "frozenPlayback": "One 793800-frame stereo source begins at zero. The six-second output context closes at its final quantum; disposal then stops the longer cached source after rendering, with no unexpected restart."
+  },
+  "cases": [
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+      "fileHashes": {
+        "freeze-input-project.json": "a0886b202c0c26e5707ed9dd0d41cdc36ff335b974550d043ef5a0ddb757b29b",
+        "freeze-frozen-project.chromaforge.json": "3a4f45bd48276752e1dfec9d71ba9f6ed91b21886c794ecf82cd2bf76219c650",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+      },
+      "project": {
+        "version": 17,
+        "studioUnchangedExceptFrozenMetadata": true,
+        "trackGain": 0.7,
+        "trackPan": 1,
+        "sections": 3
+      },
+      "cache": {
+        "archiveMember": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "sourceChannels": 2,
+        "assetMetadataMatches": true,
+        "firstMonoSectionChannelBitsIdentical": true,
+        "lastMonoSectionChannelBitsIdentical": true,
+        "tailStartFrame": 264600,
+        "tailFrames": 529200,
+        "tailNonzeroFloatSamples": 0,
+        "tailNonzeroFloatBitPatterns": 0,
+        "nonfiniteSamples": 0
+      },
+      "stemComparison": {
+        "before": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "wavBytes": 2116858,
+        "wholeWavBytesIdentical": true,
+        "pcmBytesBitwiseIdentical": true,
+        "comparedChannelSamples": 529200,
+        "squaredErrorFloat64": 0.0,
+        "relativeRmsError": 0.0,
+        "maximumAbsoluteError": 0.0,
+        "nonfiniteBefore": 0,
+        "nonfiniteAfter": 0
+      }
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1",
+      "fileHashes": {
+        "freeze-input-project.json": "4d8bdd779891dd45ea180b10d868219aa01655d1c89e971fca20cedec5a13d56",
+        "freeze-frozen-project.chromaforge.json": "bf2d9d654559f2b3ff96a3306a170ddf7ef37716938b0123362df3543acb1ee2",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+      },
+      "project": {
+        "version": 17,
+        "studioUnchangedExceptFrozenMetadata": true,
+        "trackGain": 0.7,
+        "trackPan": 1,
+        "sections": 3
+      },
+      "cache": {
+        "archiveMember": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "sourceChannels": 2,
+        "assetMetadataMatches": true,
+        "firstMonoSectionChannelBitsIdentical": true,
+        "lastMonoSectionChannelBitsIdentical": true,
+        "tailStartFrame": 264600,
+        "tailFrames": 529200,
+        "tailNonzeroFloatSamples": 0,
+        "tailNonzeroFloatBitPatterns": 0,
+        "nonfiniteSamples": 0
+      },
+      "stemComparison": {
+        "before": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "wavBytes": 2116858,
+        "wholeWavBytesIdentical": true,
+        "pcmBytesBitwiseIdentical": true,
+        "comparedChannelSamples": 529200,
+        "squaredErrorFloat64": 0.0,
+        "relativeRmsError": 0.0,
+        "maximumAbsoluteError": 0.0,
+        "nonfiniteBefore": 0,
+        "nonfiniteAfter": 0
+      }
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2",
+      "fileHashes": {
+        "freeze-input-project.json": "41efbe68ca6c265319816a21e0e33656550798d590a170f9af918713761af41c",
+        "freeze-frozen-project.chromaforge.json": "dcacaa1fff3cc92c2d7d524da74e8d60da136738b3b625a7d52087be4161d99b",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+      },
+      "project": {
+        "version": 17,
+        "studioUnchangedExceptFrozenMetadata": true,
+        "trackGain": 0.7,
+        "trackPan": 1,
+        "sections": 3
+      },
+      "cache": {
+        "archiveMember": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "sourceChannels": 2,
+        "assetMetadataMatches": true,
+        "firstMonoSectionChannelBitsIdentical": true,
+        "lastMonoSectionChannelBitsIdentical": true,
+        "tailStartFrame": 264600,
+        "tailFrames": 529200,
+        "tailNonzeroFloatSamples": 0,
+        "tailNonzeroFloatBitPatterns": 0,
+        "nonfiniteSamples": 0
+      },
+      "stemComparison": {
+        "before": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "wavBytes": 2116858,
+        "wholeWavBytesIdentical": true,
+        "pcmBytesBitwiseIdentical": true,
+        "comparedChannelSamples": 529200,
+        "squaredErrorFloat64": 0.0,
+        "relativeRmsError": 0.0,
+        "maximumAbsoluteError": 0.0,
+        "nonfiniteBefore": 0,
+        "nonfiniteAfter": 0
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+      "fileHashes": {
+        "freeze-input-project.json": "d5a37109e92e7fdc224b3b2f783a7eb0226780b8b98ed1b072d7f5fa33226ca2",
+        "freeze-frozen-project.chromaforge.json": "4c54d22cc688221c60e7ab48e6cfd56f3f7e3a9d4fda2ef4a85a4712f8a8832c",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702",
+        "freeze-native-trace.json": "90b3c8de00790f04a02c516a1b825fe1ac136fd38aac71027b369b0ab664b027"
+      },
+      "project": {
+        "version": 17,
+        "studioUnchangedExceptFrozenMetadata": true,
+        "trackGain": 0.7,
+        "trackPan": 1,
+        "sections": 3
+      },
+      "cache": {
+        "archiveMember": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "sourceChannels": 2,
+        "assetMetadataMatches": true,
+        "firstMonoSectionChannelBitsIdentical": true,
+        "lastMonoSectionChannelBitsIdentical": true,
+        "tailStartFrame": 264600,
+        "tailFrames": 529200,
+        "tailNonzeroFloatSamples": 0,
+        "tailNonzeroFloatBitPatterns": 0,
+        "nonfiniteSamples": 0
+      },
+      "stemComparison": {
+        "before": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "wavBytes": 2116858,
+        "wholeWavBytesIdentical": true,
+        "pcmBytesBitwiseIdentical": true,
+        "comparedChannelSamples": 529200,
+        "squaredErrorFloat64": 0.0,
+        "relativeRmsError": 0.0,
+        "maximumAbsoluteError": 0.0,
+        "nonfiniteBefore": 0,
+        "nonfiniteAfter": 0
+      },
+      "trace": {
+        "retainedEvents": 2620,
+        "totalEvents": 2620,
+        "dropped": 0,
+        "limit": 8192,
+        "sequenceContiguous": true,
+        "nativeOrObserverErrors": [],
+        "renderContexts": [
+          {
+            "contextId": 2,
+            "frameId": 2,
+            "contextFrames": 264600,
+            "sourceIds": [
+              2,
+              3,
+              4
+            ],
+            "requestedStartSeconds": [
+              0,
+              2,
+              4
+            ],
+            "audioTimeAtStartCalls": [
+              0,
+              1.9504761904761905,
+              3.947392290249433
+            ],
+            "sourceStartLeadFrames": [
+              0,
+              2184.0,
+              2320.0
+            ],
+            "sourceBufferFrames": [
+              176400,
+              176400,
+              176400
+            ],
+            "sourceBufferChannels": [
+              1,
+              2,
+              1
+            ],
+            "requestedStopSeconds": [
+              [
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              [
+                2.0346485260770977
+              ],
+              [
+                4.03156462585034
+              ],
+              [
+                5.999455782312925
+              ]
+            ],
+            "endedAudioTimesBySource": [
+              [
+                2.040453514739229
+              ],
+              [
+                4.040272108843538
+              ],
+              [
+                5.999455782312925
+              ]
+            ],
+            "suspendResolutions": 129,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 6.002358276643991,
+            "renderResolvedState": "closed"
+          },
+          {
+            "contextId": 3,
+            "frameId": 3,
+            "contextFrames": 793800,
+            "sourceIds": [
+              5,
+              6,
+              7
+            ],
+            "requestedStartSeconds": [
+              0,
+              2,
+              4
+            ],
+            "audioTimeAtStartCalls": [
+              0,
+              1.9504761904761905,
+              3.947392290249433
+            ],
+            "sourceStartLeadFrames": [
+              0,
+              2184.0,
+              2320.0
+            ],
+            "sourceBufferFrames": [
+              176400,
+              176400,
+              176400
+            ],
+            "sourceBufferChannels": [
+              1,
+              2,
+              1
+            ],
+            "requestedStopSeconds": [
+              [
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              [
+                2.028843537414966
+              ],
+              [
+                4.0141496598639455
+              ],
+              [
+                6.03718820861678
+              ]
+            ],
+            "endedAudioTimesBySource": [
+              [
+                2.043356009070295
+              ],
+              [
+                4.028662131519274
+              ],
+              [
+                6.03718820861678
+              ]
+            ],
+            "suspendResolutions": 387,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 18.001269841269842,
+            "renderResolvedState": "closed"
+          },
+          {
+            "contextId": 4,
+            "frameId": 4,
+            "contextFrames": 264600,
+            "sourceIds": [
+              8
+            ],
+            "requestedStartSeconds": [
+              0
+            ],
+            "audioTimeAtStartCalls": [
+              0
+            ],
+            "sourceStartLeadFrames": [
+              0
+            ],
+            "sourceBufferFrames": [
+              793800
+            ],
+            "sourceBufferChannels": [
+              2
+            ],
+            "requestedStopSeconds": [
+              [
+                6.002358276643991
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              []
+            ],
+            "endedAudioTimesBySource": [
+              []
+            ],
+            "suspendResolutions": 129,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 6.002358276643991,
+            "renderResolvedState": "closed"
+          }
+        ]
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1",
+      "fileHashes": {
+        "freeze-input-project.json": "2cd062949509b8d9fef1ad20b8d676f86edbd061de1203edc747aa96a60701b8",
+        "freeze-frozen-project.chromaforge.json": "124d55744b50008487c3d076e96a5ad9fcfc7222fae514abe8bffe4b3d32b284",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702",
+        "freeze-native-trace.json": "7eba0e4a1bd155c432c89e8aefdb768c50c98660a1ad799233197ab0b81c6ef6"
+      },
+      "project": {
+        "version": 17,
+        "studioUnchangedExceptFrozenMetadata": true,
+        "trackGain": 0.7,
+        "trackPan": 1,
+        "sections": 3
+      },
+      "cache": {
+        "archiveMember": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "sourceChannels": 2,
+        "assetMetadataMatches": true,
+        "firstMonoSectionChannelBitsIdentical": true,
+        "lastMonoSectionChannelBitsIdentical": true,
+        "tailStartFrame": 264600,
+        "tailFrames": 529200,
+        "tailNonzeroFloatSamples": 0,
+        "tailNonzeroFloatBitPatterns": 0,
+        "nonfiniteSamples": 0
+      },
+      "stemComparison": {
+        "before": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "wavBytes": 2116858,
+        "wholeWavBytesIdentical": true,
+        "pcmBytesBitwiseIdentical": true,
+        "comparedChannelSamples": 529200,
+        "squaredErrorFloat64": 0.0,
+        "relativeRmsError": 0.0,
+        "maximumAbsoluteError": 0.0,
+        "nonfiniteBefore": 0,
+        "nonfiniteAfter": 0
+      },
+      "trace": {
+        "retainedEvents": 2620,
+        "totalEvents": 2620,
+        "dropped": 0,
+        "limit": 8192,
+        "sequenceContiguous": true,
+        "nativeOrObserverErrors": [],
+        "renderContexts": [
+          {
+            "contextId": 2,
+            "frameId": 2,
+            "contextFrames": 264600,
+            "sourceIds": [
+              2,
+              3,
+              4
+            ],
+            "requestedStartSeconds": [
+              0,
+              2,
+              4
+            ],
+            "audioTimeAtStartCalls": [
+              0,
+              1.9504761904761905,
+              3.947392290249433
+            ],
+            "sourceStartLeadFrames": [
+              0,
+              2184.0,
+              2320.0
+            ],
+            "sourceBufferFrames": [
+              176400,
+              176400,
+              176400
+            ],
+            "sourceBufferChannels": [
+              1,
+              2,
+              1
+            ],
+            "requestedStopSeconds": [
+              [
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              [
+                2.0259410430839004
+              ],
+              [
+                3.9996371882086166
+              ],
+              [
+                5.999455782312925
+              ]
+            ],
+            "endedAudioTimesBySource": [
+              [
+                2.0346485260770977
+              ],
+              [
+                4.028662131519274
+              ],
+              [
+                5.999455782312925
+              ]
+            ],
+            "suspendResolutions": 129,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 6.002358276643991,
+            "renderResolvedState": "closed"
+          },
+          {
+            "contextId": 3,
+            "frameId": 3,
+            "contextFrames": 793800,
+            "sourceIds": [
+              5,
+              6,
+              7
+            ],
+            "requestedStartSeconds": [
+              0,
+              2,
+              4
+            ],
+            "audioTimeAtStartCalls": [
+              0,
+              1.9504761904761905,
+              3.947392290249433
+            ],
+            "sourceStartLeadFrames": [
+              0,
+              2184.0,
+              2320.0
+            ],
+            "sourceBufferFrames": [
+              176400,
+              176400,
+              176400
+            ],
+            "sourceBufferChannels": [
+              1,
+              2,
+              1
+            ],
+            "requestedStopSeconds": [
+              [
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              [
+                2.0259410430839004
+              ],
+              [
+                4.01124716553288
+              ],
+              [
+                6.019773242630386
+              ]
+            ],
+            "endedAudioTimesBySource": [
+              [
+                2.040453514739229
+              ],
+              [
+                4.0141496598639455
+              ],
+              [
+                6.028480725623583
+              ]
+            ],
+            "suspendResolutions": 387,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 18.001269841269842,
+            "renderResolvedState": "closed"
+          },
+          {
+            "contextId": 4,
+            "frameId": 4,
+            "contextFrames": 264600,
+            "sourceIds": [
+              8
+            ],
+            "requestedStartSeconds": [
+              0
+            ],
+            "audioTimeAtStartCalls": [
+              0
+            ],
+            "sourceStartLeadFrames": [
+              0
+            ],
+            "sourceBufferFrames": [
+              793800
+            ],
+            "sourceBufferChannels": [
+              2
+            ],
+            "requestedStopSeconds": [
+              [
+                6.002358276643991
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              []
+            ],
+            "endedAudioTimesBySource": [
+              []
+            ],
+            "suspendResolutions": 129,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 6.002358276643991,
+            "renderResolvedState": "closed"
+          }
+        ]
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2",
+      "fileHashes": {
+        "freeze-input-project.json": "6a16ebaf0bb46e5b92cc2f649741ef8b91a4d1d627af246feb7fb00686d15f1b",
+        "freeze-frozen-project.chromaforge.json": "644864283c22a24e93f85962eefff0bba0c0f412124f481a54b8826b07cac09e",
+        "freeze-before.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-after.wav": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+        "freeze-source-measurements.json": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702",
+        "freeze-native-trace.json": "e64231210b0a8a27d1bed2d5c81148b2cb295f99e17a8b16eac16daea1f3e88c"
+      },
+      "project": {
+        "version": 17,
+        "studioUnchangedExceptFrozenMetadata": true,
+        "trackGain": 0.7,
+        "trackPan": 1,
+        "sections": 3
+      },
+      "cache": {
+        "archiveMember": "audio/792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8.wav",
+        "sha256": "792766ff020f9c2dc2d71a781cd9fb41c68c114bd84f3b2d55c355485b02a4c8",
+        "bytes": 6350458,
+        "formatCode": 3,
+        "bitsPerSample": 32,
+        "channels": 2,
+        "sampleRate": 44100,
+        "frames": 793800,
+        "sourceChannels": 2,
+        "assetMetadataMatches": true,
+        "firstMonoSectionChannelBitsIdentical": true,
+        "lastMonoSectionChannelBitsIdentical": true,
+        "tailStartFrame": 264600,
+        "tailFrames": 529200,
+        "tailNonzeroFloatSamples": 0,
+        "tailNonzeroFloatBitPatterns": 0,
+        "nonfiniteSamples": 0
+      },
+      "stemComparison": {
+        "before": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "formatCode": 3,
+          "bitsPerSample": 32,
+          "channels": 2,
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "wavBytes": 2116858,
+        "wholeWavBytesIdentical": true,
+        "pcmBytesBitwiseIdentical": true,
+        "comparedChannelSamples": 529200,
+        "squaredErrorFloat64": 0.0,
+        "relativeRmsError": 0.0,
+        "maximumAbsoluteError": 0.0,
+        "nonfiniteBefore": 0,
+        "nonfiniteAfter": 0
+      },
+      "trace": {
+        "retainedEvents": 2620,
+        "totalEvents": 2620,
+        "dropped": 0,
+        "limit": 8192,
+        "sequenceContiguous": true,
+        "nativeOrObserverErrors": [],
+        "renderContexts": [
+          {
+            "contextId": 2,
+            "frameId": 2,
+            "contextFrames": 264600,
+            "sourceIds": [
+              2,
+              3,
+              4
+            ],
+            "requestedStartSeconds": [
+              0,
+              2,
+              4
+            ],
+            "audioTimeAtStartCalls": [
+              0,
+              1.9504761904761905,
+              3.947392290249433
+            ],
+            "sourceStartLeadFrames": [
+              0,
+              2184.0,
+              2320.0
+            ],
+            "sourceBufferFrames": [
+              176400,
+              176400,
+              176400
+            ],
+            "sourceBufferChannels": [
+              1,
+              2,
+              1
+            ],
+            "requestedStopSeconds": [
+              [
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              [
+                2.0375510204081633
+              ],
+              [
+                4.002539682539682
+              ],
+              [
+                5.999455782312925
+              ]
+            ],
+            "endedAudioTimesBySource": [
+              [
+                2.043356009070295
+              ],
+              [
+                4.005442176870749
+              ],
+              [
+                6.002358276643991
+              ]
+            ],
+            "suspendResolutions": 129,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 6.002358276643991,
+            "renderResolvedState": "closed"
+          },
+          {
+            "contextId": 3,
+            "frameId": 3,
+            "contextFrames": 793800,
+            "sourceIds": [
+              5,
+              6,
+              7
+            ],
+            "requestedStartSeconds": [
+              0,
+              2,
+              4
+            ],
+            "audioTimeAtStartCalls": [
+              0,
+              1.9504761904761905,
+              3.947392290249433
+            ],
+            "sourceStartLeadFrames": [
+              0,
+              2184.0,
+              2320.0
+            ],
+            "sourceBufferFrames": [
+              176400,
+              176400,
+              176400
+            ],
+            "sourceBufferChannels": [
+              1,
+              2,
+              1
+            ],
+            "requestedStopSeconds": [
+              [
+                2
+              ],
+              [
+                4
+              ],
+              [
+                6
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              [
+                2.043356009070295
+              ],
+              [
+                4.01124716553288
+              ],
+              [
+                6.03718820861678
+              ]
+            ],
+            "endedAudioTimesBySource": [
+              [
+                2.043356009070295
+              ],
+              [
+                4.0199546485260775
+              ],
+              [
+                6.03718820861678
+              ]
+            ],
+            "suspendResolutions": 387,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 18.001269841269842,
+            "renderResolvedState": "closed"
+          },
+          {
+            "contextId": 4,
+            "frameId": 4,
+            "contextFrames": 264600,
+            "sourceIds": [
+              8
+            ],
+            "requestedStartSeconds": [
+              0
+            ],
+            "audioTimeAtStartCalls": [
+              0
+            ],
+            "sourceStartLeadFrames": [
+              0
+            ],
+            "sourceBufferFrames": [
+              793800
+            ],
+            "sourceBufferChannels": [
+              2
+            ],
+            "requestedStopSeconds": [
+              [
+                6.002358276643991
+              ]
+            ],
+            "disconnectAudioTimesBySource": [
+              []
+            ],
+            "endedAudioTimesBySource": [
+              []
+            ],
+            "suspendResolutions": 129,
+            "maximumSuspendResolutionOffsetFrames": 0.0,
+            "renderResolvedAudioTime": 6.002358276643991,
+            "renderResolvedState": "closed"
+          }
+        ]
+      }
+    }
+  ],
+  "limits": [
+    "The original failing full-suite PCM was not retained; its relative RMS error of 1.065880395570743 remains unexplained.",
+    "These isolated repetitions establish reproducible correct behavior on the unchanged candidate in this diagnostic. They do not establish that the original error was fixed or that a full-sequence failure cannot recur.",
+    "Optional tracing adds JavaScript observation and can affect wall-clock scheduling. The three untraced mixed trials and three traced mixed trials nevertheless produced identical cache and stem bytes.",
+    "Frequency/gain projections are approximate steady-window checks. Claims of bitwise equality come only from direct WAV/PCM byte comparisons.",
+    "Native ended/disconnect timestamps reflect main-thread observations of a quantum-based audio clock; callback ordering alone cannot prove exact sample-thread cleanup timing.",
+    "This review does not qualify the release, exercise hardware, or replace the queued complete-package replay."
+  ]
+}

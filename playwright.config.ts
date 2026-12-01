@@ -10,6 +10,9 @@ export default defineConfig({
     viewport: { width: 1440, height: 960 },
     headless: true,
     screenshot: 'only-on-failure',
+    // Keep requests, console, actions and DOM evidence for the original failure.
+    // Zero retries remain intentional; a later passing run must not erase it.
+    trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true, sources: true },
     launchOptions: { executablePath: process.env.CHROMAFORGE_BROWSER || undefined },
   },
   webServer: process.env.CHROMAFORGE_URL

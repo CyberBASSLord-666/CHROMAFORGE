@@ -1,0 +1,1875 @@
+{
+  "kind": "isolated-webkit-freeze-diagnostic",
+  "version": "1.18.1",
+  "recordedAt": "2026-12-01T13:31:50.522Z",
+  "workflow": {
+    "id": 46654476956,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46654476956",
+    "attempt": 1,
+    "branch": "work/webkit-freeze-diagnostic-20261201",
+    "diagnosticCommit": "2c5a829317b9764399dbc90b98b3bacee5292d6d",
+    "diagnosticTree": "b5962d3ad0bd448571f7b257b51825ba835ded69",
+    "status": "completed",
+    "conclusion": "success",
+    "createdAt": "2026-12-01T13:15:47Z",
+    "updatedAt": "2026-12-01T13:23:17Z"
+  },
+  "testedDistribution": {
+    "candidateCommit": "64c122e07be1664dc140a618331941b9dd457bac",
+    "candidateTree": "e089bb8d04bbbc8ab86840c0ba7a30c516695a80",
+    "originatingRun": 46648560688,
+    "originatingArtifact": 15488172510,
+    "filename": "CHROMAFORGE-1.18.1.zip",
+    "bytes": 45029119,
+    "sha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6",
+    "runtimeEntry": "dist/assets/index-FfbUkflF.js",
+    "runtimeEntrySha256": "9678f8ca57cab4e59f6f36b3860c2a3884c94eb768492c194b641be2611c9bc6",
+    "runtimeRebuilt": false,
+    "verification": "The completed identity step asserted ZIP size, SHA-256, archive CRCs, safe entry paths, and the runtime entry hash before serving the extracted package."
+  },
+  "environment": {
+    "os": "macOS 15.8.2",
+    "osBuild": "24H232",
+    "runnerImage": "macos-15-arm64",
+    "runnerImageVersion": "20261123.0558.1",
+    "node": "24.22.3",
+    "playwright": "1.65.1",
+    "browser": "WebKit",
+    "browserVersion": "27.2",
+    "playwrightBrowserRevision": "2388",
+    "versionEvidence": "Job log downloaded webkit/2388/webkit-mac-15-arm64.zip as WebKit 27.2; the retained reports identify Playwright 1.65.1."
+  },
+  "jobs": [
+    {
+      "id": 142667099245,
+      "name": "Diagnose WebKit freeze against the pinned candidate",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T13:20:52Z",
+      "completedAt": "2026-12-01T13:23:16Z",
+      "reportedStepCount": 13,
+      "steps": [
+        {
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:20:53Z",
+          "completedAt": "2026-12-01T13:20:55Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:20:55Z",
+          "completedAt": "2026-12-01T13:20:58Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:20:58Z",
+          "completedAt": "2026-12-01T13:21:00Z"
+        },
+        {
+          "name": "Run npm ci",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:21:00Z",
+          "completedAt": "2026-12-01T13:21:05Z"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:21:05Z",
+          "completedAt": "2026-12-01T13:21:08Z"
+        },
+        {
+          "name": "Verify and extract the unchanged release candidate",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:21:08Z",
+          "completedAt": "2026-12-01T13:21:09Z"
+        },
+        {
+          "name": "Run npx --no-install playwright install webkit",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:21:09Z",
+          "completedAt": "2026-12-01T13:21:22Z"
+        },
+        {
+          "name": "Repeat raw-freeze scenarios with retained PCM",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:21:22Z",
+          "completedAt": "2026-12-01T13:22:14Z"
+        },
+        {
+          "name": "Observe the same scenarios with native source timing",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:22:14Z",
+          "completedAt": "2026-12-01T13:23:02Z"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:23:02Z",
+          "completedAt": "2026-12-01T13:23:10Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:23:10Z",
+          "completedAt": "2026-12-01T13:23:11Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:23:11Z",
+          "completedAt": "2026-12-01T13:23:13Z"
+        },
+        {
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "startedAt": "2026-12-01T13:23:13Z",
+          "completedAt": "2026-12-01T13:23:15Z"
+        }
+      ]
+    },
+    {
+      "id": 142667101315,
+      "name": "verify",
+      "status": "completed",
+      "conclusion": "skipped",
+      "startedAt": "2026-12-01T13:15:48Z",
+      "completedAt": "2026-12-01T13:15:48Z",
+      "reportedStepCount": 0
+    },
+    {
+      "id": 142667102050,
+      "name": "release-candidate",
+      "status": "completed",
+      "conclusion": "skipped",
+      "startedAt": "2026-12-01T13:15:48Z",
+      "completedAt": "2026-12-01T13:15:48Z",
+      "reportedStepCount": 0
+    },
+    {
+      "id": 142667103602,
+      "name": "release",
+      "status": "completed",
+      "conclusion": "skipped",
+      "startedAt": "2026-12-01T13:15:48Z",
+      "completedAt": "2026-12-01T13:15:48Z",
+      "reportedStepCount": 0
+    },
+    {
+      "id": 142667103636,
+      "name": "platform-smoke",
+      "status": "completed",
+      "conclusion": "skipped",
+      "startedAt": "2026-12-01T13:15:48Z",
+      "completedAt": "2026-12-01T13:15:48Z",
+      "reportedStepCount": 0
+    }
+  ],
+  "isolation": {
+    "diagnosticJobId": 142667099245,
+    "normalGroupsSkipped": [
+      "verify",
+      "release-candidate",
+      "platform-smoke",
+      "release"
+    ],
+    "normalGroupStepsExecuted": 0,
+    "releasePublished": false,
+    "defaultBranchReleaseGates": "Not run by this isolated diagnostic; remain required and unchanged.",
+    "defaultReleaseRetried": false
+  },
+  "results": {
+    "totalCases": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "retries": 0,
+    "flaky": 0,
+    "repetitionsPerLayoutPerPhase": 3,
+    "layouts": [
+      "mono",
+      "stereo",
+      "mixed"
+    ],
+    "phases": {
+      "untraced": {
+        "stats": {
+          "startTime": "2026-12-01T13:21:23.345Z",
+          "duration": 50744.263999999996,
+          "expected": 9,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "results": [
+          {
+            "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 7773,
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:25.389Z"
+          },
+          {
+            "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 5260,
+            "workerIndex": 1,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:43.674Z"
+          },
+          {
+            "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 6028,
+            "workerIndex": 2,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:58.937Z"
+          },
+          {
+            "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4356,
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:34.509Z"
+          },
+          {
+            "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4308,
+            "workerIndex": 1,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:49.285Z"
+          },
+          {
+            "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 3962,
+            "workerIndex": 2,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:05.445Z"
+          },
+          {
+            "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 3939,
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:38.922Z"
+          },
+          {
+            "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4547,
+            "workerIndex": 1,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:21:53.615Z"
+          },
+          {
+            "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4510,
+            "workerIndex": 2,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:09.435Z"
+          }
+        ],
+        "reportFile": {
+          "path": "untraced/report.json",
+          "bytes": 14677,
+          "sha256": "e8136a1e306276e66704557b55a255b74cc489ea6f557ae5f80c2d043d253801"
+        },
+        "configuration": {
+          "playwrightVersion": "1.65.1",
+          "workers": 1,
+          "webServer": {
+            "command": "node .freeze-package/CHROMAFORGE-1.18.1/scripts/play.mjs",
+            "url": "http://127.0.0.1:4181",
+            "env": {
+              "PORT": "4181"
+            },
+            "reuseExistingServer": false,
+            "timeout": 30000
+          },
+          "projects": [
+            {
+              "repeatEach": 3,
+              "retries": 0,
+              "testMatch": [
+                "track-effects.spec.ts"
+              ],
+              "timeout": 90000
+            }
+          ]
+        }
+      },
+      "traced": {
+        "stats": {
+          "startTime": "2026-12-01T13:22:15.495Z",
+          "duration": 47036.772,
+          "expected": 9,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "results": [
+          {
+            "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 7479,
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:16.282Z"
+          },
+          {
+            "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4667,
+            "workerIndex": 1,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:35.059Z"
+          },
+          {
+            "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4767,
+            "workerIndex": 2,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:47.281Z"
+          },
+          {
+            "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 5156,
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:24.148Z"
+          },
+          {
+            "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 3446,
+            "workerIndex": 1,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:40.059Z"
+          },
+          {
+            "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4037,
+            "workerIndex": 2,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:52.336Z"
+          },
+          {
+            "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 4988,
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:29.357Z"
+          },
+          {
+            "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 3224,
+            "workerIndex": 1,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:43.529Z"
+          },
+          {
+            "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+            "status": "passed",
+            "retry": 0,
+            "durationMs": 5974,
+            "workerIndex": 2,
+            "parallelIndex": 0,
+            "startTime": "2026-12-01T13:22:56.406Z"
+          }
+        ],
+        "reportFile": {
+          "path": "traced/report.json",
+          "bytes": 14662,
+          "sha256": "f7ff1ffc1aaa1593c2b699bc81b80eb1cdacf466fa114dfa07860fcfcba4d95b"
+        },
+        "configuration": {
+          "playwrightVersion": "1.65.1",
+          "workers": 1,
+          "webServer": {
+            "command": "node .freeze-package/CHROMAFORGE-1.18.1/scripts/play.mjs",
+            "url": "http://127.0.0.1:4181",
+            "env": {
+              "PORT": "4181"
+            },
+            "reuseExistingServer": false,
+            "timeout": 30000
+          },
+          "projects": [
+            {
+              "repeatEach": 3,
+              "retries": 0,
+              "testMatch": [
+                "track-effects.spec.ts"
+              ],
+              "timeout": 90000
+            }
+          ]
+        }
+      }
+    },
+    "allReportedGlobalRelativeRmsErrors": 0,
+    "allReportedMaximumErrors": 0,
+    "independentWavBytePairCheck": {
+      "checkedPairs": 18,
+      "byteIdenticalPairs": 18,
+      "method": "Read and compare the complete retained before/after WAV bytes for each case; SHA-256 values are listed in the per-case inventory."
+    }
+  },
+  "artifact": {
+    "id": 15491913605,
+    "name": "webkit-freeze-diagnostic-1",
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46654476956/artifacts/15491913605",
+    "bytes": 79653060,
+    "sha256": "fc1929a24d38503fd0c46d748ae160bf099043f9064bc68bf924d33bca1182a3",
+    "downloadedBytesAndSha256Verified": true,
+    "entries": 101,
+    "uncompressedBytes": 229924225,
+    "wavFiles": 36,
+    "jsonFiles": 65,
+    "zipPath": "/tmp/chromaforge-freeze-diagnostic.zip",
+    "extractedPath": "/tmp/chromaforge-freeze-diagnostic"
+  },
+  "cases": [
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+      "layout": "mixed",
+      "pan": 1,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 2116858,
+      "afterBytes": 2116858,
+      "beforeSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "afterSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 712354,
+      "frozenProjectBytes": 9414599,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "3a4f45bd48276752e1dfec9d71ba9f6ed91b21886c794ecf82cd2bf76219c650"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "a0886b202c0c26e5707ed9dd0d41cdc36ff335b974550d043ef5a0ddb757b29b"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1",
+      "layout": "mixed",
+      "pan": 1,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 2116858,
+      "afterBytes": 2116858,
+      "beforeSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "afterSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 712354,
+      "frozenProjectBytes": 9414599,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "bf2d9d654559f2b3ff96a3306a170ddf7ef37716938b0123362df3543acb1ee2"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "4d8bdd779891dd45ea180b10d868219aa01655d1c89e971fca20cedec5a13d56"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2",
+      "layout": "mixed",
+      "pan": 1,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 2116858,
+      "afterBytes": 2116858,
+      "beforeSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "afterSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 712354,
+      "frozenProjectBytes": 9414599,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "dcacaa1fff3cc92c2d7d524da74e8d60da136738b3b625a7d52087be4161d99b"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "41efbe68ca6c265319816a21e0e33656550798d590a170f9af918713761af41c"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35",
+      "layout": "stereo",
+      "pan": -0.35,
+      "processed": true,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "afterSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 477237,
+      "frozenProjectBytes": 8160175,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "04c4d471a0f513de7430bbb8dc82796586962c6cd5f014879c1b8a0862db7c3f"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "ec1af0b38cea0db4c49eee4bac20895370f9813410d4beecff1f3f2facafd76d"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1",
+      "layout": "stereo",
+      "pan": -0.35,
+      "processed": true,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "afterSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 477237,
+      "frozenProjectBytes": 8160175,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "be16726cbebe50c0c37f1f3b17df6a6eb0288c5d543796d8cb6de5a624059aa5"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "939cd6408a1b2bbeaf2e1eeefcc105c85da7e61de960e2f84f074206b4edc725"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2",
+      "layout": "stereo",
+      "pan": -0.35,
+      "processed": true,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "afterSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 477237,
+      "frozenProjectBytes": 8160175,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "8cbbabcce2c6b0241ebb119bc371d11bb54004ea170248d988525992fa434e1d"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "76d4e940ef6daac5900accb24b476d69928f3e6054ba4cb532b209f547a0e798"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6",
+      "layout": "mono",
+      "pan": 0.6,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "afterSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 241187,
+      "frozenProjectBytes": 7846019,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "4a31ae3b22bf03eb7f904f32c7e4f8280db6b58d53e24126a782d42011b17f04"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "9831cc211b30037e67c975a21cea64945772a779c67dfd8803868f88f852b821"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1",
+      "layout": "mono",
+      "pan": 0.6,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "afterSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 241187,
+      "frozenProjectBytes": 7846019,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "7ee2e388f778e756428395338c90be4cbae76782691f2658b1e82bc16d5ca891"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "58c7ef36b6a0019cea91193aefcaa48b7c8e8c098d412ec60cbab7b66c8743da"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "untraced",
+      "caseDirectory": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2",
+      "layout": "mono",
+      "pan": 0.6,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "afterSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 241187,
+      "frozenProjectBytes": 7846019,
+      "nativeTraceBytes": null,
+      "files": [
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "8a917490a416a4eb5c1a51052eea496c921af8444fb13eb2c6d05f9102fdb0fb"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "e7e359b4342dff8093a5fd1338057e5aaff55310957a717fac4eaf7e7fbd7f40"
+        },
+        {
+          "path": "untraced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1",
+      "layout": "mixed",
+      "pan": 1,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 2116858,
+      "afterBytes": 2116858,
+      "beforeSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "afterSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 712354,
+      "frozenProjectBytes": 9414599,
+      "nativeTraceBytes": 1211238,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "4c54d22cc688221c60e7ab48e6cfd56f3f7e3a9d4fda2ef4a85a4712f8a8832c"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "d5a37109e92e7fdc224b3b2f783a7eb0226780b8b98ed1b072d7f5fa33226ca2"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-native-trace.json",
+          "bytes": 1211238,
+          "sha256": "90b3c8de00790f04a02c516a1b825fe1ac136fd38aac71027b369b0ab664b027"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-native-trace.json",
+        "layout": "mixed",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2620,
+        "retainedEvents": 2620,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1",
+      "layout": "mixed",
+      "pan": 1,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 2116858,
+      "afterBytes": 2116858,
+      "beforeSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "afterSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 712354,
+      "frozenProjectBytes": 9414599,
+      "nativeTraceBytes": 1211244,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "124d55744b50008487c3d076e96a5ad9fcfc7222fae514abe8bffe4b3d32b284"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "2cd062949509b8d9fef1ad20b8d676f86edbd061de1203edc747aa96a60701b8"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-native-trace.json",
+          "bytes": 1211244,
+          "sha256": "7eba0e4a1bd155c432c89e8aefdb768c50c98660a1ad799233197ab0b81c6ef6"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-native-trace.json",
+        "layout": "mixed",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2620,
+        "retainedEvents": 2620,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2",
+      "layout": "mixed",
+      "pan": 1,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 264600
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 2116858,
+      "afterBytes": 2116858,
+      "beforeSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "afterSha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 712354,
+      "frozenProjectBytes": 9414599,
+      "nativeTraceBytes": 1211220,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "644864283c22a24e93f85962eefff0bba0c0f412124f481a54b8826b07cac09e"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "6a16ebaf0bb46e5b92cc2f649741ef8b91a4d1d627af246feb7fb00686d15f1b"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-native-trace.json",
+          "bytes": 1211220,
+          "sha256": "e64231210b0a8a27d1bed2d5c81148b2cb295f99e17a8b16eac16daea1f3e88c"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-native-trace.json",
+        "layout": "mixed",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2620,
+        "retainedEvents": 2620,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35",
+      "layout": "stereo",
+      "pan": -0.35,
+      "processed": true,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "afterSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 477237,
+      "frozenProjectBytes": 8160175,
+      "nativeTraceBytes": 964088,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "ba73eb723d158fec525518ff672ec571173dc6eb4a244e030bf2df017208ce78"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "b63a9bfb0a89e820b8674b24e6aa873b7ee0d075de937d4823950bd0487be51a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-native-trace.json",
+          "bytes": 964088,
+          "sha256": "7d82362a6c4ffca888eadd6fb80a41f4f6b47d28d86381f8d54cffdbeb8be575"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-native-trace.json",
+        "layout": "stereo",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1",
+      "layout": "stereo",
+      "pan": -0.35,
+      "processed": true,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "afterSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 477237,
+      "frozenProjectBytes": 8160175,
+      "nativeTraceBytes": 964088,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "cecd3e321388cceb3d7957aa8278515f2608e6015834c39fb65f600d8246b99a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "78530fddeb39f30dd0fe6c5cf33a7ad7a42597ae0e55892d13f5a892edeb910d"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-native-trace.json",
+          "bytes": 964088,
+          "sha256": "46c120b829036e50bfbd543708b2210d16836fd275b81e0f9bdc54810aa20310"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-native-trace.json",
+        "layout": "stereo",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2",
+      "layout": "stereo",
+      "pan": -0.35,
+      "processed": true,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "afterSha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 477237,
+      "frozenProjectBytes": 8160175,
+      "nativeTraceBytes": 964088,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "7cc230126da933b334990e3266dbfe234fe6a74170cd6ed54434e2daeb1499ac"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "d1672a1d6d9981a5ca5c6d4f5dadb47ad2948d1c792656a3b13791438a9ecf48"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-native-trace.json",
+          "bytes": 964088,
+          "sha256": "ea54045b509dd117ecdc7fae0c3692690796aabc1fec4598dcdd60da8dd7fadd"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-native-trace.json",
+        "layout": "stereo",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6",
+      "layout": "mono",
+      "pan": 0.6,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "afterSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 241187,
+      "frozenProjectBytes": 7846019,
+      "nativeTraceBytes": 964088,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "29b4ad851eaf959f1d0eda2f70b5b9aa7b2bd8830e22aa1dc4698d77b26e7cb0"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "6c1d9598f024cee4279f471639f8c066808377a53f331c607290d93205879469"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-native-trace.json",
+          "bytes": 964088,
+          "sha256": "2ef959056ccfbac660b7b9ce9ac78a190c4125f3bd1611245665f27daae13893"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-native-trace.json",
+        "layout": "mono",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1",
+      "layout": "mono",
+      "pan": 0.6,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "afterSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 241187,
+      "frozenProjectBytes": 7846019,
+      "nativeTraceBytes": 964085,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "60c4d4c3de61bf3818cf107137b99c2aafac133a1cf2787bf778c5c201cc2524"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "d180f956b8b70eaf26e59d9d069c810c51fa1d70c2d755c5184506d704483a4b"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-native-trace.json",
+          "bytes": 964085,
+          "sha256": "298245f2c751d43d5e02aa3a6dc502d48c7ea71d51a18c748ade1439f0421eee"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-native-trace.json",
+        "layout": "mono",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    },
+    {
+      "phase": "traced",
+      "caseDirectory": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2",
+      "layout": "mono",
+      "pan": 0.6,
+      "processed": false,
+      "before": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "after": {
+        "sampleRate": 44100,
+        "frames": 176400
+      },
+      "relativeRmsError": 0,
+      "maximumError": 0,
+      "beforeBytes": 1411258,
+      "afterBytes": 1411258,
+      "beforeSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "afterSha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a",
+      "wavBytesIdentical": true,
+      "inputProjectBytes": 241187,
+      "frozenProjectBytes": 7846019,
+      "nativeTraceBytes": 964087,
+      "files": [
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "da6d9c3b933cd721bbee77657b2765246f82e5cbdec2495c4d8e47748f2e17ea"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "da528b2ef4b47846b9a1d0cd679cf2f0339b3418d611eb0b7c7c56a11d97cc2d"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-native-trace.json",
+          "bytes": 964087,
+          "sha256": "3a0a7fdcee7c382c801c617995fc33453a39e685b4419f61b188b59850d32fb1"
+        },
+        {
+          "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ],
+      "channelRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "sectionRelativeRmsErrors": [
+        0,
+        0
+      ],
+      "nonfiniteBefore": 0,
+      "nonfiniteAfter": 0,
+      "trace": {
+        "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-native-trace.json",
+        "layout": "mono",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    }
+  ],
+  "originalFailure": {
+    "workflow": 46648560688,
+    "job": 142646595104,
+    "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+    "file": "e2e/track-effects.spec.ts",
+    "line": 170,
+    "relativeRmsError": 1.065880395570743,
+    "threshold": {
+      "lessThan": 0.0001
+    },
+    "failedPcmRetained": false
+  },
+  "disposition": {
+    "observation": "The mismatch did not reproduce in these isolated untraced or traced runs of the unchanged candidate package.",
+    "cause": "Unresolved",
+    "runtimeFixEstablished": false,
+    "releaseQualified": false,
+    "scope": "This result does not reproduce the full 133-case packaged suite's prior workload or explain the original failed PCM, which was not retained. No tolerance relaxation or default-release retry is established by this diagnostic."
+  },
+  "provenance": {
+    "runApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46654476956",
+    "jobsApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46654476956/jobs?per_page=100",
+    "logJob": 142667099245,
+    "reportFiles": [
+      "untraced/report.json",
+      "traced/report.json"
+    ],
+    "sourceMutationsByAudit": false,
+    "additionalCiRunsByAudit": 0
+  },
+  "traceSummary": {
+    "traceFiles": 9,
+    "totalEvents": 20388,
+    "retainedEvents": 20388,
+    "dropped": 0,
+    "perTraceLimit": 8192,
+    "allSequencesContiguous": true,
+    "eventsPerLayoutPerRepetition": {
+      "mono": [
+        2088
+      ],
+      "stereo": [
+        2088
+      ],
+      "mixed": [
+        2620
+      ]
+    },
+    "traces": [
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1/freeze-native-trace.json",
+        "layout": "mixed",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2620,
+        "retainedEvents": 2620,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat1/freeze-native-trace.json",
+        "layout": "mixed",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2620,
+        "retainedEvents": 2620,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-repeat2/freeze-native-trace.json",
+        "layout": "mixed",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2620,
+        "retainedEvents": 2620,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35/freeze-native-trace.json",
+        "layout": "stereo",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat1/freeze-native-trace.json",
+        "layout": "stereo",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-repeat2/freeze-native-trace.json",
+        "layout": "stereo",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6/freeze-native-trace.json",
+        "layout": "mono",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat1/freeze-native-trace.json",
+        "layout": "mono",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      },
+      {
+        "path": "traced/results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-repeat2/freeze-native-trace.json",
+        "layout": "mono",
+        "installed": true,
+        "limit": 8192,
+        "totalEvents": 2088,
+        "retainedEvents": 2088,
+        "dropped": 0,
+        "contiguousSequence": true
+      }
+    ],
+    "interpretationScope": "Counts and retention completeness only; native scheduling/cache interpretation is a separate review."
+  }
+}

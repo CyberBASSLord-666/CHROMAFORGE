@@ -1,0 +1,3939 @@
+{
+  "kind": "webkit-full-package-diagnostic",
+  "version": "1.18.1",
+  "recordedAt": "2026-12-01T13:50:03.060222Z",
+  "workflow": {
+    "id": 46657255791,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46657255791",
+    "attempt": 1,
+    "branch": "work/webkit-freeze-diagnostic-20261201",
+    "diagnosticCommit": "fa9545436293ea56b6cd84291b0254f2fed79048",
+    "diagnosticTree": "3a32ae663fa36636f8b2953cdae159c5f34efd2b",
+    "parent": "2c5a829317b9764399dbc90b98b3bacee5292d6d",
+    "status": "completed",
+    "conclusion": "failure",
+    "createdAt": "2026-12-01T13:31:34Z",
+    "updatedAt": "2026-12-01T13:42:29Z"
+  },
+  "testedDistribution": {
+    "candidateCommit": "64c122e07be1664dc140a618331941b9dd457bac",
+    "candidateTree": "e089bb8d04bbbc8ab86840c0ba7a30c516695a80",
+    "originatingRun": 46648560688,
+    "originatingArtifact": 15488172510,
+    "filename": "CHROMAFORGE-1.18.1.zip",
+    "bytes": 45029119,
+    "sha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6",
+    "runtimeEntry": "dist/assets/index-FfbUkflF.js",
+    "runtimeEntrySha256": "9678f8ca57cab4e59f6f36b3860c2a3884c94eb768492c194b641be2611c9bc6",
+    "verification": "The successful identity step asserted the original ZIP size, SHA-256, archive CRCs, safe entry paths, and runtime entry hash. A separate source-checkout build then reproduced normal native-job conditions; release-smoke used DISTRIBUTION_DIR=.freeze-input and its receipt confirms the original archive digest. The source build did not replace the served pinned package.",
+    "servedRuntimeRebuilt": false,
+    "sourceCheckoutBuiltToMatchNativeConditions": true
+  },
+  "environment": {
+    "os": "macOS 15.8.2",
+    "osBuild": "24H232",
+    "runnerImage": "macos-15-arm64",
+    "runnerImageVersion": "20261123.0558.1",
+    "arch": "arm64",
+    "node": "24.22.3",
+    "playwright": "1.65.1",
+    "browser": "WebKit",
+    "browserVersion": "27.2",
+    "playwrightBrowserRevision": "2388",
+    "physicalAudioOrMidiHardwareTested": false
+  },
+  "jobs": [
+    {
+      "id": 142676936926,
+      "name": "Diagnose WebKit freeze in the full package sequence",
+      "status": "completed",
+      "conclusion": "failure",
+      "started_at": "2026-12-01T13:31:38Z",
+      "completed_at": "2026-12-01T13:42:29Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:39Z",
+          "completed_at": "2026-12-01T13:31:41Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:41Z",
+          "completed_at": "2026-12-01T13:31:44Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:44Z",
+          "completed_at": "2026-12-01T13:31:47Z"
+        },
+        {
+          "name": "Run npm ci",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:47Z",
+          "completed_at": "2026-12-01T13:31:51Z"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:51Z",
+          "completed_at": "2026-12-01T13:31:54Z"
+        },
+        {
+          "name": "Verify and extract the unchanged release candidate",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:54Z",
+          "completed_at": "2026-12-01T13:31:55Z"
+        },
+        {
+          "name": "Run npx --no-install playwright install webkit",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:31:55Z",
+          "completed_at": "2026-12-01T13:32:07Z"
+        },
+        {
+          "name": "Build the source checkout under the normal native conditions",
+          "number": 8,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:32:07Z",
+          "completed_at": "2026-12-01T13:32:31Z"
+        },
+        {
+          "name": "Replay the complete native WebKit package sequence",
+          "number": 9,
+          "status": "completed",
+          "conclusion": "failure",
+          "started_at": "2026-12-01T13:32:31Z",
+          "completed_at": "2026-12-01T13:42:16Z"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "number": 10,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:42:16Z",
+          "completed_at": "2026-12-01T13:42:22Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 19,
+          "status": "completed",
+          "conclusion": "skipped",
+          "started_at": "2026-12-01T13:42:22Z",
+          "completed_at": "2026-12-01T13:42:22Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 20,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:42:22Z",
+          "completed_at": "2026-12-01T13:42:24Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 21,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:42:24Z",
+          "completed_at": "2026-12-01T13:42:27Z"
+        }
+      ]
+    },
+    {
+      "id": 142676939502,
+      "name": "verify",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:31:35Z",
+      "completed_at": "2026-12-01T13:31:35Z",
+      "steps": []
+    },
+    {
+      "id": 142676939815,
+      "name": "platform-smoke",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:31:35Z",
+      "completed_at": "2026-12-01T13:31:35Z",
+      "steps": []
+    },
+    {
+      "id": 142676939820,
+      "name": "release-candidate",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:31:35Z",
+      "completed_at": "2026-12-01T13:31:35Z",
+      "steps": []
+    },
+    {
+      "id": 142676940053,
+      "name": "release",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:31:35Z",
+      "completed_at": "2026-12-01T13:31:35Z",
+      "steps": []
+    }
+  ],
+  "isolation": {
+    "ordinaryJobs": [
+      {
+        "name": "verify",
+        "conclusion": "skipped",
+        "stepCount": 0
+      },
+      {
+        "name": "platform-smoke",
+        "conclusion": "skipped",
+        "stepCount": 0
+      },
+      {
+        "name": "release-candidate",
+        "conclusion": "skipped",
+        "stepCount": 0
+      },
+      {
+        "name": "release",
+        "conclusion": "skipped",
+        "stepCount": 0
+      }
+    ],
+    "ordinaryVerifyAndReleaseGroupsSkipped": true,
+    "defaultBranchOrReleaseMutatedByDiagnostic": false,
+    "mainReleaseGatesStillRequired": true
+  },
+  "execution": {
+    "runner": "e2e/platform/release-smoke.mjs",
+    "distributionDirectory": ".freeze-input",
+    "expectNativeWorkflow": true,
+    "freezeTracingEnabled": false,
+    "baseUrl": "http://127.0.0.1:49184",
+    "standaloneMarkerObserved": true,
+    "headless": true,
+    "workers": 1,
+    "fullyParallel": false,
+    "repeatEach": 1,
+    "retries": 0,
+    "testTimeoutMs": 90000,
+    "globalTimeoutMs": 1560000,
+    "testProcessCount": 2,
+    "testProcessCountBasis": "The retained report contains workerIndex0 for cases1–4 and workerIndex1 for cases5–133. Native browser process IDs were not retained.",
+    "noNativeTraceFilesRetained": true
+  },
+  "results": {
+    "completedSmokeChecks": [
+      "Launched the extracted ZIP with its own server and standalone marker",
+      "Downloaded an audible PCM WAV and recovered identical bytes after reload",
+      "Launched and stopped the multitrack factory demo",
+      "Reopened named project after reload",
+      "Imported the portable bundle into a clean profile and played the restored scene",
+      "Verified explicit Web MIDI unavailable fallback"
+    ],
+    "completedSmokeCheckCount": 6,
+    "featureStats": {
+      "startTime": "2026-12-01T13:32:50.265Z",
+      "duration": 564210.165,
+      "expected": 132,
+      "skipped": 0,
+      "unexpected": 1,
+      "flaky": 0
+    },
+    "cases": 133,
+    "passed": 132,
+    "failed": 1,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "featureGatePassed": false,
+    "scope": "Six preceding package smoke checks completed. The seventh receipt item, completion of all133 feature scenarios, was not added because cable calibration failed. This is a failed diagnostic run, not full release qualification."
+  },
+  "failure": {
+    "case": {
+      "order": 4,
+      "title": "a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard",
+      "file": "e2e/cable-calibration.spec.ts",
+      "status": "failed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:17.891Z",
+      "durationMs": 12375,
+      "declarationLine": 191,
+      "errors": [
+        {
+          "location": {
+            "file": "e2e/cable-calibration.spec.ts",
+            "column": 47,
+            "line": 262
+          },
+          "message": "Error: expect(locator).toContainText(expected) failed\n\nLocator: getByRole('region', { name: 'Timeline take recorder' }).locator('.take-status')\nExpected substring: \"Input ready\"\nReceived string:    \"Importing a module script failed.\"\nTimeout: 5000ms\n\nCall log:\n  - Expect \"toContainText\" getByRole('region', { name: 'Timeline take recorder' }).locator('.take-status') with timeout 5000ms\n  - waiting for getByRole('region', { name: 'Timeline take recorder' }).locator('.take-status')\n    - locator resolved to <p role=\"status\" class=\"take-status\">Opening input…</p>\n    - unexpected value \"Opening input…\"\n    13 × locator resolved to <p role=\"status\" class=\"take-status\">Importing a module script failed.</p>\n       - unexpected value \"Importing a module script failed.\"\n\n\n  260 |   ).toBe(true);\n  261 |   await button('Enable input').click();\n> 262 |   await expect(panel.locator('.take-status')).toContainText('Input ready');\n      |                                               ^\n  263 |   await button('Play timeline').click();\n  264 |   await expect(button('Pause timeline')).toBeVisible();\n  265 |   await runAudio(page, 0.55);\n    at e2e/cable-calibration.spec.ts:262:47"
+        }
+      ],
+      "attachments": [
+        {
+          "name": "screenshot",
+          "contentType": "image/png",
+          "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/test-failed-1.png"
+        },
+        {
+          "name": "error-context",
+          "contentType": "text/markdown",
+          "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/error-context.md"
+        }
+      ]
+    },
+    "observedStatus": "Importing a module script failed.",
+    "expectedStatusSubstring": "Input ready",
+    "assertionTimeoutMs": 5000,
+    "screenshotObservations": {
+      "savedDelaySamples": 5024,
+      "sampleRateHz": 48000,
+      "displayedDelayMs": 104.67,
+      "threeReturnSpreadSamples": 0,
+      "calibrationOutput": "Bench stereo output",
+      "inputChannel": "Input1",
+      "outputChannel": "Output2 · right",
+      "useMeasuredDelayChecked": true,
+      "enableInputButtonVisible": true,
+      "timelineRemainsMounted": true
+    },
+    "retainedAttachments": [
+      {
+        "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/error-context.md",
+        "bytes": 11128,
+        "sha256": "321ebd324fb67412cee59d423ed47bd71504ae6401a48467b6e7f1655b6f9cb2"
+      },
+      {
+        "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/test-failed-1.png",
+        "bytes": 1145727,
+        "sha256": "53122bbbd90c256087c275ee3b30930eb67475ff3fec2a065380138c6dc4b8a6"
+      }
+    ],
+    "limitation": "Only a screenshot and Playwright error context were retained for this case. No request/response capture, native exception name, pageerror/console history, or browser-process trace is available. The actual import failure is established; its underlying cause is unresolved."
+  },
+  "freezeResults": [
+    {
+      "order": 119,
+      "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+      "layout": "mixed",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:51.915Z",
+      "durationMs": 5715,
+      "directory": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit",
+      "measurement": {
+        "layout": "mixed",
+        "pan": 1,
+        "processed": false,
+        "before": {
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "after": {
+          "sampleRate": 44100,
+          "frames": 264600
+        },
+        "comparedFrames": 264600,
+        "global": {
+          "startFrame": 0,
+          "endFrame": 264600,
+          "channels": [
+            0,
+            1
+          ],
+          "beforeEnergy": 4977.262570835088,
+          "afterEnergy": 4977.262570835088,
+          "squaredError": 0,
+          "relativeRmsError": 0,
+          "beforePeak": 0.21362479031085968,
+          "afterPeak": 0.21362479031085968,
+          "maximumError": 0,
+          "firstDifference": null,
+          "lastDifference": null,
+          "nonfiniteBefore": 0,
+          "nonfiniteAfter": 0
+        },
+        "channels": [
+          {
+            "startFrame": 0,
+            "endFrame": 264600,
+            "channels": [
+              0
+            ],
+            "beforeEnergy": 0.011675039945364042,
+            "afterEnergy": 0.011675039945364042,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.007886921055614948,
+            "afterPeak": 0.007886921055614948,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startFrame": 0,
+            "endFrame": 264600,
+            "channels": [
+              1
+            ],
+            "beforeEnergy": 4977.250895795142,
+            "afterEnergy": 4977.250895795142,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.21362479031085968,
+            "afterPeak": 0.21362479031085968,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          }
+        ],
+        "sections": [
+          {
+            "startSeconds": 0,
+            "endSeconds": 2,
+            "startFrame": 0,
+            "endFrame": 88200,
+            "channels": [
+              {
+                "startFrame": 0,
+                "endFrame": 88200,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 0.011675039945364042,
+                "afterEnergy": 0.011675039945364042,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.007886921055614948,
+                "afterPeak": 0.007886921055614948,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 0,
+                "endFrame": 88200,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 1965.7812036911255,
+                "afterEnergy": 1965.7812036911255,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.21362479031085968,
+                "afterPeak": 0.21362479031085968,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 1965.792878731071,
+            "afterEnergy": 1965.792878731071,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.21362479031085968,
+            "afterPeak": 0.21362479031085968,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startSeconds": 2,
+            "endSeconds": 4,
+            "startFrame": 88200,
+            "endFrame": 176400,
+            "channels": [
+              {
+                "startFrame": 88200,
+                "endFrame": 176400,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 1.8826636720251105e-30,
+                "afterEnergy": 1.8826636720251105e-30,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 6.5403057588102825e-18,
+                "afterPeak": 6.5403057588102825e-18,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 88200,
+                "endFrame": 176400,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 1006.5969612852678,
+                "afterEnergy": 1006.5969612852678,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.21362097561359406,
+                "afterPeak": 0.21362097561359406,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 1006.5969612852678,
+            "afterEnergy": 1006.5969612852678,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.21362097561359406,
+            "afterPeak": 0.21362097561359406,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startSeconds": 4,
+            "endSeconds": 6,
+            "startFrame": 176400,
+            "endFrame": 264600,
+            "channels": [
+              {
+                "startFrame": 176400,
+                "endFrame": 264600,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 1.8826636720052997e-30,
+                "afterEnergy": 1.8826636720052997e-30,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 6.5403057588102825e-18,
+                "afterPeak": 6.5403057588102825e-18,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 176400,
+                "endFrame": 264600,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 2004.8727308187606,
+                "afterEnergy": 2004.8727308187606,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.21362259984016418,
+                "afterPeak": 0.21362259984016418,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 2004.8727308187606,
+            "afterEnergy": 2004.8727308187606,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.21362259984016418,
+            "afterPeak": 0.21362259984016418,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          }
+        ]
+      },
+      "independentBeforeAfterBytesEqual": true,
+      "records": [
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-after.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-before.wav",
+          "bytes": 2116858,
+          "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-frozen-project.chromaforge.json",
+          "bytes": 9414599,
+          "sha256": "a5b31084213ab20c3cea06ab7a46e15712498c91019e06d63a1f795984e157f0"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-input-project.json",
+          "bytes": 712354,
+          "sha256": "dd14049b3e12ab6d45b5864957e90222a0ef673feb20b0fcbf9f9ce02c4fa9fc"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-source-measurements.json",
+          "bytes": 6346,
+          "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+        }
+      ]
+    },
+    {
+      "order": 118,
+      "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+      "layout": "stereo",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:46.640Z",
+      "durationMs": 5201,
+      "directory": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit",
+      "measurement": {
+        "layout": "stereo",
+        "pan": -0.35,
+        "processed": true,
+        "before": {
+          "sampleRate": 44100,
+          "frames": 176400
+        },
+        "after": {
+          "sampleRate": 44100,
+          "frames": 176400
+        },
+        "comparedFrames": 176400,
+        "global": {
+          "startFrame": 0,
+          "endFrame": 176400,
+          "channels": [
+            0,
+            1
+          ],
+          "beforeEnergy": 6960.674019173991,
+          "afterEnergy": 6960.674019173991,
+          "squaredError": 0,
+          "relativeRmsError": 0,
+          "beforePeak": 0.25735121965408325,
+          "afterPeak": 0.25735121965408325,
+          "maximumError": 0,
+          "firstDifference": null,
+          "lastDifference": null,
+          "nonfiniteBefore": 0,
+          "nonfiniteAfter": 0
+        },
+        "channels": [
+          {
+            "startFrame": 0,
+            "endFrame": 176400,
+            "channels": [
+              0
+            ],
+            "beforeEnergy": 4598.495623286143,
+            "afterEnergy": 4598.495623286143,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.25735121965408325,
+            "afterPeak": 0.25735121965408325,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startFrame": 0,
+            "endFrame": 176400,
+            "channels": [
+              1
+            ],
+            "beforeEnergy": 2362.178395886944,
+            "afterEnergy": 2362.178395886944,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.14205999672412872,
+            "afterPeak": 0.14205999672412872,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          }
+        ],
+        "sections": [
+          {
+            "startSeconds": 0,
+            "endSeconds": 2,
+            "startFrame": 0,
+            "endFrame": 88200,
+            "channels": [
+              {
+                "startFrame": 0,
+                "endFrame": 88200,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 2275.164234750074,
+                "afterEnergy": 2275.164234750074,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.25735121965408325,
+                "afterPeak": 0.25735121965408325,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 0,
+                "endFrame": 88200,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 1168.579486140813,
+                "afterEnergy": 1168.579486140813,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.14205999672412872,
+                "afterPeak": 0.14205999672412872,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 3443.7437208908455,
+            "afterEnergy": 3443.7437208908455,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.25735121965408325,
+            "afterPeak": 0.25735121965408325,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startSeconds": 2,
+            "endSeconds": 4,
+            "startFrame": 88200,
+            "endFrame": 176400,
+            "channels": [
+              {
+                "startFrame": 88200,
+                "endFrame": 176400,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 2323.331388536137,
+                "afterEnergy": 2323.331388536137,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.25735121965408325,
+                "afterPeak": 0.25735121965408325,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 88200,
+                "endFrame": 176400,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 1193.5989097461231,
+                "afterEnergy": 1193.5989097461231,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.14205987751483917,
+                "afterPeak": 0.14205987751483917,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 3516.9302982821955,
+            "afterEnergy": 3516.9302982821955,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.25735121965408325,
+            "afterPeak": 0.25735121965408325,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          }
+        ]
+      },
+      "independentBeforeAfterBytesEqual": true,
+      "records": [
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-frozen-project.chromaforge.json",
+          "bytes": 8160175,
+          "sha256": "8df410e963fb63705a97e17355b73af03c0acdf65061d5c5f6a95aff0641c65f"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-input-project.json",
+          "bytes": 477237,
+          "sha256": "1f602048aa7695dde6c819e3afd74a1b59bb1467250f3be072a48f3c8eb6d8ad"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-source-measurements.json",
+          "bytes": 4731,
+          "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+        }
+      ]
+    },
+    {
+      "order": 117,
+      "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+      "layout": "mono",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:41.843Z",
+      "durationMs": 4764,
+      "directory": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit",
+      "measurement": {
+        "layout": "mono",
+        "pan": 0.6,
+        "processed": false,
+        "before": {
+          "sampleRate": 44100,
+          "frames": 176400
+        },
+        "after": {
+          "sampleRate": 44100,
+          "frames": 176400
+        },
+        "comparedFrames": 176400,
+        "global": {
+          "startFrame": 0,
+          "endFrame": 176400,
+          "channels": [
+            0,
+            1
+          ],
+          "beforeEnergy": 994.55815503247,
+          "afterEnergy": 994.55815503247,
+          "squaredError": 0,
+          "relativeRmsError": 0,
+          "beforePeak": 0.10158462077379227,
+          "afterPeak": 0.10158462077379227,
+          "maximumError": 0,
+          "firstDifference": null,
+          "lastDifference": null,
+          "nonfiniteBefore": 0,
+          "nonfiniteAfter": 0
+        },
+        "channels": [
+          {
+            "startFrame": 0,
+            "endFrame": 176400,
+            "channels": [
+              0
+            ],
+            "beforeEnergy": 94.98281783529973,
+            "afterEnergy": 94.98281783529973,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.03300684317946434,
+            "afterPeak": 0.03300684317946434,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startFrame": 0,
+            "endFrame": 176400,
+            "channels": [
+              1
+            ],
+            "beforeEnergy": 899.5753371971938,
+            "afterEnergy": 899.5753371971938,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.10158462077379227,
+            "afterPeak": 0.10158462077379227,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          }
+        ],
+        "sections": [
+          {
+            "startSeconds": 0,
+            "endSeconds": 2,
+            "startFrame": 0,
+            "endFrame": 88200,
+            "channels": [
+              {
+                "startFrame": 0,
+                "endFrame": 88200,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 46.94039796412377,
+                "afterEnergy": 46.94039796412377,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.03300684317946434,
+                "afterPeak": 0.03300684317946434,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 0,
+                "endFrame": 88200,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 444.5109447735375,
+                "afterEnergy": 444.5109447735375,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.10158462077379227,
+                "afterPeak": 0.10158462077379227,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 491.4513427376497,
+            "afterEnergy": 491.4513427376497,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.10158462077379227,
+            "afterPeak": 0.10158462077379227,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          },
+          {
+            "startSeconds": 2,
+            "endSeconds": 4,
+            "startFrame": 88200,
+            "endFrame": 176400,
+            "channels": [
+              {
+                "startFrame": 88200,
+                "endFrame": 176400,
+                "channels": [
+                  0
+                ],
+                "beforeEnergy": 48.04241987116628,
+                "afterEnergy": 48.04241987116628,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.03300650417804718,
+                "afterPeak": 0.03300650417804718,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              },
+              {
+                "startFrame": 88200,
+                "endFrame": 176400,
+                "channels": [
+                  1
+                ],
+                "beforeEnergy": 455.0643924236189,
+                "afterEnergy": 455.0643924236189,
+                "squaredError": 0,
+                "relativeRmsError": 0,
+                "beforePeak": 0.1015835851430893,
+                "afterPeak": 0.1015835851430893,
+                "maximumError": 0,
+                "firstDifference": null,
+                "lastDifference": null,
+                "nonfiniteBefore": 0,
+                "nonfiniteAfter": 0
+              }
+            ],
+            "beforeEnergy": 503.1068122947735,
+            "afterEnergy": 503.1068122947735,
+            "squaredError": 0,
+            "relativeRmsError": 0,
+            "beforePeak": 0.1015835851430893,
+            "afterPeak": 0.1015835851430893,
+            "maximumError": 0,
+            "firstDifference": null,
+            "lastDifference": null,
+            "nonfiniteBefore": 0,
+            "nonfiniteAfter": 0
+          }
+        ]
+      },
+      "independentBeforeAfterBytesEqual": true,
+      "records": [
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-after.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-before.wav",
+          "bytes": 1411258,
+          "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-frozen-project.chromaforge.json",
+          "bytes": 7846019,
+          "sha256": "acf215d7d5102213c922516328257ff0134af37ac5f4a9236ba032fabbf84418"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-input-project.json",
+          "bytes": 241187,
+          "sha256": "911a812b888743ee0a1db7ed6639b7e29e6e9c8f5780021615ada293be5afbbc"
+        },
+        {
+          "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-source-measurements.json",
+          "bytes": 4714,
+          "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+        }
+      ]
+    }
+  ],
+  "workerAndOrderComparison": {
+    "all133CaseTitlesAndFilesMatchOriginalOrder": true,
+    "originalRun": 46648560688,
+    "originalWorkerRanges": [
+      {
+        "workerIndex": 0,
+        "cases": [
+          1,
+          119
+        ]
+      },
+      {
+        "workerIndex": 1,
+        "cases": [
+          120,
+          133
+        ]
+      }
+    ],
+    "replayWorkerRanges": [
+      {
+        "workerIndex": 0,
+        "cases": [
+          1,
+          4
+        ]
+      },
+      {
+        "workerIndex": 1,
+        "cases": [
+          5,
+          133
+        ]
+      }
+    ],
+    "originalMixedCase": {
+      "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+      "file": "track-effects.spec.ts",
+      "line": 133,
+      "status": "failed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T12:52:22.864Z",
+      "duration": 5712,
+      "order": 119
+    },
+    "replayMixedCase": {
+      "order": 119,
+      "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:51.915Z",
+      "durationMs": 5715,
+      "declarationLine": 168,
+      "errors": [],
+      "attachments": []
+    },
+    "originalCableCase": {
+      "title": "a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard",
+      "file": "cable-calibration.spec.ts",
+      "line": 191,
+      "status": "passed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T12:43:37.040Z",
+      "duration": 12776,
+      "order": 4
+    },
+    "limitation": "The full replay preserved case order but did not preserve the original uninterrupted worker lifetime: its cable failure restarted the worker after case4, whereas the original mixed failure occurred on worker0 after cases1–118. Passing replay PCM does not rule out a resource/lifecycle cause in the original uninterrupted run."
+  },
+  "caseOrder": [
+    {
+      "order": 1,
+      "title": "places aligned desktop stems at the cursor in a single undoable edit and exports their original float WAVs",
+      "file": "e2e/aligned-stems.spec.ts",
+      "status": "passed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:32:53.649Z",
+      "durationMs": 3972,
+      "declarationLine": 14,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 2,
+      "title": "Borrowed Daylight previews, opens and exports a full studio master and an isolated recorded guitar",
+      "file": "e2e/borrowed-daylight.spec.ts",
+      "status": "passed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:32:58.251Z",
+      "durationMs": 17725,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "arrangement-levels",
+          "contentType": "application/json",
+          "inlineInReport": true
+        }
+      ]
+    },
+    {
+      "order": 3,
+      "title": "replacing a session from either demo picker keeps the project tempo undoable",
+      "file": "e2e/borrowed-daylight.spec.ts",
+      "status": "passed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:15.997Z",
+      "durationMs": 1830,
+      "declarationLine": 133,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 4,
+      "title": "a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard",
+      "file": "e2e/cable-calibration.spec.ts",
+      "status": "failed",
+      "workerIndex": 0,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:17.891Z",
+      "durationMs": 12375,
+      "declarationLine": 191,
+      "errors": [
+        {
+          "location": {
+            "file": "e2e/cable-calibration.spec.ts",
+            "column": 47,
+            "line": 262
+          },
+          "message": "Error: expect(locator).toContainText(expected) failed\n\nLocator: getByRole('region', { name: 'Timeline take recorder' }).locator('.take-status')\nExpected substring: \"Input ready\"\nReceived string:    \"Importing a module script failed.\"\nTimeout: 5000ms\n\nCall log:\n  - Expect \"toContainText\" getByRole('region', { name: 'Timeline take recorder' }).locator('.take-status') with timeout 5000ms\n  - waiting for getByRole('region', { name: 'Timeline take recorder' }).locator('.take-status')\n    - locator resolved to <p role=\"status\" class=\"take-status\">Opening input…</p>\n    - unexpected value \"Opening input…\"\n    13 × locator resolved to <p role=\"status\" class=\"take-status\">Importing a module script failed.</p>\n       - unexpected value \"Importing a module script failed.\"\n\n\n  260 |   ).toBe(true);\n  261 |   await button('Enable input').click();\n> 262 |   await expect(panel.locator('.take-status')).toContainText('Input ready');\n      |                                               ^\n  263 |   await button('Play timeline').click();\n  264 |   await expect(button('Pause timeline')).toBeVisible();\n  265 |   await runAudio(page, 0.55);\n    at e2e/cable-calibration.spec.ts:262:47"
+        }
+      ],
+      "attachments": [
+        {
+          "name": "screenshot",
+          "contentType": "image/png",
+          "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/test-failed-1.png"
+        },
+        {
+          "name": "error-context",
+          "contentType": "text/markdown",
+          "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/error-context.md"
+        }
+      ]
+    },
+    {
+      "order": 5,
+      "title": "channel EQ, width, dynamics and bypass change the rendered stereo signal",
+      "file": "e2e/channel-devices.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:31.637Z",
+      "durationMs": 5450,
+      "declarationLine": 96,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 6,
+      "title": "editable parametric bands shape real stereo playback, mixer and isolated WAVs once before and after freeze",
+      "file": "e2e/channel-devices.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:37.509Z",
+      "durationMs": 6373,
+      "declarationLine": 144,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 7,
+      "title": "pointer and keyboard gates release, toggle stops, and launch controls survive a named save and reload",
+      "file": "e2e/clip-launch.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:43.985Z",
+      "durationMs": 4587,
+      "declarationLine": 27,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 8,
+      "title": "automatic follow launches preserve legato timing when captured and exported as MIDI",
+      "file": "e2e/clip-launch.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:48.602Z",
+      "durationMs": 2562,
+      "declarationLine": 101,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 9,
+      "title": "Repeat releases on keyboard focus loss while the current pass continues, and Jump plus scene rules persist with undo",
+      "file": "e2e/clip-launch.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:51.187Z",
+      "durationMs": 4664,
+      "declarationLine": 134,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 10,
+      "title": "clip volume point edits reach the live stereo buffers, master, stem and portable project",
+      "file": "e2e/clip-volume-envelope.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:33:55.952Z",
+      "durationMs": 6076,
+      "declarationLine": 113,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 11,
+      "title": "pan envelopes move real stereo playback, rendered mix and stem and reopen from a portable project",
+      "file": "e2e/clip-volume-envelope.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:02.046Z",
+      "durationMs": 5829,
+      "declarationLine": 280,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 12,
+      "title": "a mixed Studio and audio range produces two aligned playable float clips, portable source WAVs, and one undo",
+      "file": "e2e/consolidate-range.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:07.922Z",
+      "durationMs": 5793,
+      "declarationLine": 18,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 13,
+      "title": "joined melodic passages remain editable notes with one undo, and editing the joined source changes the exported pitch",
+      "file": "e2e/consolidate-range.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:13.753Z",
+      "durationMs": 3031,
+      "declarationLine": 172,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 14,
+      "title": "a mixed set survives reload and transfers to another browser; removing a membership keeps the underlying sound",
+      "file": "e2e/content-collections.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:16.885Z",
+      "durationMs": 7407,
+      "declarationLine": 16,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 15,
+      "title": "two library tabs keep concurrent memberships and a failed write leaves the saved group intact",
+      "file": "e2e/content-collections.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:24.326Z",
+      "durationMs": 6188,
+      "declarationLine": 147,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "after-concurrent-edits.json",
+          "contentType": "application/json",
+          "inlineInReport": true
+        },
+        {
+          "name": "after-rejected-edit.json",
+          "contentType": "application/json",
+          "inlineInReport": true
+        }
+      ]
+    },
+    {
+      "order": 16,
+      "title": "a simulated selected port creates a controller report that survives closing the panel and reconnecting",
+      "file": "e2e/controller-check.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:30.597Z",
+      "durationMs": 1996,
+      "declarationLine": 5,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 17,
+      "title": "builds and prints a seeded pitch map and four-note chord, then records the same live device",
+      "file": "e2e/device-pitch-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:32.632Z",
+      "durationMs": 4535,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 18,
+      "title": "build a MIDI graph on a phone, audition it, write a phrase, download its WAV and recover the project device",
+      "file": "e2e/device-workshop.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:37.218Z",
+      "durationMs": 4074,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 19,
+      "title": "a device plays live from a named MIDI input, survives project transfer and releases both harmony voices",
+      "file": "e2e/device-workshop.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:41.333Z",
+      "durationMs": 6266,
+      "declarationLine": 88,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 20,
+      "title": "per-pad pan and resonant low-pass persist and print to live capture, master, stem and freeze",
+      "file": "e2e/drum-pad-tone.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:47.634Z",
+      "durationMs": 4973,
+      "declarationLine": 32,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 21,
+      "title": "independent drum WAV pads play from MIDI and a phone, transfer with the song and print their pitches in master and stem",
+      "file": "e2e/drum-rack.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:52.636Z",
+      "durationMs": 5891,
+      "declarationLine": 42,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 22,
+      "title": "reviews a real drum recording, previews corrected hits and adds an undoable track to the selected scene",
+      "file": "e2e/drum-transcription.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:34:58.581Z",
+      "durationMs": 3314,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 23,
+      "title": "preview and reopen the four-track Kiln Bells score, then export its complete stereo mix",
+      "file": "e2e/glasshouse.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:01.923Z",
+      "durationMs": 4367,
+      "declarationLine": 8,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 24,
+      "title": "a missing demo asset preserves the current session and a retry loads the sampled score",
+      "file": "e2e/glasshouse.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:06.311Z",
+      "durationMs": 1371,
+      "declarationLine": 83,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 25,
+      "title": "auditions independent granular pitch, prints a sustained texture to master, stem and frozen audio, restores the exact bypass",
+      "file": "e2e/granular-samples.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:07.715Z",
+      "durationMs": 5842,
+      "declarationLine": 27,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 26,
+      "title": "extracts a device and project groove, hears actual A/B, commits and undoes a single edit, restores a saved project and a newer draft",
+      "file": "e2e/groove-pool.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:13.686Z",
+      "durationMs": 8336,
+      "declarationLine": 83,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 27,
+      "title": "a saved timing variation spreads a chord, keeps its gates and accents, and repeats after undo",
+      "file": "e2e/groove-pool.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:22.047Z",
+      "durationMs": 3654,
+      "declarationLine": 178,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 28,
+      "title": "Late Crest moves a five-track section and renders its accelerating and easing tempo in a reopened project",
+      "file": "e2e/late-crest.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:25.749Z",
+      "durationMs": 7019,
+      "declarationLine": 29,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 29,
+      "title": "search lessons and help with musical aliases, keyboard navigation and a recoverable empty result",
+      "file": "e2e/learning-workshops.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:34.955Z",
+      "durationMs": 1257,
+      "declarationLine": 88,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 30,
+      "title": "a hardware lesson waits for pickup, then tracks a fresh note from the simulated keyboard",
+      "file": "e2e/learning-workshops.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:36.234Z",
+      "durationMs": 1521,
+      "declarationLine": 120,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 31,
+      "title": "a producer adjusts a real FM envelope, saves a project, and receives credit only for a processed single stem",
+      "file": "e2e/learning-workshops.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:37.772Z",
+      "durationMs": 4052,
+      "declarationLine": 176,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 32,
+      "title": "make a melody and drum arrangement from a blank project, then add and export a real automation point",
+      "file": "e2e/learning-workshops.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:41.851Z",
+      "durationMs": 4368,
+      "declarationLine": 257,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 33,
+      "title": "a keyboard player practices both take backup and drum-pad tone using the same real WAV",
+      "file": "e2e/learning-workshops.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:46.241Z",
+      "durationMs": 3042,
+      "declarationLine": 327,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 34,
+      "title": "record a real chord, play the file, request a copy and continue to the next path lesson",
+      "file": "e2e/learning-workshops.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:32.795Z",
+      "durationMs": 2145,
+      "declarationLine": 17,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 35,
+      "title": "dismissal persists; genuine playing completes the first lesson and replay preserves credit",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:49.344Z",
+      "durationMs": 2486,
+      "declarationLine": 10,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 36,
+      "title": "mobile library filters, restores focus on Escape, and keeps skipped steps separate",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:51.851Z",
+      "durationMs": 1009,
+      "declarationLine": 54,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 37,
+      "title": "keyboard and pointer handbook transitions return to the control that originally opened the guides",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:52.910Z",
+      "durationMs": 1360,
+      "declarationLine": 81,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 38,
+      "title": "sound library lesson follows actual filter, favorite and load inside the native instrument dialog",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:54.293Z",
+      "durationMs": 1715,
+      "declarationLine": 99,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 39,
+      "title": "studio coaching navigates to real scene, arrangement, mixer and song-export controls",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:56.040Z",
+      "durationMs": 2228,
+      "declarationLine": 125,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 40,
+      "title": "a narrow-screen keyboard player can find, skip and resume a Timeline lesson",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:58.300Z",
+      "durationMs": 1460,
+      "declarationLine": 158,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 41,
+      "title": "real synth print, source audition and WAV download complete the Timeline lessons",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:35:59.780Z",
+      "durationMs": 3142,
+      "declarationLine": 193,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 42,
+      "title": "comp, warp and tempo lessons credit edits that actually change an imported performance",
+      "file": "e2e/learning.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:02.942Z",
+      "durationMs": 2372,
+      "declarationLine": 238,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 43,
+      "title": "edit MIDI and audio on one ruler, undo, reopen the portable song and render both sources in their actual positions",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:05.355Z",
+      "durationMs": 5468,
+      "declarationLine": 73,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 44,
+      "title": "the populated song editor fits phones, tablets, laptops and wide displays",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:10.838Z",
+      "durationMs": 1778,
+      "declarationLine": 166,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 45,
+      "title": "the Glasshouse arrangement keeps every masthead control onscreen around the compact breakpoint",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:12.637Z",
+      "durationMs": 2518,
+      "declarationLine": 192,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 46,
+      "title": "maximum-length song and device labels fit the active controls and saved project desk",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:15.201Z",
+      "durationMs": 2708,
+      "declarationLine": 274,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 47,
+      "title": "an audio-only song can play and export before a MIDI scene exists",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:17.952Z",
+      "durationMs": 2298,
+      "declarationLine": 352,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 48,
+      "title": "the replayable shared-ruler lesson advances on five completed musical actions",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:20.281Z",
+      "durationMs": 2823,
+      "declarationLine": 365,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 49,
+      "title": "a pasted phrase can have its own melody and be dragged independently on the grid",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:23.152Z",
+      "durationMs": 1914,
+      "declarationLine": 397,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 50,
+      "title": "ruler selects all-track time by dragging either way and by keyboard at phone width",
+      "file": "e2e/linear-arrangement.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:25.081Z",
+      "durationMs": 1604,
+      "declarationLine": 429,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 51,
+      "title": "Live Set and Clip intake uses Studio sound selection and exports a playable portable project",
+      "file": "e2e/live-song-import.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:26.731Z",
+      "durationMs": 2406,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 52,
+      "title": "two live track assignments recover from an unavailable companion and survive a fresh project import",
+      "file": "e2e/live-track-rack.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:29.170Z",
+      "durationMs": 9821,
+      "declarationLine": 161,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 53,
+      "title": "analyze the finished stereo WAV on demand while its download remains available",
+      "file": "e2e/master-levels.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:39.056Z",
+      "durationMs": 2308,
+      "declarationLine": 5,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "file-analysis-timing",
+          "contentType": "application/json",
+          "inlineInReport": true
+        }
+      ]
+    },
+    {
+      "order": 54,
+      "title": "musician measures a named simulated echo path while the performing MIDI port stays active",
+      "file": "e2e/midi-round-trip.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:41.437Z",
+      "durationMs": 2783,
+      "declarationLine": 4,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "simulated-midi-round-trip.json",
+          "contentType": "application/json",
+          "path": "feature-results/midi-round-trip-musician-m-270a4-ming-MIDI-port-stays-active-webkit/attachments/simulated-midi-round-trip-json-d56802a921086edecd187622d882958181427658.json"
+        }
+      ]
+    },
+    {
+      "order": 55,
+      "title": "replacing or closing a pending MIDI read never imports the stale file",
+      "file": "e2e/midi-song-preview.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:44.242Z",
+      "durationMs": 1597,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 56,
+      "title": "a full MIDI selection fits a small screen and makes room for a later part",
+      "file": "e2e/midi-song-preview.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:45.854Z",
+      "durationMs": 1832,
+      "declarationLine": 55,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 57,
+      "title": "production worker preview downloads the original example and a cancelled conversion leaves an empty Studio available",
+      "file": "e2e/midi-song-preview.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:47.703Z",
+      "durationMs": 1901,
+      "declarationLine": 98,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 58,
+      "title": "simulated MIDI controller learns a real control, retains assignments, and reconnects",
+      "file": "e2e/midi.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:49.633Z",
+      "durationMs": 2142,
+      "declarationLine": 5,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 59,
+      "title": "recovers from an initially denied MIDI request and reports an empty device list",
+      "file": "e2e/midi.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:51.785Z",
+      "durationMs": 1137,
+      "declarationLine": 44,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 60,
+      "title": "a simulated 16-note MIDI chord sustains, releases, and survives rapid repeats and Panic",
+      "file": "e2e/midi.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:52.956Z",
+      "durationMs": 4848,
+      "declarationLine": 66,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 61,
+      "title": "automatic project resume preserves newer controller settings and explicit open restores saved assignments",
+      "file": "e2e/midi.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:36:57.840Z",
+      "durationMs": 5503,
+      "declarationLine": 108,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 62,
+      "title": "Latch takes over an existing envelope audibly, preserves the surrounding mix, exports the gestures and undoes the entire pass once",
+      "file": "e2e/mix-capture.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:03.435Z",
+      "durationMs": 5530,
+      "declarationLine": 77,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "mixer-live.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-live-wav-bc331bb788c7dec6226ac1675f726d9d0c84e74d.wav"
+        },
+        {
+          "name": "mixer-captured-project.json",
+          "contentType": "application/json",
+          "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-captured-project-json-22c9aafdc8666e1307c3158e2836202c25716acc.json"
+        },
+        {
+          "name": "mixer-live-measurements.json",
+          "contentType": "application/json",
+          "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-live-measurements-json-66305c5a0cdba9e47653284485cb137e1c5a43ed.json"
+        },
+        {
+          "name": "mixer-rendered.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-rendered-wav-452f8dc33a719c71253b716076260f057c1e2361.wav"
+        },
+        {
+          "name": "mixer-rendered-measurements.json",
+          "contentType": "application/json",
+          "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-rendered-measurements-json-a10942920f0a2ef7325146eb5ff5c169d88760b3.json"
+        }
+      ]
+    },
+    {
+      "order": 63,
+      "title": "Session launches and mixer gestures append at the same arrangement offset in one undoable edit",
+      "file": "e2e/mix-capture.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:08.995Z",
+      "durationMs": 3486,
+      "declarationLine": 154,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "joint-capture-project.json",
+          "contentType": "application/json",
+          "path": "feature-results/mix-capture-Session-launch-b0717-offset-in-one-undoable-edit-webkit/attachments/joint-capture-project-json-0b28760233f7a0a24e9f3037c61f9deb7ecbbbed.json"
+        }
+      ]
+    },
+    {
+      "order": 64,
+      "title": "author a ramp using exact values, drag its endpoint, undo the gesture, audition and reopen the named session",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:12.539Z",
+      "durationMs": 3642,
+      "declarationLine": 242,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 65,
+      "title": "independent PCM analysis verifies track and master envelopes, held pan, equal-power crossfade, linked Timeline and a mid-song chase",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:16.213Z",
+      "durationMs": 5446,
+      "declarationLine": 293,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 66,
+      "title": "fractional hold boundaries retain their sample-frame interval across a tempo marker",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:21.685Z",
+      "durationMs": 1625,
+      "declarationLine": 367,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 67,
+      "title": "synth and drum tracks apply their own held mutes and reopen clearly in their isolated WAVs",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:23.347Z",
+      "durationMs": 1634,
+      "declarationLine": 442,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 68,
+      "title": "the master envelope gates the shared return after a source ends and allows its later echo to emerge",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:26.285Z",
+      "durationMs": 1225,
+      "declarationLine": 565,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 69,
+      "title": "native EQ, echo send, return level and feedback envelopes change measured master and stem PCM",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:27.553Z",
+      "durationMs": 1831,
+      "declarationLine": 619,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 70,
+      "title": "draw a continuous EQ gesture in native dB and undo the complete pass",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:29.399Z",
+      "durationMs": 1493,
+      "declarationLine": 678,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 71,
+      "title": "drag a mixer point on a phone, then set its exact value from the form",
+      "file": "e2e/mixer-automation.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:25.006Z",
+      "durationMs": 1263,
+      "declarationLine": 519,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 72,
+      "title": "edit one finger of a chord, reopen its project and measure both independent pitches in the downloaded WAV",
+      "file": "e2e/mpe-clip.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:30.935Z",
+      "durationMs": 3699,
+      "declarationLine": 8,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 73,
+      "title": "adds and removes an independent slide point without horizontal overflow",
+      "file": "e2e/mpe-clip.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:34.651Z",
+      "durationMs": 1470,
+      "declarationLine": 115,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 74,
+      "title": "simulated lower-zone MPE records a chord, saves individual expression, reconnects and downloads sounding WAV",
+      "file": "e2e/mpe-input.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:36.164Z",
+      "durationMs": 5326,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "simulated-mpe-chord.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/mpe-input-simulated-lower--fe737--and-downloads-sounding-WAV-webkit/attachments/simulated-mpe-chord-wav-92893fc32c703f5eb88cb7faed1fccd6102a6e41.wav"
+        },
+        {
+          "name": "mpe-performance.json",
+          "contentType": "application/json",
+          "path": "feature-results/mpe-input-simulated-lower--fe737--and-downloads-sounding-WAV-webkit/attachments/mpe-performance-json-42155750de459cd6ea4b9efe3a7ab24c1ee0b62e.json"
+        }
+      ]
+    },
+    {
+      "order": 75,
+      "title": "play and shape a virtual MPE pad using only a keyboard, even after hardware access is denied",
+      "file": "e2e/mpe-input.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:41.525Z",
+      "durationMs": 2835,
+      "declarationLine": 94,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 76,
+      "title": "records a played guitar through the live keyboard and restores its source with the project",
+      "file": "e2e/multisample-performance.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:44.461Z",
+      "durationMs": 5348,
+      "declarationLine": 24,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 77,
+      "title": "a failed recording download can be retried and the player can switch back to oscillators",
+      "file": "e2e/multisample-performance.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:49.832Z",
+      "durationMs": 2563,
+      "declarationLine": 84,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 78,
+      "title": "Studio renders real alternating performances and velocity boundaries into a floating-point guitar stem",
+      "file": "e2e/multisample-performance.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:52.417Z",
+      "durationMs": 1664,
+      "declarationLine": 103,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 79,
+      "title": "desktop print carries native parameters into the portable project and retrieves the exact WAV",
+      "file": "e2e/native-print.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:54.121Z",
+      "durationMs": 2084,
+      "declarationLine": 7,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 80,
+      "title": "web edition explains how to open the companion, without trying a local network port",
+      "file": "e2e/native-print.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:56.223Z",
+      "durationMs": 1212,
+      "declarationLine": 67,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 81,
+      "title": "fold and scale keep original pitches, let a player drag a displayed interval and preserve its note expression",
+      "file": "e2e/piano-roll-rows.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:57.463Z",
+      "durationMs": 2386,
+      "declarationLine": 66,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 82,
+      "title": "tap a folded row, page nineteen pitches with the keyboard, and seed an empty source",
+      "file": "e2e/piano-roll-rows.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:37:59.869Z",
+      "durationMs": 1873,
+      "declarationLine": 109,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 83,
+      "title": "moves a recorded passage between two independent projects, renders its WAV and undoes both workspaces",
+      "file": "e2e/portable-passage.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:01.776Z",
+      "durationMs": 4643,
+      "declarationLine": 17,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 84,
+      "title": "reverse just the selected passage into a take copy, retrieve its samples and undo",
+      "file": "e2e/process-take.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:06.448Z",
+      "durationMs": 2165,
+      "declarationLine": 5,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 85,
+      "title": "punch-out closes the actual recorder and changes only the selected part of an exported take",
+      "file": "e2e/punch.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:08.639Z",
+      "durationMs": 4224,
+      "declarationLine": 45,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 86,
+      "title": "rack macro mapping and variations change real audio, recall in one undo step and survive project transfer",
+      "file": "e2e/rack-macros.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:12.950Z",
+      "durationMs": 8377,
+      "declarationLine": 172,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "dry.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/dry-wav-a9913df4f492fa5f4e4e0d6ad4e456f44c50e130.wav"
+        },
+        {
+          "name": "bright.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/bright-wav-4b88e1089d5eb0efa4dd3dc26b6e3c09596bd634.wav"
+        },
+        {
+          "name": "dark.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/dark-wav-6f5f778c8fa377f51e4fe483b6d8603b9407bb58.wav"
+        },
+        {
+          "name": "recalled.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/recalled-wav-a4f7a834b028bcfd0a9b71959b1b55f89ae48301.wav"
+        },
+        {
+          "name": "undone.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/undone-wav-e18e71c2bcfed80e413a90c742f1ed9550e56674.wav"
+        },
+        {
+          "name": "redone.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/redone-wav-4adbb99ca7f56626410d35897ef81a9013c13203.wav"
+        },
+        {
+          "name": "reopened.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/reopened-wav-ee4007768b2d257469cefa2faac33017be830fe9.wav"
+        },
+        {
+          "name": "rack-macro-measurements.json",
+          "contentType": "application/json",
+          "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/rack-macro-measurements-json-4f1d4e232ae0185b20373f1ff2f41d960620aae1.json"
+        }
+      ]
+    },
+    {
+      "order": 87,
+      "title": "two different live takes keep their exact WAVs after reload, search, rename and confirmed deletion",
+      "file": "e2e/recordings-library.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:21.412Z",
+      "durationMs": 8262,
+      "declarationLine": 72,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 88,
+      "title": "a full browser store leaves the WAV downloadable and retries the same take on a small screen",
+      "file": "e2e/recordings-library.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:29.698Z",
+      "durationMs": 2955,
+      "declarationLine": 142,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 89,
+      "title": "a named recording collection transfers its exact playable WAV to an empty browser",
+      "file": "e2e/recordings-library.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:32.701Z",
+      "durationMs": 8322,
+      "declarationLine": 207,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 90,
+      "title": "score to a local picture, seek a frame, play the audio clock and relink from a portable project",
+      "file": "e2e/reference-picture.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:41.063Z",
+      "durationMs": 5505,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 91,
+      "title": "shared sends produce a timed echo and a room tail, group mute silences the whole routed track",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:46.602Z",
+      "durationMs": 3785,
+      "declarationLine": 70,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 92,
+      "title": "a held key survives cold audio startup while released taps stay silent",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:50.405Z",
+      "durationMs": 2344,
+      "declarationLine": 258,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "cold-key-audio-clock",
+          "contentType": "application/json",
+          "inlineInReport": true
+        }
+      ]
+    },
+    {
+      "order": 93,
+      "title": "MIDI and pointer holds survive cold audio startup and release independently",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:52.764Z",
+      "durationMs": 4261,
+      "declarationLine": 305,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 94,
+      "title": "failed startup, Panic and blur discard pending attacks before a fresh key plays",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:57.040Z",
+      "durationMs": 2460,
+      "declarationLine": 335,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "startup-recovery-key-audio-clock",
+          "contentType": "application/json",
+          "inlineInReport": true
+        }
+      ]
+    },
+    {
+      "order": 95,
+      "title": "field view follows the active preset and survives a project export",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:38:59.542Z",
+      "durationMs": 1366,
+      "declarationLine": 393,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 96,
+      "title": "selected beats retain a ringing note and omit a later attack from the effects tail",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:00.949Z",
+      "durationMs": 1335,
+      "declarationLine": 413,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 97,
+      "title": "repeated stereo masters keep identical PCM and retire completed offline worklets",
+      "file": "e2e/returns-and-display.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:02.323Z",
+      "durationMs": 2568,
+      "declarationLine": 470,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "offline-master-lifetime",
+          "contentType": "application/json",
+          "path": "feature-results/returns-and-display-repeat-dfba8--completed-offline-worklets-webkit/attachments/offline-master-lifetime-f48c8157d19a3fa02c85d078e7b9b43e46fdb436.json"
+        }
+      ]
+    },
+    {
+      "order": 98,
+      "title": "browses nested local WAVs before import and replaces shared mapped audio while retaining settings and undo",
+      "file": "e2e/sample-browser.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:04.952Z",
+      "durationMs": 3239,
+      "declarationLine": 34,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 99,
+      "title": "mobile file selection provides keyboard search, alternate take import, invalid WAV recovery, and preview cleanup on collapse",
+      "file": "e2e/sample-browser.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:08.227Z",
+      "durationMs": 2460,
+      "declarationLine": 116,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 100,
+      "title": "saved searches restore library filters and similarity order, persist separately for recordings, and undo removal",
+      "file": "e2e/saved-searches.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:10.734Z",
+      "durationMs": 4019,
+      "declarationLine": 16,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 101,
+      "title": "capture an actual bar-quantized Session performance, replay/export its audio and MIDI, then undo and reopen exact take timing",
+      "file": "e2e/scene-capture.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:14.799Z",
+      "durationMs": 5953,
+      "declarationLine": 13,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 102,
+      "title": "capture independent clip launches and a per-track stop from Session into arrangement MIDI",
+      "file": "e2e/scene-capture.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:20.764Z",
+      "durationMs": 5727,
+      "declarationLine": 131,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 103,
+      "title": "whole-song time moves audible MIDI and the correct recorded samples together, with atomic undo and portable restore",
+      "file": "e2e/song-time.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:26.528Z",
+      "durationMs": 7730,
+      "declarationLine": 96,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 104,
+      "title": "the song clipboard moves recorded samples and notes to another beat, survives workspace changes, and clears on project replacement",
+      "file": "e2e/song-time.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:34.293Z",
+      "durationMs": 9308,
+      "declarationLine": 166,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 105,
+      "title": "the song-time lesson credits four completed commands and lets the musician replay it",
+      "file": "e2e/song-time.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:43.653Z",
+      "durationMs": 3440,
+      "declarationLine": 247,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 106,
+      "title": "extend the Crest of Tidal Thread and render the portable practice score as stereo PCM24",
+      "file": "e2e/song-time.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:47.139Z",
+      "durationMs": 6892,
+      "declarationLine": 273,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 107,
+      "title": "visible field freezes through nested dialogs while MIDI, WAV recording and level analysis stay active",
+      "file": "e2e/stage-modal.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:39:54.121Z",
+      "durationMs": 6390,
+      "declarationLine": 75,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 108,
+      "title": "scrolling back to the field on a small display resumes real canvas painting",
+      "file": "e2e/stage-modal.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:00.558Z",
+      "durationMs": 1445,
+      "declarationLine": 144,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 109,
+      "title": "a command shortcut during saved-project restoration opens once and hands off to the mounted workspace",
+      "file": "e2e/startup-shortcuts.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:02.063Z",
+      "durationMs": 1101,
+      "declarationLine": 6,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 110,
+      "title": "audition an uncomped source on a muted track from a keyboard cursor and held waveform, release and recover",
+      "file": "e2e/take-audition.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:03.214Z",
+      "durationMs": 2237,
+      "declarationLine": 31,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 111,
+      "title": "Tidal Thread previews, opens, survives portable-project import, and prints a stereo master with six sounding sections",
+      "file": "e2e/tidal-thread.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:05.502Z",
+      "durationMs": 6040,
+      "declarationLine": 7,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 112,
+      "title": "save a warped waveform selection as its exact stereo source frames and keep the complete take",
+      "file": "e2e/timeline-selection-wav.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:11.613Z",
+      "durationMs": 2413,
+      "declarationLine": 5,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "Raw stereo selection",
+          "contentType": "audio/wav",
+          "path": "feature-results/timeline-selection-wav-sav-5d773--and-keep-the-complete-take-webkit/attachments/Raw-stereo-selection-d84147386f7405acc0b9802453be0fb696c35e60.wav"
+        }
+      ]
+    },
+    {
+      "order": 113,
+      "title": "32 simultaneous Studio tracks reach the recorder, last-track solo/mute, and routed stem export",
+      "file": "e2e/track-capacity.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:14.062Z",
+      "durationMs": 8282,
+      "declarationLine": 146,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "studio-track-organizer.png",
+          "contentType": "image/png",
+          "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/studio-track-organizer-png-35ecb60666e201fc821b5db102a466dfed5b7b46.png"
+        },
+        {
+          "name": "stereo-ensemble.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/stereo-ensemble-wav-f92c2c46b61d96b514d075fdd4e9f7a7180f8576.wav"
+        },
+        {
+          "name": "track32.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/track32-wav-47485e193521de007598417328fc4ded97b54cec.wav"
+        },
+        {
+          "name": "capacity-audio.json",
+          "contentType": "application/json",
+          "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/capacity-audio-json-a52c1fef7378b47ec9e0798684517e0e88621ada.json"
+        }
+      ]
+    },
+    {
+      "order": 114,
+      "title": "64 Timeline tracks remain navigable at 320px, route audio to the last track and survive a portable restore",
+      "file": "e2e/track-capacity.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:22.397Z",
+      "durationMs": 10900,
+      "declarationLine": 251,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "timeline-organizer-320px.png",
+          "contentType": "image/png",
+          "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/attachments/timeline-organizer-320px-png-d4fd0eefa90362ff874db02eda650582775c846b.png"
+        },
+        {
+          "name": "track64.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/attachments/track64-wav-97112d94cdce434f0d89485dfb316b2c38fbe191.wav"
+        },
+        {
+          "name": "capacity-package.json",
+          "contentType": "application/json",
+          "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/attachments/capacity-package-json-a8d028cab61b93dcbcb954af599060d4a08bceab.json"
+        }
+      ]
+    },
+    {
+      "order": 115,
+      "title": "32 private sample banks keep the first instrument audible through a full-scene launch",
+      "file": "e2e/track-capacity.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:33.353Z",
+      "durationMs": 3070,
+      "declarationLine": 392,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "first-of-32-recorded-banks.wav",
+          "contentType": "audio/wav",
+          "path": "feature-results/track-capacity-32-private--2bc0f-through-a-full-scene-launch-webkit/attachments/first-of-32-recorded-banks-wav-dd76892f132f54e9d52b1fa22bfb900668951bb2.wav"
+        }
+      ]
+    },
+    {
+      "order": 116,
+      "title": "serial effects edit real audio, reorder, bypass, survive project transfer and process frozen stems once",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:36.473Z",
+      "durationMs": 5343,
+      "declarationLine": 117,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 117,
+      "title": "raw freeze preserves mono source PCM, dry level and pan 0.6",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:41.843Z",
+      "durationMs": 4764,
+      "declarationLine": 168,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 118,
+      "title": "raw freeze preserves stereo source PCM, serial inserts and pan -0.35",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:46.640Z",
+      "durationMs": 5201,
+      "declarationLine": 168,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 119,
+      "title": "raw freeze preserves mixed source PCM, dry level and pan 1",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:51.915Z",
+      "durationMs": 5715,
+      "declarationLine": 168,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 120,
+      "title": "pan and tremolo follow song phase through tempo ramps, ranged WAVs and live recording",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:40:57.650Z",
+      "durationMs": 15817,
+      "declarationLine": 226,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 121,
+      "title": "parallel saturation retains high-frequency phase at half mix",
+      "file": "e2e/track-effects.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:13.489Z",
+      "durationMs": 2908,
+      "declarationLine": 266,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 122,
+      "title": "freezing renders one phase-aligned performance, preserves mix and undo, and restores the editable source",
+      "file": "e2e/track-freeze.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:16.509Z",
+      "durationMs": 6917,
+      "declarationLine": 23,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 123,
+      "title": "a pooled user instrument restored into Studio renders its velocity layers, alternate take, transposed root and silent key gap into the downloaded WAV",
+      "file": "e2e/user-instrument-render.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:23.502Z",
+      "durationMs": 2025,
+      "declarationLine": 15,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 124,
+      "title": "a full-size sampled instrument handles repeated sixteen-note chords, macro changes, pedal and panic through a simulated MIDI port and browser AudioWorklet",
+      "file": "e2e/user-instrument-render.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:25.545Z",
+      "durationMs": 8728,
+      "declarationLine": 180,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 125,
+      "title": "builds velocity zones and alternates from WAVs, records both layers, and restores the complete project",
+      "file": "e2e/user-multisample.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:34.348Z",
+      "durationMs": 6668,
+      "declarationLine": 33,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 126,
+      "title": "transfers an instrument file, keeps a draft after rejected imports, and fits a small touch display",
+      "file": "e2e/user-multisample.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:41.061Z",
+      "durationMs": 2711,
+      "declarationLine": 120,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 127,
+      "title": "opens an SFZ with local WAVs, reports unsupported mappings, and delivers an SFZ and real sample files in a ZIP",
+      "file": "e2e/user-multisample.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:43.801Z",
+      "durationMs": 1967,
+      "declarationLine": 179,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 128,
+      "title": "two mapped layers sound together in a live take and a restored Studio master",
+      "file": "e2e/user-multisample.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:45.807Z",
+      "durationMs": 5050,
+      "declarationLine": 215,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 129,
+      "title": "command search starts and finishes an audible take and returns focus after download",
+      "file": "e2e/wav-commands.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:50.966Z",
+      "durationMs": 4280,
+      "declarationLine": 15,
+      "errors": [],
+      "attachments": [
+        {
+          "name": "wav-downloads",
+          "contentType": "application/json",
+          "inlineInReport": true
+        }
+      ]
+    },
+    {
+      "order": 130,
+      "title": "focus command opens Studio play-along and lands on the active piano or pad",
+      "file": "e2e/wav-commands.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:55.289Z",
+      "durationMs": 1554,
+      "declarationLine": 68,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 131,
+      "title": "a preview-first live take can be heard, explicitly downloaded and reopened after reload",
+      "file": "e2e/wav-download-preference.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:41:56.889Z",
+      "durationMs": 6916,
+      "declarationLine": 56,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 132,
+      "title": "Studio and Timeline renders preview first while Download original WAV remains explicit",
+      "file": "e2e/wav-download-preference.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:42:03.822Z",
+      "durationMs": 7742,
+      "declarationLine": 111,
+      "errors": [],
+      "attachments": []
+    },
+    {
+      "order": 133,
+      "title": "a drum WAV yields an editable named project groove with its performed accents",
+      "file": "e2e/wav-groove.spec.ts",
+      "status": "passed",
+      "workerIndex": 1,
+      "parallelIndex": 0,
+      "retry": 0,
+      "startTime": "2026-12-01T13:42:11.720Z",
+      "durationMs": 2391,
+      "declarationLine": 5,
+      "errors": [],
+      "attachments": []
+    }
+  ],
+  "artifact": {
+    "id": 15492693227,
+    "name": "webkit-package-diagnostic-1",
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46657255791/artifacts/15492693227",
+    "bytes": 67178503,
+    "sha256": "a3ffb967481b507a9956b00300bd31308dd8526bbe97d4d5a1df38acbda812bf",
+    "downloadedBytesAndHashVerified": true,
+    "crcVerified": true,
+    "entryPathsChecked": true,
+    "fileCount": 137,
+    "uncompressedBytes": 152185212,
+    "downloadedZip": "/tmp/chromaforge-webkit-package-diagnostic.zip",
+    "extractedDirectory": "/tmp/chromaforge-webkit-package-diagnostic",
+    "inventory": [
+      {
+        "path": "demo.png",
+        "bytes": 433257,
+        "sha256": "2766ca9e64ccbad7426d573c419aea644f468084a209f45b0c0cbef98391f794"
+      },
+      {
+        "path": "evidence.json",
+        "bytes": 3970,
+        "sha256": "d9ac2c104c7c95de5985fe9a2bfae91bf866845295d5cfd41ebfc8d6ac72adf2"
+      },
+      {
+        "path": "feature-results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs-webkit/aligned.chromaforge",
+        "bytes": 711913,
+        "sha256": "37af8be5ccdcc0f68c33867898050cc4489bfa90fcc5487d3c05bc29699b2155"
+      },
+      {
+        "path": "feature-results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar-webkit/Borrowed-Daylight-24bit.wav",
+        "bytes": 18673244,
+        "sha256": "ad921a6547a86882cd45d940373999931d3938a2e3123348b0ba048bf2a7efb6"
+      },
+      {
+        "path": "feature-results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar-webkit/Borrowed-Daylight.chromaforge.json",
+        "bytes": 185185,
+        "sha256": "677faf06acdaa07a67814f4b587f4c0f67ede0e3b39085605f8017e7df029ad6"
+      },
+      {
+        "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/error-context.md",
+        "bytes": 11128,
+        "sha256": "321ebd324fb67412cee59d423ed47bd71504ae6401a48467b6e7f1655b6f9cb2"
+      },
+      {
+        "path": "feature-results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard-webkit/test-failed-1.png",
+        "bytes": 1145727,
+        "sha256": "53122bbbd90c256087c275ee3b30930eb67475ff3fec2a065380138c6dc4b8a6"
+      },
+      {
+        "path": "feature-results/channel-devices-editable-p-291fe-nce-before-and-after-freeze-webkit/eq-cross-rate.json",
+        "bytes": 517,
+        "sha256": "2bf2920c34d565dc221ebe2fd784a8a5183e04c28a34a578b01be0f3446fea81"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-clip--1c381-r-stem-and-portable-project-webkit/clip-volume-live-probes.json",
+        "bytes": 1397,
+        "sha256": "51c76eb6ae1bfad72011662b8a43187d80c921e7bf669b75db8df7151ac65763"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-clip--1c381-r-stem-and-portable-project-webkit/clip-volume-project.chromaforge",
+        "bytes": 356176,
+        "sha256": "8d174d23821ed9f9515c70e66e71eaf61e1513af351a07623eaa315906bf28ad"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-clip--1c381-r-stem-and-portable-project-webkit/clip-volume-stereo.wav",
+        "bytes": 705658,
+        "sha256": "da289eef66d02cdee602543871739c3e7bc11874a5761d6a5dd245e8551af5a2"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-clip--1c381-r-stem-and-portable-project-webkit/clip-volume-verification.json",
+        "bytes": 954,
+        "sha256": "686d78d780cef31d413036ae6c5acfeeefa9ca0b2745ac65ecf71ef37420e0cd"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-pan-e-cbcba-pen-from-a-portable-project-webkit/clip-pan-live-probes.json",
+        "bytes": 1342,
+        "sha256": "bb9124036b84350354718c8324012222f85ea66c0244308c296be905ab919e9a"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-pan-e-cbcba-pen-from-a-portable-project-webkit/pan-envelope-stereo.wav",
+        "bytes": 705658,
+        "sha256": "2120c58ef4580e938250b38c058bcf3c55ce0601cb296332c0a4587f29439812"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-pan-e-cbcba-pen-from-a-portable-project-webkit/pan-envelope.chromaforge",
+        "bytes": 356168,
+        "sha256": "dc3f3a559be666826e20805f4285854b1e91cb59ba0094c8cc424f9556aa04ae"
+      },
+      {
+        "path": "feature-results/clip-volume-envelope-pan-e-cbcba-pen-from-a-portable-project-webkit/pan-envelope.json",
+        "bytes": 661,
+        "sha256": "d2f26f49bfc633ed0ca74e83ccae44b2cfdfd6bc4014f6b2c278b15897d52952"
+      },
+      {
+        "path": "feature-results/consolidate-range-a-mixed--32e69-le-source-WAVs-and-one-undo-webkit/consolidated-range.json",
+        "bytes": 483,
+        "sha256": "b2d0339a241a6f1345889bf14cbf43d9b860eadff8cf0a48b88ec6a8bebc2e3f"
+      },
+      {
+        "path": "feature-results/consolidate-range-a-mixed--32e69-le-source-WAVs-and-one-undo-webkit/impulse-measurement.json",
+        "bytes": 332,
+        "sha256": "188870b9ac9c766ec7b803632db77545bd43b0cd82f2bf958aa2e2a3fae455c6"
+      },
+      {
+        "path": "feature-results/consolidate-range-a-mixed--32e69-le-source-WAVs-and-one-undo-webkit/printed-kick.wav",
+        "bytes": 352858,
+        "sha256": "acbbcda0786e00cbb2d240e35f6e8b338aa674a6160d7c423178f0f259ddc60c"
+      },
+      {
+        "path": "feature-results/consolidate-range-a-mixed--32e69-le-source-WAVs-and-one-undo-webkit/printed-stereo-impulse.wav",
+        "bytes": 352858,
+        "sha256": "496039b78d9f6aa133ddfa8c576ae13eb1ffecdd03eb9bb49232360d004c25c8"
+      },
+      {
+        "path": "feature-results/consolidate-range-joined-m-26ed9--changes-the-exported-pitch-webkit/joined-edited-melody.wav",
+        "bytes": 705644,
+        "sha256": "fbc7a03358b6602dc0e3f3ae6a17e6e968e4245c566da208f986a5ed27d3acc3"
+      },
+      {
+        "path": "feature-results/consolidate-range-joined-m-26ed9--changes-the-exported-pitch-webkit/joined-midi.json",
+        "bytes": 263,
+        "sha256": "4011955abbeb7e2671379036085b4c85560ab6014e2f35561b40973488bee467"
+      },
+      {
+        "path": "feature-results/controller-check-a-simulat-0a97b--the-panel-and-reconnecting-webkit/simulated-controller-check.json",
+        "bytes": 1194,
+        "sha256": "b78f7b2923be4189090d584c83b1d8e632e855da937b7b43dd3714759970b4e0"
+      },
+      {
+        "path": "feature-results/device-pitch-effects-build-6d7ac-ecords-the-same-live-device-webkit/pitch-workshop.json",
+        "bytes": 1134,
+        "sha256": "78f39b3859809d9dec28cd3fe11e5f85770e36dcd1efa7086d6c1e3e3641c41b"
+      },
+      {
+        "path": "feature-results/device-workshop-a-device-p-11055-eleases-both-harmony-voices-webkit/live-device.chromaforge.json",
+        "bytes": 2333,
+        "sha256": "5b2e74741d0306955e20e97d91cf5d73dcff1740af9f98b9a692e8c86be59ed3"
+      },
+      {
+        "path": "feature-results/device-workshop-build-a-MI-0f08f--recover-the-project-device-webkit/device-song.chromaforge.json",
+        "bytes": 7325,
+        "sha256": "eca448ea165445dc4f8d49cec25b60abe1e7c92161294fdfe902bdbb8f714f13"
+      },
+      {
+        "path": "feature-results/device-workshop-build-a-MI-0f08f--recover-the-project-device-webkit/device-workshop-audio.json",
+        "bytes": 207,
+        "sha256": "704fc238b883e4c5a2cceed836813f9ee9f94cb26627ff126cd9f3b5d579e3fc"
+      },
+      {
+        "path": "feature-results/device-workshop-build-a-MI-0f08f--recover-the-project-device-webkit/device-workshop-performance.wav",
+        "bytes": 180268,
+        "sha256": "46508310d2de4fb80e49ee17a4853d95fa17f07a05182b82ff8264969b0c0348"
+      },
+      {
+        "path": "feature-results/drum-pad-tone-per-pad-pan--bbce2-ture-master-stem-and-freeze-webkit/per-pad-tone.json",
+        "bytes": 1100,
+        "sha256": "9a2d12a90d5bf991a5ebe33c7c17275c43e4df6badde7bdedff8f087464d623b"
+      },
+      {
+        "path": "feature-results/drum-rack-independent-drum-e86c9--pitches-in-master-and-stem-webkit/drum-rack-audio.json",
+        "bytes": 1980,
+        "sha256": "5769f63f78e4fbffd129ed17db700b223d77673a183d3a92683f2a6dd5c6f671"
+      },
+      {
+        "path": "feature-results/drum-rack-independent-drum-e86c9--pitches-in-master-and-stem-webkit/drum-rack-master.wav",
+        "bytes": 705644,
+        "sha256": "a00067cfffd084377e28aa3f5a03ced1f1fc250305df9444b230742691c264d5"
+      },
+      {
+        "path": "feature-results/drum-rack-independent-drum-e86c9--pitches-in-master-and-stem-webkit/drum-rack-track.wav",
+        "bytes": 1411258,
+        "sha256": "e96597856df15c94b179a0e970860eda965fa4aaad01838c5ba2c305f855cdd9"
+      },
+      {
+        "path": "feature-results/drum-rack-independent-drum-e86c9--pitches-in-master-and-stem-webkit/live-drum-rack.wav",
+        "bytes": 136748,
+        "sha256": "df30aa8c0d6553ca0a4578f118f1ee1c5ec27d4c0739bfb1b26f6ae4bceae76c"
+      },
+      {
+        "path": "feature-results/drum-rack-independent-drum-e86c9--pitches-in-master-and-stem-webkit/two-pad-kit.chromaforge.json",
+        "bytes": 80745,
+        "sha256": "aafb224da6b6397452a2cd017fc4ab606d28b62ea1aacb152b1e49298dcf0ea7"
+      },
+      {
+        "path": "feature-results/glasshouse-preview-and-reo-51396-ort-its-complete-stereo-mix-webkit/Glasshouse-at-Dusk.chromaforge.json",
+        "bytes": 966779,
+        "sha256": "74b6ccd410a2ef82ec5f6fc15f5dd0c66e2a5f9d499841a63e59b59375cdda4d"
+      },
+      {
+        "path": "feature-results/glasshouse-preview-and-reo-51396-ort-its-complete-stereo-mix-webkit/Glasshouse-at-Dusk.wav",
+        "bytes": 4907174,
+        "sha256": "70d2f2a153a5d6e582cb7175063b356eef10d689e0e159b4c32d9715a3383521"
+      },
+      {
+        "path": "feature-results/granular-samples-auditions-b391f-o-restores-the-exact-bypass-webkit/granular-pcm.json",
+        "bytes": 576,
+        "sha256": "64072b34d9f351951b8db2c578a27d6c4bbd2e7a6cbddaaf6c7424d5b134024c"
+      },
+      {
+        "path": "feature-results/late-crest-Late-Crest-move-fa8b0-tempo-in-a-reopened-project-webkit/Late-Crest-measurements.json",
+        "bytes": 1854,
+        "sha256": "14523114c789c845ee496660fa1c2689fb3a7eb3e6e5d5bf2e9125d1ca382660"
+      },
+      {
+        "path": "feature-results/late-crest-Late-Crest-move-fa8b0-tempo-in-a-reopened-project-webkit/Tidal-Thread-Late-Crest.chromaforge.json",
+        "bytes": 331795,
+        "sha256": "108accb0de5d27c2d905ad690accef0a41c97205b0d0b289df7c8bc9cf5c2880"
+      },
+      {
+        "path": "feature-results/late-crest-Late-Crest-move-fa8b0-tempo-in-a-reopened-project-webkit/Tidal-Thread-Late-Crest.wav",
+        "bytes": 7592174,
+        "sha256": "ef5698e401dfc3a4e7447f090ece5e8a9f93d5898924967475c5ce930c6d5e68"
+      },
+      {
+        "path": "feature-results/live-track-rack-two-live-t-035a0-vive-a-fresh-project-import-webkit/two-channel-monitors.chromaforge.json",
+        "bytes": 5445,
+        "sha256": "0847798f50f9a9451251964d4cd78cecde8c35043ba483ac9e68a26a0307f8cf"
+      },
+      {
+        "path": "feature-results/midi-round-trip-musician-m-270a4-ming-MIDI-port-stays-active-webkit/attachments/simulated-midi-round-trip-json-d56802a921086edecd187622d882958181427658.json",
+        "bytes": 206,
+        "sha256": "be2798b5a749cdb331216607e53ba39d09006f9d21b746d1010047227ea17511"
+      },
+      {
+        "path": "feature-results/midi-round-trip-musician-m-270a4-ming-MIDI-port-stays-active-webkit/simulated-midi-round-trip.json",
+        "bytes": 206,
+        "sha256": "be2798b5a749cdb331216607e53ba39d09006f9d21b746d1010047227ea17511"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-captured-project-json-22c9aafdc8666e1307c3158e2836202c25716acc.json",
+        "bytes": 648175,
+        "sha256": "1698abf2d9148dd2ca48c99baee5e8bd06f0a2922f62ff325ecc4d09a527375c"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-live-measurements-json-66305c5a0cdba9e47653284485cb137e1c5a43ed.json",
+        "bytes": 817,
+        "sha256": "e9a372ca0e96533f9bb4a48a45004e680349b6efaac4518d6db3183d941ea294"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-live-wav-bc331bb788c7dec6226ac1675f726d9d0c84e74d.wav",
+        "bytes": 356396,
+        "sha256": "72343518a594ae9925004e515576fa6458281d713277a01f10d253a2f352188e"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-rendered-measurements-json-a10942920f0a2ef7325146eb5ff5c169d88760b3.json",
+        "bytes": 1101,
+        "sha256": "5586af8e429d7725a275a3c044a6eacc2b9e059c1fe7eec080e255be5a79ec91"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/attachments/mixer-rendered-wav-452f8dc33a719c71253b716076260f057c1e2361.wav",
+        "bytes": 2822444,
+        "sha256": "2db8736d6b0f0b0deb52cd3643a8e27d641756b4941d9a2c4d9c2ed0d6c5c5e7"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/mixer-captured-project.json",
+        "bytes": 648175,
+        "sha256": "1698abf2d9148dd2ca48c99baee5e8bd06f0a2922f62ff325ecc4d09a527375c"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/mixer-live-measurements.json",
+        "bytes": 817,
+        "sha256": "e9a372ca0e96533f9bb4a48a45004e680349b6efaac4518d6db3183d941ea294"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/mixer-live.wav",
+        "bytes": 356396,
+        "sha256": "72343518a594ae9925004e515576fa6458281d713277a01f10d253a2f352188e"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/mixer-rendered-measurements.json",
+        "bytes": 1101,
+        "sha256": "5586af8e429d7725a275a3c044a6eacc2b9e059c1fe7eec080e255be5a79ec91"
+      },
+      {
+        "path": "feature-results/mix-capture-Latch-takes-ov-52922-undoes-the-entire-pass-once-webkit/mixer-rendered.wav",
+        "bytes": 2822444,
+        "sha256": "2db8736d6b0f0b0deb52cd3643a8e27d641756b4941d9a2c4d9c2ed0d6c5c5e7"
+      },
+      {
+        "path": "feature-results/mix-capture-Session-launch-b0717-offset-in-one-undoable-edit-webkit/attachments/joint-capture-project-json-0b28760233f7a0a24e9f3037c61f9deb7ecbbbed.json",
+        "bytes": 647025,
+        "sha256": "ad3d11dbc1295af8fb660556e9d4d407cbb6fc4fc5c82da6d062c877cd7f418e"
+      },
+      {
+        "path": "feature-results/mix-capture-Session-launch-b0717-offset-in-one-undoable-edit-webkit/joint-capture-project.json",
+        "bytes": 647025,
+        "sha256": "ad3d11dbc1295af8fb660556e9d4d407cbb6fc4fc5c82da6d062c877cd7f418e"
+      },
+      {
+        "path": "feature-results/mixer-automation-independe-53292-meline-and-a-mid-song-chase-webkit/live-section-chase-measurements.json",
+        "bytes": 902,
+        "sha256": "5f610a7fe2deaef108b244f10bef318cb9279345a46c5959a7ed11d0cc998f23"
+      },
+      {
+        "path": "feature-results/mixer-automation-independe-53292-meline-and-a-mid-song-chase-webkit/live-section-chase.wav",
+        "bytes": 346156,
+        "sha256": "140c6b0652fbb87158b96b4ba304791b063b3fbe7539bb04e405e5ffe471972f"
+      },
+      {
+        "path": "feature-results/mixer-automation-native-EQ-6bdcb-easured-master-and-stem-PCM-webkit/effects-pcm.json",
+        "bytes": 239,
+        "sha256": "5fe04e14f8833b3ab1b9d3347d405f99ecc11faa7b0e6b90d6a285ee022e0bed"
+      },
+      {
+        "path": "feature-results/mpe-input-simulated-lower--fe737--and-downloads-sounding-WAV-webkit/attachments/mpe-performance-json-42155750de459cd6ea4b9efe3a7ab24c1ee0b62e.json",
+        "bytes": 4098,
+        "sha256": "3bd40b211232b770e8be6d841ae5b74d9c9e88edefd42d85d3dae98155e1d33d"
+      },
+      {
+        "path": "feature-results/mpe-input-simulated-lower--fe737--and-downloads-sounding-WAV-webkit/attachments/simulated-mpe-chord-wav-92893fc32c703f5eb88cb7faed1fccd6102a6e41.wav",
+        "bytes": 634412,
+        "sha256": "ab7527bc72419ab745ba6bafbdc8a08657d0b7691f7f53480ebbb14e22695698"
+      },
+      {
+        "path": "feature-results/mpe-input-simulated-lower--fe737--and-downloads-sounding-WAV-webkit/mpe-performance.json",
+        "bytes": 4098,
+        "sha256": "3bd40b211232b770e8be6d841ae5b74d9c9e88edefd42d85d3dae98155e1d33d"
+      },
+      {
+        "path": "feature-results/mpe-input-simulated-lower--fe737--and-downloads-sounding-WAV-webkit/simulated-mpe-chord.wav",
+        "bytes": 634412,
+        "sha256": "ab7527bc72419ab745ba6bafbdc8a08657d0b7691f7f53480ebbb14e22695698"
+      },
+      {
+        "path": "feature-results/punch-punch-out-closes-the-15c0c-ed-part-of-an-exported-take-webkit/punched-stereo.wav",
+        "bytes": 5644844,
+        "sha256": "a475d5b770778ab24ccc3706f609e0a8ed98838cdc15afd1abb37ba119f0f7e5"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/bright-wav-4b88e1089d5eb0efa4dd3dc26b6e3c09596bd634.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/dark-wav-6f5f778c8fa377f51e4fe483b6d8603b9407bb58.wav",
+        "bytes": 705658,
+        "sha256": "cd644008b654bf9662772c037d20c688090ac7a3eaf48276d2caa81930c6a649"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/dry-wav-a9913df4f492fa5f4e4e0d6ad4e456f44c50e130.wav",
+        "bytes": 705658,
+        "sha256": "898e7510773fdd58ba7021bcc1bd153f5b316022de44a0229ba5edd781bea20a"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/rack-macro-measurements-json-4f1d4e232ae0185b20373f1ff2f41d960620aae1.json",
+        "bytes": 4172,
+        "sha256": "fb755b837cc2abf5106438f93b59da46e42f556caf8bf3f02e35dbbd9ca37f7c"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/recalled-wav-a4f7a834b028bcfd0a9b71959b1b55f89ae48301.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/redone-wav-4adbb99ca7f56626410d35897ef81a9013c13203.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/reopened-wav-ee4007768b2d257469cefa2faac33017be830fe9.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/attachments/undone-wav-e18e71c2bcfed80e413a90c742f1ed9550e56674.wav",
+        "bytes": 705658,
+        "sha256": "cd644008b654bf9662772c037d20c688090ac7a3eaf48276d2caa81930c6a649"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/bright.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/dark.wav",
+        "bytes": 705658,
+        "sha256": "cd644008b654bf9662772c037d20c688090ac7a3eaf48276d2caa81930c6a649"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/dry.wav",
+        "bytes": 705658,
+        "sha256": "898e7510773fdd58ba7021bcc1bd153f5b316022de44a0229ba5edd781bea20a"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/rack-macro-measurements.json",
+        "bytes": 4172,
+        "sha256": "fb755b837cc2abf5106438f93b59da46e42f556caf8bf3f02e35dbbd9ca37f7c"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/rack-macros-reopened.json",
+        "bytes": 239912,
+        "sha256": "2d40887bcb040e9d0b69054387f0c3532aab38bad9036fe2478c900a7f9a6ad7"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/rack-macros-saved.json",
+        "bytes": 239912,
+        "sha256": "2d40887bcb040e9d0b69054387f0c3532aab38bad9036fe2478c900a7f9a6ad7"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/recalled.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/redone.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/reopened.wav",
+        "bytes": 705658,
+        "sha256": "fbc70c1d235b06b95e0300b965800385fd49bc4ad06575c7368dab30d199a45f"
+      },
+      {
+        "path": "feature-results/rack-macros-rack-macro-map-4e5be-nd-survive-project-transfer-webkit/undone.wav",
+        "bytes": 705658,
+        "sha256": "cd644008b654bf9662772c037d20c688090ac7a3eaf48276d2caa81930c6a649"
+      },
+      {
+        "path": "feature-results/recordings-library-a-named-12383-ble-WAV-to-an-empty-browser-webkit/Quiet bridge.chromatake",
+        "bytes": 61872,
+        "sha256": "7015042c59adc1247d0c5a07b6fe575b4a130b6e5b584015a876bf52076c0e18"
+      },
+      {
+        "path": "feature-results/returns-and-display-repeat-dfba8--completed-offline-worklets-webkit/attachments/offline-master-lifetime-f48c8157d19a3fa02c85d078e7b9b43e46fdb436.json",
+        "bytes": 131,
+        "sha256": "0b2861bc261b655786ac61b621a2d959baf0002e6f20c66c61a3cd2dbb612599"
+      },
+      {
+        "path": "feature-results/returns-and-display-repeat-dfba8--completed-offline-worklets-webkit/offline-master-lifetime.json",
+        "bytes": 131,
+        "sha256": "0b2861bc261b655786ac61b621a2d959baf0002e6f20c66c61a3cd2dbb612599"
+      },
+      {
+        "path": "feature-results/song-time-extend-the-Crest-deab1-ctice-score-as-stereo-PCM24-webkit/Tidal-Thread-Extended-Crest.chromaforge.json",
+        "bytes": 331841,
+        "sha256": "5d45634abf3317a7a193b6ebba09fd22867c267bae556d25d18dd7311a71f7b4"
+      },
+      {
+        "path": "feature-results/song-time-extend-the-Crest-deab1-ctice-score-as-stereo-PCM24-webkit/Tidal-Thread-Extended-Crest.wav",
+        "bytes": 8916566,
+        "sha256": "747652b39db3ba341bc44e92a9a58e92cb9d2a4a0db592bd411234aa0565efdc"
+      },
+      {
+        "path": "feature-results/song-time-the-song-clipboa-4f9e4-ears-on-project-replacement-webkit/Clipboard-moved-song.wav",
+        "bytes": 705644,
+        "sha256": "814706a44e7d7895d6edbf7678f786bf3c5492af23d9af3b5f7dd99c13eaeb8d"
+      },
+      {
+        "path": "feature-results/song-time-the-song-clipboa-4f9e4-ears-on-project-replacement-webkit/clipboard-landmarks.json",
+        "bytes": 554,
+        "sha256": "1c6ecb0bb9c632ff6e2c5ffebf6c56d49c97d59903e4a03c35682e1c95f052eb"
+      },
+      {
+        "path": "feature-results/song-time-whole-song-time--1c534-c-undo-and-portable-restore-webkit/cut.wav",
+        "bytes": 529244,
+        "sha256": "f48b58354f5d42e5ad3acc03a4e0c059c59c3c6fadbeb0cdccda80c3e4d06507"
+      },
+      {
+        "path": "feature-results/song-time-whole-song-time--1c534-c-undo-and-portable-restore-webkit/duplicated.wav",
+        "bytes": 882044,
+        "sha256": "9f1b154bc73003656fdf83d6d7b4245180574fa4cbcf35ae08a7538fd3a605a9"
+      },
+      {
+        "path": "feature-results/song-time-whole-song-time--1c534-c-undo-and-portable-restore-webkit/inserted.wav",
+        "bytes": 882044,
+        "sha256": "15c6f8e49f990b86bac9fc70c742d274c25d82712b5f8d5ef5cec5103a028080"
+      },
+      {
+        "path": "feature-results/song-time-whole-song-time--1c534-c-undo-and-portable-restore-webkit/original.wav",
+        "bytes": 705644,
+        "sha256": "bfad951ea4c8a6541addd8cdc9765c0dfcabe2de7c35df43fb96f03ee6498cde"
+      },
+      {
+        "path": "feature-results/song-time-whole-song-time--1c534-c-undo-and-portable-restore-webkit/song-time.json",
+        "bytes": 743,
+        "sha256": "bd6e7074f28ab6fbbe1b57b2d5fb219abcdad04d1231c4781e4eea6a23433bc1"
+      },
+      {
+        "path": "feature-results/tidal-thread-Tidal-Thread--7e52f--with-six-sounding-sections-webkit/Tidal-Thread-24bit.wav",
+        "bytes": 7718378,
+        "sha256": "001611059553545b755d50e8d3926c4a4f8d76e59a4edf33b51be52e02d278b4"
+      },
+      {
+        "path": "feature-results/tidal-thread-Tidal-Thread--7e52f--with-six-sounding-sections-webkit/Tidal-Thread-measurements.json",
+        "bytes": 1127,
+        "sha256": "a8df1ace8060201e72bcc90b5db9b173a214eb02b507de3ac2b0f8b7883d9f7d"
+      },
+      {
+        "path": "feature-results/tidal-thread-Tidal-Thread--7e52f--with-six-sounding-sections-webkit/Tidal-Thread.chromaforge.json",
+        "bytes": 328999,
+        "sha256": "32e045c7fcbdc254488b4f98b1bc1e9603febb1c33aeb12364d968ebe865ab95"
+      },
+      {
+        "path": "feature-results/timeline-selection-wav-sav-5d773--and-keep-the-complete-take-webkit/Odd-stereo-frames-17-9011.wav",
+        "bytes": 54008,
+        "sha256": "91311dfcec80ed6c9d9aa7492245b02e2dec0c324c39feb84c981fb8560fa64a"
+      },
+      {
+        "path": "feature-results/timeline-selection-wav-sav-5d773--and-keep-the-complete-take-webkit/attachments/Raw-stereo-selection-d84147386f7405acc0b9802453be0fb696c35e60.wav",
+        "bytes": 54008,
+        "sha256": "91311dfcec80ed6c9d9aa7492245b02e2dec0c324c39feb84c981fb8560fa64a"
+      },
+      {
+        "path": "feature-results/track-capacity-32-private--2bc0f-through-a-full-scene-launch-webkit/attachments/first-of-32-recorded-banks-wav-dd76892f132f54e9d52b1fa22bfb900668951bb2.wav",
+        "bytes": 183340,
+        "sha256": "a7deff1564ce9060296c2b7cd2dfa09b64de8954e33974020a2b9b6e9c351242"
+      },
+      {
+        "path": "feature-results/track-capacity-32-private--2bc0f-through-a-full-scene-launch-webkit/first-of-32-recorded-banks.wav",
+        "bytes": 183340,
+        "sha256": "a7deff1564ce9060296c2b7cd2dfa09b64de8954e33974020a2b9b6e9c351242"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/capacity-audio-json-a52c1fef7378b47ec9e0798684517e0e88621ada.json",
+        "bytes": 177,
+        "sha256": "8790514eb0dedd51d66377f100e0fc55c1ab155ca2dbe1e583ac9363e1fe7a5a"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/stereo-ensemble-wav-f92c2c46b61d96b514d075fdd4e9f7a7180f8576.wav",
+        "bytes": 186924,
+        "sha256": "99e7b72e7ad0d072cf32ddf388db9726bcd021e31ac38ead96fc6eb5cdcce630"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/studio-track-organizer-png-35ecb60666e201fc821b5db102a466dfed5b7b46.png",
+        "bytes": 98124,
+        "sha256": "d2ddac0fbff6bb557b169d4a5711296ee9d1434e61d3e610487b9c96a0b1e4b2"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/attachments/track32-wav-47485e193521de007598417328fc4ded97b54cec.wav",
+        "bytes": 705658,
+        "sha256": "25cc58c907ab525e64f848dc4fe9756971d3fe0ef03b21cb65204219f97ad316"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/capacity-audio.json",
+        "bytes": 177,
+        "sha256": "8790514eb0dedd51d66377f100e0fc55c1ab155ca2dbe1e583ac9363e1fe7a5a"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/stereo-ensemble.wav",
+        "bytes": 186924,
+        "sha256": "99e7b72e7ad0d072cf32ddf388db9726bcd021e31ac38ead96fc6eb5cdcce630"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/studio-track-organizer.png",
+        "bytes": 98124,
+        "sha256": "d2ddac0fbff6bb557b169d4a5711296ee9d1434e61d3e610487b9c96a0b1e4b2"
+      },
+      {
+        "path": "feature-results/track-capacity-32-simultan-e2c4e-mute-and-routed-stem-export-webkit/track32.wav",
+        "bytes": 705658,
+        "sha256": "25cc58c907ab525e64f848dc4fe9756971d3fe0ef03b21cb65204219f97ad316"
+      },
+      {
+        "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/attachments/capacity-package-json-a8d028cab61b93dcbcb954af599060d4a08bceab.json",
+        "bytes": 142,
+        "sha256": "3dcf40a26cf484593deed21a6ef62729c8ec8886d3cbaf2d96f92c8c337d1614"
+      },
+      {
+        "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/attachments/timeline-organizer-320px-png-d4fd0eefa90362ff874db02eda650582775c846b.png",
+        "bytes": 169177,
+        "sha256": "925cebdaaa7c269124967df23e479032c19cc55f901bc5a6b27c61f3eaa25146"
+      },
+      {
+        "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/attachments/track64-wav-97112d94cdce434f0d89485dfb316b2c38fbe191.wav",
+        "bytes": 11289658,
+        "sha256": "0e88e9ac025e62b3e534fa38c173257a6edb14b608ecc2ab59455c52ca39a0b7"
+      },
+      {
+        "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/capacity-package.json",
+        "bytes": 142,
+        "sha256": "3dcf40a26cf484593deed21a6ef62729c8ec8886d3cbaf2d96f92c8c337d1614"
+      },
+      {
+        "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/timeline-organizer-320px.png",
+        "bytes": 169177,
+        "sha256": "925cebdaaa7c269124967df23e479032c19cc55f901bc5a6b27c61f3eaa25146"
+      },
+      {
+        "path": "feature-results/track-capacity-64-Timeline-ca7d0--survive-a-portable-restore-webkit/track64.wav",
+        "bytes": 11289658,
+        "sha256": "0e88e9ac025e62b3e534fa38c173257a6edb14b608ecc2ab59455c52ca39a0b7"
+      },
+      {
+        "path": "feature-results/track-effects-pan-and-trem-d7586-ged-WAVs-and-live-recording-webkit/track-motion-measurements.json",
+        "bytes": 85,
+        "sha256": "3f3aaa2115ff27432217b6c5930895e75c3697228a232fe82b0f91a01a6a30d3"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-after.wav",
+        "bytes": 2116858,
+        "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-before.wav",
+        "bytes": 2116858,
+        "sha256": "b8165cf07c27c2dce013e1d76d84d7692a155d749b3e298567ed786cf0f5cd22"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-frozen-project.chromaforge.json",
+        "bytes": 9414599,
+        "sha256": "a5b31084213ab20c3cea06ab7a46e15712498c91019e06d63a1f795984e157f0"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-input-project.json",
+        "bytes": 712354,
+        "sha256": "dd14049b3e12ab6d45b5864957e90222a0ef673feb20b0fcbf9f9ce02c4fa9fc"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-5601e-rce-PCM-dry-level-and-pan-1-webkit/freeze-source-measurements.json",
+        "bytes": 6346,
+        "sha256": "bd3df32d8d514627666a90646b9d37374f869ebffc5ee6bbfd2e3c7f15b68702"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-after.wav",
+        "bytes": 1411258,
+        "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-before.wav",
+        "bytes": 1411258,
+        "sha256": "a64ed23515329b00220f44685ac26c849fa8e39b2fb9b1fc993a5d98861378a0"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-frozen-project.chromaforge.json",
+        "bytes": 8160175,
+        "sha256": "8df410e963fb63705a97e17355b73af03c0acdf65061d5c5f6a95aff0641c65f"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-input-project.json",
+        "bytes": 477237,
+        "sha256": "1f602048aa7695dde6c819e3afd74a1b59bb1467250f3be072a48f3c8eb6d8ad"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-82332-erial-inserts-and-pan--0-35-webkit/freeze-source-measurements.json",
+        "bytes": 4731,
+        "sha256": "3db7203d69818d174fce7e531400b4c6e8b9e5e686e9233d059155b0cb29f4d6"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-after.wav",
+        "bytes": 1411258,
+        "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-before.wav",
+        "bytes": 1411258,
+        "sha256": "3b97fd1127e5a55573b6b9c020853095a6273f30668655825390cd7670c2ee1a"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-frozen-project.chromaforge.json",
+        "bytes": 7846019,
+        "sha256": "acf215d7d5102213c922516328257ff0134af37ac5f4a9236ba032fabbf84418"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-input-project.json",
+        "bytes": 241187,
+        "sha256": "911a812b888743ee0a1db7ed6639b7e29e6e9c8f5780021615ada293be5afbbc"
+      },
+      {
+        "path": "feature-results/track-effects-raw-freeze-p-f2ea5-e-PCM-dry-level-and-pan-0-6-webkit/freeze-source-measurements.json",
+        "bytes": 4714,
+        "sha256": "af7757e2dd7ebb89aa3e83a0106215078a6980367679d2bab00971d609f71048"
+      },
+      {
+        "path": "feature-results/user-instrument-render-a-f-90713-rt-and-browser-AudioWorklet-webkit/held-16-sample-zones.wav",
+        "bytes": 431148,
+        "sha256": "f8c8884541c116bdf17a1b0b1e373f567b6f489d92955053b5f3d8858b543101"
+      },
+      {
+        "path": "feature-results/user-instrument-render-a-f-90713-rt-and-browser-AudioWorklet-webkit/natural-sample-end.wav",
+        "bytes": 447532,
+        "sha256": "3349afb3d9b97ebb20b83ea33701140b6983133bf7d976d18ca58d3b806fa27d"
+      },
+      {
+        "path": "feature-results/user-instrument-render-a-f-90713-rt-and-browser-AudioWorklet-webkit/sample-playback.json",
+        "bytes": 172,
+        "sha256": "47ec887a5469e16b604b0d990e10af5045f4a55cf9fdebd54997e375c553f723"
+      },
+      {
+        "path": "performance.wav",
+        "bytes": 175660,
+        "sha256": "22695403f650df600bc1687c77fc953d15a6292721dedd6f8a84c2e8ae685a9e"
+      },
+      {
+        "path": "project.chromaforge",
+        "bytes": 13278,
+        "sha256": "59fb085f81f80089b4193737893df6808e2b867cd85e64d4b7e6b59153ffb5a2"
+      },
+      {
+        "path": "release-features.json",
+        "bytes": 215543,
+        "sha256": "51ddc4c8523b397bdaa513784fed2ae2bef5def1e5e729a15cb86c3443099854"
+      },
+      {
+        "path": "release-progress.jsonl",
+        "bytes": 86311,
+        "sha256": "99a6c10ed1601a88929a65beef2fb5a7c8e2e0ba68021a790f9db3d964899e77"
+      }
+    ]
+  },
+  "independentCacheReview": {
+    "path": "/tmp/chromaforge-full-package-freeze-review.json",
+    "bytes": 14843,
+    "sha256": "3c84bae37b3152b5e27e0fa17d12f5ce09586e04fa16f439453014cd3ada14eb",
+    "scope": "Separately decoded actual raw cache PCM and compared before/cache/after records with the six corresponding isolated cases for each source layout. This is independent signal analysis, not an additional CI run."
+  },
+  "disposition": {
+    "diagnosticFailed": true,
+    "originalPcmMismatchReproduced": false,
+    "originalPcmMismatchCauseResolved": false,
+    "cableModuleImportFailureCauseResolved": false,
+    "runtimeFixInferred": false,
+    "toleranceChanged": false,
+    "releaseQualificationInferred": false,
+    "summary": "All three retained freeze pairs are byte-identical, including the mixed case, but the full replay failed on cable input initialization and restarted its worker early. Both the original PCM mismatch and this module-import failure remain unresolved. No runtime fix or release retry is implied by this record."
+  },
+  "provenance": {
+    "runApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46657255791",
+    "jobsApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46657255791/jobs?per_page=100",
+    "commitApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/git/commits/fa9545436293ea56b6cd84291b0254f2fed79048",
+    "logJob": 142676936926,
+    "logFile": "/tmp/chromaforge-webkit-package-diagnostic-job.log",
+    "logSha256": "14f66a51e001e7da89d2deecf753600f6165fb48b00407bc26be7362bf4f03c8",
+    "reportFiles": [
+      "release-features.json",
+      "evidence.json"
+    ],
+    "sourceMutationsByAudit": false,
+    "additionalCiRunsByAudit": 0,
+    "firstIsolatedSummaryUnchanged": {
+      "path": "/tmp/chromaforge-freeze-diagnostic-evidence.json",
+      "sha256": "a758b7eb6024d60dbb7e23c477842ab90651beac703fa22588b6e7f3b5304f2a"
+    }
+  }
+}

@@ -1,0 +1,1784 @@
+{
+  "kind": "webkit-recorder-module-diagnostic",
+  "version": "1.18.1",
+  "recordedAt": "2026-12-01T14:02:02.866593Z",
+  "workflow": {
+    "id": 46660895735,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46660895735",
+    "attempt": 1,
+    "branch": "work/webkit-freeze-diagnostic-20261201",
+    "diagnosticCommit": "f3a1b7986730783bdfa9d2b43084ae0b91594ee4",
+    "diagnosticTree": "251bfb258c3bc944c337de4eb89b5048b21bbb8d",
+    "parent": "fa9545436293ea56b6cd84291b0254f2fed79048",
+    "status": "completed",
+    "conclusion": "success",
+    "createdAt": "2026-12-01T13:51:48Z",
+    "updatedAt": "2026-12-01T13:54:39Z"
+  },
+  "testedDistribution": {
+    "candidateCommit": "64c122e07be1664dc140a618331941b9dd457bac",
+    "candidateTree": "e089bb8d04bbbc8ab86840c0ba7a30c516695a80",
+    "originatingRun": 46648560688,
+    "originatingArtifact": 15488172510,
+    "filename": "CHROMAFORGE-1.18.1.zip",
+    "bytes": 45029119,
+    "sha256": "dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6",
+    "runtimeEntry": "dist/assets/index-FfbUkflF.js",
+    "runtimeEntrySha256": "9678f8ca57cab4e59f6f36b3860c2a3884c94eb768492c194b641be2611c9bc6",
+    "runtimeRebuilt": false,
+    "verification": "The successful identity step asserted original candidate ZIP size, SHA-256, archive CRCs, safe entry paths, and runtime entry SHA-256. Each separate Playwright invocation served that extracted package with its own scripts/play.mjs server. No runtime build or mutation was performed by this diagnostic."
+  },
+  "environment": {
+    "os": "macOS 15.8.2",
+    "osBuild": "24H232",
+    "runnerImage": "macos-15-arm64",
+    "runnerImageVersion": "20261123.0558.1",
+    "arch": "arm64",
+    "node": "24.22.3",
+    "playwright": "1.65.1",
+    "browser": "WebKit",
+    "browserVersion": "27.2",
+    "playwrightBrowserRevision": "2388",
+    "physicalAudioOrMidiHardwareTested": false,
+    "calibrationFixture": "Simulated microphone/cable interface and MIDI keyboard"
+  },
+  "jobs": [
+    {
+      "id": 142689811541,
+      "name": "Diagnose WebKit recorder module loading",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T13:51:53Z",
+      "completed_at": "2026-12-01T13:54:39Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "number": 1,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:51:54Z",
+          "completed_at": "2026-12-01T13:51:56Z"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "number": 2,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:51:56Z",
+          "completed_at": "2026-12-01T13:52:01Z"
+        },
+        {
+          "name": "Run actions/setup-node@v4",
+          "number": 3,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:52:01Z",
+          "completed_at": "2026-12-01T13:52:04Z"
+        },
+        {
+          "name": "Run npm ci",
+          "number": 4,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:52:04Z",
+          "completed_at": "2026-12-01T13:52:09Z"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "number": 5,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:52:09Z",
+          "completed_at": "2026-12-01T13:52:13Z"
+        },
+        {
+          "name": "Verify and extract the unchanged release candidate",
+          "number": 6,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:52:13Z",
+          "completed_at": "2026-12-01T13:52:14Z"
+        },
+        {
+          "name": "Run npx --no-install playwright install webkit",
+          "number": 7,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:52:14Z",
+          "completed_at": "2026-12-01T13:52:28Z"
+        },
+        {
+          "name": "Repeat the original four-case prelude with standard Playwright traces",
+          "number": 8,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:52:28Z",
+          "completed_at": "2026-12-01T13:54:28Z"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "number": 9,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:54:28Z",
+          "completed_at": "2026-12-01T13:54:34Z"
+        },
+        {
+          "name": "Post Run actions/setup-node@v4",
+          "number": 17,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:54:34Z",
+          "completed_at": "2026-12-01T13:54:34Z"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "number": 18,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:54:34Z",
+          "completed_at": "2026-12-01T13:54:35Z"
+        },
+        {
+          "name": "Complete job",
+          "number": 19,
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-01T13:54:35Z",
+          "completed_at": "2026-12-01T13:54:37Z"
+        }
+      ]
+    },
+    {
+      "id": 142689814253,
+      "name": "verify",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:51:48Z",
+      "completed_at": "2026-12-01T13:51:48Z",
+      "steps": []
+    },
+    {
+      "id": 142689815146,
+      "name": "release-candidate",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:51:48Z",
+      "completed_at": "2026-12-01T13:51:48Z",
+      "steps": []
+    },
+    {
+      "id": 142689815196,
+      "name": "release",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:51:48Z",
+      "completed_at": "2026-12-01T13:51:48Z",
+      "steps": []
+    },
+    {
+      "id": 142689815216,
+      "name": "platform-smoke",
+      "status": "completed",
+      "conclusion": "skipped",
+      "started_at": "2026-12-01T13:51:48Z",
+      "completed_at": "2026-12-01T13:51:48Z",
+      "steps": []
+    }
+  ],
+  "isolation": {
+    "ordinaryJobs": [
+      {
+        "name": "verify",
+        "conclusion": "skipped",
+        "stepCount": 0
+      },
+      {
+        "name": "release-candidate",
+        "conclusion": "skipped",
+        "stepCount": 0
+      },
+      {
+        "name": "release",
+        "conclusion": "skipped",
+        "stepCount": 0
+      },
+      {
+        "name": "platform-smoke",
+        "conclusion": "skipped",
+        "stepCount": 0
+      }
+    ],
+    "ordinaryVerifyAndReleaseGroupsSkipped": true,
+    "defaultBranchOrReleaseMutatedByDiagnostic": false,
+    "mainReleaseGatesStillRequired": true
+  },
+  "execution": {
+    "separateCliInvocations": 3,
+    "casesPerInvocation": 4,
+    "testFiles": [
+      "e2e/aligned-stems.spec.ts",
+      "e2e/borrowed-daylight.spec.ts",
+      "e2e/cable-calibration.spec.ts"
+    ],
+    "useRepeatEachToRepeatSequence": false,
+    "workersPerInvocation": 1,
+    "fullyParallel": false,
+    "repeatEach": 1,
+    "retries": 0,
+    "headless": true,
+    "baseUrl": "http://127.0.0.1:4181",
+    "reuseExistingServer": false,
+    "serverCommand": "node .freeze-package/CHROMAFORGE-1.18.1/scripts/play.mjs",
+    "trace": {
+      "mode": "on",
+      "snapshots": true,
+      "sources": true,
+      "screenshots": false
+    },
+    "instrumentation": "Built-in Playwright tracing plus a read-only finally attachment around the existing Input-ready assertion. The served runtime remained the original pinned archive.",
+    "configSource": "playwright.module-diagnostic.config.ts",
+    "configSha256": "d11668e1a387710478574b5153d124b66d27ee8234d40a142206e36ebdd92ffd"
+  },
+  "results": {
+    "cases": 12,
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "flaky": 0,
+    "retries": 0,
+    "allRepetitionsPreserveFirstFourCaseOrder": true,
+    "allRepetitionsUseUninterruptedWorkerZero": true,
+    "originalModuleFailureReproduced": false,
+    "repetitions": [
+      {
+        "repetition": 1,
+        "report": {
+          "path": "repetition-1/report.json",
+          "bytes": 16300,
+          "sha256": "2f7c9418a46884e80b3da7378e6d9ee6b5e95b40984122253b6dfc44bbb75f1c"
+        },
+        "stats": {
+          "startTime": "2026-12-01T13:52:29.268Z",
+          "duration": 39342.217,
+          "expected": 4,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "playwrightVersion": "1.65.1",
+        "workers": 1,
+        "retries": 0,
+        "repeatEach": 1,
+        "sameFirstFourCaseOrderAsOriginalFullRun": true,
+        "uninterruptedWorkerZero": true,
+        "cases": [
+          {
+            "order": 1,
+            "file": "e2e/aligned-stems.spec.ts",
+            "declarationLine": 14,
+            "title": "places aligned desktop stems at the cursor in a single undoable edit and exports their original float WAVs",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:52:30.061Z",
+            "durationMs": 5799,
+            "timeoutMs": 90000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-1/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 2,
+            "file": "e2e/borrowed-daylight.spec.ts",
+            "declarationLine": 6,
+            "title": "Borrowed Daylight previews, opens and exports a full studio master and an isolated recorded guitar",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:52:37.171Z",
+            "durationMs": 16999,
+            "timeoutMs": 180000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "arrangement-levels",
+                "contentType": "application/json",
+                "bytes": 990,
+                "sha256": "df7d4035a1650879856398ed24dafaf25c4b4f435bc1a56c9d09c5b366f4e766",
+                "inlineInReport": true
+              },
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-1/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 3,
+            "file": "e2e/borrowed-daylight.spec.ts",
+            "declarationLine": 133,
+            "title": "replacing a session from either demo picker keeps the project tempo undoable",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:52:54.633Z",
+            "durationMs": 1960,
+            "timeoutMs": 90000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-1/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 4,
+            "file": "e2e/cable-calibration.spec.ts",
+            "declarationLine": 191,
+            "title": "a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:52:56.647Z",
+            "durationMs": 11761,
+            "timeoutMs": 75000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "virtual-interface-input-opening.json",
+                "contentType": "application/json",
+                "bytes": 541,
+                "sha256": "e562687282cd3bbf07d64c173a72c05235ffa7bd914753a31c984914c9bdb928",
+                "data": {
+                  "capturedAt": 7367,
+                  "timeOrigin": 1796133176854,
+                  "context": {
+                    "state": "running",
+                    "sampleRate": 48000,
+                    "currentTime": 6.773333333333333,
+                    "sinkId": "cable-output"
+                  },
+                  "selectedSink": "cable-output",
+                  "getUserMediaCalls": 4,
+                  "tracks": [
+                    {
+                      "kind": "audio",
+                      "readyState": "ended"
+                    },
+                    {
+                      "kind": "audio",
+                      "readyState": "ended"
+                    },
+                    {
+                      "kind": "audio",
+                      "readyState": "live"
+                    }
+                  ],
+                  "takeStatus": "Input ready. Check the meter, then record.",
+                  "resources": []
+                }
+              },
+              {
+                "name": "virtual-interface-timing.json",
+                "contentType": "application/json",
+                "bytes": 203,
+                "sha256": "7510a6a5938d5cffb17c5697a71b97b796ba10ee1c5e039bad471b7e48a6f9f4",
+                "data": {
+                  "sampleRate": 48000,
+                  "measuredFrames": 5024,
+                  "placementSeconds": 0.5413333333333341,
+                  "onsetResidualMilliseconds": [
+                    -2.5208333333325283,
+                    -2.5208333333324173,
+                    -2.5208333333326394
+                  ],
+                  "midiGapRms": 0.04689664932839747
+                }
+              },
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-1/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "repetition": 2,
+        "report": {
+          "path": "repetition-2/report.json",
+          "bytes": 16321,
+          "sha256": "8f4e172f82885a228ed64f67c28d70ef876d6ba4ec06300434a733228768da21"
+        },
+        "stats": {
+          "startTime": "2026-12-01T13:53:09.593Z",
+          "duration": 39246.462999999996,
+          "expected": 4,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "playwrightVersion": "1.65.1",
+        "workers": 1,
+        "retries": 0,
+        "repeatEach": 1,
+        "sameFirstFourCaseOrderAsOriginalFullRun": true,
+        "uninterruptedWorkerZero": true,
+        "cases": [
+          {
+            "order": 1,
+            "file": "e2e/aligned-stems.spec.ts",
+            "declarationLine": 14,
+            "title": "places aligned desktop stems at the cursor in a single undoable edit and exports their original float WAVs",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:53:10.241Z",
+            "durationMs": 3428,
+            "timeoutMs": 90000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-2/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 2,
+            "file": "e2e/borrowed-daylight.spec.ts",
+            "declarationLine": 6,
+            "title": "Borrowed Daylight previews, opens and exports a full studio master and an isolated recorded guitar",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:53:14.116Z",
+            "durationMs": 20003,
+            "timeoutMs": 180000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "arrangement-levels",
+                "contentType": "application/json",
+                "bytes": 991,
+                "sha256": "f11e328c9431f8c431836b60d1ed32eb74183723784f88f4f814e35a3174acc4",
+                "inlineInReport": true
+              },
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-2/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 3,
+            "file": "e2e/borrowed-daylight.spec.ts",
+            "declarationLine": 133,
+            "title": "replacing a session from either demo picker keeps the project tempo undoable",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:53:34.627Z",
+            "durationMs": 2200,
+            "timeoutMs": 90000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-2/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 4,
+            "file": "e2e/cable-calibration.spec.ts",
+            "declarationLine": 191,
+            "title": "a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:53:36.911Z",
+            "durationMs": 11710,
+            "timeoutMs": 75000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "virtual-interface-input-opening.json",
+                "contentType": "application/json",
+                "bytes": 527,
+                "sha256": "64397231310794a645f7a9147ac49e9ac3595cb5b00d9f3954ae95f097ab0b66",
+                "data": {
+                  "capturedAt": 7025,
+                  "timeOrigin": 1796133217208,
+                  "context": {
+                    "state": "running",
+                    "sampleRate": 48000,
+                    "currentTime": 6.6,
+                    "sinkId": "cable-output"
+                  },
+                  "selectedSink": "cable-output",
+                  "getUserMediaCalls": 4,
+                  "tracks": [
+                    {
+                      "kind": "audio",
+                      "readyState": "ended"
+                    },
+                    {
+                      "kind": "audio",
+                      "readyState": "ended"
+                    },
+                    {
+                      "kind": "audio",
+                      "readyState": "live"
+                    }
+                  ],
+                  "takeStatus": "Input ready. Check the meter, then record.",
+                  "resources": []
+                }
+              },
+              {
+                "name": "virtual-interface-timing.json",
+                "contentType": "application/json",
+                "bytes": 224,
+                "sha256": "d70d95c85642b5763e85d6be57e5b962f326cf7a13fd3da6b9b7aecf05d1d079",
+                "data": {
+                  "sampleRate": 48000,
+                  "measuredFrames": 5024,
+                  "placementSeconds": 0.46933333333333394,
+                  "onsetResidualMilliseconds": [
+                    -2.5208333333327504,
+                    -2.5208333333326394,
+                    -2.5208333333328614,
+                    -2.5208333333326394
+                  ],
+                  "midiGapRms": 0.06239409377675439
+                }
+              },
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-2/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "repetition": 3,
+        "report": {
+          "path": "repetition-3/report.json",
+          "bytes": 16328,
+          "sha256": "0e550a172d4e0213cb9217bc222e3247b5e602b6282cf432c792f6ac6b65c1d3"
+        },
+        "stats": {
+          "startTime": "2026-12-01T13:53:49.777Z",
+          "duration": 38717.771,
+          "expected": 4,
+          "skipped": 0,
+          "unexpected": 0,
+          "flaky": 0
+        },
+        "playwrightVersion": "1.65.1",
+        "workers": 1,
+        "retries": 0,
+        "repeatEach": 1,
+        "sameFirstFourCaseOrderAsOriginalFullRun": true,
+        "uninterruptedWorkerZero": true,
+        "cases": [
+          {
+            "order": 1,
+            "file": "e2e/aligned-stems.spec.ts",
+            "declarationLine": 14,
+            "title": "places aligned desktop stems at the cursor in a single undoable edit and exports their original float WAVs",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:53:50.298Z",
+            "durationMs": 2897,
+            "timeoutMs": 90000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-3/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 2,
+            "file": "e2e/borrowed-daylight.spec.ts",
+            "declarationLine": 6,
+            "title": "Borrowed Daylight previews, opens and exports a full studio master and an isolated recorded guitar",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:53:53.546Z",
+            "durationMs": 18469,
+            "timeoutMs": 180000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "arrangement-levels",
+                "contentType": "application/json",
+                "bytes": 990,
+                "sha256": "84ad504f29feff64f07125e440080048ba2d453e586b8a0fb979938201dc8283",
+                "inlineInReport": true
+              },
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-3/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 3,
+            "file": "e2e/borrowed-daylight.spec.ts",
+            "declarationLine": 133,
+            "title": "replacing a session from either demo picker keeps the project tempo undoable",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:54:12.639Z",
+            "durationMs": 2470,
+            "timeoutMs": 90000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-3/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip"
+              }
+            ]
+          },
+          {
+            "order": 4,
+            "file": "e2e/cable-calibration.spec.ts",
+            "declarationLine": 191,
+            "title": "a musician retries microphone permission, calibrates a named cable and records an aligned WAV with a simulated MIDI keyboard",
+            "status": "passed",
+            "testStatus": "expected",
+            "workerIndex": 0,
+            "parallelIndex": 0,
+            "retry": 0,
+            "startTime": "2026-12-01T13:54:15.385Z",
+            "durationMs": 12890,
+            "timeoutMs": 75000,
+            "errors": [],
+            "attachments": [
+              {
+                "name": "virtual-interface-input-opening.json",
+                "contentType": "application/json",
+                "bytes": 541,
+                "sha256": "f5d1e1b03344d646d4308aa5897ff8dad62698885b99c174be06bbe476482239",
+                "data": {
+                  "capturedAt": 7884,
+                  "timeOrigin": 1796133255688,
+                  "context": {
+                    "state": "running",
+                    "sampleRate": 48000,
+                    "currentTime": 6.938666666666666,
+                    "sinkId": "cable-output"
+                  },
+                  "selectedSink": "cable-output",
+                  "getUserMediaCalls": 4,
+                  "tracks": [
+                    {
+                      "kind": "audio",
+                      "readyState": "ended"
+                    },
+                    {
+                      "kind": "audio",
+                      "readyState": "ended"
+                    },
+                    {
+                      "kind": "audio",
+                      "readyState": "live"
+                    }
+                  ],
+                  "takeStatus": "Input ready. Check the meter, then record.",
+                  "resources": []
+                }
+              },
+              {
+                "name": "virtual-interface-timing.json",
+                "contentType": "application/json",
+                "bytes": 224,
+                "sha256": "e76118d548c590fe20a55880e5a08495b2d213620b7db6861814abc6d1226f14",
+                "data": {
+                  "sampleRate": 48000,
+                  "measuredFrames": 5024,
+                  "placementSeconds": 0.45333333333333325,
+                  "onsetResidualMilliseconds": [
+                    -2.5208333333334165,
+                    -2.5208333333334165,
+                    -2.5208333333333055,
+                    -2.5208333333335275
+                  ],
+                  "midiGapRms": 0.05621213180440044
+                }
+              },
+              {
+                "name": "trace",
+                "contentType": "application/zip",
+                "path": "repetition-3/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "traceSummary": {
+    "traceFiles": 12,
+    "allTraceCrcsVerified": true,
+    "parsedRecords": 6604,
+    "eventCounts": {
+      "context-options": 36,
+      "before": 1136,
+      "after": 1136,
+      "event": 27,
+      "frame-snapshot": 966,
+      "log": 2304,
+      "input": 216,
+      "console": 3,
+      "resource-snapshot": 780
+    },
+    "networkStatusCounts": {
+      "200": 708,
+      "404": 3,
+      "206": 69
+    },
+    "sourceEntries": 21,
+    "everyTraceContainsSource": true,
+    "screencastFrames": 0,
+    "nonWorklet404s": {
+      "count": 3,
+      "url": "http://127.0.0.1:4181/CHROMAFORGE-1.18.1.zip",
+      "case": "aligned-stems.spec.ts, once in each repetition",
+      "matchingConsoleErrorCount": 3,
+      "note": "These are the only recorded404 responses and console events across the12 traces; they are not worklet requests. All case assertions passed."
+    },
+    "inventory": [
+      {
+        "path": "repetition-1/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip",
+        "bytes": 187595,
+        "sha256": "c14c9d9dac3da8b339be1f882c2f844956e433f8e505d0f45106db1f4972a414",
+        "entries": 21,
+        "sourceEntries": 1,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 61,
+          "after": 61,
+          "event": 2,
+          "frame-snapshot": 50,
+          "log": 118,
+          "input": 11,
+          "console": 1,
+          "resource-snapshot": 27
+        },
+        "networkStatusCounts": {
+          "200": 26,
+          "404": 1
+        },
+        "parsedRecords": 334,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/bba11bc14d8cd76beff41cb368a63a4e5622938f.ts"
+        ]
+      },
+      {
+        "path": "repetition-1/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip",
+        "bytes": 6544318,
+        "sha256": "5f31a630797b453c286852753936afcc8177fa9ee51fb7e54b5878e0cd1f4e91",
+        "entries": 114,
+        "sourceEntries": 3,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 121,
+          "after": 121,
+          "event": 4,
+          "log": 247,
+          "frame-snapshot": 96,
+          "input": 27,
+          "resource-snapshot": 135
+        },
+        "networkStatusCounts": {
+          "200": 112,
+          "206": 23
+        },
+        "parsedRecords": 754,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/7b9c579de4ba2b588b6def4a0c804250287430d5.ts",
+          "src/5260c7af7407496a488cb7e37bbccf997c777765.ts",
+          "src/b792169b72c28b745b9956d32a09a0ed64c0558a.ts"
+        ]
+      },
+      {
+        "path": "repetition-1/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip",
+        "bytes": 206891,
+        "sha256": "8faa84a18416f5a6748a8283d8bfc1b0f1a51bc6df83fa83edb7bc0da4de5cc6",
+        "entries": 24,
+        "sourceEntries": 1,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 50,
+          "after": 50,
+          "event": 1,
+          "log": 125,
+          "frame-snapshot": 49,
+          "input": 12,
+          "resource-snapshot": 34
+        },
+        "networkStatusCounts": {
+          "200": 34
+        },
+        "parsedRecords": 324,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/7b9c579de4ba2b588b6def4a0c804250287430d5.ts"
+        ]
+      },
+      {
+        "path": "repetition-1/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+        "bytes": 264068,
+        "sha256": "30793dd7221bdf41b5e54f8fbe48a44b2b741e3c52fae302404f4fadb191d087",
+        "entries": 44,
+        "sourceEntries": 2,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 146,
+          "after": 146,
+          "event": 2,
+          "frame-snapshot": 126,
+          "log": 282,
+          "input": 22,
+          "resource-snapshot": 64
+        },
+        "networkStatusCounts": {
+          "200": 64
+        },
+        "parsedRecords": 791,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/4d64ab6a89657501956589f869faaa9c4e2bc7f0.ts",
+          "src/43c84a48c2999053b40bcbdbd21ba0917bc7c179.ts"
+        ]
+      },
+      {
+        "path": "repetition-2/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip",
+        "bytes": 187522,
+        "sha256": "01ca5e9c708f005d5011d631712d454507aa70de9780f60bd66cbe4cdf865757",
+        "entries": 21,
+        "sourceEntries": 1,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 61,
+          "after": 61,
+          "event": 2,
+          "frame-snapshot": 51,
+          "log": 118,
+          "input": 11,
+          "console": 1,
+          "resource-snapshot": 27
+        },
+        "networkStatusCounts": {
+          "200": 26,
+          "404": 1
+        },
+        "parsedRecords": 335,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/bba11bc14d8cd76beff41cb368a63a4e5622938f.ts"
+        ]
+      },
+      {
+        "path": "repetition-2/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip",
+        "bytes": 6544503,
+        "sha256": "64200b3150d73ed508b2c7b63235c30fa7b8272f7485f613804fdf40a3f21b29",
+        "entries": 114,
+        "sourceEntries": 3,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 121,
+          "after": 121,
+          "event": 4,
+          "frame-snapshot": 97,
+          "log": 247,
+          "input": 27,
+          "resource-snapshot": 135
+        },
+        "networkStatusCounts": {
+          "200": 112,
+          "206": 23
+        },
+        "parsedRecords": 755,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/7b9c579de4ba2b588b6def4a0c804250287430d5.ts",
+          "src/5260c7af7407496a488cb7e37bbccf997c777765.ts",
+          "src/b792169b72c28b745b9956d32a09a0ed64c0558a.ts"
+        ]
+      },
+      {
+        "path": "repetition-2/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip",
+        "bytes": 206880,
+        "sha256": "027e7ae874f5f1bbf6824989057ee1418970e644e6cb4d99a2f02d35ba508b3a",
+        "entries": 24,
+        "sourceEntries": 1,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 50,
+          "after": 50,
+          "event": 1,
+          "log": 125,
+          "frame-snapshot": 49,
+          "input": 12,
+          "resource-snapshot": 34
+        },
+        "networkStatusCounts": {
+          "200": 34
+        },
+        "parsedRecords": 324,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/7b9c579de4ba2b588b6def4a0c804250287430d5.ts"
+        ]
+      },
+      {
+        "path": "repetition-2/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+        "bytes": 264196,
+        "sha256": "95f3b7ef6475e001d9aca8f17f237bbf99d645450c7cf27b630c7529ff760841",
+        "entries": 44,
+        "sourceEntries": 2,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 147,
+          "after": 147,
+          "event": 2,
+          "frame-snapshot": 126,
+          "log": 277,
+          "input": 22,
+          "resource-snapshot": 64
+        },
+        "networkStatusCounts": {
+          "200": 64
+        },
+        "parsedRecords": 788,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/4d64ab6a89657501956589f869faaa9c4e2bc7f0.ts",
+          "src/43c84a48c2999053b40bcbdbd21ba0917bc7c179.ts"
+        ]
+      },
+      {
+        "path": "repetition-3/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip",
+        "bytes": 187469,
+        "sha256": "048e895e9a3f7636141a4bb1edd56dc74169b3f53bcb59640c0610a7a3b7d76a",
+        "entries": 21,
+        "sourceEntries": 1,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 61,
+          "after": 61,
+          "event": 2,
+          "frame-snapshot": 51,
+          "log": 118,
+          "input": 11,
+          "console": 1,
+          "resource-snapshot": 27
+        },
+        "networkStatusCounts": {
+          "200": 26,
+          "404": 1
+        },
+        "parsedRecords": 335,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/bba11bc14d8cd76beff41cb368a63a4e5622938f.ts"
+        ]
+      },
+      {
+        "path": "repetition-3/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip",
+        "bytes": 6544052,
+        "sha256": "447ca9b8a032d2fd446e6836c883c3d2b7066e0295cebdbdaeee007550651536",
+        "entries": 114,
+        "sourceEntries": 3,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 121,
+          "after": 121,
+          "event": 4,
+          "log": 247,
+          "frame-snapshot": 96,
+          "input": 27,
+          "resource-snapshot": 135
+        },
+        "networkStatusCounts": {
+          "200": 112,
+          "206": 23
+        },
+        "parsedRecords": 754,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/7b9c579de4ba2b588b6def4a0c804250287430d5.ts",
+          "src/5260c7af7407496a488cb7e37bbccf997c777765.ts",
+          "src/b792169b72c28b745b9956d32a09a0ed64c0558a.ts"
+        ]
+      },
+      {
+        "path": "repetition-3/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip",
+        "bytes": 206890,
+        "sha256": "840997e65d53e486c3ed6fb49d7749324832d0dc095982cd56fb1c364ca348dd",
+        "entries": 24,
+        "sourceEntries": 1,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 50,
+          "after": 50,
+          "event": 1,
+          "log": 125,
+          "frame-snapshot": 49,
+          "input": 12,
+          "resource-snapshot": 34
+        },
+        "networkStatusCounts": {
+          "200": 34
+        },
+        "parsedRecords": 324,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/7b9c579de4ba2b588b6def4a0c804250287430d5.ts"
+        ]
+      },
+      {
+        "path": "repetition-3/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+        "bytes": 264628,
+        "sha256": "7fd1e63fd042d2e15bbc561e6f313b761355fce09740ee551bc5d4812c1728c4",
+        "entries": 44,
+        "sourceEntries": 2,
+        "eventCounts": {
+          "context-options": 3,
+          "before": 147,
+          "after": 147,
+          "event": 2,
+          "frame-snapshot": 126,
+          "log": 275,
+          "input": 22,
+          "resource-snapshot": 64
+        },
+        "networkStatusCounts": {
+          "200": 64
+        },
+        "parsedRecords": 786,
+        "crcVerified": true,
+        "sourceFiles": [
+          "src/4d64ab6a89657501956589f869faaa9c4e2bc7f0.ts",
+          "src/43c84a48c2999053b40bcbdbd21ba0917bc7c179.ts"
+        ]
+      }
+    ]
+  },
+  "moduleLoadingEvidence": {
+    "cableNetworkSnapshotsPerRepetition": 64,
+    "workletRequestsPerRepetition": 6,
+    "allCableNetworkStatuses200": true,
+    "workletNames": [
+      "instrument",
+      "ducker",
+      "production-dynamics",
+      "capture",
+      "probe",
+      "take-processor"
+    ],
+    "allSixWorkletBodiesRetainedAndIdenticalAcrossRepetitions": true,
+    "takeProcessor": {
+      "urlPath": "/assets/take-processor-Fb_DztQa.js",
+      "bytes": 4697,
+      "sha256": "c37c4d1d5d1c48b2118a0680f6c82370eac56c9dac0643698193710d5473be77",
+      "contentType": "text/javascript; charset=utf-8",
+      "xContentTypeOptions": "nosniff"
+    },
+    "probe": {
+      "urlPath": "/assets/probe-BeobQYDQ.js",
+      "bytes": 1442,
+      "sha256": "2a4844457f686d29f84e04fa5d7b26c3e08382a16e590e13c01a843d4d6432b3"
+    },
+    "openingAttachments": {
+      "contextState": "running",
+      "sampleRateHz": 48000,
+      "selectedSink": "cable-output",
+      "getUserMediaCalls": 4,
+      "streamTrackStates": [
+        "ended",
+        "ended",
+        "live"
+      ],
+      "takeStatus": "Input ready. Check the meter, then record.",
+      "performanceResourceListsEmpty": true,
+      "resourceListLimitation": "The empty Performance resource arrays do not mean no module fetches occurred; the native Playwright network traces retained those requests and bodies."
+    },
+    "independentTraceReview": {
+      "path": "/tmp/chromaforge-module-trace-review.json",
+      "bytes": 17563,
+      "sha256": "6106d0a9680239fc3f28100b989f8814e4534f7d19f8212b9bb51f42ad21e0d6",
+      "review": {
+        "scope": "Read-only inspection of three cable-calibration traces; no reruns or source changes",
+        "repetitions": [
+          {
+            "repetition": "repetition-1",
+            "tracePath": "/tmp/chromaforge-webkit-module-diagnostic/repetition-1/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+            "traceSha256": "30793dd7221bdf41b5e54f8fbe48a44b2b741e3c52fae302404f4fadb191d087",
+            "networkSnapshotCount": 64,
+            "non200NetworkSnapshots": [],
+            "workletRequests": [
+              {
+                "url": "http://127.0.0.1:4181/assets/instrument-9v-mgx3S.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 34.531,
+                "startedDateTime": "2026-12-01T13:52:57.194Z",
+                "bodyResource": "resources/8d31a65915af77a1c5f17eddf46dbb93b03ce19a.js",
+                "retainedBytes": 60072,
+                "bodySha256": "227ffb11536c3da891a8712093790d96874e9fb285121cc583288422d56d811a"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/ducker-yzWLngGW.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 34.451,
+                "startedDateTime": "2026-12-01T13:52:57.195Z",
+                "bodyResource": "resources/cba0f7dcd9a32bf811d3ca3c82d5c583ee9e8274.js",
+                "retainedBytes": 2054,
+                "bodySha256": "cfa1380f5f26d278b1c4a11dd240b8c7984cea844152adf5a3612a421a97339f"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/production-dynamics-DFiUXLrK.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 34.485,
+                "startedDateTime": "2026-12-01T13:52:57.195Z",
+                "bodyResource": "resources/ffb93b24185909ade807c8f9550c95b95e1cf770.js",
+                "retainedBytes": 5174,
+                "bodySha256": "29ea8f727b68047c61c6af846cf3a724df87d1b4e4b37c4514fc1c039e8f256f"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/capture-D4fJNjWD.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 35.278999999999996,
+                "startedDateTime": "2026-12-01T13:52:57.195Z",
+                "bodyResource": "resources/e543eac4c0ebf2ee07fc012f1343501a8fd956a4.js",
+                "retainedBytes": 3443,
+                "bodySha256": "ee18f2949acb5973ab2061ca5de5890c1f5449184d6734233f3c6cff912d8529"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/probe-BeobQYDQ.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 15.036,
+                "startedDateTime": "2026-12-01T13:52:59.209Z",
+                "bodyResource": "resources/7018368bd752ca77c8f2790ee7ec4521be1e3d81.js",
+                "retainedBytes": 1442,
+                "bodySha256": "2a4844457f686d29f84e04fa5d7b26c3e08382a16e590e13c01a843d4d6432b3"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/take-processor-Fb_DztQa.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 9.241,
+                "startedDateTime": "2026-12-01T13:53:04.156Z",
+                "bodyResource": "resources/1054959ec4ec88b60e591151844ac3910b441a72.js",
+                "retainedBytes": 4697,
+                "bodySha256": "c37c4d1d5d1c48b2118a0680f6c82370eac56c9dac0643698193710d5473be77"
+              }
+            ],
+            "traceEventMethods": [
+              {
+                "class": "BrowserContext",
+                "method": "page"
+              },
+              {
+                "class": "BrowserContext",
+                "method": "download"
+              }
+            ],
+            "consoleEventCount": 0,
+            "pageErrorEventCount": 0,
+            "errorBearingEvents": [],
+            "attachments": {
+              "virtual-interface-input-opening.json": {
+                "capturedAt": 7367,
+                "timeOrigin": 1796133176854,
+                "context": {
+                  "state": "running",
+                  "sampleRate": 48000,
+                  "currentTime": 6.773333333333333,
+                  "sinkId": "cable-output"
+                },
+                "selectedSink": "cable-output",
+                "getUserMediaCalls": 4,
+                "tracks": [
+                  {
+                    "kind": "audio",
+                    "readyState": "ended"
+                  },
+                  {
+                    "kind": "audio",
+                    "readyState": "ended"
+                  },
+                  {
+                    "kind": "audio",
+                    "readyState": "live"
+                  }
+                ],
+                "takeStatus": "Input ready. Check the meter, then record.",
+                "resources": []
+              },
+              "virtual-interface-timing.json": {
+                "sampleRate": 48000,
+                "measuredFrames": 5024,
+                "placementSeconds": 0.5413333333333341,
+                "onsetResidualMilliseconds": [
+                  -2.5208333333325283,
+                  -2.5208333333324173,
+                  -2.5208333333326394
+                ],
+                "midiGapRms": 0.04689664932839747
+              }
+            }
+          },
+          {
+            "repetition": "repetition-2",
+            "tracePath": "/tmp/chromaforge-webkit-module-diagnostic/repetition-2/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+            "traceSha256": "95f3b7ef6475e001d9aca8f17f237bbf99d645450c7cf27b630c7529ff760841",
+            "networkSnapshotCount": 64,
+            "non200NetworkSnapshots": [],
+            "workletRequests": [
+              {
+                "url": "http://127.0.0.1:4181/assets/instrument-9v-mgx3S.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 21.192999999999998,
+                "startedDateTime": "2026-12-01T13:53:37.540Z",
+                "bodyResource": "resources/8d31a65915af77a1c5f17eddf46dbb93b03ce19a.js",
+                "retainedBytes": 60072,
+                "bodySha256": "227ffb11536c3da891a8712093790d96874e9fb285121cc583288422d56d811a"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/ducker-yzWLngGW.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 21.121000000000002,
+                "startedDateTime": "2026-12-01T13:53:37.540Z",
+                "bodyResource": "resources/cba0f7dcd9a32bf811d3ca3c82d5c583ee9e8274.js",
+                "retainedBytes": 2054,
+                "bodySha256": "cfa1380f5f26d278b1c4a11dd240b8c7984cea844152adf5a3612a421a97339f"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/production-dynamics-DFiUXLrK.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 21.196,
+                "startedDateTime": "2026-12-01T13:53:37.540Z",
+                "bodyResource": "resources/ffb93b24185909ade807c8f9550c95b95e1cf770.js",
+                "retainedBytes": 5174,
+                "bodySha256": "29ea8f727b68047c61c6af846cf3a724df87d1b4e4b37c4514fc1c039e8f256f"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/capture-D4fJNjWD.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 23.98,
+                "startedDateTime": "2026-12-01T13:53:37.540Z",
+                "bodyResource": "resources/e543eac4c0ebf2ee07fc012f1343501a8fd956a4.js",
+                "retainedBytes": 3443,
+                "bodySha256": "ee18f2949acb5973ab2061ca5de5890c1f5449184d6734233f3c6cff912d8529"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/probe-BeobQYDQ.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 3.303,
+                "startedDateTime": "2026-12-01T13:53:39.089Z",
+                "bodyResource": "resources/7018368bd752ca77c8f2790ee7ec4521be1e3d81.js",
+                "retainedBytes": 1442,
+                "bodySha256": "2a4844457f686d29f84e04fa5d7b26c3e08382a16e590e13c01a843d4d6432b3"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/take-processor-Fb_DztQa.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 21.703,
+                "startedDateTime": "2026-12-01T13:53:44.028Z",
+                "bodyResource": "resources/1054959ec4ec88b60e591151844ac3910b441a72.js",
+                "retainedBytes": 4697,
+                "bodySha256": "c37c4d1d5d1c48b2118a0680f6c82370eac56c9dac0643698193710d5473be77"
+              }
+            ],
+            "traceEventMethods": [
+              {
+                "class": "BrowserContext",
+                "method": "page"
+              },
+              {
+                "class": "BrowserContext",
+                "method": "download"
+              }
+            ],
+            "consoleEventCount": 0,
+            "pageErrorEventCount": 0,
+            "errorBearingEvents": [],
+            "attachments": {
+              "virtual-interface-input-opening.json": {
+                "capturedAt": 7025,
+                "timeOrigin": 1796133217208,
+                "context": {
+                  "state": "running",
+                  "sampleRate": 48000,
+                  "currentTime": 6.6,
+                  "sinkId": "cable-output"
+                },
+                "selectedSink": "cable-output",
+                "getUserMediaCalls": 4,
+                "tracks": [
+                  {
+                    "kind": "audio",
+                    "readyState": "ended"
+                  },
+                  {
+                    "kind": "audio",
+                    "readyState": "ended"
+                  },
+                  {
+                    "kind": "audio",
+                    "readyState": "live"
+                  }
+                ],
+                "takeStatus": "Input ready. Check the meter, then record.",
+                "resources": []
+              },
+              "virtual-interface-timing.json": {
+                "sampleRate": 48000,
+                "measuredFrames": 5024,
+                "placementSeconds": 0.46933333333333394,
+                "onsetResidualMilliseconds": [
+                  -2.5208333333327504,
+                  -2.5208333333326394,
+                  -2.5208333333328614,
+                  -2.5208333333326394
+                ],
+                "midiGapRms": 0.06239409377675439
+              }
+            }
+          },
+          {
+            "repetition": "repetition-3",
+            "tracePath": "/tmp/chromaforge-webkit-module-diagnostic/repetition-3/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+            "traceSha256": "7fd1e63fd042d2e15bbc561e6f313b761355fce09740ee551bc5d4812c1728c4",
+            "networkSnapshotCount": 64,
+            "non200NetworkSnapshots": [],
+            "workletRequests": [
+              {
+                "url": "http://127.0.0.1:4181/assets/instrument-9v-mgx3S.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 57.281000000000006,
+                "startedDateTime": "2026-12-01T13:54:16.212Z",
+                "bodyResource": "resources/8d31a65915af77a1c5f17eddf46dbb93b03ce19a.js",
+                "retainedBytes": 60072,
+                "bodySha256": "227ffb11536c3da891a8712093790d96874e9fb285121cc583288422d56d811a"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/ducker-yzWLngGW.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 59.712,
+                "startedDateTime": "2026-12-01T13:54:16.213Z",
+                "bodyResource": "resources/cba0f7dcd9a32bf811d3ca3c82d5c583ee9e8274.js",
+                "retainedBytes": 2054,
+                "bodySha256": "cfa1380f5f26d278b1c4a11dd240b8c7984cea844152adf5a3612a421a97339f"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/production-dynamics-DFiUXLrK.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 60.412,
+                "startedDateTime": "2026-12-01T13:54:16.213Z",
+                "bodyResource": "resources/ffb93b24185909ade807c8f9550c95b95e1cf770.js",
+                "retainedBytes": 5174,
+                "bodySha256": "29ea8f727b68047c61c6af846cf3a724df87d1b4e4b37c4514fc1c039e8f256f"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/capture-D4fJNjWD.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 71.191,
+                "startedDateTime": "2026-12-01T13:54:16.212Z",
+                "bodyResource": "resources/e543eac4c0ebf2ee07fc012f1343501a8fd956a4.js",
+                "retainedBytes": 3443,
+                "bodySha256": "ee18f2949acb5973ab2061ca5de5890c1f5449184d6734233f3c6cff912d8529"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/probe-BeobQYDQ.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 29.526,
+                "startedDateTime": "2026-12-01T13:54:18.344Z",
+                "bodyResource": "resources/7018368bd752ca77c8f2790ee7ec4521be1e3d81.js",
+                "retainedBytes": 1442,
+                "bodySha256": "2a4844457f686d29f84e04fa5d7b26c3e08382a16e590e13c01a843d4d6432b3"
+              },
+              {
+                "url": "http://127.0.0.1:4181/assets/take-processor-Fb_DztQa.js",
+                "method": "GET",
+                "destination": "audioworklet",
+                "mode": "cors",
+                "status": 200,
+                "contentType": "text/javascript; charset=utf-8",
+                "nosniff": "nosniff",
+                "durationMs": 4.452999999999999,
+                "startedDateTime": "2026-12-01T13:54:23.431Z",
+                "bodyResource": "resources/1054959ec4ec88b60e591151844ac3910b441a72.js",
+                "retainedBytes": 4697,
+                "bodySha256": "c37c4d1d5d1c48b2118a0680f6c82370eac56c9dac0643698193710d5473be77"
+              }
+            ],
+            "traceEventMethods": [
+              {
+                "class": "BrowserContext",
+                "method": "page"
+              },
+              {
+                "class": "BrowserContext",
+                "method": "download"
+              }
+            ],
+            "consoleEventCount": 0,
+            "pageErrorEventCount": 0,
+            "errorBearingEvents": [],
+            "attachments": {
+              "virtual-interface-input-opening.json": {
+                "capturedAt": 7884,
+                "timeOrigin": 1796133255688,
+                "context": {
+                  "state": "running",
+                  "sampleRate": 48000,
+                  "currentTime": 6.938666666666666,
+                  "sinkId": "cable-output"
+                },
+                "selectedSink": "cable-output",
+                "getUserMediaCalls": 4,
+                "tracks": [
+                  {
+                    "kind": "audio",
+                    "readyState": "ended"
+                  },
+                  {
+                    "kind": "audio",
+                    "readyState": "ended"
+                  },
+                  {
+                    "kind": "audio",
+                    "readyState": "live"
+                  }
+                ],
+                "takeStatus": "Input ready. Check the meter, then record.",
+                "resources": []
+              },
+              "virtual-interface-timing.json": {
+                "sampleRate": 48000,
+                "measuredFrames": 5024,
+                "placementSeconds": 0.45333333333333325,
+                "onsetResidualMilliseconds": [
+                  -2.5208333333334165,
+                  -2.5208333333334165,
+                  -2.5208333333333055,
+                  -2.5208333333335275
+                ],
+                "midiGapRms": 0.05621213180440044
+              }
+            }
+          }
+        ],
+        "limits": [
+          "Successful reruns only; original failing request/response and native error stack were not captured.",
+          "Empty window Performance resource entries do not mean the AudioWorklet request was absent: actual audioworklet network snapshots and complete bodies are retained.",
+          "These trace records contain no direct addModule promise settlement, AudioWorkletProcessor registration/constructor/process execution, processorerror event or worklet-global native error stack.",
+          "Input-ready state and the completed exported-WAV timing assertions provide functional execution evidence in these successful runs; HTTP200 alone would not prove evaluation.",
+          "Tracing and finally evidence collection are diagnostic observations; no original failure cause or corrective runtime change was established."
+        ]
+      }
+    }
+  },
+  "artifact": {
+    "id": 15493669886,
+    "name": "webkit-module-diagnostic-1",
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46660895735/artifacts/15493669886",
+    "bytes": 74320499,
+    "sha256": "d2263f4dbcbf4458f5fda12063ec299f6a94f15504983cded9dfce07df1e26ed",
+    "downloadedBytesAndHashVerified": true,
+    "crcVerified": true,
+    "entryPathsChecked": true,
+    "fileCount": 24,
+    "uncompressedBytes": 80368987,
+    "downloadedZip": "/tmp/chromaforge-webkit-module-diagnostic.zip",
+    "extractedDirectory": "/tmp/chromaforge-webkit-module-diagnostic",
+    "inventory": [
+      {
+        "path": "repetition-1/report.json",
+        "bytes": 16300,
+        "sha256": "2f7c9418a46884e80b3da7378e6d9ee6b5e95b40984122253b6dfc44bbb75f1c"
+      },
+      {
+        "path": "repetition-1/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/aligned.chromaforge",
+        "bytes": 711913,
+        "sha256": "442f329230fb880378fd286bb642930e44067f1739ba5c2af5cd102b005faed7"
+      },
+      {
+        "path": "repetition-1/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip",
+        "bytes": 187595,
+        "sha256": "c14c9d9dac3da8b339be1f882c2f844956e433f8e505d0f45106db1f4972a414"
+      },
+      {
+        "path": "repetition-1/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/Borrowed-Daylight-24bit.wav",
+        "bytes": 18673244,
+        "sha256": "7160bafd8f646e3d23a5bd93ea0cbc50b01c8e8208d41291e8c96f53b501708a"
+      },
+      {
+        "path": "repetition-1/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/Borrowed-Daylight.chromaforge.json",
+        "bytes": 185185,
+        "sha256": "677faf06acdaa07a67814f4b587f4c0f67ede0e3b39085605f8017e7df029ad6"
+      },
+      {
+        "path": "repetition-1/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip",
+        "bytes": 6544318,
+        "sha256": "5f31a630797b453c286852753936afcc8177fa9ee51fb7e54b5878e0cd1f4e91"
+      },
+      {
+        "path": "repetition-1/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip",
+        "bytes": 206891,
+        "sha256": "8faa84a18416f5a6748a8283d8bfc1b0f1a51bc6df83fa83edb7bc0da4de5cc6"
+      },
+      {
+        "path": "repetition-1/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+        "bytes": 264068,
+        "sha256": "30793dd7221bdf41b5e54f8fbe48a44b2b741e3c52fae302404f4fadb191d087"
+      },
+      {
+        "path": "repetition-2/report.json",
+        "bytes": 16321,
+        "sha256": "8f4e172f82885a228ed64f67c28d70ef876d6ba4ec06300434a733228768da21"
+      },
+      {
+        "path": "repetition-2/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/aligned.chromaforge",
+        "bytes": 711913,
+        "sha256": "4eec7ce52750fd777bce3af4c5018f8e8562337f4ee692c7ab4828f03bc14438"
+      },
+      {
+        "path": "repetition-2/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip",
+        "bytes": 187522,
+        "sha256": "01ca5e9c708f005d5011d631712d454507aa70de9780f60bd66cbe4cdf865757"
+      },
+      {
+        "path": "repetition-2/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/Borrowed-Daylight-24bit.wav",
+        "bytes": 18673244,
+        "sha256": "2ed3057e69377b4f7b1d7c847033803deb3716021d60dcab56e6af3d14d11da9"
+      },
+      {
+        "path": "repetition-2/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/Borrowed-Daylight.chromaforge.json",
+        "bytes": 185185,
+        "sha256": "677faf06acdaa07a67814f4b587f4c0f67ede0e3b39085605f8017e7df029ad6"
+      },
+      {
+        "path": "repetition-2/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip",
+        "bytes": 6544503,
+        "sha256": "64200b3150d73ed508b2c7b63235c30fa7b8272f7485f613804fdf40a3f21b29"
+      },
+      {
+        "path": "repetition-2/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip",
+        "bytes": 206880,
+        "sha256": "027e7ae874f5f1bbf6824989057ee1418970e644e6cb4d99a2f02d35ba508b3a"
+      },
+      {
+        "path": "repetition-2/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+        "bytes": 264196,
+        "sha256": "95f3b7ef6475e001d9aca8f17f237bbf99d645450c7cf27b630c7529ff760841"
+      },
+      {
+        "path": "repetition-3/report.json",
+        "bytes": 16328,
+        "sha256": "0e550a172d4e0213cb9217bc222e3247b5e602b6282cf432c792f6ac6b65c1d3"
+      },
+      {
+        "path": "repetition-3/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/aligned.chromaforge",
+        "bytes": 711913,
+        "sha256": "9621e3ac58277bd206412f06af90518a2b106f0ec216474717ae7b5bc418f478"
+      },
+      {
+        "path": "repetition-3/results/aligned-stems-places-align-b3a3c-s-their-original-float-WAVs/trace.zip",
+        "bytes": 187469,
+        "sha256": "048e895e9a3f7636141a4bb1edd56dc74169b3f53bcb59640c0610a7a3b7d76a"
+      },
+      {
+        "path": "repetition-3/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/Borrowed-Daylight-24bit.wav",
+        "bytes": 18673244,
+        "sha256": "8b03e410377b57948b7e149ea44ed02dbd146bd9288c2601ff295a8c95db01b3"
+      },
+      {
+        "path": "repetition-3/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/Borrowed-Daylight.chromaforge.json",
+        "bytes": 185185,
+        "sha256": "677faf06acdaa07a67814f4b587f4c0f67ede0e3b39085605f8017e7df029ad6"
+      },
+      {
+        "path": "repetition-3/results/borrowed-daylight-Borrowed-354e4-an-isolated-recorded-guitar/trace.zip",
+        "bytes": 6544052,
+        "sha256": "447ca9b8a032d2fd446e6836c883c3d2b7066e0295cebdbdaeee007550651536"
+      },
+      {
+        "path": "repetition-3/results/borrowed-daylight-replacin-96a19--the-project-tempo-undoable/trace.zip",
+        "bytes": 206890,
+        "sha256": "840997e65d53e486c3ed6fb49d7749324832d0dc095982cd56fb1c364ca348dd"
+      },
+      {
+        "path": "repetition-3/results/cable-calibration-a-musici-fe1e2-h-a-simulated-MIDI-keyboard/trace.zip",
+        "bytes": 264628,
+        "sha256": "7fd1e63fd042d2e15bbc561e6f313b761355fce09740ee551bc5d4812c1728c4"
+      }
+    ]
+  },
+  "disposition": {
+    "summary": "The narrow traced prelude passed all12 cases with unchanged runtime bytes and no worker restart within any repetition. Each cable invocation fetched and retained the correct worklet responses and reached the existing input/recording/audio assertions. The earlier untraced module rejection was not reproduced, and its cause remains unresolved.",
+    "moduleFailureCauseResolved": false,
+    "originalFreezeFailureCauseResolved": false,
+    "runtimeFixInferred": false,
+    "assertionToleranceRelaxed": false,
+    "releaseQualificationInferred": false,
+    "limitations": [
+      "This diagnostic covers only the first four feature cases repeated in three fresh CLI invocations. It does not replay the full133-case suite or its preceding package smoke checks.",
+      "Standard tracing changes observation conditions relative to the failed untraced run.",
+      "There is no direct addModule promise result, processor execution event or native error stack in these traces. Successful UI and WAV assertions provide functional execution evidence for these passed runs.",
+      "The prior failure retained no network trace, so these successful responses cannot establish what happened during that failed module load."
+    ]
+  },
+  "provenance": {
+    "runApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46660895735",
+    "jobsApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/actions/runs/46660895735/jobs?per_page=100",
+    "commitApi": "https://api.github.com/repos/CyberBASSLord-666/CHROMAFORGE/git/commits/f3a1b7986730783bdfa9d2b43084ae0b91594ee4",
+    "logJob": 142689811541,
+    "logFile": "/tmp/chromaforge-webkit-module-diagnostic-job.log",
+    "logSha256": "6f8f4a43eb20f6256c5af72c938e9f1118275ac1f40fac29d451f8c7b5b2e421",
+    "reportFiles": [
+      "repetition-1/report.json",
+      "repetition-2/report.json",
+      "repetition-3/report.json"
+    ],
+    "sourceMutationsByAudit": false,
+    "additionalCiRunsByAudit": 0
+  }
+}

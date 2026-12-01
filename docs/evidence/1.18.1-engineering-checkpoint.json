@@ -5,12 +5,28 @@
   "baselineSiteSourceCommit": "df37090e100a1a38696cec8ab429affe5a521c59",
   "files": [
     {
+      "path": ".github/workflows/check.yml",
+      "sha256": "c6b5fa9c78c1e7110c69745c817e34c0f2070c06700df4fd68a608763b66d8c4"
+    },
+    {
       "path": "docs/dependencies/npm.cdx.json",
       "sha256": "6112c385c766b097d6f9746aca56d5418f3b70ebec31bcfadeba3866b8c94af4"
     },
     {
+      "path": "e2e/cable-calibration.spec.ts",
+      "sha256": "80018493051950c390fef02269444240cb1f9b52bff5058a27aae309abbccd0a"
+    },
+    {
+      "path": "e2e/freeze-trace.ts",
+      "sha256": "952cb6ecd7ec88a1b016c505926d72345d2c0f5fc8aa881fe7b7cde513253b41"
+    },
+    {
       "path": "e2e/optional-panels.spec.ts",
       "sha256": "6acb05028f3f51cab58bede60e7b74c58ee7f0313034db9b70bac763856af6bd"
+    },
+    {
+      "path": "e2e/track-effects.spec.ts",
+      "sha256": "7c3907f3a88f360d444b502f5b4d56468b21e4d552bc748e29e88895afcea931"
     },
     {
       "path": "package-lock.json",
@@ -19,6 +35,10 @@
     {
       "path": "package.json",
       "sha256": "3ecf3c1a4503ce61856fc5e5dd4842cf1f0d57cf95ce66e2de10d7b767829ca6"
+    },
+    {
+      "path": "playwright.config.ts",
+      "sha256": "03ecf75fe0bde586f91dee621633706d1e5828268576d99471d4973e8accd76f"
     },
     {
       "path": "public/licenses/focus-trap.txt",
@@ -114,7 +134,7 @@
     "typescript": "passed",
     "vite": "passed",
     "standaloneArchive": "created",
-    "source": "Final runtime with allowOutsideClick integration; application TypeScript, module paths and production Vite build passed."
+    "source": "Final unchanged application runtime; fresh module-path, TypeScript, Vite build and startup report passed. Startup report is identical to the committed candidate3 measurement; final source archive is packaged after diagnostic documentation is complete."
   },
   "browserFixture": {
     "urlPath": "/tests/browser/optional-panels.html",
@@ -253,6 +273,39 @@
   },
   "rejectedCandidates": [
     "1.18.1-rejected-candidate.json",
-    "1.18.1-rejected-candidate-2.json"
-  ]
+    "1.18.1-rejected-candidate-2.json",
+    "1.18.1-rejected-candidate-3.json"
+  ],
+  "freezeDiagnostic": {
+    "evidence": "1.18.1-webkit-freeze-diagnostic.json",
+    "runtimeSourceUnchangedSinceCandidate3": true,
+    "strictTypes": "passed: e2e/track-effects.spec.ts and e2e/freeze-trace.ts",
+    "productionThreshold": {
+      "relativeRmsErrorLessThan": 0.0001
+    },
+    "originalCause": "Unresolved; isolated 18/18 exact comparisons do not reproduce the original full-suite browser history.",
+    "artifactRetention": "Before/after WAVs, original/frozen project, global/channel/section measurements; optional bounded trace remains disabled by default.",
+    "independentCacheReview": "1.18.1-webkit-freeze-cache-review.json",
+    "fullSequenceEvidence": "1.18.1-webkit-package-diagnostic.json",
+    "fullSequenceCacheReview": "1.18.1-webkit-package-freeze-review.json",
+    "fullSequenceResult": "132/133 feature cases passed. All three freeze cases were exact after the unrelated recorder module rejection at case4 caused a worker restart. Original freeze cause remains unresolved."
+  },
+  "browserFailureEvidence": {
+    "nativePlaywrightTrace": "retain-on-failure; DOM snapshots, requests, console, actions and sources; periodic trace screenshots disabled",
+    "retries": 0,
+    "inputAttachment": "virtual-interface-input-opening.json; read-only state captured after the original input-ready assertion",
+    "strictTypes": "passed: playwright.config.ts, e2e/cable-calibration.spec.ts, e2e/track-effects.spec.ts and e2e/freeze-trace.ts with explicit strict TypeScript",
+    "moduleDiagnostic": {
+      "evidence": "1.18.1-webkit-module-diagnostic.json",
+      "passed": 12,
+      "total": 12,
+      "completePreludeInvocations": 3,
+      "testsPerInvocation": 4,
+      "retries": 0,
+      "skipped": 0,
+      "runtimeChanged": false,
+      "result": "All original assertions passed with one uninterrupted worker per invocation. All three recorder responses were HTTP200 with source-identical bodies. The earlier rejection remains unexplained."
+    },
+    "releaseGateReview": "Parsed workflow comparison to candidate3 confirms unchanged release jobs/conditions and main verify matrix/test steps; artifact retention only adds paths. No diagnostic-branch skip condition is present in the default workflow."
+  }
 }

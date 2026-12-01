@@ -160,6 +160,33 @@ plug-ins. See [generation instructions and scope](ENGINEERING.md#dependency-inve
 
 Primary reference: [npm SBOM](https://docs.npmjs.com/cli/v11/commands/npm-sbom/).
 
+## Adopted: browser failure traces through the installed Playwright SDK
+
+**Problem:** a packaged WebKit input-opening failure retained a screenshot and
+status text but no request or console history. The native module rejection could
+not be attributed to a fetch, evaluation or context failure from those artifacts.
+
+**Decision:** use the existing `@playwright/test` 1.65.1 trace facility with
+`retain-on-failure`, DOM snapshots, source references and periodic screenshots
+disabled. Keep the existing failure screenshot. Traces capture the original
+failed attempt with zero retries, and the workflows upload them with the page
+state. A focused diagnostic can keep every trace with `--trace on` and distinct
+output directories. This avoids building a parallel network/console recorder.
+
+**License and scope:** the installed Playwright package declares Apache-2.0 and
+remains development-only. This enables an existing SDK feature; there is no new
+dependency, browser runtime code or audio algorithm.
+
+**Acceptance and limits:** preserve original assertions and retry policy; verify
+that failure artifacts retain the trace and any diagnostic attachments. Keep
+trace overhead separate from production performance measurements. Browser traces
+do not replace the actual exported PCM or audio-clock observations when those
+are needed. The optional native freeze observer has its own explicit timing and
+unhandled-rejection limitations in the engineering guide.
+
+Primary references: [Playwright trace viewer](https://playwright.dev/docs/trace-viewer),
+[test trace options](https://playwright.dev/docs/api/class-testoptions#test-options-trace).
+
 ## Existing production foundations
 
 | Component | Reviewed locked version | Purpose and deployed scope | License/notice |

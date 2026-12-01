@@ -43,7 +43,7 @@ jobs:
           npm run test:e2e
         env:
           CHROMAFORGE_BROWSER: ${{ matrix.binary }}
-      - name: Preserve screenshots and page state for failed browser scenarios
+      - name: Preserve native Playwright traces and page state for failed scenarios
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -51,9 +51,10 @@ jobs:
           path: |
             test-results/**/error-context.md
             test-results/**/test-failed-*.png
+            test-results/**/trace.zip
           retention-days: 7
           if-no-files-found: ignore
-      - name: Preserve the synthetic mixer capture and measurements on failure
+      - name: Preserve audio regression captures and measurements on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -66,6 +67,8 @@ jobs:
             test-results/mix-capture-*/joint-capture-project.json
             test-results/rack-macros-*/*.wav
             test-results/rack-macros-*/*.json
+            test-results/track-effects-*/*.wav
+            test-results/track-effects-*/*.json
           retention-days: 7
           if-no-files-found: ignore
   release-candidate:
