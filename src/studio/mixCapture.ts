@@ -1,7 +1,8 @@
 import type { StudioState } from './model';
 import { neutralChannel } from './channelSettings';
 import { defaultRouting, directRoute } from './routing';
-import { mixBase, mixControls, mixTargets, type MixAddress } from './mixTargets';
+import { effectAddresses, isEffectTarget, mixBase, mixControls, mixTargets, type MixAddress } from './mixTargets';
+import { effectParameterDescriptors, type TrackEffect } from './trackEffects';
 import {
   MIX_LIMITS, mixKey, mixValueAt, parseMixLanes, type MixLane, type MixPoint,
 } from './mixAutomation';
@@ -36,9 +37,10 @@ const RAW_LIMIT = 32768;
 const RAW_LANE_LIMIT = 4096;
 
 export function mixAddresses(studio: StudioState): MixAddress[] {
-  return mixTargets.flatMap((target) => mixControls[target].scope === 'global'
+  return [...mixTargets.filter(target => !isEffectTarget(target)).flatMap((target) => mixControls[target].scope === 'global'
     ? [{ target }]
-    : studio.tracks.map((track) => ({ target, trackId: track.id })));
+    : studio.tracks.map((track) => ({ target, trackId: track.id }))),
+    ...studio.tracks.flatMap(track => effectAddresses(track.id, track.devices?.effects))];
 }
 function sameExcept(a: object, b: object, allowed: Set<string>) {
   const x = a as Record<string, unknown>, y = b as Record<string, unknown>;
@@ -48,8 +50,24 @@ function sameExcept(a: object, b: object, allowed: Set<string>) {
 const studioFields = new Set(['masterGain', 'tracks', 'routing']);
 const trackFields = new Set(['gain', 'pan', 'devices', 'route']);
 const routeFields = new Set(['echo', 'room']);
-const insertFields = new Set(mixTargets.filter((target) => Object.hasOwn(neutralChannel, target)));
+const insertFields = new Set<string>([...mixTargets.filter((target) => Object.hasOwn(neutralChannel, target)), 'effects']);
 const globalFields = new Set(mixTargets.filter((target) => mixControls[target].scope === 'global'));
+/** A gesture may change numeric controls, but never the identity, order, bypass,
+ * routing, or switch settings that determine the running audio graph. */
+function sameEffectStructure(a: readonly TrackEffect[] = [], b: readonly TrackEffect[] = []): boolean {
+  if (a === b) return true;
+  return a.length === b.length && a.every((effect, index) => {
+    const next = b[index];
+    if (effect.kind !== next.kind) return false;
+    const allowed = new Set(effectParameterDescriptors(effect).map(parameter => parameter.key));
+    if (effect.kind === 'rack') allowed.add('chains');
+    if (!sameExcept(effect, next, allowed)) return false;
+    if (effect.kind !== 'rack' || next.kind !== 'rack') return true;
+    return effect.chains.length === next.chains.length && effect.chains.every((chain, i) =>
+      sameExcept(chain, next.chains[i], new Set(['gain', 'pan', 'effects'])) &&
+      sameEffectStructure(chain.effects, next.chains[i].effects));
+  });
+}
 /** Identity checks avoid repeatedly comparing large sample payloads. Changes to
  * instruments, routing topology, bypass, mutes or song structure are not a fader pass. */
 export function sameMixStructure(a: StudioState, b: StudioState) {
@@ -60,7 +78,8 @@ export function sameMixStructure(a: StudioState, b: StudioState) {
     const next = b.tracks[i];
     return sameExcept(track, next, trackFields) &&
       sameExcept(track.route ?? directRoute, next.route ?? directRoute, routeFields) &&
-      sameExcept(track.devices ?? neutralChannel, next.devices ?? neutralChannel, insertFields);
+      sameExcept(track.devices ?? neutralChannel, next.devices ?? neutralChannel, insertFields) &&
+      sameEffectStructure(track.devices?.effects, next.devices?.effects);
   });
 }
 
@@ -114,8 +133,7 @@ function spliceRecordedLane(studio: StudioState, lane: MixLane, end: number): Mi
     incomingValue: recordedEnd,
     curve: oldEnd?.curve ?? oldLeft?.curve ?? 'hold',
   };
-  return { target: lane.target, ...(lane.trackId ? { trackId: lane.trackId } : {}),
-    points: [...before, ...captured, seam, ...old.filter((p) => p.beat > end)] };
+  return { ...lane, points: [...before, ...captured, seam, ...old.filter((p) => p.beat > end)] };
 }
 
 /** Pure, all-or-nothing edit: callers add this result to their history once. */
@@ -124,7 +142,7 @@ export function applyMixTake(studio: StudioState, take: MixTake, offset = 0): St
       !Number.isFinite(take.end) || take.start < 0 || take.end <= take.start ||
       take.end + offset > MIX_LIMITS.beat || !take.lanes.length)
     throw Error('The mixer take has no valid recorded range.');
-  const captured = parseMixLanes(take.lanes, new Set(studio.tracks.map((t) => t.id)));
+  const captured = parseMixLanes(take.lanes, new Set(studio.tracks.map((t) => t.id)), studio.tracks);
   for (const lane of captured)
     if (lane.points[0].beat < take.start || lane.points.at(-1)!.beat > take.end)
       throw Error('A mixer point lies outside the recorded take.');
@@ -134,7 +152,7 @@ export function applyMixTake(studio: StudioState, take: MixTake, offset = 0): St
   }));
   const untouched = (studio.automation ?? []).filter((l) => !replacements.has(mixKey(l)));
   return { ...studio, automation: parseMixLanes(
-    [...untouched, ...replacements.values()], new Set(studio.tracks.map((t) => t.id)),
+    [...untouched, ...replacements.values()], new Set(studio.tracks.map((t) => t.id)), studio.tracks,
   ) };
 }
 

@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { reportLearnAction } from '../learn/model';
-import { mixControls } from './mixTargets';
+import { mixAddressLabel } from './mixTargets';
 import { mixKey } from './mixAutomation';
 import { applyMixTake, mixAddresses, type MixWriteMode } from './mixCapture';
 import type { StudioState } from './model';
@@ -23,15 +23,13 @@ export function MixCapturePanel({ studio, player, commit }: {
   const [notice, setNotice] = useState('');
   const addresses = mixAddresses(studio);
   const chosen = addresses.find((address) => mixKey(address) === selected);
-  const label = (address: (typeof addresses)[number]) =>
-    (address.trackId ? (studio.tracks.find((track) => track.id === address.trackId)?.name ?? 'Track') + ' · ' : '') +
-    mixControls[address.target].label;
+  const label = (address: (typeof addresses)[number]) => mixAddressLabel(studio, address);
   const canStart = transport === 'arrangement' || (transport === 'scene' && sceneMode === 'recording');
   const session = state.transport === 'scene';
   return <details className="mix-capture">
     <summary>Record mixer gestures {state.mode !== 'idle' &&
       <strong>{state.mode === 'review' ? 'Take ready' : 'Recording'}</strong>}</summary>
-    <p>Move the mixer’s level, pan, send, return, crossfader or channel controls during playback.
+    <p>Move the mixer’s level, pan, send, return, crossfader, channel or effect controls during playback.
       Latch starts a lane on its first movement and holds it until you finish.
       Write records the selected lane immediately. Your original mix remains available until you apply the take.</p>
     <div className="mix-capture-controls">

@@ -1,4 +1,5 @@
 import { bool, bounded, record, textField } from '../model/types';
+import { parseChannelSettings, type ChannelSettings } from './channelSettings';
 
 export interface DuckSettings {
   key: string;
@@ -19,6 +20,7 @@ function parseDuck(input: unknown): DuckSettings {
   };
 }
 export interface MixGroup {
+  devices?: ChannelSettings;
   duck?: DuckSettings;
   id: string;
   name: string;
@@ -26,6 +28,8 @@ export interface MixGroup {
   mute: boolean;
 }
 export interface StudioRouting {
+  echoDevices?: ChannelSettings;
+  roomDevices?: ChannelSettings;
   groups: MixGroup[];
   echoGain: number;
   roomGain: number;
@@ -55,6 +59,7 @@ export function parseRouting(raw: unknown): StudioRouting {
     const g = record(input);
     return {
       id: textField(g.id, 'group ID'),
+      ...(g.devices === undefined ? {} : { devices: parseChannelSettings(g.devices) }),
       ...(g.duck === undefined ? {} : { duck: parseDuck(g.duck) }),
       name: textField(g.name, 'group name'),
       gain: bounded(g.gain, 0, 1.5, 'group level'),
@@ -68,6 +73,8 @@ export function parseRouting(raw: unknown): StudioRouting {
       throw Error('Choose a different existing group as the sidechain source.');
   return {
     groups,
+    ...(r.echoDevices === undefined ? {} : { echoDevices: parseChannelSettings(r.echoDevices) }),
+    ...(r.roomDevices === undefined ? {} : { roomDevices: parseChannelSettings(r.roomDevices) }),
     echoGain: bounded(r.echoGain, 0, 1.5, 'echo return'),
     roomGain: bounded(r.roomGain, 0, 1.5, 'room return'),
     delayBeats: bounded(r.delayBeats, 0.125, 2, 'echo beat division'),

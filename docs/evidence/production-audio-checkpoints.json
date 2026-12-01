@@ -1,0 +1,315 @@
+{
+  "date": "2026-12-01",
+  "environment": "Cloud Chrome, managed development preview, actual Web Audio and React controls",
+  "status": "Version 1.18 final integration batch: all nine fixtures rerun after the final channel/EQ lifecycle repair; packaged release gates reported separately in VERIFICATION.md",
+  "scope": "Generated test signals and explicitly simulated native companion catalog. No physical interface, vendor plug-in binary, controller or speaker qualification is implied.",
+  "checkpoints": [
+    {
+      "fixture": "tests/browser/effect-graphs.html",
+      "passed": 17,
+      "total": 17,
+      "sampleRate": 48000,
+      "metrics": {
+        "nestedUnityPeakError": 4.593459672960071e-18,
+        "rackBypassPeakError": 0,
+        "oversamplingLatencyFrames": 192,
+        "parallelSaturationPeakError": 9.313225746154785e-10,
+        "delayFirstRepeatFrame": 5760,
+        "delayExpectedFrame": 5760,
+        "roomLateToEarlyRms": 0.0066786631865293255,
+        "chorusRepeatedPeakError": 0,
+        "newCompressorExtraLatencyFrames": 0,
+        "nativeChannelCompressorLatencyFrames": 288,
+        "latencyEstimateFrames": 864,
+        "latencyMeasuredFrames": 864,
+        "automatedMotionWindowPeakError": 7.450580596923828e-09,
+        "macroStaticPeakError": 0,
+        "variationRecallPeakError": 0,
+        "macroHeldJumpAndPhasePeakError": 7.450580596923828e-09,
+        "directLanePriorityPeakError": 0,
+        "serialMotionAfterSaturationPeakError": 3.7997961044311523e-07,
+        "serialMotionAfterCompressorPeakError": 3.8370490074157715e-07,
+        "rackOutputExpectedChangeFrame": 30844,
+        "rackOutputActualChangeFrame": 30844,
+        "rackOutputPeakError": 9.313225746154785e-10,
+        "outstandingDelayBytesAfterDisposal": 0
+      }
+    },
+    {
+      "fixture": "tests/browser/session-repeat.html",
+      "passed": 4,
+      "total": 4,
+      "sampleRate": 48000,
+      "comparison": "Sample and percussion repeat cancellation, each with and without a later independent manual stop, compared with both ordinary playback and an independently constructed ideal envelope",
+      "pairwisePeakError": 0,
+      "ordinaryToIdealPeakError": 7.450580596923828e-09,
+      "canceledToIdealPeakError": 7.450580596923828e-09,
+      "fullReferenceEnergy": 916.1871738500914,
+      "stoppedReferenceEnergy": 281.97091116120606,
+      "resolvedDefect": "A future sample cut removed the gain hold and could begin fading at the original attack; the cut and cancellation now reconstruct the known envelope explicitly."
+    },
+    {
+      "fixture": "tests/browser/fm4.html",
+      "passed": 6,
+      "total": 6,
+      "sampleRate": 48000,
+      "frames": 48000,
+      "ui": [
+        "oscillator selection and voicing",
+        "carrier/modulator labels",
+        "precise ratio edit",
+        "format-18 reopen",
+        "completed-action lesson events"
+      ],
+      "audio": "Production AudioWorklet versus shared InstrumentDSP on both stereo planes, including note expression, sustain, timed routing and feedback edits",
+      "peakError": 0,
+      "rms": 0.020480794865602548,
+      "peak": 0.160676509141922,
+      "finite": true
+    },
+    {
+      "fixture": "tests/browser/studio-groove.html",
+      "passed": 3,
+      "total": 3,
+      "sampleRate": 44100,
+      "checks": [
+        {
+          "name": "Assigned versus committed arrangement",
+          "peakError": 0,
+          "referenceEnergy": 139.17467617821939
+        },
+        {
+          "name": "Global zero versus original source",
+          "peakError": 0,
+          "referenceEnergy": 147.11373228350502
+        },
+        {
+          "name": "Raw freeze retains groove and seeded note decisions",
+          "peakError": 0,
+          "referenceEnergy": 269.67421329202284
+        }
+      ]
+    },
+    {
+      "fixture": "tests/browser/timeline-devices.html",
+      "passed": 8,
+      "total": 8,
+      "sampleRate": 44100,
+      "phase": "Shared insert compensation, live output-rate windows, input monitoring and production WAV/worker verification",
+      "neutralGraphPeakError": 7.450580596923828e-09,
+      "chunkBoundaryPeakError": 0,
+      "filteredToDryEnergy": 0.00013146548,
+      "dryCaptureBranchPeakError": 0,
+      "monitorSelectedChannels": [
+        2,
+        3
+      ],
+      "monitorOutput": [
+        0.15000000596046448,
+        0.20000000298023224
+      ],
+      "streamedWavPeakError": 0,
+      "streamedWavFrames": 44100,
+      "streamedWavBytes": 352858,
+      "independentNativeGraphPeakError": 7.26415455565288e-18,
+      "nativeCompressorLatencyFrames": 264,
+      "additionalStudioPaddingFrames": 257,
+      "additionalStudioPaddingPeakError": 1.4377185558614794e-13,
+      "crossRateSource": 44100,
+      "crossRateOutput": 48000,
+      "crossRateChunkPeakError": 0,
+      "productionWorkerPeakError": 0,
+      "outstandingDelayBytesAfterDisposal": 0
+    },
+    {
+      "fixture": "tests/browser/native-session.html",
+      "passed": 8,
+      "total": 8,
+      "checks": [
+        "independent production chain selectors",
+        "native automation editor",
+        "program and lane save/reopen",
+        "chain identity isolation",
+        "project cannot authorize a file path",
+        "live/offline control block parity",
+        "stop restores base values and invalidates future controls",
+        "reopened editor assignments"
+      ],
+      "qualification": "Explicit companion test double and deterministic host contracts; no installed vendor plug-in binary was exercised in this run."
+    },
+    {
+      "fixture": "tests/browser/drum-pad-effects.html",
+      "passed": 4,
+      "total": 4,
+      "sampleRate": 48000,
+      "intrinsicFrames": 192,
+      "fallbackPeakFrame": 1152,
+      "processedPeakFrame": 1152,
+      "bypassPeakFrame": 960,
+      "sharedCompressorReferencePeakError": 0,
+      "perVoiceCompressionDifferencePeak": 0.14097626507282257,
+      "stoppedSourceRms": 0,
+      "continuingTailRms": 0.02831129360657706,
+      "rawFreezeSourcePeakError": 0,
+      "frozenReplayPeakError": 0,
+      "latencyTrimmedOnce": 192,
+      "outstandingDelayBytesAfterDisposal": 0
+    },
+    {
+      "fixture": "tests/browser/studio-latency.html",
+      "passed": 6,
+      "total": 6,
+      "sampleRate": 48000,
+      "zeroDelayImpulseFrame": 2000,
+      "trackInsertImpulseFrame": 2288,
+      "padStockGroupNativeImpulseFrame": 3137,
+      "combinedPathFrames": {
+        "pad": 288,
+        "stock": 288,
+        "group": 288,
+        "simulatedNative": 273
+      },
+      "independentPathPeakError": 0,
+      "musicalEchoIntervalFrames": 6000,
+      "independentSidechainPeakError": 0,
+      "fullWavFrames": 78292,
+      "selectedWavFrames": 54394,
+      "expectedSelectedWavFrames": 54394,
+      "selectedRangePeakError": 0,
+      "independentFullWavPeakError": 2.2351741790771484e-08,
+      "outstandingDelayBytesAfterDisposal": 0,
+      "nativeQualification": "Deterministic simulated native return; no physical interface or vendor binary."
+    },
+    {
+      "fixture": "tests/browser/stereo-sampler.html",
+      "passed": 9,
+      "total": 9,
+      "sampleRate": 48000,
+      "frames": 48000,
+      "ui": [
+        "default stereo import",
+        "actual WAV input and Stereo label",
+        "mixed layers and trim/loop editor",
+        "SynthEngine audition and lesson events",
+        "instrument v3 and bank v4",
+        "project format18",
+        "reopened loop state"
+      ],
+      "stereo": {
+        "peakError": 0,
+        "antiPhaseError": 0,
+        "rms": 0.006270255931132402,
+        "peak": 0.01633656769990921,
+        "releaseTailPeak": 0,
+        "sourceBytes": 16384,
+        "retainedSourceBytes": 16384
+      },
+      "mixedLayerContexts": [
+        {
+          "peakError": 0,
+          "rms": 0.011423682994820014,
+          "peak": 0.04736112058162689,
+          "releaseTailPeak": 0,
+          "sourceBytes": 24576,
+          "retainedSourceBytes": 24576
+        },
+        {
+          "peakError": 0,
+          "rms": 0.011423682994820014,
+          "peak": 0.04736112058162689,
+          "releaseTailPeak": 0,
+          "sourceBytes": 24576,
+          "retainedSourceBytes": 24576
+        }
+      ]
+    }
+  ],
+  "totalPassed": 65,
+  "totalCases": 65,
+  "independentNativeCompressorProbe": {
+    "fixture": "tests/browser/native-compressor-probe.html",
+    "sampleRate": 48000,
+    "sourceImpulse": {
+      "frame": 2000,
+      "value": 0.1
+    },
+    "rawAndProductionImpulse": {
+      "frame": 2288,
+      "value": 0.06415152549743652
+    },
+    "threeRawAndProductionImpulse": {
+      "frame": 2864,
+      "value": 0.03137725964188576
+    },
+    "knee0Vs10PeakError": 0,
+    "singleRawVsProductionPeakError": 0,
+    "tripleRawVsProductionPeakError": 7.660086210212612e-18,
+    "interpretation": "Ratio 1 does not establish unity gain. The measured raw native reference matches production; timing fixtures retain strict frame and PCM checks against independent raw processors."
+  },
+  "fixtureCorrections": [
+    {
+      "fixture": "tests/browser/stereo-sampler.html",
+      "initialRms": 0.0006070211996243871,
+      "unchangedMinimumRms": 0.001,
+      "cause": "The original fixture placed a 193 Hz source through a 1900 Hz band-pass and additional filter envelope. Both renderers matched, but the test signal was too quiet.",
+      "correction": "Use the intended transparent 8000 Hz low-pass with no filter envelope; retain the source, -9 dB zone setting, timing and acceptance threshold. Production sampler unchanged."
+    },
+    {
+      "fixtures": [
+        "tests/browser/studio-latency.html",
+        "tests/browser/timeline-devices.html"
+      ],
+      "cause": "Initial comparisons assumed the native browser compressor at ratio 1 was a unity-gain wire. Independent raw-node measurements disproved that assumption.",
+      "correction": "Compare aligned production output against independently wired native-node references. Original sample, range, impulse and PCM tolerances remain; production compressor is unchanged."
+    }
+  ],
+  "applicationUiCheckpoint": {
+    "lessons": 67,
+    "steps": 205,
+    "paths": 8,
+    "observed": [
+      "visible learning catalog and new timing workshop",
+      "stereo workshop navigation to the real editor",
+      "create parallel rack and branch filter",
+      "map Tone sweep to 200..6000 Hz",
+      "save Bright and Dark macro variations",
+      "recall100 then one Undo0 then Redo100",
+      "save as a separate named project and full reload",
+      "reopened mapping range, macro name and both variation names",
+      "start arrangement, move/recall macro and stop transport"
+    ],
+    "scope": "Manual production-app UI verification in the managed preview; generated browser audio fixtures supply the separate numerical PCM evidence."
+  },
+  "runtimeAndFixtureDigest": {
+    "algorithm": "SHA-256 over sorted UTF-8 relative path, NUL, file bytes, NUL; files under src and tests/browser plus package.json, package-lock.json and vite.config.ts",
+    "fileCount": 421,
+    "sha256": "059eebd20aa9d2e2a511b509cb91007eaa354a4a52407fa16019dc6d80f02602"
+  },
+  "localGates": {
+    "modelTests": {
+      "passed": 643,
+      "total": 643,
+      "failed": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0
+    },
+    "nativePython": {
+      "hostProtocolContracts": 8,
+      "desktopPicker": 3,
+      "passed": 11,
+      "total": 11
+    },
+    "typecheck": "passed",
+    "modulePaths": "passed",
+    "productionBuild": "passed",
+    "node": "v24.22.3",
+    "python": "3.12.14",
+    "playwrightDiscovery": {
+      "productionScenarios": 280,
+      "packagedDesktopScenarios": 133,
+      "localBrowserExecution": false,
+      "reason": "Local Playwright browser installation was blocked by network policy; actual managed Chrome fixture execution is recorded separately."
+    }
+  }
+}

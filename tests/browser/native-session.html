@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Native session browser checks</title>
+<link rel="stylesheet" href="/src/native/native.css">
+<style>body{font:16px system-ui;background:#141821;color:#e7edf7;padding:24px;max-width:960px;margin:auto}button,input,select{font:inherit;padding:8px;max-width:100%;box-sizing:border-box}button{cursor:pointer}fieldset{border:1px solid #526174;margin:12px 0}label{margin:6px 0}p{line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c111a;padding:16px}.locator-saved{display:flex;flex-wrap:wrap;gap:8px;align-items:end}details{margin:12px 0}summary{cursor:pointer;font-weight:bold}.native-rack-tracks{max-height:none}.native-automation table button{font-size:13px}</style>
+</head><body>
+<h1>Native session browser checks</h1>
+<p>This fixture exercises the actual chain selectors, project state parser and automation scheduler. Its local catalog is a test double. It does not load installed plug-ins, contact a native companion or measure audio hardware.</p>
+<button id="run">Run UI and state checks</button><pre id="results">Ready</pre><div id="app"></div>
+<script type="module">
+import React, {useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {LiveTrackRackPanel} from '/src/native/LiveTrackRackPanel.tsx';
+import {SynthEngine} from '/src/audio/index.ts';
+import {StudioPlayback} from '/src/studio/playback.ts';
+import {claimNativeSession} from '/src/native/session.ts';
+import {FACTORY_PRESETS,makeProject,parseProject,serializeProject} from '/src/model/index.ts';
+import {emptyStudio,newTrack} from '/src/studio/model.ts';
+import {emptyPhrase} from '/src/loop/phrase.ts';
+import {defaultMidiSettings} from '/src/midi/settings.ts';
+import {nativeMonitorIdentity,parseNativePrint} from '/src/native/print.ts';
+import {compileNativeAutomation,nativeBlockEvents,NativeAutomationPlans} from '/src/native/automation.ts';
+
+const ids=['a'.repeat(64),'b'.repeat(64)];
+const catalog=ids.map((id,i)=>({id,name:i?'Fixture tape':'Fixture compressor',kind:'effect',parameters:[{id:'gain',name:'Gain',value:i?.65:.35}],
+ program:{format:'chromaforge-native-program',version:1,slots:[{id,state:btoa('Full vendor state '+i+'\0\xff'),parameters:{gain:i?.65:.35}}]},
+ hostCapabilities:{version:2,embeddedPrograms:true,parameterScheduling:true}}));
+const actualFetch=window.fetch.bind(window);
+window.fetch=(input,options)=>String(input).startsWith('/native/v1/')
+ ?Promise.resolve(Response.json(String(input).endsWith('/plugins')?{version:1,plugins:catalog}:catalog[0])):actualFetch(input,options);
+history.replaceState(null,'',location.pathname+'#native=fixture_native_session_contracts');claimNativeSession();
+const engine=new SynthEngine(),player=new StudioPlayback(engine);
+let snapshot,change;
+function App(){const [studio,setStudio]=useState(()=>{const value=emptyStudio();value.tracks=['First voice','Second voice'].map(name=>newTrack('synth',name,FACTORY_PRESETS[0]));player.setSession(value);return value;});snapshot=studio;change=next=>{player.setSession(next);setStudio(next);};return React.createElement(LiveTrackRackPanel,{engine,player,studio,onChange:change,startAudio:()=>Promise.reject(Error('This fixture does not open audio.'))});}
+createRoot(document.querySelector('#app')).render(React.createElement(App));
+const wait=async(predicate)=>{for(let attempt=0;attempt<200;attempt++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('The UI did not reach the expected state.');};
+const field=name=>[...document.querySelectorAll('#app label')].find(label=>label.textContent.trim().startsWith(name))?.querySelector('input,select');
+function select(control,value){control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));}
+function input(control,value){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(control,value);control.dispatchEvent(new Event('input',{bubbles:true}));}
+const button=name=>[...document.querySelectorAll('#app button')].find(button=>button.textContent.trim()===name);
+function values(automation,block){const result=[];for(let frame=0;frame<4096;frame+=block){const events=nativeBlockEvents(automation,frame,block);let index=0,value=0;for(let offset=0;offset<block;offset++){while(index<events.length&&events[index].offset<=offset)value=events[index++].parameters.gain;result.push(value);}}return result;}
+document.querySelector('#run').onclick=async()=>{const output=document.querySelector('#results'),checks=[];document.querySelector('#run').disabled=true;
+const check=(name,pass,detail={})=>{checks.push({name,pass,...detail});output.textContent=JSON.stringify(checks,null,2);if(!pass)throw Error(name);};
+try{
+ await wait(()=>document.querySelector('details.native-track-rack'));
+ document.querySelector('details.native-track-rack').open=true;
+ await wait(()=>document.querySelectorAll('.native-rack-tracks input').length===2);
+ for(const checkbox of document.querySelectorAll('.native-rack-tracks input'))if(!checkbox.checked){checkbox.click();await new Promise(resolve=>setTimeout(resolve,30));}
+ const second=document.querySelectorAll('.native-rack-tracks select')[1];select(second,ids[1]);
+ await wait(()=>snapshot.tracks[1].nativeMonitor?.effect.id===ids[1]);
+ check('two visible track selectors retain different authorized chains',snapshot.tracks[0].nativeMonitor.effect.id!==snapshot.tracks[1].nativeMonitor.effect.id);
+ select(field('Effect channel'),snapshot.tracks[1].id);await new Promise(resolve=>setTimeout(resolve,30));
+ document.querySelector('details.native-automation').open=true;
+ input(field('Native point beat'),'1.25');input(field('Native point percent'),'80');select(field('Native point curve'),'hold');
+ await new Promise(resolve=>setTimeout(resolve,30));button('Add or replace native point').click();
+ await wait(()=>snapshot.tracks[1].nativeMonitor.effect.automation?.[0]?.points.length===1);
+ const point=snapshot.tracks[1].nativeMonitor.effect.automation[0].points[0];
+ check('native automation editor stores a held point from its real controls',point.beat===1.25&&point.value===.8&&point.curve==='hold',point);
+ const project=makeProject('Native browser fixture',FACTORY_PRESETS[0],emptyPhrase(),defaultMidiSettings(),undefined,snapshot),encoded=serializeProject(project),restored=parseProject(encoded);
+ check('full vendor state and lanes survive project save and reopen',project.version===18&&JSON.stringify(restored.studio.tracks.map(t=>t.nativeMonitor))===JSON.stringify(snapshot.tracks.map(t=>t.nativeMonitor)),{version:project.version,bytes:new Blob([encoded]).size});
+ check('independent native program identities remain separate',nativeMonitorIdentity(restored.studio.tracks[0].nativeMonitor.effect)!==nativeMonitorIdentity(restored.studio.tracks[1].nativeMonitor.effect));
+ let rejected=false;try{parseNativePrint({...restored.studio.tracks[0].nativeMonitor.effect,program:{...catalog[0].program,path:'/unapproved.vst3'}});}catch{rejected=true;}
+ check('project data cannot authorize a new native path',rejected);
+ const automation=compileNativeAutomation([{parameter:'gain',points:[{beat:0,value:.2,curve:'linear'},{beat:1.003,value:.9,curve:'hold'},{beat:1.117,value:.4,curve:'linear'},{beat:2,value:.7,curve:'hold'}]}],beat=>(97+beat*1000)/48000,48000,{gain:.6});
+ const a=values(automation,256),b=values(automation,1024);check('live and offline block sizes produce identical source-frame control values',a.every((value,index)=>value===b[index]),{frames:a.length});
+ const plans=new NativeAutomationPlans();plans.replace(0,automation);plans.replace(1000,{origin:0,lanes:[]},{gain:.6});const stopped=plans.events(900,512);check('stop restores the base control and discards future automation',stopped.some(event=>event.offset===100&&event.parameters.gain===.6)&&!stopped.some(event=>event.offset>100));
+ change(restored.studio);await new Promise(resolve=>setTimeout(resolve,30));
+ check('reopened editor displays both independent assignments',document.querySelectorAll('.native-rack-tracks select')[1].value===ids[1]);
+ output.textContent=JSON.stringify({passed:checks.length,scope:'Browser UI and model fixture; no vendor plug-in or physical hardware execution.',checks},null,2);
+}catch(error){output.textContent=JSON.stringify({error:String(error),stack:error?.stack,checks},null,2);}finally{document.querySelector('#run').disabled=false;}};
+</script></body></html>

@@ -1,5 +1,6 @@
 import {
   USER_INSTRUMENT_BYTES,
+  userSampleBytes,
   type UserInstrument,
   type UserSample,
 } from '../model/userInstrument';
@@ -43,7 +44,7 @@ export function replaceMappedSample(
   if (!bank.samples.some((s) => s.id === id))
     throw Error('The recording to replace is no longer mapped.');
   const bytes = bank.samples.reduce(
-    (n, s) => n + 2 * (s.id === id ? replacement.frames : s.frames),
+    (n, s) => n + userSampleBytes(s.id === id ? replacement : s),
     0,
   );
   if (bytes > USER_INSTRUMENT_BYTES)

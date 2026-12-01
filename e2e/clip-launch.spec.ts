@@ -35,7 +35,7 @@ test('pointer and keyboard gates release, toggle stops, and launch controls surv
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   await studio.getByRole('button', { name: 'Edit Launch keys in First', exact: true }).click();
-  const settings = studio.locator('.clip-launch-settings');
+  const settings = studio.locator('.studio-clip .clip-launch-preferences');
   const openSettings = async () => {
     // A different source remounts its settings panel with <details> closed.
     if (await settings.getAttribute('open') === null) await settings.locator('summary').click();
@@ -129,4 +129,60 @@ test('automatic follow launches preserve legato timing when captured and exporte
     .toEqual([[0, 60], [1, 64]]);
   expect(midi.parts.flatMap(p => p.messages).filter(m => m.kind === 8 || m.kind === 9 && !m.b).map(m => [m.beat, m.a]))
     .toEqual([[1, 60], [2, 64]]);
+});
+
+test('Repeat releases on keyboard focus loss while the current pass continues, and Jump plus scene rules persist with undo', async ({ page }) => {
+  await page.addInitScript(p => {
+    if (localStorage.getItem('chromaforge.last-session')) return;
+    localStorage.setItem('chromaforge.last-session', 'repeat-scene-controls');
+    localStorage.setItem('chromaforge.session.v1.repeat-scene-controls', JSON.stringify({ time: Date.now(), project: p }));
+  }, project());
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Start audio', exact: true }).click();
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  const studio = page.getByRole('region', { name: 'Multitrack studio' });
+  await studio.getByRole('button', { name: 'Edit Launch keys in First', exact: true }).click();
+  const settings = studio.locator('.studio-clip .clip-launch-preferences'), sceneSettings = studio.locator('.scene-follow-settings');
+  await settings.locator('summary').click();
+  await settings.getByLabel('Launch mode', { exact: true }).selectOption('repeat');
+  await settings.getByLabel('Launch grid', { exact: true }).selectOption('1');
+  const capture = studio.locator('.scene-capture');
+  await capture.locator('summary').click();
+  await capture.getByRole('button', { name: 'Arm scene capture', exact: true }).click();
+  const launch = studio.getByRole('button', { name: 'Launch Launch keys in First', exact: true });
+  await launch.focus(); await page.keyboard.down('Space');
+  await expect(capture.getByRole('status')).toContainText('3 actions');
+  await page.keyboard.press('Tab'); await page.keyboard.up('Space');
+  await expect(launch.locator('..')).toHaveClass(/is-playing/);
+  const settledCount = await capture.getByRole('status').textContent();
+  // More than two launch intervals verifies focus loss stops repetition rather
+  // than merely skipping one queued press.
+  await page.waitForTimeout(600);
+  await expect(capture.getByRole('status')).toHaveText(settledCount!);
+  await capture.getByRole('button', { name: 'Finish scene capture', exact: true }).click();
+  await capture.getByRole('button', { name: 'Discard scene take', exact: true }).click();
+  await studio.getByRole('button', { name: 'Stop studio', exact: true }).click();
+  await settings.getByLabel('Follow actions', { exact: true }).check();
+  await settings.getByLabel('Action A', { exact: true }).selectOption('jump');
+  await settings.getByLabel('Jump target A', { exact: true }).selectOption('b');
+  await sceneSettings.locator('summary').click();
+  await sceneSettings.getByLabel('Enable scene follow actions', { exact: true }).check();
+  await sceneSettings.getByLabel('Scene Action A', { exact: true }).selectOption('jump');
+  await sceneSettings.getByLabel('Scene Jump target A', { exact: true }).selectOption('b');
+  await sceneSettings.getByLabel('Scene After beats', { exact: true }).fill('6');
+  await studio.getByRole('button', { name: 'Undo Studio edit', exact: true }).click();
+  await expect(sceneSettings.getByLabel('Scene After beats', { exact: true })).toHaveValue('4');
+  await page.getByRole('button', { name: 'Project', exact: true }).click();
+  const desk = page.getByRole('dialog', { name: 'Project desk' });
+  await desk.getByLabel('Session name').fill('Repeat and follow set');
+  await desk.getByRole('button', { name: 'Save project', exact: true }).click();
+  await expect(desk.getByRole('button', { name: /Repeat and follow set/ })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Studio', exact: true }).click();
+  await studio.getByRole('button', { name: 'Edit Launch keys in First', exact: true }).click();
+  await settings.locator('summary').click(); await sceneSettings.locator('summary').click();
+  await expect(settings.getByLabel('Launch mode', { exact: true })).toHaveValue('repeat');
+  await expect(settings.getByLabel('Jump target A', { exact: true })).toHaveValue('b');
+  await expect(sceneSettings.getByLabel('Scene Jump target A', { exact: true })).toHaveValue('b');
+  await expect(sceneSettings.getByLabel('Scene After beats', { exact: true })).toHaveValue('4');
 });

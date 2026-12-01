@@ -29,7 +29,7 @@ export function openLiveTransport(
   worker.postMessage({ type: 'open', port, id, frames, lead, authorization: bearer }, [port]);
 }
 export async function localPlugin(
-  path: 'plugin' | 'render' | 'live/start' | 'live/stop' | 'live/rack/start' | 'live/rack/stop',
+  path: 'plugin' | 'plugins' | 'render' | 'live/start' | 'live/stop' | 'live/rack/start' | 'live/rack/stop',
   options: RequestInit,
 ): Promise<Response> {
   if (!bearer) throw Error('Open the local address printed by the desktop companion.');
@@ -51,13 +51,13 @@ export async function localPlugin(
         'This desktop companion has no live track rack. Launch the companion bundled with this version of CHROMAFORGE.',
       );
     const problem = await response.json().catch(() => ({}));
-    throw Error(
+    throw Object.assign(Error(
       typeof problem.error === 'string'
         ? problem.error
         : 'The local companion returned HTTP ' +
             response.status +
             '. Reopen its launcher link and try again.',
-    );
+    ), { status: response.status });
   }
   return response;
 }

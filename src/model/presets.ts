@@ -1,6 +1,7 @@
 import { parseUserInstrument, userInstrumentId } from './userInstrument';
 import { RECORDED_BANKS, recordedBankInfo } from './recorded';
 import { parseTuning } from './tuning';
+import { parseFm4 } from './fm4';
 import {
   bool,
   bounded,
@@ -687,6 +688,7 @@ export function parsePatch(input: unknown): Patch {
     throw new Error('Unknown recorded instrument bank');
   const result: Patch = {
     ...BASE,
+    ...(p.fm4 === undefined ? {} : { fm4: parseFm4(p.fm4) }),
     ...(userInstrument ? { userInstrument } : {}),
     ...(typeof p.recordedBank === 'string' ? { recordedBank: p.recordedBank } : {}),
     ...(p.tuning === undefined ? {} : { tuning: parseTuning(p.tuning) }),

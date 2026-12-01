@@ -1,15 +1,18 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SynthEngine } from '../audio';
 import { liveSession } from './live';
+import { nativeProgramId, type NativeProgram } from './program';
 
 export function LiveNativePanel({
   engine,
   kind,
   parameters,
+  native,
 }: {
   engine: SynthEngine;
   kind: 'instrument' | 'effect';
   parameters: Record<string, number>;
+  native?: { id: string; program?: NativeProgram; supported: boolean };
 }) {
   const live = liveSession(engine),
     state = useSyncExternalStore(live.subscribe, live.read);
@@ -18,6 +21,13 @@ export function LiveNativePanel({
     [split, setSplit] = useState(false);
   const [frames, lead] = buffer.split(':').map(Number);
   const running = state.mode === 'running';
+  const identity = native ? native.id + (native.program ? nativeProgramId(native.program) : '') : '';
+  const previous = useRef(identity);
+  useEffect(() => {
+    if (previous.current !== identity) live.stop('The native program changed. Restart monitoring to hear it.');
+    previous.current = identity;
+  }, [identity, live]);
+  const unsupportedProgram = !!native?.program && !native.supported;
   return (
     <details className="native-live">
       <summary>Live native monitoring</summary>
@@ -67,9 +77,10 @@ export function LiveNativePanel({
       </fieldset>
       <button
         type="button"
+        disabled={state.mode === 'off' && unsupportedProgram}
         onClick={() =>
           state.mode === 'off'
-            ? void live.start(kind, frames, lead, mpe, { ...parameters }, split)
+            ? void live.start(kind, frames, lead, mpe, { ...parameters }, split, native)
             : live.stop()
         }
       >
@@ -79,6 +90,7 @@ export function LiveNativePanel({
             ? 'Cancel live startup'
             : 'Stop live monitoring'}
       </button>
+      {unsupportedProgram && <p role="status">Launch the current desktop companion to restore this saved native program.</p>}
       {running && (
         <button
           type="button"

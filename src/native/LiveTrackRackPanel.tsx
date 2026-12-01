@@ -4,8 +4,11 @@ import type { StudioPlayback } from '../studio/playback';
 import type { StudioTrack, StudioState } from '../studio/model';
 import { hasNativeSession } from './session';
 import { liveTrackRack } from './liveTrackRack';
-import { readTrackEffect } from './trackInsert';
+import { nativeControlDefaults, readTrackEffect, readTrackEffects } from './trackInsert';
 import type { MonitorPatch } from './monitorPatch';
+import { nativeMonitorIdentity } from './print';
+import { NativeAutomationEditor } from './NativeAutomationEditor';
+import { reportLearnAction } from '../learn/model';
 
 type Props = {
   onReveal?: () => void;
@@ -34,7 +37,8 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
   );
   const [opened, setOpened] = useState(false),
     [attempt, retry] = useState(0);
-  const [effect, setEffect] = useState<Effect>();
+  const [effects, setEffects] = useState<Effect[]>([]);
+  const [chosen, setChosen] = useState('');
   const [error, setError] = useState(''),
     [starting, setStarting] = useState(false);
   const [buffer, setBuffer] = useState('512:3'),
@@ -44,22 +48,31 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
   const [editLevel, setEditLevel] = useState<string | null>(null);
   const configured = studio.tracks.filter((t) => t.nativeMonitor);
   const channel = configured.find((t) => t.id === selected) ?? configured[0];
+  const adding = effects.find((e) => e.plugin.id === chosen) ?? effects[0];
+  const effect = effects.find((e) => e.plugin.id === channel?.nativeMonitor?.effect.id) ?? adding;
   const key = effect?.controls.find((p) => p.id === param) ?? effect?.controls[0];
   const live = state.mode === 'running',
     busy = starting || state.mode === 'starting';
   const current = channel?.nativeMonitor;
+  const programDefaults = current ? nativeControlDefaults({ ...current.effect, parameters: {} }) : {};
+  const controls = effect?.controls.map((p) => ({ ...p, value: programDefaults[p.id] ?? p.value })) ?? [];
   const meters = state.channels.find((c) => c.trackId === channel?.id);
-  const mismatched = configured.filter((t) => t.nativeMonitor!.effect.id !== effect?.plugin.id);
+  const mismatched = configured.filter((t) => !effects.some((e) => e.plugin.id === t.nativeMonitor!.effect.id));
   const unavailable = configured.some((t) => t.midiOut || t.frozen);
+  const outdated = configured.some((t) => {
+    const host = effects.find((e) => e.plugin.id === t.nativeMonitor!.effect.id);
+    return host && ((t.nativeMonitor!.effect.program && !host.embeddedPrograms) ||
+      (t.nativeMonitor!.effect.automation?.length && !host.parameterScheduling));
+  });
   const needle = query.trim().toLocaleLowerCase();
   const matches = studio.tracks.filter((t) => t.name.toLocaleLowerCase().includes(needle));
   useEffect(() => {
     if (!opened || !hasNativeSession()) return;
     const ac = new AbortController();
     setError('');
-    void readTrackEffect(ac.signal)
+    void readTrackEffects(ac.signal)
       .then((v) => {
-        if (!ac.signal.aborted) setEffect(v);
+        if (!ac.signal.aborted) setEffects(v);
       })
       .catch((e) => {
         if (!ac.signal.aborted) setError(e instanceof Error ? e.message : String(e));
@@ -89,7 +102,7 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
       return;
     const pos = Math.max(0, Math.min(1, value / 100));
     const parameters = { ...current.effect.parameters, [key.id]: pos };
-    if (live) rack.setControls(channel.id, parameters, effect.controls);
+    if (live) rack.setControls(channel.id, parameters, controls);
     update(channel, { ...current, effect: { ...current.effect, parameters } });
     setEditLevel(null);
   }
@@ -107,7 +120,7 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
       !configured.length ||
       configured.length > 4 ||
       mismatched.length ||
-      unavailable
+      unavailable || outdated
     )
       return;
     setStarting(true);
@@ -116,14 +129,19 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
       await startAudio();
       const [frames, lead] = buffer.split(':').map(Number);
       await rack.start(
-        effect.plugin.id,
-        configured.map((t) => ({ trackId: t.id, parameters: t.nativeMonitor!.effect.parameters })),
+        Object.fromEntries(configured.map((t) => [t.id, nativeMonitorIdentity(t.nativeMonitor!.effect)])),
+        configured.map((t) => ({ trackId: t.id, pluginId: t.nativeMonitor!.effect.id,
+          parameters: t.nativeMonitor!.effect.parameters, program: t.nativeMonitor!.effect.program,
+          defaults: effects.find((e) => e.plugin.id === t.nativeMonitor!.effect.id)!.controls.map((p) => ({
+            ...p, value: nativeControlDefaults({ ...t.nativeMonitor!.effect, parameters: {} })[p.id] ?? p.value,
+          })) })),
         frames,
         lead,
-        effect.controls,
       );
-      if (rack.read().mode === 'running')
+      if (rack.read().mode === 'running') {
         for (const t of configured) if (t.nativeMonitor?.bypass) rack.bypass(t.id, true);
+        reportLearnAction('native-rack');
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -140,14 +158,13 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
         Live track effects {live && <span>{state.channels.length} monitoring</span>}
       </summary>
       <p>
-        Monitor up to four Studio tracks through separate instances of the desktop effect. Record
-        WAV captures this monitor mix. For an offline song export, print the effect on each track.
+        Monitor up to four Studio tracks through independently selected desktop effect chains. Record
+        WAV captures this monitor mix. Print each insert to keep its processed sound in offline exports and portable projects.
       </p>
       {!hasNativeSession() ? (
         <>
           <p>
-            Open the desktop companion and choose an effect chain to monitor. The project keeps its
-            assignments between sessions.
+            Open the desktop companion and authorize the installed effect chains to monitor. The project keeps their assignments, optional full programs and automation between sessions.
           </p>
           {configured.length > 0 && (
             <ul aria-label="Saved track effects">
@@ -178,6 +195,9 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
               </p>
               <fieldset disabled={busy || live || playing}>
                 <legend>Tracks to monitor</legend>
+                <label>Chain for newly assigned tracks{' '}<select value={adding?.plugin.id ?? ''} onChange={(e) => setChosen(e.target.value)}>
+                  {effects.map((entry) => <option key={entry.plugin.id} value={entry.plugin.id}>{entry.plugin.name}</option>)}
+                </select></label>
                 {studio.tracks.length > 8 && (
                   <label>
                     Find a track{' '}
@@ -186,7 +206,7 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
                 )}
                 <div className="native-rack-tracks">
                   {matches.map((t) => (
-                    <label key={t.id}>
+                    <div key={t.id}><label>
                       <input
                         type="checkbox"
                         checked={!!t.nativeMonitor}
@@ -197,11 +217,12 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
                           if (e.target.checked) {
                             update(t, {
                               effect: {
-                                ...effect.plugin,
-                                parameters: { ...effect.plugin.parameters },
+                                ...adding.plugin,
+                                parameters: { ...adding.plugin.parameters },
                               },
                             });
                             setSelected(t.id);
+                            reportLearnAction('native-chain-assigned');
                           } else update(t, undefined);
                         }}
                       />
@@ -212,12 +233,24 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
                           ? ' · unfreeze track'
                           : ''}
                     </label>
+                    {t.nativeMonitor && <label>Effect chain for {t.name}{' '}<select value={t.nativeMonitor.effect.id}
+                      onChange={(e) => {
+                        const picked = effects.find((entry) => entry.plugin.id === e.target.value);
+                        if (picked) {
+                          update(t, { effect: { ...picked.plugin, parameters: {} } });
+                          reportLearnAction('native-chain-assigned');
+                        }
+                      }}>
+                      {!effects.some((entry) => entry.plugin.id === t.nativeMonitor!.effect.id) && <option value={t.nativeMonitor.effect.id}>{t.nativeMonitor.effect.name} · authorize in launcher</option>}
+                      {effects.map((entry) => <option key={entry.plugin.id} value={entry.plugin.id}>{entry.plugin.name}</option>)}
+                    </select></label>}</div>
                   ))}
                 </div>
                 {!matches.length && <p>No matching Studio tracks.</p>}
                 <label>
                   Monitoring buffer{' '}
                   <select value={buffer} onChange={(e) => setBuffer(e.target.value)}>
+                    <option value="256:3">Low latency · 256 frames</option>
                     <option value="512:3">Responsive · 512 frames</option>
                     <option value="1024:4">Balanced · 1,024 frames</option>
                     <option value="2048:6">Roomy · 2,048 frames</option>
@@ -226,9 +259,11 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
               </fieldset>
               {mismatched.length > 0 && (
                 <p role="status">
-                  Open the saved effect chain or uncheck its tracks before assigning this chain.
+                  Authorize every saved effect chain in the desktop launcher, select an available chain for its track, or remove the assignment.
                 </p>
               )}
+              {outdated && <p role="status">This companion cannot restore the saved program or automation. Launch the desktop companion bundled with this version.</p>}
+              <p>The native host routes one stereo main bus per chain. Native sidechain inputs and auxiliary output buses are unavailable.</p>
               {unavailable && (
                 <p role="status">
                   Unfreeze the assigned tracks and switch them to internal audio, or uncheck them to
@@ -270,7 +305,7 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
                           value={
                             editLevel ??
                             Number(
-                              ((current.effect.parameters[key.id] ?? key.value) * 100).toFixed(2),
+                              ((current.effect.parameters[key.id] ?? programDefaults[key.id] ?? key.value) * 100).toFixed(2),
                             )
                           }
                           onChange={(e) => setEditLevel(e.target.value)}
@@ -284,11 +319,29 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
                           }}
                         />
                       </label>
+                      {current.effect.automation?.some((lane) => lane.parameter === key.id) &&
+                        <p>This field sets the base value. Arrangement playback follows this parameter’s automation lane.</p>}
                     </>
                   )}
                   <button type="button" aria-pressed={!!current?.bypass} onClick={bypass}>
                     Bypass channel effect
                   </button>
+                  {current?.effect.id === effect.plugin.id && <>
+                    <p>{current.effect.program ? 'The project contains the complete vendor program for this chain. Its installed plug-ins and external sample libraries are still required to edit it.' : 'This assignment uses the desktop program. Print the insert to carry its sound without the plug-in.'}</p>
+                    {effect.programError && <p role="status">{effect.programError}</p>}
+                    <label><input type="checkbox" checked={!!current.effect.program} disabled={live || busy || (!current.effect.program && !effect.plugin.program)}
+                      onChange={(e) => {
+                        update(channel, { ...current, effect: { ...current.effect, program: e.target.checked ? effect.plugin.program : undefined } });
+                        if (e.target.checked && effect.plugin.program) reportLearnAction('native-program');
+                      }} /> Keep full native program with project</label>
+                    {effect.plugin.program && <button type="button" disabled={live || busy} onClick={() => {
+                      update(channel, { ...current, effect: { ...current.effect, program: effect.plugin.program } });
+                      reportLearnAction('native-program');
+                    }}>Use current desktop program</button>}
+                    {!effect.parameterScheduling && <p>Use the current desktop companion to edit and play native parameter automation.</p>}
+                    <NativeAutomationEditor effect={current.effect} controls={controls} disabled={busy || !effect.parameterScheduling}
+                      onChange={(next) => update(channel, { ...current, effect: next })} />
+                  </>}
                   {live && meters && (
                     <details className="channel-monitor-readings">
                       <summary>Channel measurements</summary>
@@ -327,7 +380,7 @@ export function LiveTrackRackPanel({ engine, player, studio, onChange, startAudi
                     !configured.length ||
                     configured.length > 4 ||
                     !!mismatched.length ||
-                    unavailable
+                    unavailable || outdated
                   }
                   onClick={() => void start()}
                 >

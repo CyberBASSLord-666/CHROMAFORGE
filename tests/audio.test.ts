@@ -5,6 +5,7 @@ import { InstrumentDSP } from '../src/audio/instrument.js';
 import { encodeWav } from '../src/audio/wav';
 import { SynthEngine } from '../src/audio';
 import { FACTORY_PRESETS, ORIGINAL_PRESETS, getPresetInfo } from '../src/model';
+import { installLatencyCalibration } from './audio-latency-fixture';
 
 const sr = 48000;
 function rig(patch: Record<string, unknown> = {}) {
@@ -293,6 +294,7 @@ test('panic cancels queued performance automation while retaining explicit sound
 });
 
 test('renderer shutdown drains the final partial capture block and uses the take’s original sample rate', async (t) => {
+  installLatencyCalibration(t);
   // Model the async worklet message boundary. The only PCM block arrives in
   // response to "stop", after disposal has started tearing down the graph.
   const pcm = new Int16Array([1, -2, 13, -14]);

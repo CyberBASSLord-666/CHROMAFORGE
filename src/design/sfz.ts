@@ -6,6 +6,7 @@ import {
   samplePlaybackFrames,
   USER_LAYER_LIMIT,
   USER_INSTRUMENT_BYTES,
+  userSampleBytes,
   USER_SAMPLE_LIMIT,
   USER_ZONE_LIMIT,
   type UserInstrument,
@@ -262,8 +263,8 @@ export async function importSfz(
       if (decoded.size >= USER_SAMPLE_LIMIT)
         throw Error('An SFZ instrument can use up to 32 distinct WAVs.');
       take = await importUserSample(file);
-      size += take.frames * 2;
-      if (size > USER_INSTRUMENT_BYTES) throw Error('The SFZ recordings exceed 4 MiB of mono PCM.');
+      size += userSampleBytes(take);
+      if (size > USER_INSTRUMENT_BYTES) throw Error('The SFZ recordings exceed 4 MiB of PCM across all channels.');
       decoded.set(file, take);
       embedded.set(file, await hasEmbeddedLoop(file));
     }
@@ -431,7 +432,7 @@ function ranges(bank: UserInstrument) {
 function wavBytes(sample: UserSample) {
   const raw = atob(sample.pcm),
     out = new Uint8Array(44 + raw.length),
-    v = new DataView(out.buffer);
+    v = new DataView(out.buffer), channels = sample.channels ?? 1;
   const label = (at: number, s: string) => {
     for (let n = 0; n < s.length; ++n) out[at + n] = s.charCodeAt(n);
   };
@@ -440,10 +441,10 @@ function wavBytes(sample: UserSample) {
   label(8, 'WAVEfmt ');
   v.setUint32(16, 16, true);
   v.setUint16(20, 1, true);
-  v.setUint16(22, 1, true);
+  v.setUint16(22, channels, true);
   v.setUint32(24, sample.rate, true);
-  v.setUint32(28, sample.rate * 2, true);
-  v.setUint16(32, 2, true);
+  v.setUint32(28, sample.rate * channels * 2, true);
+  v.setUint16(32, channels * 2, true);
   v.setUint16(34, 16, true);
   label(36, 'data');
   v.setUint32(40, raw.length, true);

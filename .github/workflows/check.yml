@@ -64,6 +64,8 @@ jobs:
             test-results/mix-capture-*/mixer-*.wav
             test-results/mix-capture-*/mixer-*.json
             test-results/mix-capture-*/joint-capture-project.json
+            test-results/rack-macros-*/*.wav
+            test-results/rack-macros-*/*.json
           retention-days: 7
           if-no-files-found: ignore
   release-candidate:

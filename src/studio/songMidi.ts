@@ -15,6 +15,7 @@ import {
 import type { Layer } from '../loop/phrase';
 import { canContinue, clipEvents, type SynthClip } from './continuity';
 import { drumDuration, drumHits, drumPeriod } from './percussion';
+import { soundedClip } from './clipGroove';
 import type { PerformanceEvent } from '../model/types';
 import {
   EXPORT_CC,
@@ -95,7 +96,7 @@ function runsOf(studio: StudioState, track: StudioTrack, visits: SceneVisit[]): 
     const runs: Run[] = [];
     for (const region of track.regions) {
       if (region.startBeat >= finish) break;
-      const clip = track.clips[region.sceneId];
+      const clip = soundedClip(track.clips[region.sceneId], studio.grooves, studio.grooveAmount);
       const period = linearRegionLength(studio, track, region.sceneId);
       const end = Math.min(finish, region.startBeat + region.lengthBeats);
       const previous = runs.at(-1);
@@ -130,8 +131,9 @@ function runsOf(studio: StudioState, track: StudioTrack, visits: SceneVisit[]): 
   }
   const runs: Run[] = [];
   for (const v of visits) {
-    const clip = track.clips[v.scene.id];
-    if (!clip) continue;
+    const source = track.clips[v.scene.id];
+    if (!source) continue;
+    const clip = soundedClip(source, studio.grooves, studio.grooveAmount);
     const period =
       clip.kind === 'synth'
         ? clip.phrase.bars * 4

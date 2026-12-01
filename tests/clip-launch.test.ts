@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { StudioPlayback } from '../src/studio/playback';
-import { emptyStudio, newTrack, parseStudio, type StudioClip } from '../src/studio/model';
+import { emptyStudio, newTrack, parseStudio, removeScene, removeUnusedAssets, type StudioClip } from '../src/studio/model';
 import { FACTORY_PRESETS } from '../src/model/presets';
 import { emptyPhrase } from '../src/loop/phrase';
 import type { PerformanceEvent } from '../src/model/types';
@@ -10,6 +10,7 @@ import { defaultClipFollow, defaultClipLaunch, followDestination, nextLaunchBeat
 import { appendSceneTake } from '../src/studio/sceneCapture';
 import { encodeArrangementMidi } from '../src/studio/songMidi';
 import { readMidi } from '../src/composer/midiImport';
+import { InstrumentDSP } from '../src/audio/instrument.js';
 
 function phrase(note: number): StudioClip {
   return { kind: 'synth', phrase: { ...emptyPhrase(), bars: 2, layers: [{ id: 'part', events: [
@@ -19,14 +20,35 @@ function phrase(note: number): StudioClip {
     { beat: 6, event: { type: 'noteOff', note: note + 12, source: 'part', id: 'upper' } },
   ].sort((a, b) => a.beat - b.beat) }] } };
 }
-function rig() {
+function rig(pcm = false) {
   let now = 0, blocked: Promise<void> | undefined;
   class Stem {
-    events: { e: PerformanceEvent; at: number }[] = [];
-    cuts: number[] = [];
-    peak() { return 0; } setTempo() {} setPatch() {} forget() {} dispose() {} mix() {}
-    event(e: PerformanceEvent, at: number) { this.events.push({ e, at }); }
-    cut(at: number) { this.cuts.push(at); this.events = this.events.filter(e => e.at < at); }
+    events: { e: PerformanceEvent; at: number; group?: string }[] = [];
+    cuts: { at: number; group?: string }[] = [];
+    group?: string;
+    dsp = pcm ? new InstrumentDSP(48000) : undefined;
+    frame = 0;
+    pcm: number[] = [];
+    peak() { return 0; } setTempo() {} forget() {} dispose() {} mix() {}
+    setPatch(patch: object, at = now) { this.send({ type: 'patch', values: patch, instant: true }, at); }
+    send(e: object, at: number) { this.dsp?.enqueue({ ...e, ...(this.group ? { scheduleGroup: this.group } : {}) }, Math.round(at * 48000)); }
+    event(e: PerformanceEvent, at: number) { this.events.push({ e, at, group: this.group }); this.send(e, at); }
+    cut(at: number) { this.cuts.push({ at, group: this.group }); this.events = this.events.filter(e => e.at < at); this.send({ type: 'cutTrack' }, at); }
+    withScheduleGroup<T>(group: string | undefined, fn: () => T) {
+      const previous = this.group; this.group = group;
+      try { return fn(); } finally { this.group = previous; }
+    }
+    cancelScheduleGroup(group: string, from: number) {
+      this.events = this.events.filter(e => e.group !== group || e.at < from - 1e-7);
+      this.cuts = this.cuts.filter(e => e.group !== group || e.at < from - 1e-7);
+      this.dsp?.enqueue({ type: 'cancelScheduleGroup', group }, Math.round(from * 48000));
+    }
+    renderTo(time: number) {
+      if (!this.dsp) return;
+      const end = Math.round(time * 48000), left = new Float32Array(end - this.frame), right = new Float32Array(left.length);
+      this.dsp.render(left, right, this.frame); this.frame = end;
+      this.pcm.push(...left);
+    }
   }
   const stems: Stem[] = [];
   const engine = {
@@ -48,7 +70,7 @@ function rig() {
   playback.setSession(project); playback.setTempo(240);
   const advance = (beat: number) => {
     const to = .04 + beat * .25;
-    while (now < to - 1e-8) { now = Math.min(to, now + .018); playback['tick'](); }
+    while (now < to - 1e-8) { now = Math.min(to, now + .018); for (const stem of stems) stem.renderTo(now); playback['tick'](); }
   };
   return { project, playback, stems, advance,
     block() { let release!: () => void; blocked = new Promise(resolve => { release = resolve; });
@@ -62,7 +84,7 @@ test('clip launch metadata survives project parsing and rejects invalid timing, 
     r.project.tracks[0].clips.a.launch = { mode: 'gate', quantize: .25, legato: true,
       follow: { ...defaultClipFollow, probability: .42, afterBeats: 3.5, seed: 4294967295 } };
     assert.deepEqual(parseStudio(JSON.parse(JSON.stringify(r.project))), r.project);
-    for (const bad of [ { mode: 'repeat' }, { quantize: .3 }, { legato: 1 },
+    for (const bad of [ { mode: 'unknown' }, { quantize: .3 }, { legato: 1 },
       { follow: { ...defaultClipFollow, afterBeats: 0 } },
       { follow: { ...defaultClipFollow, seed: 1.1 } },
       { follow: { ...defaultClipFollow, probability: 1.01 } },
@@ -72,6 +94,152 @@ test('clip launch metadata survives project parsing and rejects invalid timing, 
     assert.equal(nextLaunchBeat(4, 4), 8);
     assert.equal(nextLaunchBeat(.6, 0, .62), .62);
   } finally { r.playback.dispose(); }
+});
+
+test('held repeat uses its grid, overrides legato for retriggers, and release continues the current pass', async () => {
+  const { project, playback, advance, stems } = rig();
+  project.tracks = [project.tracks[0]];
+  project.tracks[0].clips.a.launch = { mode: 'repeat', quantize: 1, legato: true };
+  try {
+    playback.armSceneCapture(); await playback.launchClip('lead', 'a'); advance(2.2);
+    playback.releaseClip('lead', 'a'); advance(4.2);
+    assert.equal(playback.getSnapshot().activeClips.lead, 'a');
+    const attacks = stems[0].events.filter(x => x.e.type === 'noteOn').map(x => Math.round((x.at - .04) * 4 * 1e6) / 1e6);
+    assert.deepEqual(attacks, [0, 1, 2]);
+    playback.stop();
+    const take = playback.sceneCapture.getSnapshot().take!;
+    assert.deepEqual(take.launches.map(mark => [mark.beat, mark.offsetBeats ?? 0]), [[0, 0], [1, 0], [2, 0]]);
+    const midi = readMidi(encodeArrangementMidi(appendSceneTake(project, take, 240), 240));
+    assert.deepEqual(midi.parts.flatMap(p => p.messages).filter(m => m.kind === 9 && m.b).map(m => m.beat), [0, 1, 2]);
+  } finally { playback.dispose(); }
+});
+
+test('release inside repeat look-ahead restores the exact sounding DSP voice and capture without stealing another queued track', async () => {
+  async function perform(repeat: boolean) {
+    const { project, playback, advance, stems } = rig(true);
+    project.tracks[0].clips.a.launch = { ...defaultClipLaunch, mode: repeat ? 'repeat' : 'trigger', quantize: 1 };
+    project.tracks[1].clips.b.launch = { ...defaultClipLaunch, quantize: 1 };
+    try {
+      playback.armSceneCapture(); await playback.launchClip('lead', 'a'); advance(.4);
+      await playback.launchClip('answer', 'b'); advance(.8);
+      if (repeat) {
+        assert.ok(stems[0].events.some(e => e.group && e.at > .24), 'next repeat is already scheduled');
+        playback.releaseClip('lead', 'a');
+      }
+      advance(2.2); playback.stop();
+      return { pcm: stems[0].pcm, events: stems[0].events, take: playback.sceneCapture.getSnapshot().take!, project };
+    } finally { playback.dispose(); }
+  }
+  const reference = await perform(false), actual = await perform(true);
+  assert.ok(actual.pcm.some(n => Math.abs(n) > .001));
+  assert.deepEqual(actual.pcm, reference.pcm, 'canceling a future cut/retrigger preserves oscillator and envelope phase sample for sample');
+  assert.deepEqual(actual.take.launches.map(p => [p.beat, p.trackId, p.sceneId]), [[0, 'lead', 'a'], [1, 'answer', 'b']]);
+  const midi = readMidi(encodeArrangementMidi(appendSceneTake(actual.project, actual.take, 240), 240));
+  assert.deepEqual(midi.parts.flatMap(p => p.messages).filter(m => m.kind === 9 && m.b).map(m => [m.beat, m.a]), [[0, 48], [1, 62]]);
+});
+
+test('repeat with immediate launch uses one beat, and release cancels an unheard first launch', async () => {
+  const { project, playback, advance, stems } = rig();
+  project.tracks[0].clips.a.launch = { ...defaultClipLaunch, mode: 'repeat', quantize: 0 };
+  try {
+    await playback.launchClip('lead', 'a'); playback.releaseClip('lead', 'a'); advance(.2);
+    assert.equal(playback.getSnapshot().activeClips.lead, undefined);
+    assert.equal(stems[0].events.filter(e => e.e.type === 'noteOn').length, 0);
+    playback.stop();
+    playback.armSceneCapture(); await playback.launchClip('lead', 'a'); advance(3.6); playback.releaseClip('lead', 'a');
+    playback.stop();
+    assert.deepEqual(playback.sceneCapture.getSnapshot().take!.launches.map(mark => mark.beat), [0, 1, 2, 3]);
+  } finally { playback.dispose(); }
+});
+
+test('Jump crosses clip groups by stable scene ID and destination deletion retires only its affected choice', async () => {
+  const { project, playback, advance } = rig();
+  const follow = { ...defaultClipFollow, action: 'jump' as const, targetSceneId: 'c', alternative: 'stop' as const, afterBeats: 1 };
+  project.tracks[0].clips.a.launch = { ...defaultClipLaunch, follow };
+  project.scenes[0].follow = { ...follow, targetSceneId: 'b' };
+  assert.deepEqual(parseStudio(JSON.parse(JSON.stringify(project))), project);
+  const invalid = structuredClone(project);
+  invalid.tracks[0].clips.a.launch!.follow!.targetSceneId = 'gap';
+  assert.throws(() => parseStudio(invalid), /destination/);
+  assert.throws(() => parseClipLaunch({ follow: { ...follow, targetSceneId: undefined } }), /destination/);
+  const removed = removeScene(project, 'c');
+  assert.equal(removed.tracks[0].clips.a.launch!.follow!.action, 'none');
+  assert.equal(removed.tracks[0].clips.a.launch!.follow!.alternative, 'stop');
+  const noClip = structuredClone(project); delete noClip.tracks[0].clips.c;
+  assert.equal(removeUnusedAssets(noClip).tracks[0].clips.a.launch!.follow!.action, 'none');
+  try {
+    // A clip-only launch does not start its scene's follow timer.
+    playback.armSceneCapture(); await playback.launchClip('lead', 'a'); advance(1.2); playback.stop();
+    assert.deepEqual(playback.sceneCapture.getSnapshot().take!.launches.map(mark => [mark.beat, mark.sceneId]), [[0, 'a'], [1, 'c']]);
+    assert.equal(followDestination({ ...follow, probability: 0, alternative: 'jump', alternativeTargetSceneId: 'b' }, ['a'], 'a', 'lead', 0, ['a', 'b', 'c']), 'b');
+  } finally { playback.dispose(); }
+});
+
+test('scene follow overrides coincident clip actions, shares one stop beat and reopens the captured MIDI arrangement', async () => {
+  const { project, playback, advance } = rig();
+  project.scenes[0].follow = { ...defaultClipFollow, action: 'jump', targetSceneId: 'c', afterBeats: 2 };
+  project.scenes[3].follow = { ...defaultClipFollow, action: 'stop', afterBeats: 1 };
+  for (const track of project.tracks) track.clips.a.launch = { ...defaultClipLaunch, follow: { ...defaultClipFollow, action: 'stop', afterBeats: 2 } };
+  try {
+    playback.armSceneCapture(); await playback.launchScene('a'); advance(2.1);
+    assert.deepEqual(playback.getSnapshot().activeClips, { lead: 'c', answer: 'c' });
+    advance(3.2); assert.deepEqual(playback.getSnapshot().activeClips, {});
+    playback.stop();
+    const take = playback.sceneCapture.getSnapshot().take!;
+    assert.deepEqual(take.launches.map(mark => [mark.beat, mark.sceneId, mark.trackId, !!mark.stop]),
+      [[0, 'a', undefined, false], [2, 'c', undefined, false], [3, 'c', 'lead', true], [3, 'c', 'answer', true]]);
+    const song = appendSceneTake(project, take, 240);
+    assert.deepEqual(parseStudio(JSON.parse(JSON.stringify(song))), song);
+    const midi = readMidi(encodeArrangementMidi(song, 240));
+    assert.deepEqual(midi.parts.flatMap(part => part.messages).filter(m => m.kind === 9 && m.b).map(m => [m.beat, m.a]), [[0, 48], [2, 52], [0, 60], [2, 64]]);
+  } finally { playback.dispose(); }
+});
+
+test('scene follow timer survives natural loop wraps and empty destination scenes provide an intentional rest', async () => {
+  const { project, playback, advance } = rig();
+  project.scenes[0].follow = { ...defaultClipFollow, action: 'jump', targetSceneId: 'gap', afterBeats: 9 };
+  project.scenes[2].follow = { ...defaultClipFollow, action: 'jump', targetSceneId: 'b', afterBeats: 1 };
+  try {
+    playback.armSceneCapture(); await playback.launchScene('a'); advance(8.5);
+    assert.equal(playback.getSnapshot().activeClips.lead, 'a');
+    advance(9.2); assert.deepEqual(playback.getSnapshot().activeClips, {});
+    advance(10.2); assert.equal(playback.getSnapshot().activeClips.lead, 'b');
+    playback.stop();
+    assert.deepEqual(playback.sceneCapture.getSnapshot().take!.launches.map(mark => [mark.beat, mark.sceneId]), [[0, 'a'], [9, 'gap'], [10, 'b']]);
+  } finally { playback.dispose(); }
+});
+
+test('releasing Repeat preserves a queued manual stop and a same-beat whole-scene replacement', async () => {
+  for (const sceneChange of [false, true]) {
+    const { project, playback, advance } = rig();
+    project.tracks[0].clips.a.launch = { ...defaultClipLaunch, mode: 'repeat', quantize: .25 };
+    try {
+      playback.armSceneCapture(); await playback.launchClip('lead', 'a'); advance(.4);
+      if (sceneChange) await playback.launchScene('b'); else playback.stopClip('lead');
+      advance(3.8); playback.releaseClip('lead', 'a'); advance(4.2);
+      assert.equal(playback.getSnapshot().activeClips.lead, sceneChange ? 'b' : undefined);
+      playback.stop();
+      const atFour = playback.sceneCapture.getSnapshot().take!.launches.filter(mark => Math.abs(mark.beat - 4) < 1e-7);
+      assert.equal(atFour.length, 1);
+      assert.equal(atFour[0].sceneId, sceneChange ? 'b' : 'a');
+      assert.equal(!!atFour[0].stop, !sceneChange);
+    } finally { playback.dispose(); }
+  }
+});
+
+test('weighted scene follow chains reproduce the same actual sequence after transport restart', async () => {
+  async function run() {
+    const { project, playback, advance } = rig();
+    project.scenes = project.scenes.filter(scene => scene.id !== 'gap');
+    for (const scene of project.scenes) scene.follow = { ...defaultClipFollow, action: 'random', alternative: 'other', probability: .37, seed: 719, afterBeats: 1 };
+    try {
+      playback.armSceneCapture(); await playback.launchScene('a'); advance(6.2); playback.stop();
+      return playback.sceneCapture.getSnapshot().take!.launches;
+    } finally { playback.dispose(); }
+  }
+  const first = await run();
+  assert.equal(first.length, 7);
+  assert.deepEqual(first, await run());
 });
 
 test('different clip grids keep separate queue boundaries and capture exactly the executed beats', async () => {

@@ -12,6 +12,8 @@ import { liveSession } from './live';
 import { LiveNativePanel } from './LiveNativePanel';
 import type { SynthEngine } from '../audio';
 import './native.css';
+import type { NativeProgram } from './program';
+import { nativeControlDefaults } from './trackInsert';
 
 interface Plugin {
   name: string;
@@ -19,6 +21,9 @@ interface Plugin {
   id: string;
   kind: NativePrint['kind'];
   parameters: { id: string; name: string; value: number; display: string }[];
+  program?: NativeProgram;
+  programError?: string;
+  hostCapabilities?: { version: number; embeddedPrograms: boolean };
 }
 type Result = { wav: Blob; name: string; settings: NativePrint };
 interface Props {
@@ -59,10 +64,15 @@ export function NativePrintPanel(props: Props) {
   const [open, setOpen] = useState(false),
     [retry, setRetry] = useState(0);
   const [plugin, setPlugin] = useState<Plugin>();
+  const [program, setProgram] = useState<NativeProgram>();
   const [parameters, setParameters] = useState<Record<string, number>>(() => liveSession(props.engine).currentParameters());
+  const programDefaults = plugin ? nativeControlDefaults({ id: plugin.id, name: plugin.name, kind: plugin.kind,
+    parameters: {}, tail: 0, program }) : {};
   useEffect(() => {
-    if (plugin) liveSession(props.engine).setControls(parameters, plugin.parameters);
-  }, [parameters, plugin, props.engine]);
+    if (plugin) liveSession(props.engine).setControls(parameters, plugin.parameters.map((control) => ({
+      ...control, value: programDefaults[control.id] ?? control.value,
+    })));
+  }, [parameters, plugin, program, props.engine]);
   const [source, setSource] = useState(''),
     [file, setFile] = useState<File>();
   const [tail, setTail] = useState(1),
@@ -97,12 +107,13 @@ export function NativePrintPanel(props: Props) {
           new Set(p.parameters.map((control) => control.id)).size !== p.parameters.length
         )
           throw Error('The companion returned invalid plug-in controls.');
-        parseNativePrint({
+        const settings = parseNativePrint({
           ...p,
           parameters: Object.fromEntries(p.parameters.map((c) => [c.id, c.value])),
           tail: 1,
         });
         setPlugin(p);
+        setProgram(settings.program);
         setSource(p.kind === 'effect' ? 'file' : 'phrase');
         setStatus('');
       })
@@ -130,13 +141,16 @@ export function NativePrintPanel(props: Props) {
   }
   async function render(signal: AbortSignal) {
     if (!plugin) return;
+    if (program && !(plugin.hostCapabilities?.version === 2 && plugin.hostCapabilities.embeddedPrograms))
+      throw Error('Launch the current desktop companion to restore the complete saved native program.');
     setStatus('Rendering through ' + plugin.name + '…');
     const settings = parseNativePrint({
       ...plugin,
+      program,
       parameters: Object.fromEntries(
         plugin.parameters.map((p) => [
           p.id,
-          Object.hasOwn(parameters, p.id) ? parameters[p.id] : p.value,
+          Object.hasOwn(parameters, p.id) ? parameters[p.id] : programDefaults[p.id] ?? p.value,
         ]),
       ),
       tail,
@@ -153,9 +167,9 @@ export function NativePrintPanel(props: Props) {
         /[^\x20-\x7E]/g,
         (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'),
       );
-      if (encoded.length > 16384) {
-        const config = new TextEncoder().encode(JSON.stringify({ parameters, tail }));
-        if (config.byteLength > 256 * 1024) throw Error('These plug-in settings exceed 256 KiB.');
+      if (program || encoded.length > 16384) {
+        const config = new TextEncoder().encode(JSON.stringify({ id: plugin.id, parameters, tail, program }));
+        if (config.byteLength > 3.5 * 1024 * 1024) throw Error('These plug-in settings and program exceed their transfer allowance.');
         const prefix = new ArrayBuffer(4);
         new DataView(prefix).setUint32(0, config.byteLength);
         body = new Blob([prefix, config, wav]);
@@ -174,8 +188,8 @@ export function NativePrintPanel(props: Props) {
         source === 'file'
           ? new Uint8Array(await file!.arrayBuffer())
           : (await import('../loop/midiFile')).encodeMidiFile(props.phrase);
-      body = JSON.stringify({ ...nativePerformance(bytes, tail), parameters });
-      if (new Blob([body]).size > 4 * 1024 * 1024) throw Error('Choose a shorter MIDI passage.');
+      body = JSON.stringify({ ...nativePerformance(bytes, tail), parameters, id: plugin.id, program });
+      if (new Blob([body]).size > 7 * 1024 * 1024) throw Error('Choose a shorter MIDI passage or a smaller native program.');
       label = source === 'file' ? file!.name : 'Working phrase';
       headers = { 'Content-Type': 'application/json' };
     }
@@ -250,7 +264,10 @@ export function NativePrintPanel(props: Props) {
               {plugin.kind === 'effect' ? 'Audio effect' : 'MIDI instrument'} · Local desktop
               companion
             </p>
-            <LiveNativePanel engine={props.engine} kind={plugin.kind} parameters={parameters} />
+            <LiveNativePanel engine={props.engine} kind={plugin.kind} parameters={parameters}
+              native={{ id: plugin.id, program, supported: plugin.hostCapabilities?.version === 2 && plugin.hostCapabilities.embeddedPrograms === true }} />
+            {program && <p>The full vendor program is retained with a printed take. Its installed plug-ins and external samples are still needed to edit it.</p>}
+            {plugin.programError && <p role="status">{plugin.programError}</p>}
             <fieldset disabled={busy} className="native-controls">
               <label>
                 Print source
@@ -304,13 +321,8 @@ export function NativePrintPanel(props: Props) {
                     onChange={(e) => {
                       const print = saved.find((t) => t.id === e.target.value)?.nativePrint;
                       if (print) {
-                        setParameters(
-                          Object.fromEntries(
-                            Object.entries(print.parameters).filter(([k, v]) =>
-                              plugin.parameters.some((p) => p.id === k && p.value !== v),
-                            ),
-                          ),
-                        );
+                        setParameters({ ...print.parameters });
+                        setProgram(print.program);
                         setTail(print.tail);
                         setStatus('Recalled settings from this print.');
                       }
@@ -349,20 +361,20 @@ export function NativePrintPanel(props: Props) {
                           min="0"
                           max="1"
                           step="0.001"
-                          value={parameters[p.id] ?? p.value}
+                          value={parameters[p.id] ?? programDefaults[p.id] ?? p.value}
                           onChange={(e) => {
                             const v = Number(e.target.value);
                             setParameters((prev) => {
                               const next = { ...prev, [p.id]: v };
-                              if (v === p.value) delete next[p.id];
+                              if (v === (programDefaults[p.id] ?? p.value)) delete next[p.id];
                               return next;
                             });
                           }}
                         />
                         <output>
-                          {parameters[p.id] === undefined
+                          {parameters[p.id] === undefined && (programDefaults[p.id] === undefined || programDefaults[p.id] === p.value)
                             ? p.display
-                            : (parameters[p.id] * 100).toFixed(1) + '%'}
+                            : ((parameters[p.id] ?? programDefaults[p.id]) * 100).toFixed(1) + '%'}
                         </output>
                       </span>
                     </label>

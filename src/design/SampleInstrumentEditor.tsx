@@ -9,6 +9,8 @@ import {
   matchedUserZones,
   USER_LAYER_LIMIT,
   USER_INSTRUMENT_BYTES,
+  userSampleBytes,
+  usesStereoSampler,
   USER_SAMPLE_LIMIT,
   USER_ZONE_LIMIT,
   type UserInstrument,
@@ -116,6 +118,7 @@ function InstrumentDialog({
     [error, setError] = useState(''),
     [notice, setNotice] = useState('');
   const [discard, setDiscard] = useState(false);
+  const [preserveStereo, setPreserveStereo] = useState(true);
   const add = useRef<HTMLInputElement>(null),
     alternate = useRef<HTMLInputElement>(null),
     stack = useRef<HTMLInputElement>(null),
@@ -197,14 +200,14 @@ function InstrumentDialog({
       if (!asAlternates && files.length + bank.zones.length > USER_ZONE_LIMIT)
         throw Error('An instrument holds up to ' + USER_ZONE_LIMIT + ' zones.');
       const incoming: UserSample[] = [];
-      let bytes = bank.samples.reduce((total, s) => total + 2 * s.frames, 0);
+      let bytes = bank.samples.reduce((total, s) => total + userSampleBytes(s), 0);
       for (const file of files) {
         if (!alive.current) return;
-        const sample = await importUserSample(file);
-        bytes += 2 * sample.frames;
+        const sample = await importUserSample(file, preserveStereo ? 'preserve' : 'mono');
+        bytes += userSampleBytes(sample);
         if (bytes > USER_INSTRUMENT_BYTES)
           throw Error(
-            'The recordings exceed 4 MiB of mono audio. Shorten a take or remove a zone.',
+            'The recordings exceed 4 MiB of PCM across all channels. Shorten a take or remove a zone.',
           );
         incoming.push(sample);
       }
@@ -228,13 +231,15 @@ function InstrumentDialog({
             : 'Recordings added. Check each root key and velocity range, then choose Use instrument.',
       );
       reportLearnAction('user-samples-added');
+      if (incoming.some(sample => sample.channels === 2)) reportLearnAction('user-stereo-samples-added');
     });
   }
   function replaceSample(file: File, id: string) {
     void run(async () => {
-      const sample = await importUserSample(file);
+      const sample = await importUserSample(file, preserveStereo ? 'preserve' : 'mono');
       if (!alive.current) return;
       update(replaceMappedSample(bank, id, sample));
+      if (sample.channels === 2) reportLearnAction('user-stereo-samples-added');
       setNotice('Replaced the mapped recording with ' + sample.name + '. Choose Use instrument to apply.');
     });
   }
@@ -245,6 +250,7 @@ function InstrumentDialog({
       update(restored);
       select(0);
       adjustTest(restored.zones[0]);
+      if (usesStereoSampler(restored)) reportLearnAction('user-stereo-samples-added');
       setNotice('Opened ' + restored.name + '. Choose Use instrument to play it on the keyboard.');
     });
   }
@@ -258,6 +264,7 @@ function InstrumentDialog({
     select(center);
     adjustTest(restored.zones[center]);
     reportLearnAction('user-samples-added');
+    if (usesStereoSampler(restored)) reportLearnAction('user-stereo-samples-added');
   }
   function openExample() {
     void run(async () => {
@@ -299,6 +306,10 @@ function InstrumentDialog({
       if (alive.current) {
         setNotice('Auditioned ' + noteName(key) + ' at velocity ' + velocity + '.');
         reportLearnAction('user-zone-auditioned');
+        // The callback confirms playback began. A layer whose every alternate
+        // is stereo guarantees this strike actually selected a stereo source.
+        if (matches.some(zone => zone.sampleIds.every(id => sourceSamples.get(id)?.channels === 2)))
+          reportLearnAction('user-stereo-zone-auditioned');
       }
     });
   }
@@ -333,6 +344,9 @@ function InstrumentDialog({
               Open instrument file
             </button>
           </div>
+          <label className="si-channel-import"><input type="checkbox" checked={preserveStereo}
+            onChange={(e) => setPreserveStereo(e.target.checked)} /> Preserve stereo WAV channels on import</label>
+          <p>{preserveStereo ? 'Stereo recordings retain their left and right channels. Both channels count toward the audio budget.' : 'New WAV imports and replacements are explicitly mixed to mono. Existing recordings keep their current channel layout.'}</p>
           <input
             hidden
             type="file"
@@ -401,6 +415,7 @@ function InstrumentDialog({
             opened={(restored) => {
               if (!alive.current) return;
               update(restored);
+              if (usesStereoSampler(restored)) reportLearnAction('user-stereo-samples-added');
               select(0);
               adjustTest(restored.zones[0]);
               setNotice(
@@ -440,9 +455,10 @@ function InstrumentDialog({
               </li>
             </ol>
             <p>
-              Import up to 32 recordings and 64 zones. Stereo WAVs fold to mono at their original
-              sample rate. Each recording can use up to 2 MiB of mono PCM, with 4 MiB for the
-              instrument.
+              Import up to 32 recordings and 64 zones. Stereo WAVs retain their left and right
+              channels at the original sample rate. Each recording can use up to 2 MiB of PCM,
+              with 4 MiB across the instrument. Stereo uses twice the bytes per frame. Disable
+              Preserve stereo WAV channels on import only when you want a mono mix.
             </p>
           </details>
           {zone && (
@@ -504,7 +520,7 @@ function InstrumentDialog({
                   return (
                     <li key={id}>
                       <span>
-                        {i + 1}. {s.name} · {(s.frames / s.rate).toFixed(2)} s
+                        {i + 1}. {s.name} · {(s.frames / s.rate).toFixed(2)} s · {s.channels === 2 ? 'Stereo' : 'Mono'}
                       </span>
                       {zone.sampleIds.length > 1 && (
                         <button

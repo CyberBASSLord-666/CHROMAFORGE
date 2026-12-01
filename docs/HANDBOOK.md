@@ -120,9 +120,9 @@ Open **Browse local samples** in the sample instrument editor. Choose **Choose W
 
 Expand **SFZ instrument exchange**. Select **Choose SFZ map**, then **Choose SFZ recordings**. If the map uses differently nested files with the same name, select **Choose recordings folder** and point it at the instrument folder. The editor reads the selected local files. After reviewing the zones, choose **Use instrument**. **Download SFZ package** writes a ZIP with a playable SFZ and its WAV files. Extract the entire ZIP and keep the SFZ beside its samples folder.
 
-Supported SFZ maps use global, group and region settings, a relative default sample path, MIDI key and velocity bounds, root pitch, volume, frame offsets, inclusive end points and ordered round robins. Overlapping regions can sound on up to eight simultaneous layers. Sustain and continuous loops can sit inside the playable trim. Imports report unsupported opcodes, path macros and includes. Sound design effects and visual mappings travel with the CHROMAFORGE project. SFZ exchange transfers the sampler map and mono recordings. [SFZ format reference](https://sfzformat.com/tutorials/basic_sfz_file/)
+Supported SFZ maps use global, group and region settings, a relative default sample path, MIDI key and velocity bounds, root pitch, volume, frame offsets, inclusive end points and ordered round robins. Overlapping regions can sound on up to eight simultaneous layers. Sustain and continuous loops can sit inside the playable trim. Imports report unsupported opcodes, path macros and includes. Sound design effects and visual mappings travel with the CHROMAFORGE project. SFZ exchange transfers the sampler map and its mono or stereo recordings. [SFZ format reference](https://sfzformat.com/tutorials/basic_sfz_file/)
 
-The editor accepts mono and stereo WAV at 8–192 kHz, in 8/16/24/32-bit integer PCM or 32-bit float. It folds stereo into mono and stores 16-bit PCM at the original sample rate. An instrument can use 32 recordings, 64 zones and 4 MiB of audio, with up to 2 MiB per recording. Use a short, trimmed source when a WAV exceeds these limits.
+The editor accepts mono and stereo WAV at 8–192 kHz, in 8/16/24/32-bit integer PCM or 32-bit float. It preserves stereo by default and stores 16-bit PCM at the original sample rate. Clear **Preserve stereo WAV channels on import** only when you explicitly want a mono mix. An instrument can use 32 recordings, 64 zones and 4 MiB of audio across all channels, with up to 2 MiB per recording. Use a short, trimmed source when a WAV exceeds these limits.
 
 SFZ players can advance alternate recordings differently when soft and hard notes alternate. In tests, sfizz 1.2.3 advanced each zone sharing the key range, while CHROMAFORGE advanced the chosen velocity zone. Use a rendered WAV to transfer the exact take order.
 
@@ -336,7 +336,7 @@ Choose **Browse demo songs** to search twelve original arrangements by title, st
 1. Preview the source parts. Keep the tracks you want and choose their Studio sounds. **Follow file tempo map** keeps the source tempo changes. **Fixed project tempo** uses the project BPM throughout the arrangement. Both choices preserve the source meter. The MIDI file carries performance instructions. The selected synth patches provide the sound.
 2. Choose **Import selected tracks**. A populated Studio asks whether to **Replace Studio song**. Save the existing project first if you want to keep both versions.
 3. In **Arrange**, choose **Play arrangement** and listen to the whole song. For a new version, stop playback, open **Session**, choose a melodic clip and select **Edit in piano roll**. Change a pitch or velocity, use **Apply note**, then **Save notes back to Studio**.
-4. Under **Export song**, choose **Arrangement notes · MIDI** to take the editable notes to a DAW. Melodic tracks imported from MIDI keep their initial General MIDI program and optional bank selection when exported. **Stereo mix · WAV** renders the chosen CHROMAFORGE sounds, including any replacement patches you selected. **Save project** or a portable project bundle retains the editable Studio session. Conductor maps, held-note continuity and Studio channel effects use project format 6. Older compatible sessions continue to save as version 4 or 5. Open a newer-format project with this release or later.
+4. Under **Export song**, choose **Arrangement notes · MIDI** to take the editable notes to a DAW. Melodic tracks imported from MIDI keep their initial General MIDI program and optional bank selection when exported. **Stereo mix · WAV** renders the chosen CHROMAFORGE sounds, including any replacement patches you selected. **Save project** or a portable project bundle retains the editable Studio session. Conductor maps, held-note continuity and the original Studio channel-strip controls require at least project format 6; newer production features select a later format. Older compatible sessions continue to save as version 4 or 5. Open a newer-format project with this release or later.
 
 Whole-song import supports beat-timed SMF 0/1, up to 4 MiB, 256 source tracks and 200,000 input events. Select up to 32 playable parts with a combined maximum of 64,000 Studio events. The importer can place up to 1,024 quarter notes across 32 scenes. This covers 256 bars in 4/4 or a different bar count in another meter. Consecutive unedited imported clips in their original order carry held notes and pedal through the scene boundary. Independent scene launches, repeats, edits and reordered clips use their own starting note states. Check the preview for the opening meter, bar count and duration. The conductor accepts 10–1,000 BPM and up to 2,048 markers per map. If the file’s tempo map exceeds these limits, choose the fixed project tempo to keep its beat positions and meter. To try one passage in the instrument instead, use **Pattern maker & MIDI import** in Performance.
 
@@ -393,7 +393,7 @@ Choose **Finish mixer capture** to review the recorded interval and point count.
 
 For a Session performance, stop Studio, open **Capture scene and clip launches** and choose **Arm scene capture**. Launch a scene or clip, then choose **Start mixer capture**. Perform the clip changes and fader movements together. **Finish scene and mixer capture** stops both; **Append captured take** adds the clip performance and its mixer curves after the existing arrangement as one undoable edit. Mixer capture requires the scene capture so both performances share the same beat clock. Discarding the scene take also discards its pending mixer take.
 
-The 20 supported lane types cover track gain, pan, echo/room send, three-band EQ settings, stereo width, compressor settings, Studio master, crossfader and effect return controls. The newly added filter, motion and saturation parameters save with the project but are not additional automation lanes. Captured curves play in the arrangement and its audio exports. The recording stores beat positions, so tempo changes preserve their musical timing.
+The original 20 channel lane types cover track gain, pan, echo/room send, three-band EQ settings, stereo width, compressor settings, Studio master, crossfader and effect return controls. Additional lanes expose numeric parameters of the track's ordered effects, nested racks, branch controls and eight rack macros. Their identity follows the device when it is reordered. A direct parameter lane overrides a macro mapping for that target. Captured curves play in the arrangement and its audio exports. The recording stores beat positions, so tempo changes preserve their musical timing. Configure routing, mappings, bypass and device structure before capturing a numeric movement.
 
 To record a Session performance, set your clips and mix, stop Studio, then open **Capture scene and clip launches** and choose **Arm scene capture**. Launch a whole scene to begin. Launch more scenes as you play. Each change is recorded on the bar where it sounds. Let a scene run to record its repeats, or launch the same scene again to restart it. Choose **Finish scene capture** or **Stop studio** at the exact ending you want. Review the launch count and duration, then choose **Append captured take**. The take follows the previous arrangement end. In **Arrange**, edit its **Pass length · beats** and repeat counts or move sections. **Undo Studio edit** restores the previous sequence. Save the project to keep the take. Capture includes project tempo changes. Exported MIDI uses a multiple of the original source resolution when a shortened pass needs finer timing. It uses the scene clips and mix you prepared. To record an independent clip performance, arm the same capture and press a track cell’s **Launch** button. Add cells on other tracks, or press **Stop clip** on one row to mute that slot on the next bar. Other tracks continue through the change. **Finish scene capture** trims unheard queued actions. **Append captured take** places each played part on its own editable arrangement lane. A same-cell relaunch restarts that source, and a per-track stop leaves silence until the next launch. The original clips stay in Session. Use **Record mixer gestures** to capture the mix alongside the launches, or edit the resulting curves in **Arrangement mixer automation**.
 
@@ -409,7 +409,7 @@ Open **Mixer → Channel devices → Track effects** on a Studio synth, drum or 
 - **Auto pan / tremolo** moves stereo position or amplitude. Choose sine or triangle, set depth and phase, and either sync its cycle to 0.25–16 song beats or set a free rate of 0.05–12 Hz. Motion follows the song’s tempo curve and position, including a selected-range export.
 - **Soft saturation** provides 0–36 dB drive, a dry/wet mix and −24 to +6 dB output. Compare at similar loudness while choosing a drive setting.
 
-The effects apply in live Studio playback, stereo masters, isolated stems and frozen-track playback. A frozen source passes through the track’s current channel chain once, so the effects remain editable. Saving a project keeps device order, values and bypass. These are Studio track inserts; Timeline lanes, groups and returns retain their existing controls.
+The effects apply in live Studio playback, stereo masters, isolated stems and frozen-track playback. A frozen source passes through the track’s current channel chain once, so those effects remain editable. Pad effects are included in the frozen source itself and are not applied twice. Saving a project keeps device order, values and bypass. The same channel processor also serves sample drum pads, Timeline tracks, groups and Echo/Room returns. The [effects workshops](lessons/README.md) cover delay, chorus, room, insert dynamics, parallel racks, macros and variations.
 
 Import mono or stereo samples the current browser can decode. Each asset is limited to 2 MiB and 15 seconds. A project may hold up to 128 assets with an aggregate 4 MiB base64-text budget. Short samples retrigger when their scene loops. Longer samples end at the clip boundary. To reuse an asset, choose it from **Sample pool**. **Record microphone** requests microphone access and records a dry mono take of up to 15 seconds. Monitoring stays off during capture. **Stop + use take** places it in the slot. **Cancel mic take** discards it. In the sample editor, trim the start and end, adjust clip gain, transpose by up to 24 semitones in either direction or reverse the sound. Each clip keeps its own settings while sharing the original asset. Transpose changes playback speed and duration. Factory drum voices use local synthesis. On a drum track, **Sample drum rack** lets you replace up to 16 keys with your recordings, tune and balance each pad, and set choke groups. [Sample drum rack guide](SAMPLE-DRUM-RACK.md)
 
@@ -708,4 +708,73 @@ python scripts/score-picture.py "Reference.webm" "My score.wav" "Finished movie.
 
 Freezing accepts direct-output tracks up to 108 seconds plus a 12-second effects tail. A project can hold 96 MiB of cached audio. For tracks with hardware MIDI, groups, crossfader assignments, sends, or a tail still ringing at the end of the render window, the panel explains the required change. Longer tracks can use **Bounce to Timeline**. Selected-range exports render from the source to preserve the exact release at the right locator.
 
-Caches created before 1.17 retain their original stereo interpretation. Unfreeze and freeze the track again to create a cache with explicit channel information. A project containing one of these new caches uses project format 17.
+Caches created before 1.17 retain their original stereo interpretation. Unfreeze and freeze the track again to create a cache with explicit channel information. Explicit freeze channel metadata requires at least project format 17; projects using the newer production features use format 18.
+
+
+## Build a parallel rack and its macros
+
+Open **Studio → Mixer → Channel devices → Track effects** and add **Parallel effect rack**. A rack sends its input to each chain and mixes the results. Rename the chains, change their levels or pan, mute a branch, and add effects inside it. Effects after the rack process the combined result. Nest another rack when the two branches need different internal blends.
+
+A new two-chain rack starts with two 50% branches. Keep the overall level comfortable when adding or raising branches. Whole-rack bypass restores the original dry signal. Use **Stereo delay**, **Stereo chorus**, **Algorithmic room**, **Compressor** and **Noise gate** alongside the original filter, motion and saturation. The [effect lessons](lessons/parallel-effects.md) describe each device and the measurements behind it.
+
+In the macro controls, choose **Configure macro**, name it, choose **Parameter to map** and select **Map parameter**. The **At 0%** and **At 100%** endpoints define the range. **Invert mapping** reverses it. One macro can coordinate several parameters. A parameter has one owner, and the editor identifies its mapping instead of offering a conflicting static edit. An explicit arrangement lane takes precedence over its mapping while Arrange plays.
+
+Set the macros, enter a **Variation name** and choose **Save macro variation**. Save a second sound, then use **Saved variation → Recall variation** to return to the first. Recall is one undoable edit. The project keeps the rack structure, eight macro values, mappings and named variations. Practice **Control a rack with macros** and **Save and recall rack variations** in Learn.
+
+## Automate an effect parameter
+
+Create the effect before recording a movement. Open **Arrangement mixer automation** and choose the track, device and parameter. Nested devices and chain controls are labeled by their place in the rack; the lane follows the device's stable identity when you reorder it.
+
+Add points and choose **Hold** for a change at the next point or **Linear** for a sweep. To perform the move, arm the corresponding lane in **Record mixer gestures**, start capture, move the control, finish and apply the take. Undo restores the prior automation. Deleting a device removes its own lanes; importing a file with a dangling device address reports an error.
+
+The same automation drives live Arrange playback and offline export. A rack macro can be automated in the same way. Configure effect type, routing, mapping definitions and bypass before a capture pass; these structural choices are separate from numeric performance controls. Timeline, group and return device chains currently keep static settings; their individual parameter lanes remain a separate feature.
+
+## Process a recording, group or return
+
+Open a Timeline track's **Channel devices** to use the same EQ, compression and effect rack as Studio tracks. Clip gain and pan feed the devices, and the track fader follows them. The recording's original take remains available. Timeline playback, linked Studio playback and WAV export share this processing. Extend **Session length** beyond the last section to retain a room or delay tail in a Timeline export.
+
+Under Mixer routing, open **Channel devices** for a group, Echo return or Room return. Group devices receive the sum of their assigned tracks before the group fader. Return devices process the existing echo or room before its return level. Musical delay time and reverberation remain part of the effect. Intrinsic processing delay is handled separately by the common timing plan.
+
+[Recording and monitoring walkthrough](TIMELINE-PROCESSING.md) · [Group workshop](lessons/group-effects.md) · [Return workshop](lessons/return-effects.md)
+
+## Monitor an input while recording dry
+
+Use headphones. In Timeline choose **Microphone / line input → Enable input**, then open **Input monitoring**. Choose a mono input or stereo pair, set a low **Monitor level**, and optionally choose an audio track under **Monitor channel devices**. Configure that track's devices before enabling monitoring. Choose **Enable input monitoring** and raise the level gradually.
+
+The monitor is a listening branch; the take recorder continues to save the dry input. To change the monitored channels or refresh the selected track's processing, stop monitoring and enable it again. Monitor level can change while it runs. Choose **Stop input monitoring** to compare the recorded playback. Panic, input release and hiding the page also stop the listening branch.
+
+Some raw multichannel paths cannot provide verified Web Audio channel routing. The panel explains that limitation and directs you to the interface's direct monitor. Browser output selection, physical buffering and an independent cue bus are separate from this listening control. Practice **Monitor an input while recording dry** in Learn.
+
+## Repeat clips and chain scenes
+
+In **Clip launch & follow actions**, choose **Repeat while held**. Hold a clip's Play button with the pointer, Space or Enter to retrigger it on its launch grid. Release cancels later repeats, including a repeat already inside the scheduling look-ahead; the current pass can finish. With **Immediately**, Repeat uses a one-beat fallback. Repeat does not use legato position carry.
+
+Choose **Jump** for a follow action and select a populated clip on the same track. A and B may have different destinations and weights. Targets follow scene identities, so reordering scenes retains the intended destination; removing a target retires that choice.
+
+Open **Scene follow actions** to make one decision for the complete scene. Its Jump target can include an empty scene for a deliberate rest. A scene follow action takes precedence over individual clip follows at the same instant; a manual launch remains the final choice. Capture the performed launches and append them to Arrange to keep the actual outcome. [Session performance workshops](SESSION-PERFORMANCE-WORKSHOPS.md)
+
+## Share a live groove across clips
+
+Select a melodic or drum clip and open **Clip groove**. Choose an **Assigned groove**, or create one from the selected performance. Assign the same groove to other clips to share timing, velocity, quantization and randomness controls. **Global groove amount** scales all assignments. A saved random seed makes repeated playback predictable.
+
+The source notes remain unchanged until you choose **Commit groove to this clip**. That operation writes the sounded timing and velocity, then removes the assignment so the groove cannot be applied twice. Undo restores the original source and assignment. **Enable this clip’s groove** bypasses only the selected clip. Session changes apply on a new launch or scene downbeat; editing the pool stops Arrange playback so it can rebuild the correct timing.
+
+The assignment follows live playback, arrangement WAVs, MIDI export and raw freeze sources. Audio Timeline groove assignments are a separate remaining feature. Practice **Share a groove across clips**, or follow the [persistent groove workshop](PERSISTENT-GROOVE-WORKSHOP.md).
+
+## Design a four-operator FM instrument
+
+In **Sound design**, choose **Four-operator FM** for an oscillator and apply a starting voice. **Operator routing** identifies which operators are audible carriers and which modulate another operator. Compare one serial stack, two pairs, three modulators feeding one carrier and four additive carriers.
+
+Each operator has Ratio, Level, Attack, Decay, Sustain and Release. Begin with the carrier level, then raise one modulator. Its envelope can make a bright attack decay into a softer body without shortening the audible carrier. **Operator 4 feedback** adds harmonics; use a modest value while learning the routes. The synth's main envelope, filters and expression still shape the complete voice.
+
+The original **Two-operator FM** remains available and retains its original sound. Save the project to retain all four operator envelopes and routing. Practice **Build a four-operator FM sound** in Learn. [FM4 workshop and sound examples](FOUR-OPERATOR-FM.md)
+
+## Recall independent native programs and automation
+
+Open the desktop companion with the desired effect chains authorized there. In **Studio → Mixer → Live track effects**, assign up to four tracks and choose **Effect chain for** each one. Choose **Start live track monitoring** to process them independently. The app reports unavailable chains and unsupported companion capabilities explicitly.
+
+With playback and monitoring stopped, choose **Use current desktop program** or **Keep full native program with project** for a supported device. The project stores the vendor state and exposed control settings, bounded to 2 MiB per chain and 8 MiB across all occurrences. It does not copy plug-in binaries, licenses or external sample libraries. To deliver audio without requiring the plug-in, copy the live settings into the native print controls and render a portable insert.
+
+Open **Native parameter automation** for the selected channel. Add points by quarter-note beat and normalized percent. **Hold** changes on the specified source frame; **Linear** follows the host's 128-frame control grid. Arrange playback and native printing use the same schedule. Stopping restores the base values and clears future control events. Session launches do not run arrangement lanes.
+
+The native learning path covers chain assignments, program recall and parameter movement. [Complete native session tutorial](NATIVE-SESSION-TUTORIAL.md) · [Companion setup and limits](NATIVE-PLUGINS.md)

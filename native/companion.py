@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch CHROMAFORGE with one explicitly selected local VST3 or macOS Audio Unit."""
+"""Launch CHROMAFORGE with explicitly selected local VST3 or macOS Audio Unit chains."""
 import argparse
 import hmac
 import json
@@ -18,14 +18,16 @@ import time
 import webbrowser
 from live_host import LiveError
 from live_rack import NativeMonitoring
+from program import NativeCatalog, PROGRAM_JSON_LIMIT, validate_program, host_capabilities
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parent
 MAX_WAVE = 64 * 1024 * 1024
-MAX_SCORE = 4 * 1024 * 1024
-MAX_SETTINGS = 256 * 1024
+MAX_SCORE = 4 * 1024 * 1024 + PROGRAM_JSON_LIMIT
+MAX_SETTINGS = PROGRAM_JSON_LIMIT + 512 * 1024
+MAX_RACK_SETTINGS = 4 * MAX_SETTINGS
 FRAMED_EFFECT = "application/x-chromaforge-effect"
 
 
@@ -81,15 +83,22 @@ def parse_json(data):
 class Companion(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, port, dist, selection, manifest, token=None):
+    def __init__(self, port, dist, selection, manifest, token=None, additional=()):
         super().__init__(("127.0.0.1", port), Handler)
         self.dist = dist.resolve()
-        self.selection, self.manifest = selection, manifest
+        self.selection, self.manifest = selection, {**manifest, "hostCapabilities": host_capabilities()}
+        self.catalog = NativeCatalog(selection, manifest, additional)
         self.token = token or secrets.token_urlsafe(32)
         self.expected_host = f"127.0.0.1:{self.server_port}"
         self.origin = f"http://{self.expected_host}"
         self.render_lock = threading.Lock()
-        self.live = NativeMonitoring(selection, manifest)
+        self.live = NativeMonitoring(selection, manifest, catalog=self.catalog)
+
+    def selected_chain(self, key, program=None):
+        try:
+            return self.catalog.resolve(key, program)
+        except ValueError as exc:
+            raise ApiError(409, str(exc)) from exc
 
     def server_close(self):
         try:
@@ -207,6 +216,9 @@ class Handler(BaseHTTPRequestHandler):
         if route == "/native/v1/plugin" and self.command in ("GET", "HEAD"):
             self.send_json(200, self.server.manifest)
             return
+        if route == "/native/v1/plugins" and self.command in ("GET", "HEAD"):
+            self.send_json(200, {"version": 1, "plugins": self.server.catalog.describe()})
+            return
         rack = route in ("/native/v1/live/rack/start", "/native/v1/live/rack/stop")
         if rack or route in ("/native/v1/live/start", "/native/v1/live/block", "/native/v1/live/controls", "/native/v1/live/stop"):
             if self.command != "POST":
@@ -216,7 +228,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get("Transfer-Encoding") or len(sizes) != 1 or not sizes[0].isdigit():
                 raise ApiError(411, "A known request size is required.")
             size = int(sizes[0])
-            if size > (MAX_SETTINGS if action in ("start", "controls") else 65536):
+            maximum = MAX_RACK_SETTINGS if rack and action == "start" else MAX_SETTINGS if action == "start" else 256 * 1024 if action == "controls" else 65536
+            if size > maximum:
                 raise ApiError(413, "Live message is too large.")
             body = self.rfile.read(size)
             if len(body) != size:
@@ -259,12 +272,14 @@ class Handler(BaseHTTPRequestHandler):
             if printed and "latencyFrames" in printed:
                 self.send_file(folder / "output.wav", "audio/wav", (
                     ("X-Chromaforge-Compensated-Frames", str(printed["latencyFrames"])),
-                    ("X-Chromaforge-Plugin-Id", self.server.manifest["id"]),
+                    ("X-Chromaforge-Plugin-Id", printed.get("pluginId", self.server.manifest["id"])),
                 ))
             else:
                 self.send_file(folder / "output.wav", "audio/wav")
 
     def render(self, folder):
+        selection, manifest = self.server.selection, self.server.manifest
+        automation = None
         kind = self.headers.get_content_type()
         if kind not in ("application/json", "audio/wav", FRAMED_EFFECT):
             raise ApiError(415, "Choose a MIDI performance or an uncompressed WAV file.")
@@ -275,12 +290,16 @@ class Handler(BaseHTTPRequestHandler):
         maximum = {"application/json": MAX_SCORE, "audio/wav": MAX_WAVE,
                    FRAMED_EFFECT: 4 + MAX_SETTINGS + MAX_WAVE}[kind]
         if not 0 < size <= maximum:
-            raise ApiError(413, "Use a WAV up to 64 MiB or a MIDI performance up to 4 MiB.")
+            raise ApiError(413, "Use a WAV up to 64 MiB, or a MIDI performance with its program fitting the 7 MiB request allowance.")
         if kind == "application/json":
             data = self.rfile.read(size)
             if len(data) != size:
                 raise ApiError(400, "The MIDI transfer was interrupted.")
-            run_worker(folder, self.server.selection, "instrument", cancelled=self.disconnected, input=parse_json(data))
+            request = parse_json(data)
+            if not isinstance(request, dict):
+                raise ApiError(422, "The MIDI performance must be an object.")
+            selection, manifest = self.server.selected_chain(request.get("id", manifest["id"]), request.get("program"))
+            run_worker(folder, selection, "instrument", cancelled=self.disconnected, input=request)
         else:
             operation = "effect"
             if kind == FRAMED_EFFECT:
@@ -291,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ApiError(400, "The framed settings length is incomplete.")
                 count = struct.unpack(">I", raw_length)[0]
                 if not 0 < count <= MAX_SETTINGS:
-                    raise ApiError(413, "Use up to 256 KiB of effect settings.")
+                    raise ApiError(413, "The effect settings and embedded program exceed the request allowance.")
                 size -= 4 + count
                 if size <= 0:
                     raise ApiError(400, "The framed effect request is missing settings or audio.")
@@ -304,10 +323,10 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(settings, dict):
                     raise ApiError(400, "The framed effect settings must be an object.")
                 parameters, tail = settings.get("parameters", {}), settings.get("tail", 0)
+                automation = settings.get("automation")
+                selection, manifest = self.server.selected_chain(settings.get("id", manifest["id"]), settings.get("program"))
                 if settings.get("operation") == "track-insert":
-                    if settings.get("id") != self.server.manifest["id"]:
-                        raise ApiError(409, "The selected desktop plug-in chain changed. Reopen the track insert.")
-                    if self.server.manifest["kind"] != "effect" or tail != 0:
+                    if manifest["kind"] != "effect" or tail != 0:
                         raise ApiError(422, "Use an effect chain and a complete Studio source render.")
                     operation = "track-insert"
             else:
@@ -327,8 +346,9 @@ class Handler(BaseHTTPRequestHandler):
                         raise ApiError(400, "The WAV transfer was interrupted.")
                     target.write(part)
                     remaining -= len(part)
-            return run_worker(folder, self.server.selection, operation,
-                       parameters=parameters, tail=tail, cancelled=self.disconnected)
+            result = run_worker(folder, selection, operation,
+                       parameters=parameters, tail=tail, automation=automation, cancelled=self.disconnected)
+            return {**result, "pluginId": manifest["id"]}
 
 
 def save_local_copy(source, target):
@@ -350,6 +370,8 @@ def main():
     parser.add_argument("--plugin", type=Path, help="Installed .vst3 file/bundle or macOS .component")
     parser.add_argument("--insert", type=Path, action="append", default=[], metavar="EFFECT",
                         help="Append an installed VST3 or AU effect (repeat to chain up to four)")
+    parser.add_argument("--effect-chain", type=Path, nargs="+", action="append", default=[], metavar="EFFECT",
+                        help="Authorize another independent track effect chain (one to five paths; repeat up to three times)")
     parser.add_argument("--name", help="Plug-in class name when a bundle provides several")
     parser.add_argument("--preset", type=Path, help="Optional local .vstpreset or .aupreset")
     parser.add_argument("--edit", action="store_true", help="Open each vendor editor; close its window to continue")
@@ -422,20 +444,46 @@ def launch(args):
         folder = Path(work)
         if program:
             selection["program"] = str(program)
-        if args.edit or args.save_program or program:
-            if args.edit:
-                print("Adjust each vendor window and close it to continue. Ctrl+C exits.", flush=True)
-            manifest = run_worker(folder, selection, "prepare", edit=args.edit,
-                                  timeout=None if args.edit else 180)
-            snapshot = folder / "session.cfprogram"
-            if args.save_program:
-                save_local_copy(snapshot, args.save_program)
-                print(f"Saved native program to {args.save_program}.", flush=True)
+        if args.edit:
+            print("Adjust each vendor window and close it to continue. Ctrl+C exits.", flush=True)
+        manifest = run_worker(folder, selection, "prepare", edit=args.edit,
+                              optionalSnapshot=not (args.edit or args.save_program or program),
+                              timeout=None if args.edit else 180)
+        snapshot = folder / "session.cfprogram"
+        if args.save_program:
+            save_local_copy(snapshot, args.save_program)
+            print(f"Saved native program to {args.save_program}.", flush=True)
+        if snapshot.is_file():
             selection["program"] = str(snapshot)
             selection["preset"] = None
-        else:
-            manifest = run_worker(folder, selection, "describe")
-        with Companion(args.port, dist, selection, manifest) as server:
+            try:
+                manifest["program"] = validate_program(json.loads(snapshot.read_text(encoding="utf-8")))
+            except ValueError as exc:
+                manifest["programError"] = str(exc)
+        additional = []
+        chains = getattr(args, "effect_chain", [])
+        if len(chains) > 3:
+            raise ValueError("Authorize up to three additional track chains.")
+        for index, paths in enumerate(chains):
+            if not paths:
+                raise ValueError("Choose an installed plug-in for each additional chain.")
+            first, *rest = plugin_paths(paths[0], paths[1:])
+            selected = {"path": str(first), "inserts": [str(path) for path in rest]}
+            destination = folder / f"chain-{index + 1}"
+            destination.mkdir()
+            info = run_worker(destination, selected, "prepare", edit=args.edit,
+                              optionalSnapshot=not args.edit, timeout=None if args.edit else 180)
+            if info["kind"] != "effect":
+                raise ValueError("Additional track chains must start with an audio effect.")
+            saved = destination / "session.cfprogram"
+            if saved.is_file():
+                selected["program"] = str(saved)
+                try:
+                    info["program"] = validate_program(json.loads(saved.read_text(encoding="utf-8")))
+                except ValueError as exc:
+                    info["programError"] = str(exc)
+            additional.append((selected, info))
+        with Companion(args.port, dist, selection, manifest, additional=additional) as server:
             link = server.origin + "/#native=" + server.token
             print(f"Loaded {manifest['name']} ({manifest['kind']}).", flush=True)
             print(f"Open this private local session link on this computer:\n{link}", flush=True)

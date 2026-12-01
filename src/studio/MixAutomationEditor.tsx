@@ -1,5 +1,6 @@
 import { reportLearnAction } from '../learn/model';
-import { isInsert, mixControls, mixTargets } from './mixTargets';
+import { isEffectTarget, isInsert, mixAddressLabel, mixControls } from './mixTargets';
+import { mixAddresses } from './mixCapture';
 import { neutralChannel } from './channelSettings';
 import { memo, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { arrangementEndBeat } from './conductor';
@@ -108,19 +109,8 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
       setDrag(null);
     }
   }, [playing]);
-  const options: { address: MixAddress; label: string }[] = [
-    ...mixTargets
-      .filter((t) => mixControls[t].scope === 'global')
-      .map((target) => ({ address: { target }, label: mixControls[target].label })),
-    ...studio.tracks.flatMap((t) =>
-      mixTargets
-        .filter((key) => mixControls[key].scope === 'track')
-        .map((target) => ({
-          address: { target, trackId: t.id },
-          label: t.name + ' · ' + mixControls[target].label,
-        })),
-    ),
-  ];
+  const options: { address: MixAddress; label: string }[] = mixAddresses(studio)
+    .map(address => ({ address, label: mixAddressLabel(studio, address) }));
   const address = (options.find((x) => mixKey(x.address) === key) ?? options[0]).address;
   const control = mixControls[address.target],
     factor = control.factor;
@@ -199,7 +189,10 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
           ? { ...p, incomingValue: previous.incomingValue }
           : p;
       onChange(editMixPoint(studio, address, original, edited));
-      if (edited) reportLearnAction('mixer-envelope-edited');
+      if (edited) {
+        reportLearnAction('mixer-envelope-edited');
+        if (isEffectTarget(address.target)) reportLearnAction('effect-parameter-automated');
+      }
       show(p ?? { beat: 0, value: base, curve: 'linear' }, p?.beat ?? null);
     } catch (e) {
       setError((e as Error).message);
@@ -408,6 +401,7 @@ export const MixAutomationEditor = memo(function MixAutomationEditor({
             try {
               onChange(writeMixGesture(studio, address, take));
               reportLearnAction('mixer-envelope-edited');
+              if (isEffectTarget(address.target)) reportLearnAction('effect-parameter-automated');
               show(take[take.length - 1], take[take.length - 1].beat);
             } catch (err) {
               setError((err as Error).message);

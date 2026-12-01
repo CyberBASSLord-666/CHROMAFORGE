@@ -13,6 +13,7 @@ const MAX_BANK_BYTES = 16 * 1024 * 1024;
 interface RecordedTake {
   rate: number;
   pcm: Int16Array<ArrayBuffer>;
+  right?: Int16Array<ArrayBuffer>;
 }
 
 export function decodeRecordedPCM(bytes: Uint8Array): RecordedTake {
@@ -237,6 +238,10 @@ export function prepareRecordedBank(
               if (!copy) {
                 copy = { rate: take.rate, pcm: take.pcm.slice() };
                 buffers.push(copy.pcm.buffer);
+                if (take.right) {
+                  copy.right = take.right.slice();
+                  buffers.push(copy.right.buffer);
+                }
                 copies.set(take, copy);
               }
               return copy;

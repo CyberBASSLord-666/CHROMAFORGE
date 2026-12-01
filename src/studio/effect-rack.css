@@ -1,0 +1,23 @@
+.channel-devices .channel-parameter,
+.track-effect-control {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .3rem;
+  min-width: 0;
+  font-size: .875rem;
+}
+.track-effects label,
+.track-effects fieldset { min-width: 0; }
+.track-effects input:not([type=checkbox]):not([type=range]) { max-width: 100%; }
+.track-effects input[type=text] { width: 100%; }
+.track-effects fieldset fieldset {
+  border-inline-start: 1px solid var(--line);
+  padding-inline: .35rem;
+  margin-block: .65rem;
+}
+.channel-devices .channel-switch { display: flex; align-items: center; gap: .45rem; margin-block: .4rem; }
+.rack-macros { display: grid; gap: .6rem; min-width: 0; }
+.rack-macros h4 { font-size: 1rem; margin: .5rem 0 0; }
+.rack-macro-knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .65rem; }
+.rack-macros small { grid-column: 1 / -1; color: var(--muted); }
+.rack-macros input[type=number] { width: 7rem; }

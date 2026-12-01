@@ -424,7 +424,8 @@ type LaneRegion = {
   map: TakeMap;
   stream?: GrainStream | LinkedGrainStream;
 };
-type Lane = { gain: number; pan: number; balance: boolean; regions: LaneRegion[]; cursor: number };
+type Lane = { id: string; gain: number; pan: number; balance: boolean; regions: LaneRegion[]; cursor: number };
+export type TrackPCM = Record<string, Stereo>;
 
 // Keep a continuous synthesis stream across adjacent sections of the same take.
 // Seek once per block and follow both curves on the same warped source clock.
@@ -574,6 +575,7 @@ export class TimelineMixer {
         }
       }
       this.lanes.push({
+        id: track.id,
         gain: track.gain,
         pan: track.pan,
         balance: track.panLaw === 'constant-power-balance',
@@ -583,6 +585,14 @@ export class TimelineMixer {
     }
   }
   async read(start: number, count: number): Promise<Stereo> {
+    return await this.readWindow(start, count, false) as Stereo;
+  }
+  /** Shared readers and linked warp plans render all channels on one worker.
+   * Each track retains clip envelopes and pan; its fader follows the inserts. */
+  async readTracks(start: number, count: number): Promise<TrackPCM> {
+    return await this.readWindow(start, count, true) as TrackPCM;
+  }
+  private async readWindow(start: number, count: number, separate: boolean): Promise<Stereo | TrackPCM> {
     if (
       !Number.isSafeInteger(start) ||
       start < 0 ||
@@ -592,10 +602,12 @@ export class TimelineMixer {
     )
       throw Error('Invalid timeline render window.');
     const out = stereo(count);
+    const tracks: TrackPCM = Object.create(null);
     // Tracks deliver float32 audio. Accumulate in double precision at this mix point:
     // rounding to float after every track can bury quiet signals and leave null residuals.
     const sum = this.lanes.length > 1 ? [new Float64Array(count), new Float64Array(count)] : out;
     for (const lane of this.lanes) {
+      const target = separate ? (tracks[lane.id] = stereo(count)) : sum;
       if (start !== this.last) {
         for (const r of lane.regions) r.stream = undefined;
         let lo = 0,
@@ -643,23 +655,23 @@ export class TimelineMixer {
           const enter = Math.max(0, Math.min(1, (t - r.start) / (r.fadeIn || 1)));
           const exit = Math.max(0, Math.min(1, (r.end - 1 - t) / (r.fadeOut || 1)));
           const edge = Math.min(enter, exit);
-          const vol = lane.gain * (gains?.[j] ?? 1) * (edge === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * edge));
+          const vol = (separate ? 1 : lane.gain) * (gains?.[j] ?? 1) * (edge === 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * edge));
           const l = audio[0][j],
             right = (audio[1] ?? audio[0])[j];
-          sum[0][dst + j] += Math.fround(
+          target[0][dst + j] += Math.fround(
             vol * (l * mix.left + right * mix.rightToLeft),
           );
-          sum[1][dst + j] += Math.fround(
+          target[1][dst + j] += Math.fround(
             vol * (right * mix.right + l * mix.leftToRight),
           );
         }
       }
     }
-    if (sum !== out) {
+    if (!separate && sum !== out) {
       out[0].set(sum[0]);
       out[1].set(sum[1]);
     }
     this.last = start + count;
-    return out;
+    return separate ? tracks : out;
   }
 }

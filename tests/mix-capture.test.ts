@@ -8,7 +8,7 @@ import { appendSceneTake } from '../src/studio/sceneCapture';
 import { arrangementEndBeat } from '../src/studio/conductor';
 import { neutralChannel } from '../src/studio/channelSettings';
 import { defaultRouting } from '../src/studio/routing';
-import { mixControls, mixTargets, mixBase, type MixAddress } from '../src/studio/mixTargets';
+import { mixControls, channelMixTargets as mixTargets, mixBase, type MixAddress } from '../src/studio/mixTargets';
 import { mixKey, mixValueAt, MIX_LIMITS, type MixPoint } from '../src/studio/mixAutomation';
 import { MixCapture, applyMixTake, simplifyMixCapture, sameMixStructure,
   MIX_CAPTURE_TOLERANCE } from '../src/studio/mixCapture';

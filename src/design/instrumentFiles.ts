@@ -1,5 +1,6 @@
 import {
   needsExtendedSampler,
+  usesStereoSampler,
   parseUserInstrument,
   type UserInstrument,
   type UserSample,
@@ -11,7 +12,7 @@ const maximumFileBytes = 8 * 1024 * 1024;
 export function instrumentFile(instrument: UserInstrument) {
   const bank = parseUserInstrument(instrument);
   return new Blob(
-    [JSON.stringify({ format, version: needsExtendedSampler(bank) ? 2 : 1, instrument: bank })],
+    [JSON.stringify({ format, version: usesStereoSampler(bank) ? 3 : needsExtendedSampler(bank) ? 2 : 1, instrument: bank })],
     { type: 'application/json' },
   );
 }
@@ -23,7 +24,7 @@ export async function readInstrumentFile(file: Blob) {
   } catch {
     throw Error('This file does not contain readable instrument JSON.');
   }
-  if (!value || value.format !== format || (value.version !== 1 && value.version !== 2)) {
+  if (!value || value.format !== format || (value.version !== 1 && value.version !== 2 && value.version !== 3)) {
     throw Error('Choose a supported CHROMAFORGE sample instrument file.');
   }
   return parseUserInstrument(value.instrument);

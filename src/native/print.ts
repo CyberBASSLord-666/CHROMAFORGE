@@ -1,10 +1,23 @@
+import { nativeProgramChainId, nativeProgramId, parseNativeProgram, type NativeProgram } from './program';
+import { parseNativeAutomation, type NativeAutomationLane } from './automation';
+
 export interface NativePrint {
   id: string;
   name: string;
   kind: 'effect' | 'instrument';
   parameters: Record<string, number>;
   tail: number;
+  program?: NativeProgram;
+  automation?: NativeAutomationLane[];
 }
+
+/** Changes to a vendor program require a fresh stream; editable controls and lanes do not. */
+export function nativeMonitorIdentity(effect: NativePrint): string {
+  return effect.id + (effect.program ? ':' + nativeProgramId(effect.program) : '');
+}
+
+export const hasExtendedNativeSettings = (effect: NativePrint | undefined) =>
+  !!effect && (effect.program !== undefined || !!effect.automation?.length);
 
 export function parseNativePrint(value: unknown): NativePrint {
   if (!value || typeof value !== 'object') throw Error('Invalid native plug-in print.');
@@ -31,11 +44,17 @@ export function parseNativePrint(value: unknown): NativePrint {
     entries.some(([key, v]) => !key || key.length > 256 || !Number.isFinite(v) || v < 0 || v > 1)
   )
     throw Error('Invalid native plug-in parameter.');
+  const program = p.program === undefined ? undefined : parseNativeProgram(p.program);
+  if (program && nativeProgramChainId(program) !== p.id)
+    throw Error('This embedded program belongs to a different native chain.');
+  const automation = p.automation === undefined ? undefined : parseNativeAutomation(p.automation);
   return {
     id: p.id,
     name: p.name,
     kind: p.kind,
     parameters: Object.fromEntries(entries),
     tail: p.tail,
+    ...(program ? { program } : {}),
+    ...(automation?.length ? { automation } : {}),
   };
 }

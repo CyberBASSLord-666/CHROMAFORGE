@@ -73,20 +73,19 @@ function referenceScore() {
 }
 
 async function installManifest(page: Page, failFirst: boolean) {
-  await page.route('**/native/v1/plugin', async (r) => {
+  await page.route(/\/native\/v1\/plugins?$/, async (r) => {
     expect(r.request().headers()['authorization']).toBe('Bearer ' + fixtureToken);
     if (failFirst) {
       failFirst = false;
       await r.fulfill({ status: 503, json: { error: 'The reference effect is offline.' } });
     } else {
-      await r.fulfill({
-        json: {
+      const plugin = {
           id: 'reference-level',
           name: 'Reference level',
           kind: 'effect',
           parameters: [{ id: 'output_gain', name: 'Output gain', value: 0.5 }],
-        },
-      });
+        };
+      await r.fulfill({ json: r.request().url().endsWith('/plugins') ? { version: 1, plugins: [plugin] } : plugin });
     }
   });
 }

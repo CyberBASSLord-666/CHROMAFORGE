@@ -1,4 +1,4 @@
-import type { NativePrint } from '../native/print';
+import { nativeMonitorIdentity, type NativePrint } from '../native/print';
 import { freezeCurrent, freezeReason } from './freeze';
 import type { StudioState, StudioTrack } from './model';
 
@@ -11,7 +11,10 @@ interface ExportEffect {
 
 function sameEffect(a: NativePrint, b: NativePrint) {
   const values = Object.entries(a.parameters);
-  return a.id === b.id && values.length === Object.keys(b.parameters).length &&
+  return nativeMonitorIdentity(a) === nativeMonitorIdentity(b) &&
+    a.kind === b.kind && a.tail === b.tail &&
+    JSON.stringify(a.automation ?? []) === JSON.stringify(b.automation ?? []) &&
+    values.length === Object.keys(b.parameters).length &&
     values.every(([id, value]) => b.parameters[id] === value);
 }
 

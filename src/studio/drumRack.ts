@@ -1,4 +1,6 @@
 import type { StudioAsset, StudioState, StudioTrack } from './model';
+import { parseChannelSettings, type ChannelSettings } from './channelSettings';
+import { countTrackEffects, MAX_EFFECT_UNITS } from './trackEffects';
 
 export const MAX_DRUM_PADS = 16;
 export interface DrumPadFilter {
@@ -15,8 +17,12 @@ export interface DrumPad {
   filter?: DrumPadFilter;
   transpose?: number;
   choke?: number;
+  /** Shared processing for all voices on this pad, before the track input. */
+  devices?: ChannelSettings;
 }
 export type DrumRack = DrumPad[];
+export const drumRackEffectCount = (rack: readonly DrumPad[] | undefined) =>
+  (rack ?? []).reduce((sum, pad) => sum + countTrackEffects(pad.devices?.effects ?? []), 0);
 
 export function parseDrumRack(value: unknown, assets: Set<string>): DrumRack {
   if (!Array.isArray(value) || value.length > MAX_DRUM_PADS) throw Error('A drum rack holds up to 16 sample pads.');
@@ -42,8 +48,11 @@ export function parseDrumRack(value: unknown, assets: Set<string>): DrumRack {
     return { note: raw.note, assetId: raw.assetId, gain: raw.gain,
       ...(raw.pan ? { pan: raw.pan } : {}),
       ...(filter ? { filter: { enabled: filter.enabled, cutoff: filter.cutoff, resonance: filter.resonance } } : {}),
-      ...(raw.transpose ? { transpose: raw.transpose } : {}), ...(raw.choke !== undefined ? { choke: raw.choke } : {}) };
+      ...(raw.transpose ? { transpose: raw.transpose } : {}), ...(raw.choke !== undefined ? { choke: raw.choke } : {}),
+      ...(raw.devices === undefined ? {} : { devices: parseChannelSettings(raw.devices) }) };
   });
+  if (drumRackEffectCount(pads) > MAX_EFFECT_UNITS)
+    throw Error('Use up to 64 effect devices across all pads in one drum rack, including bypassed devices and nested racks.');
   return pads.sort((a, b) => a.note - b.note);
 }
 

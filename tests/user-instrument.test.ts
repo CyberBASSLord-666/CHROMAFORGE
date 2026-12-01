@@ -87,7 +87,7 @@ const make = (frames?: number): UserInstrument => ({
 const dry = FACTORY_PRESETS.find((p) => p.id === 'factory-recorded-steel-session')!;
 const patch = applyUserInstrument({ ...dry, id: 'user-mallets', name: 'My mallets' }, make());
 
-test('WAV imports fold stereo to mono and encode predictable PCM from 8/16/24/32-bit integer and float, rejecting invalid content', async () => {
+test('explicit mono WAV imports fold stereo and encode predictable PCM from 8/16/24/32-bit integer and float, rejecting invalid content', async () => {
   const expected = [
     [wav(8, 1, 1, (v, p) => v.setUint8(p, 192)), 16384],
     [wav(16, 1, 2, (v, p, _i, c) => v.setInt16(p, c ? 4096 : -8192, true)), -2048],
@@ -102,7 +102,7 @@ test('WAV imports fold stereo to mono and encode predictable PCM from 8/16/24/32
     [wav(32, 3, 2, (v, p, _i, c) => v.setFloat32(p, c ? 0.25 : 0.75, true)), 16384],
   ] as const;
   for (const [file, value] of expected) {
-    const sample = await importUserSample(file);
+    const sample = await importUserSample(file, 'mono');
     assert.equal(sample.rate, 48000);
     assert.equal(sample.frames, 128);
     assert.ok(decodeUserSample(sample).pcm.every((n) => n === value));

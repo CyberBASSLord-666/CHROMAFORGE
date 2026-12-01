@@ -9,6 +9,229 @@ const task = (
 
 export const WORKSHOPS: readonly Lesson[] = [
   {
+    id: 'insert-alignment', title: 'Keep processed tracks in time', group: 'Studio',
+    intro: 'Hear how the common timing plan keeps inserts and groups on the song clock, then check an aligned export.',
+    steps: [
+      task('Process a sharp attack', 'Use a saved practice song with a short drum or plucked part. Stop Studio, open its Track effects and add Soft saturation with a modest Drive. The engine measures the browser’s oversampling delay before aligning the other paths.', 'track-effect-edited', 'mixer'),
+      task('Process a group', 'Assign another part to a mixer group, open that group’s Channel devices and add an effect. The common plan aligns track and group processing separately; an intentional echo remains part of the sound.', 'group-devices-edited', 'mixer'),
+      task('Listen across the arrangement', 'Play the arrangement and compare the attacks through a tempo change. Stop before changing a delay-producing graph. A required timing rebuild finishes any active capture for review and reports the restart; it never slides an alignment delay while the song plays.', 'studio-arrangement-played', 'arrange'),
+      task('Export a comparison', 'Export a track stem or selected passage with a suitable tail. The renderer removes common insert padding while keeping the selected musical duration. Compare attack positions, not identical waveforms: EQ, saturation and dynamics deliberately change the sound.', 'studio-stem-exported', 'song-export'),
+    ],
+  },
+  {
+    id: 'stereo-sample-instrument', title: 'Build an instrument from stereo recordings', group: 'Create',
+    intro: 'Keep the left and right sides of a recording together while mapping it across keys and velocity layers.',
+    steps: [
+      task('Import a stereo recording', 'In Sound design choose Build a sample instrument. Leave Preserve stereo WAV channels on import enabled and add a short stereo WAV. Both channels share the existing recording budget; choose mono explicitly only when that is the sound you want.', 'user-stereo-samples-added', 'design'),
+      task('Hear the mapped zone', 'Set the root key and key or velocity range, select the zone and audition it. Use a recording with distinct left and right material to hear that both sides remain independent. Keep any alternate recordings stereo for this exercise.', 'user-stereo-zone-auditioned', 'design'),
+      task('Play the complete instrument', 'Apply the sample instrument to the current patch. Play soft and hard notes, then hold and release a note across a loop. A stereo layer shares one playback position while retaining independent channel filtering.', 'user-instrument-applied', 'design'),
+      task('Save a portable version', 'Save the project to keep the mapped stereo PCM and zone settings. You can also export the instrument from its editor. Older mono instruments keep their original representation and sound.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'process-a-drum-pad', title: 'Process one drum pad', group: 'Studio',
+    intro: 'Give a custom sample pad a shared effect chain that handles overlapping strikes and keeps its tails.',
+    steps: [
+      task('Add pad processing', 'Select a Drums track with a custom sample pad, stop Studio playback and open Sample drum rack. Select the pad, open its Channel devices and add an effect. The pad’s gain, tuning, pan and filter still shape each strike before this shared chain.', 'drum-pad-devices-edited', 'session'),
+      task('Play the processed pad', 'Audition the pad several times. Its overlapping hits feed one shared processor. A choke cuts the source hit while an added room or delay can finish its tail; the complete pad output still reaches the track’s channel devices and sends.', 'drum-pad-effects-played', 'session'),
+      task('Keep the processed kit', 'Save the project. Pad settings remain editable, and freeze or export includes their processing once. Unfreeze before changing the source kit; source changes invalidate its old cache.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'four-operator-fm', title: 'Build a four-operator FM sound', group: 'Create',
+    intro: 'Hear how carrier and modulator routing changes a sound, then give each operator its own articulation.',
+    steps: [
+      task('Choose a starting voice', 'Open Sound design and choose Four-operator FM for Oscillator A. In Four-operator starting sounds, apply a voice. Play a few notes at a comfortable output level before changing its controls.', 'fm4-voiced', 'design'),
+      task('Change the routing', 'In Four-operator FM, change Operator routing. The carrier labels identify operators you hear directly; modulators change another operator’s timbre. Compare the serial stack, paired voices, shared carrier and additive routes.', 'fm4-algorithm', 'design'),
+      task('Shape one operator', 'Change a modulator’s Ratio or Level, then its Decay and Sustain. A short modulation envelope gives a bright attack and a softer body. Try Operator 4 feedback gently, listening for additional harmonics.', 'fm4-operator', 'design'),
+      task('Keep the instrument', 'Save the project, then reopen it to retain the routing, feedback and all four envelopes. The original two-operator FM remains a separate oscillator choice with its own controls.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'map-rack-macros', title: 'Control a rack with macros', group: 'Studio',
+    intro: 'Map one performance control to several parameters without rewriting their stored base values.',
+    steps: [
+      task('Prepare a parallel rack', 'Open Mixer → Channel devices → Track effects. Add a Parallel effect rack, then add a Resonant filter and Soft saturation inside one chain. Keep the second chain clear for a dry blend.', 'effect-rack-edited', 'mixer'),
+      task('Map a parameter', 'In the rack’s macro controls, choose Configure macro, enter a useful name, choose Parameter to map and select Map parameter. Set At 0% and At 100%; Invert mapping exchanges these endpoints.', 'rack-macro-mapped', 'mixer'),
+      task('Perform the macro', 'Move the named macro while playing. Map another descendant parameter to the same macro for a coordinated change. Each parameter has one mapping owner; a direct arrangement lane takes precedence while Arrange plays.', 'rack-macro-edited', 'mixer'),
+      task('Record the movement', 'Open Arrangement mixer automation and select the rack’s macro lane. Add points, or arm that lane in Record mixer gestures. Reordering the rack preserves its identity and the automation assignment.', 'effect-parameter-automated', 'arrange'),
+    ],
+  },
+  {
+    id: 'rack-macro-variations', title: 'Save and recall rack variations', group: 'Studio',
+    intro: 'Keep named snapshots of all eight macro values and recall them as one undoable change.',
+    steps: [
+      task('Save the first variation', 'In a configured Parallel effect rack, set its macros, enter a Variation name and choose Save macro variation. The snapshot contains all eight macro values; mapping definitions remain part of the rack.', 'rack-variation-saved', 'mixer'),
+      task('Recall a different sound', 'Move the macros and save a second named variation. Choose the earlier Saved variation and select Recall variation. Undo Studio edit restores the complete previous set of macro values in one operation.', 'rack-variation-recalled', 'mixer'),
+      task('Keep the collection', 'Save the project to retain your mappings and named variations. While arrangement automation is active, its lanes continue to control automated values; stop playback to compare the stored settings alone.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'persistent-clip-grooves', title: 'Share a groove across clips', group: 'Studio',
+    intro: 'Give melodic and drum clips a shared feel while retaining their original note positions.',
+    steps: [
+      task('Assign a groove', 'Select a populated melodic or drum clip in Studio → Session and open Clip groove. Choose an Assigned groove, or create one from the selected notes. Assign the same groove to another clip to share its timing controls.', 'studio-groove-assigned', 'session'),
+      task('Adjust the shared feel', 'Change Groove timing, Groove velocity or Groove quantization. These controls affect every clip assigned to this groove. Global groove amount scales all assignments; randomness uses the saved seed for repeatable playback.', 'studio-groove-adjusted', 'session'),
+      task('Compare the source', 'Toggle Enable this clip’s groove and relaunch the clip to compare its original timing. This switch affects only the selected clip. Source notes remain editable; Session updates apply on a fresh launch or scene downbeat.', 'studio-groove-bypassed', 'session'),
+      task('Commit one performance', 'Enable the groove again, then choose Commit groove to this clip. Its sounded timing and velocity become the source notes and the assignment is removed. Undo restores the original notes and assignment together.', 'studio-groove-committed', 'session'),
+    ],
+  },
+  {
+    id: 'native-independent-chains', title: 'Give tracks different native chains', group: 'Studio',
+    intro: 'Use the optional desktop companion to assign separately authorized native effect chains to up to four Studio tracks.',
+    steps: [
+      task('Assign the desktop chains', 'Open the app through the desktop companion with your effect chains selected there. Stop Studio playback. In Mixer → Live track effects, assign tracks and use Effect chain for each track to choose a different available chain.', 'native-chain-assigned', 'mixer'),
+      task('Start the live rack', 'Choose Start live track monitoring, then play the arrangement. Inspect Channel measurements and compare each track’s bypass. The displayed buffering and plug-in latency describe the software path; your interface contributes its own delay.', 'native-rack', 'mixer'),
+      task('Keep the assignments', 'Save the project. Reopening retains the chain identities and track controls. The desktop companion must authorize and provide those chains again before live native processing can resume.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'native-portable-programs', title: 'Keep a native plug-in program', group: 'Studio',
+    intro: 'Store a supported vendor program with its parameter settings, then make a portable audio print.',
+    steps: [
+      task('Adopt the desktop program', 'With Studio and the live rack stopped, open the selected Channel effect in Live track effects. Choose Use current desktop program or enable Keep full native program with project. Unsupported state capture shows a specific error.', 'native-program', 'mixer'),
+      task('Save the sound settings', 'Save the project. Programs are bounded to 2 MiB per chain and an 8 MiB aggregate project budget. Reopening can restore that state only with the matching authorized plug-in chain installed on the desktop.', 'project-saved', 'projects'),
+      task('Make a portable result', 'In the track’s native print controls, choose Use live channel settings, then render the native insert. Export the processed track as a WAV. The audio print can play on a device without the native plug-in.', 'studio-stem-exported', 'song-export'),
+    ],
+  },
+  {
+    id: 'native-parameter-movement', title: 'Automate a native parameter', group: 'Studio',
+    intro: 'Write beat-based native parameter points that use the same schedule in live arrangement playback and offline printing.',
+    steps: [
+      task('Add a parameter lane', 'With the desktop companion connected, open Live track effects and select a configured Channel effect. Open Native parameter automation, choose an exposed parameter and add a point using a beat and normalized value.', 'native-automation', 'mixer'),
+      task('Shape the movement', 'Add another point. Hold changes at the specified source frame; Linear interpolates on the native host’s 128-frame control grid. The companion rejects unsupported scheduling instead of pretending to automate the parameter.', 'native-automation', 'mixer'),
+      task('Hear the arrangement', 'Start the live rack and play the arrangement across your points, then stop. Stop restores the saved base parameter values and invalidates future events. Session clip launching does not run these arrangement lanes.', 'studio-arrangement-played', 'arrange'),
+      task('Keep the lane', 'Save the project. When printing a native insert, copy the live channel settings so the same program, base parameters and automation reach the offline renderer.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'parallel-effects', title: 'Build a parallel effect rack', group: 'Studio',
+    intro: 'Blend a clear signal with a separately processed branch and keep the complete rack with your song.',
+    steps: [
+      task('Split the processing', 'Open Studio → Mixer → Channel devices → Track effects on a sounding track. Add Parallel effect rack. Rename its two chains Clear and Color; their initial 50% levels add to the original level.', 'effect-rack-edited', 'mixer'),
+      task('Color one branch', 'Inside Color, add Soft saturation and change Drive. Leave Clear unprocessed. Compare the branch mute controls and adjust their levels; an effect after the rack receives the sum of both chains.', 'track-effect-edited', 'mixer'),
+      task('Keep the complete rack', 'Save the project. Reopen it and check the chain names and nested effects. Device identities remain stable when you reorder the chain, so later automation follows the intended device.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'stereo-delay', title: 'Give a phrase a timed echo', group: 'Studio',
+    intro: 'Set a repeating echo against the song clock and leave room for its decay.',
+    steps: [
+      task('Set the echo', 'In Mixer → Channel devices → Track effects, add Stereo delay. With tempo sync enabled, change Delay division, then adjust Feedback and Dry/wet. Feedback repeats the echo; Dry/wet controls its blend.', 'delay-effect-edited', 'mixer'),
+      task('Hear it in time', 'Play the arrangement and listen to the repeats against the beat. Lower Delay high cut to soften successive echoes. Try a dotted division after hearing a simple quarter-note echo.', 'studio-arrangement-played', 'arrange'),
+      task('Print the decay', 'Stop playback and open Export song. Choose One track stem · WAV, select this track and leave an effects tail long enough to hear the repeats fade. Render the WAV.', 'studio-stem-exported', 'song-export'),
+    ],
+  },
+  {
+    id: 'stereo-chorus', title: 'Widen a part with chorus', group: 'Studio',
+    intro: 'Use a gently moving stereo delay to spread a sustained sound.',
+    steps: [
+      task('Create movement', 'Add Stereo chorus in a track’s Track effects. Change Chorus rate and Depth, then set a modest Dry/wet blend. Stereo phase changes how differently the two sides move.', 'chorus-effect-edited', 'mixer'),
+      task('Compare the result', 'Play the arrangement. Compare the effect’s bypass switch, keeping the track level similar. Strong Depth and Feedback are audible special effects; reduce them for subtle width.', 'studio-arrangement-played', 'arrange'),
+      task('Save the setting', 'Save the project to keep the chorus with this track. Its motion follows song time in live playback and offline rendering.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'algorithmic-room', title: 'Place a sound in a room', group: 'Studio',
+    intro: 'Shape the space around a part with pre-delay, diffusion and decay.',
+    steps: [
+      task('Build the space', 'Add Algorithmic room in Track effects. Begin with a low Dry/wet value. Change Room decay, then Pre-delay and High cut. Pre-delay separates the dry attack from the first reverberant sound.', 'reverb-effect-edited', 'mixer'),
+      task('Listen between phrases', 'Play the arrangement and listen during the gaps. Shorten Decay if one phrase obscures the next; change Diffusion to alter the density of the reflections.', 'studio-arrangement-played', 'arrange'),
+      task('Keep the tail in the file', 'Export the track stem with an effects tail. For audio on the Timeline, extend Session length beyond the last section to leave the required decay time.', 'studio-stem-exported', 'song-export'),
+    ],
+  },
+  {
+    id: 'insert-compression', title: 'Control dynamics with an insert compressor', group: 'Studio',
+    intro: 'Reduce peaks without introducing look-ahead delay inside a parallel rack.',
+    steps: [
+      task('Set the threshold', 'Add Compressor in Track effects. Lower Threshold until louder notes change, then adjust Ratio. Attack lets the transient through before reduction; Release controls recovery.', 'compressor-effect-edited', 'mixer'),
+      task('Compare at a similar level', 'Play the arrangement. Use Makeup to compare the processed and bypassed sound at similar loudness. The linked detector applies the same reduction to both stereo channels.', 'studio-arrangement-played', 'arrange'),
+      task('Keep the processing', 'Save the project. You can also place this compressor inside a parallel rack and blend its branch with the clear signal.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'noise-gate', title: 'Close noise between notes', group: 'Studio',
+    intro: 'Use a linked stereo gate that opens for the wanted sound and closes smoothly between phrases.',
+    steps: [
+      task('Find the opening level', 'Add Noise gate in Track effects. Set Threshold between the unwanted noise and the quietest note you want to retain. Hysteresis lowers the closing threshold to avoid rapid reopening.', 'gate-effect-edited', 'mixer'),
+      task('Preserve the decay', 'Play the arrangement. Adjust Hold and Release so sustained notes finish naturally. Gate attenuation controls how far the level falls when closed.', 'studio-arrangement-played', 'arrange'),
+      task('Keep the gate', 'Save the project. The gate responds to either channel and applies the same gain to both, preserving the stereo image.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'automate-track-device', title: 'Automate a device with the song', group: 'Studio',
+    intro: 'Draw an effect movement that remains attached to the same device when you rearrange its rack.',
+    steps: [
+      task('Add the device', 'In Mixer → Channel devices → Track effects, add a Resonant filter to a track. Configure its mode before recording automation.', 'track-effect-edited', 'mixer'),
+      task('Draw the movement', 'Open Arrangement mixer automation. Select the track, device and Filter frequency lane. Add a point near the beginning and another later with a higher frequency. Choose Hold for an exact change or Linear for a sweep.', 'effect-parameter-automated', 'arrange'),
+      task('Record a movement', 'Play Arrange, open Record mixer gestures and start Latch capture. Move the device’s frequency control, finish capture and Apply mixer take. The pass is one undoable edit and preserves automation outside its recorded interval.', 'mix-capture-applied', 'mixer'),
+      task('Hear the result', 'Play the arrangement again, including a start inside the movement. Reorder the effect and confirm its lane still controls the same device. Save the project before exporting your mix.', 'studio-arrangement-played', 'arrange'),
+    ],
+  },
+  {
+    id: 'timeline-channel-devices', title: 'Process a recorded audio track', group: 'Timeline',
+    intro: 'Use the same channel devices on recorded or imported audio and keep the processing editable.',
+    steps: [
+      task('Shape the audio', 'Select a Timeline audio track and open Session & track settings → Channel devices. Add a filter, compressor, delay or parallel rack. Clip envelopes and pan feed the devices; Track gain follows them.', 'timeline-devices-edited', 'timeline'),
+      task('Keep the source and settings', 'Save the project or export a project bundle. The original audio stays unchanged; the track stores its device settings separately.', 'project-saved', 'projects'),
+      task('Export the processed audio', 'Return to Timeline and export a WAV. The same graph is used for Timeline playback, the linked Studio mix and WAV export. Extend Session length for any effect tail after the last section.', 'timeline-exported', 'timeline'),
+    ],
+  },
+  {
+    id: 'monitor-a-recording', title: 'Monitor an input while recording dry', group: 'Timeline',
+    intro: 'Hear a microphone or line input through channel devices while preserving an editable dry recording.',
+    steps: [
+      task('Enable the listening path', 'Use headphones. In Timeline, choose Microphone / line input and enable the input. Open Input monitoring, choose a mono channel or stereo pair, set a low Monitor level and choose Enable input monitoring.', 'input-monitor-started', 'timeline'),
+      task('Compare processed monitoring', 'Stop input monitoring. Choose a Timeline track under Monitor channel devices, then enable it again to hear that track’s effects. The recorder continues to capture the dry input.', 'input-monitor-stopped', 'timeline'),
+      task('Keep a dry take', 'Record and finish a short take. Disable monitoring to listen to playback. You can change the saved track’s devices afterward without rerecording the source.', 'timeline-recorded', 'timeline'),
+    ],
+  },
+  {
+    id: 'repeat-clip-performance', title: 'Play rhythmic clip repeats', group: 'Studio',
+    intro: 'Hold a launch control to repeat a clip on the selected grid, then release without an extra scheduled attack.',
+    steps: [
+      task('Choose Repeat', 'Select a populated Session clip. In Clip launch & follow actions choose Repeat while held and a launch grid such as ¼ or ½ beat. Immediate launch uses a one-beat repeat interval.', 'clip-repeat-configured', 'session'),
+      task('Perform the repeat', 'Hold the clip’s Play button, or focus it and hold Space. Release to stop future repeats; the current pass continues. Repeat retriggers start from the clip beginning.', 'clip-repeat-used', 'session'),
+      task('Keep the launch setup', 'Save the project. To turn a performance into an arrangement, arm scene capture and append the completed take.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'jump-between-clips', title: 'Jump to a chosen clip', group: 'Studio',
+    intro: 'Send a follow action to a specific populated slot, including across an empty scene.',
+    steps: [
+      task('Choose a destination', 'Select a populated clip and enable its follow action. Choose Jump and select a destination on this same track. The A and B choices can have different targets and a weighted probability.', 'clip-jump-configured', 'session'),
+      task('Hear the jump', 'Launch the source clip and let its follow interval complete. The destination follows its stable scene identity, so reordering scenes does not change the intended target.', 'clip-jump-used', 'session'),
+      task('Keep the route', 'Save the project. Removing the target retires that jump choice; it does not redirect the action to an unrelated clip.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'scene-follow-performance', title: 'Chain whole scenes', group: 'Studio',
+    intro: 'Let a complete scene choose what follows, including a deliberate empty-scene rest.',
+    steps: [
+      task('Set the scene action', 'In Session select a scene and open Scene follow actions. Choose its interval and action, or set weighted A and B choices. A Jump target can be any existing scene.', 'scene-follow-edited', 'session'),
+      task('Launch the whole scene', 'Launch the scene and let its follow interval complete. One decision controls the whole scene; at the same instant it takes precedence over individual clip follow actions.', 'scene-follow-used', 'session'),
+      task('Capture the performance', 'Arm scene capture, perform the chain and append the completed take to Arrange. The captured launches preserve what actually happened, including empty-scene rests.', 'scene-capture-applied', 'session'),
+    ],
+  },
+  {
+    id: 'group-channel-devices', title: 'Process a group together', group: 'Studio',
+    intro: 'Place shared processing before a group fader while keeping each track’s own inserts.',
+    steps: [
+      task('Shape the group', 'In Mixer routing, assign related tracks to a group. Open Channel devices for that group and add compression, EQ or a parallel effect rack. The group fader follows this processing.', 'group-devices-edited', 'mixer'),
+      task('Hear the shared effect', 'Play the arrangement and compare the group’s device bypass. Group ducking retains its detector path after the group fader.', 'studio-arrangement-played', 'arrange'),
+      task('Save the routing', 'Save the project to keep the group, its devices and track assignments together. Offline rendering uses the same group graph.', 'project-saved', 'projects'),
+    ],
+  },
+  {
+    id: 'return-channel-devices', title: 'Shape an effects return', group: 'Studio',
+    intro: 'Process the shared echo or room before its return fader.',
+    steps: [
+      task('Process the return', 'In Mixer routing, open Channel devices for Echo return or Room return. Add a filter or another effect. This processes the return signal before its level control.', 'return-devices-edited', 'mixer'),
+      task('Listen in context', 'Play the arrangement and adjust the track send to feed this return. Compare its device bypass while listening to the dry tracks and return together.', 'studio-arrangement-played', 'arrange'),
+      task('Save the return chain', 'Save the project. Group and return device settings remain editable and are included in offline exports.', 'project-saved', 'projects'),
+    ],
+  },
+  {
     id: 'perform-clip-launches',
     title: 'Perform with clip launch controls',
     group: 'Studio',

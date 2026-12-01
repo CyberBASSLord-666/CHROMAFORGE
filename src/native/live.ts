@@ -1,5 +1,6 @@
 import type { SynthEngine } from '../audio';
 import { localPlugin, openLiveTransport, loadLiveProcessor, reserveNativeMonitor } from './session';
+import type { NativeProgram } from './program';
 
 type Mode = 'off' | 'starting' | 'running';
 interface Status {
@@ -122,6 +123,7 @@ class LiveNative {
     mpe: boolean,
     parameters: Record<string, number>,
     split = false,
+    native?: { id: string; program?: NativeProgram },
   ) {
     if (this.controller) return;
     const controller = new AbortController();
@@ -143,13 +145,20 @@ class LiveNative {
       await this.engine.start();
       controller.signal.throwIfAborted();
       const ctx = this.engine.mixContext;
+      const removePanic = this.stopListener;
+      const audioState = () => {
+        if (ctx.state !== 'running') this.stop('Audio was interrupted. Resume audio and restart the native monitor.');
+      };
+      ctx.addEventListener('statechange', audioState);
+      this.stopListener = () => { removePanic?.(); ctx.removeEventListener('statechange', audioState); };
       await Promise.all([loadLiveProcessor(ctx), previous, this.closing]);
       controller.signal.throwIfAborted();
       // Complete startup even after Cancel so the leased worker can be released before a restart.
       this.opening = localPlugin('live/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sampleRate: ctx.sampleRate, frames, parameters }),
+        body: JSON.stringify({ sampleRate: ctx.sampleRate, frames, parameters,
+          ...(native ? { pluginId: native.id, program: native.program } : {}) }),
       }).then((response) => response.json());
       const { id, latencyFrames: latency } = await this.opening;
       if (controller.signal.aborted) return;
@@ -182,13 +191,15 @@ class LiveNative {
       const channel = new MessageChannel();
       node.port.postMessage({ type: 'bridge', port: channel.port1 }, [channel.port1]);
       const ready = new Promise<void>((resolve, reject) => {
-        const aborted = () => reject(controller.signal.reason);
+        const timer = setTimeout(() => this.stop('The native stream did not connect. Reopen the desktop companion.'), 10000);
+        const aborted = () => { clearTimeout(timer); reject(controller.signal.reason); };
         controller.signal.addEventListener('abort', aborted, { once: true });
         transport.onerror = (event) =>
           this.stop(event.message || 'The native audio transport stopped. Restart monitoring.');
         transport.onmessage = ({ data }) => {
           if (controller.signal.aborted) return;
           if (data.type === 'ready') {
+            clearTimeout(timer);
             controller.signal.removeEventListener('abort', aborted);
             resolve();
           } else if (data.type === 'status') this.update(data.stats);

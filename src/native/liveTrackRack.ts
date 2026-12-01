@@ -1,7 +1,10 @@
 import type { SynthEngine } from '../audio';
 import { LiveTrackGraph } from '../audio/liveTrackGraph';
 import type { StudioPlayback } from '../studio/playback';
+import type { StudioTrack } from '../studio/model';
 import { localPlugin, loadLiveProcessor, openLiveTransport, reserveNativeMonitor } from './session';
+import type { NativeProgram } from './program';
+import { compileNativeAutomation } from './automation';
 
 interface Channel {
   trackId: string;
@@ -25,16 +28,22 @@ interface Status {
 interface Assignment {
   trackId: string;
   parameters: Record<string, number>;
+  pluginId?: string;
+  program?: NativeProgram;
+  defaults?: readonly { id: string; value: number }[];
 }
 interface Lease {
   id: string;
   maxLatencyFrames: number;
-  channels: { id: string; trackId: string; latencyFrames: number }[];
+  channels: { id: string; trackId: string; pluginId?: string; latencyFrames: number }[];
 }
 interface Stream {
   node: AudioWorkletNode;
   worker: Worker;
   parameters: Record<string, number>;
+  defaults: readonly { id: string; value: number }[];
+  automation: string;
+  automatedParameters: string[];
 }
 const idle: Status = {
   mode: 'off',
@@ -60,6 +69,8 @@ export function checkRackLease(raw: Lease, requested: readonly Assignment[], rat
         typeof c.id === 'string' &&
         c.id.length > 0 &&
         ids.delete(c.trackId) &&
+        (!c.pluginId || !requested.find((r) => r.trackId === c.trackId)?.pluginId ||
+          c.pluginId === requested.find((r) => r.trackId === c.trackId)?.pluginId) &&
         Number.isInteger(c.latencyFrames) &&
         c.latencyFrames >= 0 &&
         c.latencyFrames <= rate * 2,
@@ -81,6 +92,7 @@ class LiveTrackRack {
   private releaseClock?: () => void;
   private silent?: GainNode;
   private removeHooks?: () => void;
+  private tracks: readonly StudioTrack[] = [];
   constructor(
     private engine: SynthEngine,
     private player: StudioPlayback,
@@ -131,6 +143,31 @@ class LiveTrackRack {
     if (Object.keys(delta).length) stream.worker.postMessage({ type: 'controls', delta });
     stream.parameters = { ...next };
   }
+  private scheduleAutomation() {
+    if (!this.controller || !this.streams.size) return;
+    const position = this.player.nativeRackPosition();
+    for (const track of this.tracks) {
+      const stream = this.streams.get(track.id), effect = track.nativeMonitor?.effect;
+      if (!stream || !effect) continue;
+      const defaults = { ...Object.fromEntries(stream.defaults.map((p) => [p.id, p.value])), ...effect.parameters };
+      // Pad inserts precede the native input. Controls must reach this track's
+      // input on the same frame as its audio; downstream native lead stays out.
+      const atBeat = position.trackTimeAtBeat
+        ? (beat: number) => position.trackTimeAtBeat(track.id, beat) : position.timeAtBeat;
+      const value = position.mode === 'arrangement' && effect.automation?.length
+        ? compileNativeAutomation(effect.automation, atBeat, this.state.rate, defaults)
+        : { origin: 0, lanes: [] };
+      const signature = value.lanes.length ? JSON.stringify(value) : '';
+      if (signature === stream.automation) continue;
+      // Source-frame activation keeps queued pre-seek audio on its original curve.
+      // A newer generation replaces future plans without rescheduling older PCM.
+      const at = Math.round(this.engine.now * this.state.rate);
+      const restore = Object.fromEntries(stream.automatedParameters.map((parameter) => [parameter, defaults[parameter]]));
+      stream.worker.postMessage({ type: 'automation', value, at, restore });
+      stream.automation = signature;
+      stream.automatedParameters = value.lanes.map((lane) => lane.parameter);
+    }
+  }
   private release(id: string) {
     return localPlugin('live/rack/stop', {
       method: 'POST',
@@ -169,6 +206,7 @@ class LiveTrackRack {
       worker.terminate();
     }
     this.streams.clear();
+    this.tracks = [];
     this.silent?.disconnect();
     this.silent = undefined;
     this.reservation?.release(closing ?? Promise.resolve());
@@ -178,7 +216,7 @@ class LiveTrackRack {
     this.update({ ...idle, message });
   };
   async start(
-    pluginId: string,
+    pluginId: string | Readonly<Record<string, string>>,
     channels: Assignment[],
     frames: number,
     lead: number,
@@ -199,11 +237,17 @@ class LiveTrackRack {
     window.addEventListener('pagehide', leave);
     let removeContext = () => {};
     let unwatch = () => {};
+    const unsubscribe = this.player.subscribe(() => {
+      if (!current()) return;
+      try { this.scheduleAutomation(); }
+      catch (error) { stop(error instanceof Error ? error.message : 'Native automation could not follow the song clock.'); }
+    });
     this.removeHooks = () => {
       panic();
       window.removeEventListener('pagehide', leave);
       removeContext();
       unwatch();
+      unsubscribe();
     };
     try {
       if (
@@ -235,7 +279,9 @@ class LiveTrackRack {
       this.opening = localPlugin('live/rack/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pluginId, sampleRate: ctx.sampleRate, frames, channels }),
+        body: JSON.stringify({ ...(typeof pluginId === 'string' ? { pluginId } : {}),
+          sampleRate: ctx.sampleRate, frames,
+          channels: channels.map(({ defaults: _defaults, ...channel }) => channel) }),
       }).then((r) => r.json());
       const lease = await this.opening;
       if (!current()) return;
@@ -281,6 +327,9 @@ class LiveTrackRack {
             node,
             worker,
             parameters: { ...channels.find((t) => t.trackId === c.trackId)!.parameters },
+            defaults: channels.find((t) => t.trackId === c.trackId)!.defaults ?? defaults,
+            automation: '',
+            automatedParameters: [] as string[],
           };
           this.streams.set(c.trackId, stream);
           node.onprocessorerror = () =>
@@ -328,11 +377,13 @@ class LiveTrackRack {
       );
       unwatch();
       const release = this.player.setLiveRack(graph, pluginId, stop, (tracks) => {
+        this.tracks = tracks;
         for (const t of tracks) {
           if (!t.nativeMonitor || !this.streams.has(t.id)) continue;
-          this.setControls(t.id, t.nativeMonitor.effect.parameters, defaults);
+          this.setControls(t.id, t.nativeMonitor.effect.parameters, this.streams.get(t.id)!.defaults);
           this.bypass(t.id, t.nativeMonitor.bypass === true);
         }
+        this.scheduleAutomation();
       });
       if (!current()) {
         release();

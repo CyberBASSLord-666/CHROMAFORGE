@@ -171,6 +171,7 @@ function editStudioTime(
         l.points.at(-1)!.beat < startBeat ? l : editLane(studio, l, slices),
       ),
       new Set(tracks.map((t) => t.id)),
+      tracks,
     );
   const previous = studio.conductor;
   const conductor =

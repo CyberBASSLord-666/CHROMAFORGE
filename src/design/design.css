@@ -502,3 +502,8 @@
 @media (pointer: coarse) {
   .cf-recorded-info summary { min-height: 44px; align-content: center; }
 }
+.cd-fm4 { grid-column: 1 / -1; }
+.cd-fm4-operators { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 0.9rem; }
+.cd-fm4-operator { min-width: 0; margin: 0; padding: 0.7rem; border: 1px solid var(--cd-line, #40505d); border-radius: 0.4rem; }
+.cd-fm4-operator legend { padding: 0 0.3rem; font-size: 0.83rem; }
+@media (max-width: 600px) { .cd-fm4-operators { grid-template-columns: 1fr; } }

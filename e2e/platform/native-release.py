@@ -47,7 +47,7 @@ def verify(fixtures):
         native = root / "native"
         requirements = native / "requirements.txt"
         script = native / "test_companion.py"
-        for expected in [requirements, script, native / "companion.py", native / "render_worker.py",
+        for expected in [requirements, script, native / "test_native_contracts.py", native / "companion.py", native / "render_worker.py",
                          native / "plugin_picker.py", native / "Open Studio.cmd"]:
             if not expected.is_file():
                 raise ValueError("Missing companion source: " + expected.name)
@@ -65,6 +65,10 @@ def verify(fixtures):
             packages.extend(["-r", str(native / "requirements-separation.txt")])
         subprocess.run([sys.executable, "-m", "pip", "install", "--only-binary=:all:",
                         *packages], check=True, cwd=root)
+        # Exercise the new program/authorization/automation contracts from the
+        # checksum-pinned package before loading actual platform plug-ins.
+        subprocess.run([sys.executable, "-m", "unittest", "-v", "test_native_contracts"],
+                       check=True, cwd=native)
         if test_separator:
             # Missing optional libraries must fail this release check, even though the
             # standalone contributor test suite permits skipping when they are absent.
@@ -93,6 +97,7 @@ def verify(fixtures):
         "machine": platform.machine(),
         "python": platform.python_version(),
         "separatorRegressionsTested": test_separator,
+        "nativeContractsTested": True,
         "status": "passed",
     }
     (evidence / "packaged-companion.json").write_text(json.dumps(report, indent=2), encoding="utf-8")

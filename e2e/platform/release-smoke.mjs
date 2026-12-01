@@ -171,6 +171,7 @@ async function releaseFeatureChecks(base) {
     'e2e/mix-capture.spec.ts',
     'e2e/channel-devices.spec.ts',
     'e2e/track-effects.spec.ts',
+    'e2e/rack-macros.spec.ts',
     'e2e/startup-shortcuts.spec.ts',
     'e2e/stage-modal.spec.ts',
     'e2e/linear-arrangement.spec.ts',

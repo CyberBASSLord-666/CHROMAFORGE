@@ -187,6 +187,13 @@ def restore_program(plugins, paths, program_path):
         raise InvalidInput("A native program must fit into 32 MiB.")
     try:
         saved = json.loads(program_path.read_text(encoding="utf-8"))
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise InvalidInput("The native program file contains invalid data.") from exc
+    restore_program_data(plugins, paths, saved)
+
+
+def restore_program_data(plugins, paths, saved):
+    try:
         expected = [plugin_id(plugin, Path(path).suffix) for plugin, path in zip(plugins, paths)]
         slots = saved["slots"]
         if (saved["format"] != "chromaforge-native-program" or saved["version"] != 1 or
@@ -255,7 +262,14 @@ def load_chain(task):
     if any(not insert.is_effect for insert in inserts):
         raise InvalidInput("Every --insert after the first plug-in must be an effect.")
     plugins = [plugin, *inserts]
-    if task.get("program"):
+    if task.get("programData") is not None:
+        from program import validate_program
+        try:
+            saved = validate_program(task["programData"])
+        except ValueError as exc:
+            raise InvalidInput(str(exc)) from exc
+        restore_program_data(plugins, paths, saved)
+    elif task.get("program"):
         restore_program(plugins, paths, Path(task["program"]))
     return plugins, paths
 
@@ -267,8 +281,17 @@ def job(directory):
     if task["operation"] == "prepare":
         if task.get("edit"):
             edit_plugins(plugins)
-        save_program(plugins, paths, directory / "session.cfprogram")
-        return chain_description(plugins, paths)
+        manifest = chain_description(plugins, paths)
+        try:
+            save_program(plugins, paths, directory / "session.cfprogram")
+        except (ValueError, RuntimeError, AttributeError, TypeError):
+            if not task.get("optionalSnapshot"):
+                raise
+            # A default launch can still monitor/print a device that cannot
+            # serialize a complete program. Explicit edits/saves must fail
+            # instead of silently losing the user's configured vendor state.
+            manifest["programError"] = "This device cannot provide a complete program within the local 32 MiB allowance. Its desktop default remains available; print audio to preserve the sound."
+        return manifest
     if task["operation"] == "describe":
         return chain_description(plugins, paths)
     if task["operation"] == "instrument":
@@ -286,7 +309,7 @@ def job(directory):
         audio, rate = read_wave(directory / "input.wav", number(task["tail"], 0, 15, "Tail"))
         if task["operation"] == "track-insert":
             from track_insert import print_track
-            return print_track(plugins, audio, rate, task["parameters"], directory / "output.wav")
+            return print_track(plugins, audio, rate, task["parameters"], directory / "output.wav", task.get("automation"))
         apply_controls(plugins, task["parameters"])
         audio = plugin.process(audio, sample_rate=rate)
     for insert in inserts:

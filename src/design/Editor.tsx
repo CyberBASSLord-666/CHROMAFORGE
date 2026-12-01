@@ -18,6 +18,7 @@ import type { ControlTarget, Macro, MacroMapping, Patch, VisualConfig } from '..
 import { reportLearnAction } from '../learn/model';
 import { applyFmVoicing, FM_VOICINGS } from './fm';
 import { WavetablePanel } from './WavetablePanel';
+import { Fm4Panel } from './Fm4Panel';
 import { TuningEditor } from './TuningEditor';
 import { ParameterValue } from './ParameterValue';
 import { recordedBankInfo, RECORDED_BANKS } from '../model/recorded';
@@ -273,6 +274,7 @@ export function SoundDesigner({
                     options={OSCILLATOR_WAVES}
                     names={{
                       fm: 'Two-operator FM',
+                      fm4: 'Four-operator FM',
                       wavetable: 'Wavetable',
                       string: 'Modeled string',
                     }}
@@ -287,6 +289,7 @@ export function SoundDesigner({
                     options={OSCILLATOR_WAVES}
                     names={{
                       fm: 'Two-operator FM',
+                      fm4: 'Four-operator FM',
                       wavetable: 'Wavetable',
                       string: 'Modeled string',
                     }}
@@ -352,6 +355,7 @@ export function SoundDesigner({
                     </div>
                   </Group>
                 )}
+                {(p.osc1 === 'fm4' || p.osc2 === 'fm4') && <Fm4Panel patch={p} onChange={onChange} />}
                 <Group title="Source mix">
                   {field('mix', 'Blend A → B')}
                   {field('sub', 'Sub oscillator')}

@@ -1,3 +1,5 @@
+import { createBudgetedDelay } from './delayBudget';
+
 /** The compensator stays upstream of faders, sends, groups and sidechain detectors.
  * Worklet returns already include the socket lead plus the plug-in's own delay. */
 export interface TrackStream {
@@ -50,23 +52,34 @@ export class LiveTrackGraph {
   connect(input: AudioNode, output: AudioNode, trackId?: string): () => void {
     const native = trackId ? this.streams.get(trackId)?.node : undefined;
     const pad = this.paddingFrames(trackId);
-    const delay = pad ? this.ctx.createDelay(this.seconds + 1 / this.ctx.sampleRate) : undefined;
+    const storage = pad ? createBudgetedDelay(this.ctx, this.seconds + 1 / this.ctx.sampleRate) : undefined;
+    const delay = storage?.node;
     if (delay) delay.delayTime.value = pad / this.ctx.sampleRate;
-    // Replaying a just-stopped transport may create the replacement strip before
-    // the previous fader finishes fading. Each return has exactly one output.
-    if (native && trackId) this.bindings.get(trackId)?.();
     const first = native ?? delay ?? output;
-    input.connect(first);
-    if (native) native.connect(delay ?? output);
-    delay?.connect(output);
+    try {
+      // Replaying a just-stopped transport may create the replacement strip before
+      // the previous fader finishes fading. Each return has exactly one output.
+      if (native && trackId) this.bindings.get(trackId)?.();
+      input.connect(first);
+      if (native) native.connect(delay ?? output);
+      delay?.connect(output);
+    } catch (error) {
+      try { input.disconnect(first); } catch { /* The input connection may have failed. */ }
+      try { native?.disconnect(delay ?? output); } catch { /* The return may not have connected. */ }
+      storage?.dispose();
+      throw error;
+    }
     let closed = false;
     const release = () => {
       if (closed) return;
       closed = true;
-      input.disconnect(first);
-      if (native) native.disconnect(delay ?? output);
-      delay?.disconnect();
-      if (native && trackId) this.bindings.delete(trackId);
+      try {
+        input.disconnect(first);
+        if (native) native.disconnect(delay ?? output);
+      } finally {
+        storage?.dispose();
+        if (native && trackId) this.bindings.delete(trackId);
+      }
     };
     if (native && trackId) this.bindings.set(trackId, release);
     return release;

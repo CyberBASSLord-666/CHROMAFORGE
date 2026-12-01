@@ -16,3 +16,4 @@ button.rack-pad { display: grid; align-content: center; text-align: left; overfl
 .rack-sequence div { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.7rem, 1fr)); gap: .2rem; }
 .rack-sequence button { min-height: 2.7rem; }
 .drum-rack [role=alert] { color: #ffaaa0; }
+.drum-pad-devices { min-width: 0; border: 1px solid var(--line, #485057); border-radius: .4rem; padding: .7rem; }

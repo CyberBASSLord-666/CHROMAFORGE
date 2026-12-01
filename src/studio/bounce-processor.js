@@ -9,12 +9,18 @@ function writePcm24(bytes, index, value) {
   bytes[index + 1] = code >> 8;
   bytes[index + 2] = code >> 16;
 }
+function protectPcm(value) {
+  const magnitude = Math.abs(value);
+  return magnitude <= 0.9 ? value : Math.sign(value) *
+    (0.9 + 0.098 * Math.tanh((magnitude - 0.9) / 0.098));
+}
 class OfflineWav extends AudioWorkletProcessor {
-  constructor({ processorOptions: { frames, format, floating, skipFrames = 0 } }) {
+  constructor({ processorOptions: { frames, format, floating, skipFrames = 0, protect = false } }) {
     super();
     this.remaining = frames;
     this.skip = skipFrames;
     this.format = format ?? (floating ? 'float32' : 'pcm16');
+    this.protect = protect;
     this.type =
       this.format === 'pcm24' ? Uint8Array : this.format === 'float32' ? Float32Array : Int16Array;
     this.elementsPerFrame = this.format === 'pcm24' ? 6 : 2;
@@ -32,8 +38,11 @@ class OfflineWav extends AudioWorkletProcessor {
     const first = Math.min(n, this.skip);
     this.skip -= first;
     for (let i = first; i < n; i++) {
-      const l = left?.[i] ?? 0,
+      let l = left?.[i] ?? 0,
         r = right?.[i] ?? 0;
+      if (this.protect) {
+        l = protectPcm(l); r = protectPcm(r);
+      }
       if (this.format === 'pcm24') {
         writePcm24(this.pcm, this.used, l);
         writePcm24(this.pcm, this.used + 3, r);

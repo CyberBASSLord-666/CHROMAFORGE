@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Four-operator FM browser checks</title>
+<style>body{font:16px system-ui;background:#11151b;color:#e7edf0;padding:24px;max-width:1100px;margin:auto}button,input,select{font:inherit}body>button{padding:10px 15px;margin:4px}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:16px;background:#080c12}p{line-height:1.5}</style>
+</head><body><h1>Four-operator FM browser checks</h1>
+<p>This development fixture uses the production sound designer and AudioWorklet. It checks audible PCM against the shared offline DSP implementation. Physical controllers, speakers and interface latency are outside this check.</p>
+<button id="run">Run FM4 checks</button><button id="audition" disabled>Play checked phrase</button><pre id="results">Ready</pre><div id="app"></div>
+<script type="module">
+import React,{useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {SoundDesigner} from '/src/design/Editor.tsx';
+import {InstrumentDSP} from '/src/audio/instrument.js';
+import {FACTORY_PRESETS,makeProject,parseProject,serializeProject} from '/src/model/index.ts';
+import {emptyPhrase} from '/src/loop/phrase.ts';
+import {defaultMidiSettings} from '/src/midi/settings.ts';
+import {observeLearnActions} from '/src/learn/model.ts';
+let snapshot,restore,auditionBuffer;
+const actions=[];observeLearnActions(action=>actions.push(action));
+function App(){const [patch,setPatch]=useState(structuredClone(FACTORY_PRESETS[0]));snapshot=patch;restore=setPatch;return React.createElement(SoundDesigner,{patch,onChange:setPatch});}
+createRoot(document.querySelector('#app')).render(React.createElement(App));
+const wait=async predicate=>{for(let n=0;n<160;n++){if(predicate())return;await new Promise(resolve=>setTimeout(resolve,25));}throw Error('The sound designer did not reach the expected state.');};
+function select(node,value){node.value=value;node.dispatchEvent(new Event('change',{bubbles:true}));}
+function input(node,value){Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(node,value);node.dispatchEvent(new Event('input',{bubbles:true}));}
+const button=name=>[...document.querySelectorAll('#app button')].find(node=>node.textContent.trim()===name);
+async function worklet(patch){
+ const rate=48000,length=48000,ctx=new OfflineAudioContext(2,length,rate);
+ await ctx.audioWorklet.addModule('/src/audio/instrument.js');
+ const node=new AudioWorkletNode(ctx,'chromaforge-instrument',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2],processorOptions:{visuals:false}});
+ node.connect(ctx.destination);
+ const edited=structuredClone(patch.fm4);edited.algorithm='stack';edited.feedback=.31;
+ const events=[
+  [0,{type:'patch',values:{...patch,osc2:'fm4',mix:.37,noise:0,delay:0,reverb:0,chorus:0,drive:0},instant:true}],
+  [37,{type:'noteOn',source:'browser-fixture',id:'one',note:60,velocity:.83}],
+  [389,{type:'noteOn',source:'browser-fixture',id:'two',note:67,velocity:.62}],
+  [6000,{type:'sustain',source:'browser-fixture',value:1}],
+  [12037,{type:'noteExpression',source:'browser-fixture',id:'one',note:60,dimension:'pitch',value:3}],
+  [15000,{type:'noteExpression',source:'browser-fixture',id:'one',note:60,dimension:'pressure',value:.6}],
+  [18000,{type:'noteOff',source:'browser-fixture',id:'one',note:60}],
+  [24000,{type:'sustain',source:'browser-fixture',value:0}],
+  [27000,{type:'noteOff',source:'browser-fixture',id:'two',note:67}],
+  [29013,{type:'patch',values:{fm4:edited}}],
+ ];
+ const dsp=new InstrumentDSP(rate);
+ for(const [frame,event] of events){node.port.postMessage({event,at:frame/rate});dsp.enqueue(event,frame);}
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('The production worklet did not acknowledge its event queue.')),10000);
+  node.onprocessorerror=()=>{clearTimeout(timer);reject(Error('The production worklet stopped.'));};
+  node.port.onmessage=({data})=>{if(data.queueAcknowledged===1){clearTimeout(timer);resolve();}};
+  node.port.postMessage({event:{type:'confirmQueue',sequence:1},at:0});
+ });
+ const reference=[new Float32Array(length),new Float32Array(length)];dsp.render(reference[0],reference[1],0);
+ const rendered=await ctx.startRendering();node.disconnect();node.port.close();
+ let maxError=0,energy=0,peak=0,finite=true;
+ for(let c=0;c<2;c++){const data=rendered.getChannelData(c);for(let i=0;i<length;i++){
+  maxError=Math.max(maxError,Math.abs(data[i]-reference[c][i]));energy+=data[i]**2;peak=Math.max(peak,Math.abs(data[i]));finite&&=Number.isFinite(data[i]);
+ }}
+ auditionBuffer=rendered;document.querySelector('#audition').disabled=false;
+ return {sampleRate:rate,frames:length,maxError,rms:Math.sqrt(energy/(2*length)),peak,finite};
+}
+document.querySelector('#run').onclick=async()=>{
+ const output=document.querySelector('#results'),checks=[];document.querySelector('#run').disabled=true;
+ const check=(name,pass,detail={})=>{checks.push({name,pass,...detail});output.textContent=JSON.stringify(checks,null,2);if(!pass)throw Error(name);};
+ try{
+  await wait(()=>document.querySelectorAll('#app select').length>0);
+  const shapes=[...document.querySelectorAll('#app select')].filter(node=>[...node.options].some(option=>option.value==='fm4'));
+  select(shapes[0],'fm4');await wait(()=>document.querySelector('.cd-fm4'));
+  button('Four-op tine').click();await wait(()=>snapshot.fm4?.algorithm==='pairs');
+  check('actual sound designer selects FM4 and applies a complete four-operator preset',snapshot.osc1==='fm4'&&snapshot.fm4.operators.length===4);
+  select(document.querySelector('[aria-label="Four-operator FM algorithm"]'),'fan');await wait(()=>snapshot.fm4.algorithm==='fan');
+  check('routing selector changes carrier and modulator roles',document.querySelector('.cd-fm4-operator legend').textContent.includes('Carrier')&&document.querySelectorAll('.cd-fm4-operator legend')[2].textContent.includes('Modulator'));
+  document.querySelector('[aria-label="Edit Operator 2 frequency ratio value"]').click();await wait(()=>document.querySelector('[aria-label="Operator 2 frequency ratio precision editor"]'));
+  const form=document.querySelector('[aria-label="Operator 2 frequency ratio precision editor"]');input(form.querySelector('input'),'4.5');form.requestSubmit();await wait(()=>snapshot.fm4.operators[1].ratio===4.5);
+  check('precision editor stores the audible operator ratio',snapshot.fm4.operators[1].ratio===4.5);
+  const project=makeProject('FM4 browser fixture',snapshot,emptyPhrase(),defaultMidiSettings()),restored=parseProject(serializeProject(project));
+  check('all operator envelopes, ratios, levels and routing survive format-18 save/reopen',project.version===18&&JSON.stringify(restored.patch.fm4)===JSON.stringify(snapshot.fm4));
+  restore(restored.patch);await wait(()=>document.querySelector('[aria-label="Four-operator FM algorithm"]').value==='fan');
+  check('successful real controls report the guided-lesson actions',['fm4-voiced','fm4-algorithm','fm4-operator'].every(action=>actions.includes(action)));
+  const metrics=await worklet(restored.patch);
+  check('production AudioWorklet and offline DSP agree on both stereo planes with note expression and sustain',metrics.finite&&metrics.maxError<1e-7&&metrics.rms>.001,metrics);
+  output.textContent=JSON.stringify({passed:checks.length,scope:'Production browser UI and AudioWorklet PCM; physical hardware not qualified.',checks},null,2);
+ }catch(error){output.textContent=JSON.stringify({error:String(error),stack:error?.stack,checks},null,2);}
+ finally{document.querySelector('#run').disabled=false;}
+};
+document.querySelector('#audition').onclick=async()=>{if(!auditionBuffer)return;const ctx=new AudioContext();await ctx.resume();const source=ctx.createBufferSource();source.buffer=auditionBuffer;source.connect(ctx.destination);source.onended=()=>ctx.close();source.start();};
+</script></body></html>

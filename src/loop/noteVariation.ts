@@ -4,6 +4,9 @@ import type { Layer, Phrase, TimedEvent } from './phrase';
 export interface NoteVariation {
   chance: number;
   velocity: number;
+  /** Preserve the random decision when a committed edit gives a reused note
+   * gesture a new identity. The layer's current seed is still applied. */
+  identity?: number;
 }
 export interface LayerVariation {
   seed: number;
@@ -17,10 +20,10 @@ const uint = (n: unknown, max: number): n is number =>
 export function readNoteVariation(value: unknown): NoteVariation | undefined {
   if (value === undefined) return;
   const v = value as NoteVariation;
-  if (!v || !uint(v.chance, 100) || !uint(v.velocity, 127))
+  if (!v || !uint(v.chance, 100) || !uint(v.velocity, 127) || v.identity !== undefined && !uint(v.identity, 0xffffffff))
     throw Error('Choose note chance from 0–100% and velocity variation from 0–127.');
   if (v.chance === 100 && v.velocity === 0) return;
-  return { chance: v.chance, velocity: v.velocity };
+  return { chance: v.chance, velocity: v.velocity, ...(v.identity === undefined ? {} : { identity: v.identity }) };
 }
 export function readLayerVariation(value: unknown): LayerVariation | undefined {
   if (value === undefined) return;
@@ -81,7 +84,7 @@ export function rulesForLayer(layer: Layer) {
       if (!item.variation) continue;
       const rule = {
         salt:
-          hashText(JSON.stringify([layer.id, event.source, event.id, count])) ^ mix32(config.seed),
+          (item.variation.identity ?? hashText(JSON.stringify([layer.id, event.source, event.id, count]))) ^ mix32(config.seed),
         pass: config.pass,
         evolve: config.evolve,
         ...item.variation,

@@ -5,6 +5,8 @@ import { FACTORY_PRESETS, MACROS, setControl } from '../model';
 import type { Macro, Patch, PerformanceEvent, SoundTarget } from '../model';
 import { encodeWav, wavFrameBytes, type WavPrecision } from './wav';
 import { masterDynamics, MixStem } from './stem';
+import { registerProductionEffects } from './trackEffects';
+import { createBudgetedDelay } from './delayBudget';
 
 export interface VisualVoice {
   bend?: number;
@@ -269,6 +271,7 @@ export class SynthEngine {
       ctx.audioWorklet.addModule(new URL('./instrument.js', import.meta.url).href),
       ctx.audioWorklet.addModule(new URL('./capture.js', import.meta.url).href),
       ctx.audioWorklet.addModule(new URL('./ducker.js', import.meta.url).href),
+      registerProductionEffects(ctx),
     ]);
     if (epoch !== this.epoch) throw new Error('Audio startup was cancelled.');
     const instrument = new AudioWorkletNode(ctx, 'chromaforge-instrument', {
@@ -354,6 +357,7 @@ export class SynthEngine {
     const changes: Record<string, unknown> = {
       recordedBank: patch.recordedBank ?? null,
       tuning: patch.tuning ?? null,
+      fm4: patch.fm4 ?? null,
       trimDb: patch.trimDb ?? 0,
       waveTable: patch.waveTable ?? 'prism',
       waveFrames: patch.waveFrames ?? null, stringExciter: patch.stringExciter ?? 'finger',
@@ -480,11 +484,19 @@ export class SynthEngine {
     )
       throw Error('Stop the previous native monitor before starting the track rack.');
     const seconds = totalFrames / ctx.sampleRate,
-      delay = ctx.createDelay(seconds + 1 / ctx.sampleRate),
-      wet = ctx.createGain();
+      wet = ctx.createGain(),
+      storage = createBudgetedDelay(ctx, seconds + 1 / ctx.sampleRate),
+      delay = storage.node;
     delay.delayTime.value = seconds;
     wet.gain.value = 0;
-    source.connect(delay).connect(wet).connect(sum);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      try { source.disconnect(delay); } catch { /* Setup or context shutdown may have detached it already. */ }
+      storage.dispose();
+      wet.disconnect();
+    };
     const fade = (toWet: boolean) => {
       const now = ctx.currentTime,
         at = now + (toWet ? seconds : 0);
@@ -501,18 +513,20 @@ export class SynthEngine {
         param.linearRampToValueAtTime(value, at + 0.004);
       }
     };
-    fade(true);
+    try { source.connect(delay).connect(wet).connect(sum); fade(true); }
+    catch (error) {
+      release();
+      dry.gain.cancelScheduledValues(ctx.currentTime);
+      dry.gain.setValueAtTime(1, ctx.currentTime);
+      throw error;
+    }
     this.rackDelay = seconds;
     const close = () => {
       if (this.rackClock !== close) return;
       this.rackClock = undefined;
       this.rackDelay = 0;
-      fade(false);
-      setTimeout(() => {
-        source.disconnect(delay);
-        delay.disconnect();
-        wet.disconnect();
-      }, 12);
+      try { fade(false); }
+      finally { setTimeout(release, 12); }
     };
     this.rackClock = close;
     return { alignedOutput: sum, close };

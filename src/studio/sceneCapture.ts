@@ -39,12 +39,12 @@ const EPS = 1e-6;
 export class SceneCapture {
   private state: CaptureState = { mode: 'idle', launches: 0 };
   private listeners = new Set<() => void>();
-  private launches: SceneTake['launches'] = [];
+  private launches: (SceneTake['launches'][number] & { scheduleGroup?: string })[] = [];
   private tempos: TempoMarker[] = [];
-  private limit?: { beat: number; message: string };
-  private limitAt(beat: number, message: string) {
+  private limit?: { beat: number; message: string; scheduleGroup?: string };
+  private limitAt(beat: number, message: string, scheduleGroup?: string) {
     if (this.limit) return;
-    this.limit = { beat, message };
+    this.limit = { beat, message, scheduleGroup };
     this.put({ ...this.state, message });
   }
   getSnapshot = () => this.state;
@@ -88,8 +88,14 @@ export class SceneCapture {
     });
     this.put({ ...this.state, launches: this.launches.length });
   }
+  cancelScheduleGroup(group: string) {
+    if (!this.active) return;
+    this.launches = this.launches.filter(mark => mark.scheduleGroup !== group);
+    if (this.limit?.scheduleGroup === group) this.limit = undefined;
+    this.put({ ...this.state, launches: this.launches.length, message: this.limit?.message });
+  }
   launched(sceneId: string, beat: number, bpm: number, trackId?: string, stop = false,
-    offsetBeats = 0, priorCycle = false) {
+    offsetBeats = 0, priorCycle = false, scheduleGroup?: string) {
     if (!this.active || this.limit) return;
     // Several tracks can change on one downbeat. A later whole-scene command
     // replaces all pending slot commands there; a later slot overrides its own lane.
@@ -100,6 +106,7 @@ export class SceneCapture {
       ...(stop ? { stop: true as const } : {}),
       ...(offsetBeats > EPS ? { offsetBeats } : {}),
       ...(priorCycle ? { priorCycle: true as const } : {}),
+      ...(scheduleGroup ? { scheduleGroup } : {}),
     };
     this.launches = this.launches.filter(p => p.beat !== beat || (trackId && p.trackId !== trackId));
     const mixed = !!trackId || this.launches.some((p) => p.trackId);
@@ -108,6 +115,7 @@ export class SceneCapture {
       this.limitAt(
         beat,
         `Capture reached ${capacity} actions. Stop to review the performance up to this change.`,
+        scheduleGroup,
       );
       return;
     }
@@ -142,7 +150,7 @@ export class SceneCapture {
     }
     const launches = this.launches
       .filter((p) => p.beat < beat - EPS)
-      .map((p) => ({ ...p, beat: p.beat - onset }));
+      .map(({ scheduleGroup: _group, ...p }) => ({ ...p, beat: p.beat - onset }));
     if (!launches.length) {
       this.discard('No scene sounded before capture stopped.');
       return;

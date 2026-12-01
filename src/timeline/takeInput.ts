@@ -1,4 +1,6 @@
 import { MAX_INPUT_CHANNELS } from './inputRouting';
+import { InputMonitor, type InputMonitorSettings } from './inputMonitor';
+import { registerProductionEffects } from '../audio/trackEffects';
 
 const processorURL = new URL('./take-processor.js', import.meta.url).href;
 export type RecordingSource = 'mic' | 'print';
@@ -15,6 +17,9 @@ export interface InputTap {
   deviceId?: string;
   sharedPlaybackClock?: boolean;
   label: string;
+  monitorNotice?: string;
+  monitor: (settings?: InputMonitorSettings) => Promise<void>;
+  setMonitorLevel: (value: number) => void;
   record: (
     handlers: CaptureHandlers,
     channelIndices?: readonly number[],
@@ -84,6 +89,8 @@ export async function openTakeInput(options: {
   let handlers: CaptureHandlers | null = null;
   let rawWorker: Worker | undefined;
   let captureRate = ctx.sampleRate;
+  let monitor: InputMonitor | undefined;
+  let monitorEpoch = 0;
   const send = (data: object) => {
     if (rawWorker) rawWorker.postMessage(data);
     else node?.port.postMessage(data);
@@ -103,6 +110,9 @@ export async function openTakeInput(options: {
   function close() {
     if (closed) return;
     closed = true;
+    ++monitorEpoch;
+    monitor?.dispose();
+    monitor = undefined;
     clearTimeout(fallback);
     clearTimeout(starting);
     signal.removeEventListener('abort', close);
@@ -332,6 +342,20 @@ export async function openTakeInput(options: {
       routingNotice,
       sampleRate: captureRate,
       label: source === 'print' ? 'Instrument output' : track.label || 'Audio input',
+      monitorNotice: source !== 'mic' ? 'Instrument output is already audible through the main output.' :
+        rawWorker ? 'This browser supplies separate recording channels through a direct capture path. Their identity cannot be verified for Web Audio monitoring; use the interface’s direct monitor.' : undefined,
+      async monitor(settings) {
+        const epoch = ++monitorEpoch;
+        monitor?.dispose();
+        monitor = undefined;
+        if (!settings) return;
+        if (closed || source !== 'mic' || rawWorker || !input)
+          throw Error('Live input monitoring is unavailable for this capture route.');
+        if (settings.devices?.enabled) await registerProductionEffects(ctx);
+        if (closed || epoch !== monitorEpoch || signal.aborted) return;
+        monitor = new InputMonitor(ctx, input, availableChannels, settings);
+      },
+      setMonitorLevel: value => monitor?.setLevel(value),
       record(
         h,
         channelIndices = Array.from({ length: channels }, (_, i) => i),

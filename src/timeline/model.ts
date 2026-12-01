@@ -1,4 +1,5 @@
 import { tempoClock } from '../studio/tempoClock';
+import { parseChannelSettings, type ChannelSettings } from '../studio/channelSettings';
 import { parseClipEnvelope, parseClipPanEnvelope, MAX_TIMELINE_ENVELOPE_POINTS, type ClipGainPoint, type ClipPanPoint } from './clipEnvelope';
 import { parsePunchRange, type PunchRange } from './punch';
 import { parsePicture, type PictureReference } from './picture';
@@ -44,6 +45,8 @@ export interface CompSection {
   endBeat: number;
 }
 export interface TimelineTrack {
+  /** Comp and clip pan feed these inserts; the track level is post-insert. */
+  devices?: ChannelSettings;
   id: string;
   name: string;
   gain: number;
@@ -296,6 +299,7 @@ export function parseTimeline(value: unknown): TimelineState {
       throw Error('Invalid Studio print marker.');
     return {
       id: name(t.id, 'track ID'),
+      ...(t.devices === undefined ? {} : { devices: parseChannelSettings(t.devices) }),
       name: name(t.name, 'track name'),
       gain: range(t.gain, 0, 2, 'track gain'),
       pan: range(t.pan, -1, 1, 'track pan'),

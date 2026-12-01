@@ -2,14 +2,14 @@ import { openWavBlob } from '../timeline/assets';
 import { parseNativePrint, type NativePrint } from './print';
 import { localPlugin } from './session';
 import type { FrozenTrack } from '../studio/freeze';
+import { compileNativeAutomation } from './automation';
 
 export interface EffectControl {
   id: string;
   name: string;
   value: number;
 }
-export async function readTrackEffect(signal: AbortSignal) {
-  const raw = await (await localPlugin('plugin', { signal })).json();
+function readEffect(raw: Record<string, unknown>) {
   if (raw.kind !== 'effect')
     throw Error(
       'Open an effect as the first plug-in in the desktop companion. An instrument receives MIDI instead of track audio.',
@@ -33,18 +33,62 @@ export async function readTrackEffect(signal: AbortSignal) {
   if (new Set(controls.map((p) => p.id)).size !== controls.length)
     throw Error('The companion returned duplicate effect controls.');
   const plugin = parseNativePrint({ ...raw, parameters: {}, tail: 0 });
-  return { plugin, controls };
+  const capabilities = raw.hostCapabilities as { version?: number; embeddedPrograms?: boolean; parameterScheduling?: boolean } | undefined;
+  return { plugin, controls, programError: typeof raw.programError === 'string' ? raw.programError : '',
+    embeddedPrograms: capabilities?.version === 2 && capabilities.embeddedPrograms === true,
+    parameterScheduling: capabilities?.version === 2 && capabilities.parameterScheduling === true };
 }
-export async function printTrackInsert(source: Blob, plugin: NativePrint, signal: AbortSignal) {
+export async function readTrackEffects(signal: AbortSignal) {
+  let raw;
+  try {
+    raw = await (await localPlugin('plugins', { signal })).json();
+  } catch (error) {
+    if ((error as { status?: number }).status !== 404) throw error;
+    raw = { version: 1, plugins: [await (await localPlugin('plugin', { signal })).json()] };
+  }
+  if (raw.version !== 1 || !Array.isArray(raw.plugins) || raw.plugins.length < 1 || raw.plugins.length > 4)
+    throw Error('The desktop returned an invalid chain catalog.');
+  const effects = raw.plugins.filter((p: { kind?: string }) => p?.kind === 'effect').map(readEffect);
+  if (!effects.length) throw Error('Authorize an effect chain in the desktop launcher for track processing.');
+  if (new Set(effects.map((e: ReturnType<typeof readEffect>) => e.plugin.id)).size !== effects.length)
+    throw Error('The desktop returned duplicate chain identities.');
+  return effects as ReturnType<typeof readEffect>[];
+}
+export async function readTrackEffect(signal: AbortSignal, id?: string) {
+  const effects = await readTrackEffects(signal);
+  const effect = id ? effects.find((e) => e.plugin.id === id) : effects[0];
+  if (!effect) throw Error('Authorize this saved chain in the desktop launcher to print it again.');
+  return effect;
+}
+
+export function nativeControlDefaults(plugin: NativePrint): Record<string, number> {
+  const slots = plugin.program?.slots ?? [];
+  const defaults = Object.fromEntries(slots.flatMap((slot, index) =>
+    Object.entries(slot.parameters).map(([key, value]) => [slots.length > 1 ? `${index + 1}/${key}` : key, value])));
+  return { ...defaults, ...plugin.parameters };
+}
+
+export async function printTrackInsert(source: Blob, plugin: NativePrint, signal: AbortSignal, beatToSeconds?: (beat: number) => number) {
+  if (plugin.program || plugin.automation?.length) {
+    const host = await readTrackEffect(signal, plugin.id);
+    if ((plugin.program && !host.embeddedPrograms) || (plugin.automation?.length && !host.parameterScheduling))
+      throw Error('This companion cannot restore the saved program or automation. Launch the desktop companion bundled with this version.');
+  }
+  if (plugin.automation?.length && !beatToSeconds)
+    throw Error('Automated native prints need the arrangement tempo map. Reopen the track insert.');
+  const automation = plugin.automation?.length && beatToSeconds
+    ? compileNativeAutomation(plugin.automation, beatToSeconds, 44100, nativeControlDefaults(plugin)) : undefined;
   const encoded = new TextEncoder().encode(
     JSON.stringify({
       operation: 'track-insert',
       id: plugin.id,
       parameters: plugin.parameters,
       tail: 0,
+      ...(plugin.program ? { program: plugin.program } : {}),
+      ...(automation ? { automation } : {}),
     }),
   );
-  if (encoded.length > 256 * 1024) throw Error('The effect settings exceed 256 KiB.');
+  if (encoded.length > 3.5 * 1024 * 1024) throw Error('The effect settings and embedded program exceed their transfer allowance.');
   const length = new ArrayBuffer(4);
   new DataView(length).setUint32(0, encoded.length);
   const response = await localPlugin('render', {

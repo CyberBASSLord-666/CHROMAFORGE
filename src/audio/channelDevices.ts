@@ -1,5 +1,5 @@
 import { ParametricEq } from './parametricEq';
-import { TrackEffects } from './trackEffects';
+import { channelCompressorLatencyFrames, TrackEffects, type EffectSampler } from './trackEffects';
 import type { TrackEffect } from '../studio/trackEffects';
 import type { ArrangementClock } from '../studio/tempoClock';
 import type { EqBand } from '../studio/parametricEq';
@@ -20,60 +20,58 @@ export class ChannelDevices {
   private compressor: DynamicsCompressorNode;
   private dry: GainNode;
   private wet: GainNode;
-  private nodes: AudioNode[];
+  private readonly nodes: AudioNode[] = [];
   private effects: TrackEffects;
+  private compressing = false;
+  private disposed = false;
+  get latencyFrames() {
+    return this.disposed ? 0 : this.effects.latencyFrames + (this.compressing ? channelCompressorLatencyFrames(this.ctx) : 0);
+  }
 
   constructor(
     private ctx: BaseAudioContext,
     destination: AudioNode,
   ) {
-    this.input = ctx.createBiquadFilter();
-    this.input.type = 'lowshelf';
-    this.input.frequency.value = 160;
-    this.mid = ctx.createBiquadFilter();
-    this.mid.type = 'peaking';
-    this.mid.Q.value = 0.8;
-    this.high = ctx.createBiquadFilter();
-    this.high.type = 'highshelf';
-    this.high.frequency.value = 4800;
-    // An explicit stereo bus duplicates a mono instrument before width processing.
-    const stereo = this.stereo = ctx.createGain();
-    stereo.channelCountMode = 'explicit';
-    stereo.channelCount = 2;
-    const split = ctx.createChannelSplitter(2),
-      merge = ctx.createChannelMerger(2);
-    this.input.connect(this.mid).connect(this.high).connect(stereo).connect(split);
-    this.matrix = [];
-    for (let source = 0; source < 2; source++) {
-      for (let output = 0; output < 2; output++) {
-        const coefficient = ctx.createGain();
-        split.connect(coefficient, source);
-        coefficient.connect(merge, 0, output);
-        this.matrix.push(coefficient);
+    const own = <T extends AudioNode>(node: T): T => { this.nodes.push(node); return node; };
+    try {
+      this.input = own(ctx.createBiquadFilter());
+      this.input.type = 'lowshelf';
+      this.input.frequency.value = 160;
+      this.mid = own(ctx.createBiquadFilter());
+      this.mid.type = 'peaking';
+      this.mid.Q.value = 0.8;
+      this.high = own(ctx.createBiquadFilter());
+      this.high.type = 'highshelf';
+      this.high.frequency.value = 4800;
+      // An explicit stereo bus duplicates a mono instrument before width processing.
+      const stereo = this.stereo = own(ctx.createGain());
+      stereo.channelCountMode = 'explicit';
+      stereo.channelCount = 2;
+      const split = own(ctx.createChannelSplitter(2)),
+        merge = own(ctx.createChannelMerger(2));
+      this.input.connect(this.mid).connect(this.high).connect(stereo).connect(split);
+      this.matrix = [];
+      for (let source = 0; source < 2; source++) {
+        for (let output = 0; output < 2; output++) {
+          const coefficient = own(ctx.createGain());
+          split.connect(coefficient, source);
+          coefficient.connect(merge, 0, output);
+          this.matrix.push(coefficient);
+        }
       }
+      this.compressor = own(ctx.createDynamicsCompressor());
+      this.compressor.knee.value = 10;
+      this.dry = own(ctx.createGain());
+      this.wet = own(ctx.createGain());
+      const processed = own(ctx.createGain());
+      merge.connect(this.dry).connect(processed);
+      merge.connect(this.compressor).connect(this.wet).connect(processed);
+      this.effects = new TrackEffects(ctx, processed, destination);
+      this.effects.set(noEffects, true);
+    } catch (error) {
+      this.dispose();
+      throw error;
     }
-    this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.knee.value = 10;
-    this.dry = ctx.createGain();
-    this.wet = ctx.createGain();
-    const processed = ctx.createGain();
-    merge.connect(this.dry).connect(processed);
-    merge.connect(this.compressor).connect(this.wet).connect(processed);
-    this.effects = new TrackEffects(ctx, processed, destination);
-    this.effects.set(noEffects, true);
-    this.nodes = [
-      this.input,
-      this.mid,
-      this.high,
-      stereo,
-      split,
-      ...this.matrix,
-      merge,
-      this.compressor,
-      this.dry,
-      this.wet,
-      processed,
-    ];
   }
   get widthParams() {
     return this.matrix.map((n) => n.gain);
@@ -95,6 +93,7 @@ export class ChannelDevices {
     }
   }
   set(s: ChannelSettings, initial = false) {
+    if (this.disposed) return;
     const now = this.ctx.currentTime;
     const adjust = (p: AudioParam, value: number) => {
       if (initial) p.setValueAtTime(value, now);
@@ -102,11 +101,24 @@ export class ChannelDevices {
     };
     const eq = s.enabled ? s : neutralChannel;
     if (!this.parametric && eq.parametric?.length) {
-      this.high.disconnect(this.stereo);
-      this.parametric = new ParametricEq(this.ctx, this.high, this.stereo);
-      if (!initial) this.parametric.set(flat,true);
-    }
-    this.parametric?.set(eq.parametric ?? flat, initial);
+      const candidate = new ParametricEq(this.ctx, this.high, this.stereo, { deferOutput: true });
+      let directDetached = false;
+      try {
+        if (!initial) candidate.set(flat, true);
+        candidate.set(eq.parametric, initial);
+        // Keep the working direct route until the complete EQ is ready.
+        this.high.disconnect(this.stereo);
+        directDetached = true;
+        candidate.activate();
+      } catch (error) {
+        candidate.dispose();
+        if (directDetached) {
+          try { this.high.connect(this.stereo); } catch { /* A closing context may also reject restoration. */ }
+        }
+        throw error;
+      }
+      this.parametric = candidate;
+    } else this.parametric?.set(eq.parametric ?? flat, initial);
     adjust(this.input.gain, eq.low);
     adjust(this.mid.gain, eq.mid);
     adjust(this.mid.frequency, eq.midHz);
@@ -116,6 +128,7 @@ export class ChannelDevices {
       adjust(gain.gain, (1 + (i === 0 || i === 3 ? width : -width)) / 2),
     );
     const compress = s.enabled && s.compressor;
+    this.compressing = compress;
     adjust(this.compressor.threshold, s.threshold);
     adjust(this.compressor.ratio, s.ratio);
     adjust(this.compressor.attack, s.attack / 1000);
@@ -125,14 +138,21 @@ export class ChannelDevices {
     this.effects.set(eq.effects ?? noEffects, initial);
   }
   setTempo(bpm: number, at: number) {
-    this.effects.setTempo(bpm, at);
+    if (!this.disposed) this.effects.setTempo(bpm, at);
   }
-  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number) {
-    this.effects.schedule(clock, from, to, at);
+  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number,
+    sample?: EffectSampler) {
+    if (this.disposed) return;
+    const seconds = this.compressing ? channelCompressorLatencyFrames(this.ctx) / this.ctx.sampleRate : 0;
+    this.effects.schedule(clock, from, to, seconds ? beat => at(beat) + seconds : at, sample);
   }
   dispose() {
-    this.parametric?.dispose();
-    this.effects.dispose();
-    for (const node of this.nodes) node.disconnect();
+    if (this.disposed) return;
+    this.disposed = true;
+    try { this.parametric?.dispose(); } catch { /* Release every owned component after a child failure. */ }
+    try { this.effects?.dispose(); } catch { /* A partial constructor may not have created the insert graph. */ }
+    for (const node of this.nodes) { try { node.disconnect(); } catch { /* Continue after context or node teardown. */ } }
+    this.nodes.length = 0;
+    this.parametric = undefined;
   }
 }

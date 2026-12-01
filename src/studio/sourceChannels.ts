@@ -11,6 +11,6 @@ export function trackSourceChannels(
   track: StudioTrack,
   channels: (assetId: string) => number | undefined,
 ): SourceChannels {
-  if (track.kind === 'synth' || track.drumRack?.some(pad => !!pad.pan)) return 2;
+  if (track.kind === 'synth' || track.drumRack?.some(pad => !!pad.pan || pad.devices?.enabled)) return 2;
   return trackSampleIds(track).some(id => channels(id) !== 1) ? 2 : 1;
 }

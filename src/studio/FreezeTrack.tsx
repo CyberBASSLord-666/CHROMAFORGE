@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TrackInsertControls } from '../native/TrackInsertControls';
 import { printTrackInsert } from '../native/trackInsert';
 import type { NativePrint } from '../native/print';
+import { studioBeatToSeconds } from './conductor';
 import { Snowflake } from 'lucide-react';
 import { inspectTimelineAudio, openWavBlob, persistAudioBatch } from '../timeline/assets';
 import { FREEZE_TAIL, freezeCurrent, freezeReason, freezeSourceKey } from './freeze';
@@ -78,7 +79,8 @@ export function FreezeTrack({
             throw Error(
               'The effect still rings after 12 seconds. Shorten its release or feedback, or bounce the track with your chosen tail.',
             );
-      const printed = plugin ? await printTrackInsert(wav, plugin, abort.signal) : undefined;
+      const printed = plugin ? await printTrackInsert(wav, plugin, abort.signal,
+        beat => studioBeatToSeconds(studio, beat, bpm)) : undefined;
       check();
       const audio = await inspectTimelineAudio(
         printed?.wav ?? wav,

@@ -3,14 +3,14 @@ import { decodeUserSample, type UserSample, type UserZone } from '../model/userI
 
 const bins = 192;
 function envelope(sample: UserSample) {
-  const { pcm } = decodeUserSample(sample);
+  const { pcm, right } = decodeUserSample(sample);
   const peaks = new Float32Array(bins);
   for (let bin = 0; bin < bins; ++bin) {
     const from = Math.floor((bin * pcm.length) / bins),
       to = Math.max(from + 1, Math.floor(((bin + 1) * pcm.length) / bins));
     const step = Math.max(1, Math.floor((to - from) / 64));
     for (let i = from; i < to; i += step)
-      peaks[bin] = Math.max(peaks[bin], Math.abs(pcm[i] / 32768));
+      peaks[bin] = Math.max(peaks[bin], Math.abs(pcm[i] / 32768), right ? Math.abs(right[i] / 32768) : 0);
   }
   return peaks;
 }
@@ -179,7 +179,7 @@ export function ZonePlayback({
           <p>The first pass plays the attack before the loop. The dashed outline marks the part that repeats.</p>
         </>
       )}
-      <p>These settings apply to every take in this zone. The waveform shows the first take.</p>
+      <p>These settings apply to every take in this zone. The waveform shows the first take{sample.channels === 2 ? ', including peaks from both stereo channels' : ''}.</p>
     </fieldset>
   );
 }

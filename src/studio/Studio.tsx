@@ -9,7 +9,11 @@ import {TrackMidiPanel} from './TrackMidiPanel';
 import {SceneCapturePanel} from './SceneCapturePanel';
 import { ClipLaunchButton } from './ClipLaunchButton';
 import { ClipLaunchPanel } from './ClipLaunchPanel';
+import { SceneFollowPanel } from './SceneFollowPanel';
+import { StudioGroovePanel } from './StudioGroovePanel';
+import type { Groove } from '../loop/groove';
 import { MixCapturePanel } from './MixCapturePanel';
+import { pruneDeviceAutomation } from './mixAutomation';
 import { useMixCaptureStudio } from './useMixCaptureStudio';
 import { appendSongScene } from './songTime';
 import { nativeDemos } from './nativeDemos';
@@ -75,6 +79,7 @@ import './studio.css';
 
 export type StudioSection = 'session' | 'arrange' | 'mixer';
 interface Props {
+  grooves?: Groove[];
   nativeRack?: ReactNode;
   userPresets?: Patch[];
   arrangementAudio?: ArrangementAudioProps;
@@ -159,6 +164,7 @@ function NameField({
   );
 }
 export function Studio({
+  grooves = [],
   nativeRack,
   userPresets,
   arrangementAudio,
@@ -239,10 +245,10 @@ export function Studio({
     onSectionChange?.(next);
   };
   const changeTrack = (id: string, edits: Partial<StudioTrack>) =>
-    onChange({
+    onChange(pruneDeviceAutomation({
       ...studio,
       tracks: studio.tracks.map((t) => (t.id === id ? { ...t, ...edits } : t)),
-    });
+    }));
   function changeClip(next: StudioClip | null) {
     if (!track) return;
     // Editing a clip's notes or sample keeps its performance preferences.
@@ -250,6 +256,8 @@ export function Studio({
     const prior = track.clips[scene.id];
     if (next && prior?.launch && !Object.hasOwn(next, 'launch'))
       next = { ...next, launch: prior.launch };
+    if (next && next.kind !== 'sample' && prior?.groove && !Object.hasOwn(next, 'groove'))
+      next = { ...next, groove: prior.groove };
     const clips = { ...track.clips };
     if (next) clips[scene.id] = next;
     else delete clips[scene.id];
@@ -685,8 +693,8 @@ export function Studio({
                           </button>
                           <button
                             aria-label={'Launch ' + s.name}
-                            title="Launch scene"
-                            disabled={!populated || busy}
+                            title={populated ? 'Launch scene' : 'Launch an empty scene to stop all clips'}
+                            disabled={!studio.tracks.length || busy}
                             onClick={() => void play('scene', s.id)}
                           >
                             <Play size={14} />
@@ -749,6 +757,7 @@ export function Studio({
                               </button>
                               <ClipLaunchButton
                                 gate={c?.launch?.mode === 'gate'}
+                                repeat={c?.launch?.mode === 'repeat'}
                                 label={
                                   'Launch ' + t.name + ' in ' + s.name
                                 }
@@ -780,6 +789,9 @@ export function Studio({
           <div className="studio-details">
             <section className="studio-scene">
               <h3>Scene settings</h3>
+              <SceneFollowPanel key={scene.id} name={scene.name} value={scene.follow}
+                targets={studio.scenes} disabled={captureMode !== 'idle'}
+                change={follow => onChange({ ...studio, scenes: studio.scenes.map(s => s.id === scene.id ? { ...s, follow } : s) })}/>
               <div className="studio-field-row">
                 <NameField
                   key={scene.id}
@@ -876,11 +888,18 @@ export function Studio({
                   key={track.id + '/' + scene.id}
                   name={track.name + ' · ' + scene.name}
                   value={clip.launch}
+                  targets={studio.scenes.filter(s => !!track.clips[s.id])}
                   disabled={captureMode !== 'idle'}
                   change={(launch) => {
                     changeClip({ ...clip, launch });
                     reportLearnAction('clip-launch-edited');
                   }}
+                />}
+                {clip && clip.kind !== 'sample' && <StudioGroovePanel
+                  key={'groove/' + track.id + '/' + scene.id}
+                  studio={studio} pool={studio.grooves ?? grooves} trackId={track.id} sceneId={scene.id}
+                  disabled={busy || captureMode !== 'idle' || playback.mixCapture.active} change={onChange}
+                  notify={notify}
                 />}
                 {track.kind === 'synth' && (
                   <>
@@ -1292,7 +1311,7 @@ export function Studio({
               Add tracks in Session to use the mixer.
             </p>
           )}
-          <RoutingPanel studio={studio} change={onChange} />
+          <RoutingPanel studio={studio} change={onChange} sampleRate={playback.sampleRate} />
           {nativeRack}
           <div className="studio-strips">
             {trackPages.visible.map((t) => {
@@ -1353,7 +1372,10 @@ export function Studio({
                       Solo
                     </button>
                   </div>
-                  <ChannelStrip name={t.name} sampleRate={playback.sampleRate} value={t.devices} change={devices=>editMixer(t,{devices})} />
+                  <ChannelStrip name={t.name} sampleRate={playback.sampleRate} value={t.devices}
+                    isAutomated={(effectId, key) => !!studio.automation?.some(lane => lane.trackId === t.id &&
+                      lane.effectId === effectId && lane.target.split('/')[2] === key)}
+                    change={devices=>editMixer(t,{devices})} />
                   <TrackRouting name={t.name} value={t.route} routing={studio.routing} change={route=>editMixer(t,{route})} />
                 </article>
               );

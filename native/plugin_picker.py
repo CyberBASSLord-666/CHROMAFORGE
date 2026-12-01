@@ -86,14 +86,14 @@ def choose(previous, error, problem, validate):
     ttk.Label(frame, text="Choose an installed plug-in you trust, or browse to its file or bundle folder. "
                           "Optional effects process the sound in the order shown.", wraplength=520).grid(sticky="w", pady=(4, 10))
     choices = installed_plugins(installed_roots())
-    values = []
-    rows = ttk.Frame(frame)
-    rows.grid(sticky="ew")
-    rows.columnconfigure(0, weight=1)
+    groups = []
+    notebook = ttk.Notebook(frame)
+    notebook.grid(sticky="nsew")
     status = tk.StringVar(value=error or "Open studio starts your browser. Keep the launcher terminal open while playing.")
-    def add_row(value=""):
+    def add_row(group, value=""):
+        rows, values = group
         index = len(values)
-        name = "Instrument or effect" if index == 0 else "Insert effect " + str(index)
+        name = ("Instrument or effect" if group is groups[0] else "First effect") if index == 0 else "Insert effect " + str(index)
         ttk.Label(rows, text=name).grid(row=index * 2, column=0, columnspan=3, sticky="w", pady=(4, 2))
         selected = tk.StringVar(value=value)
         combo = ttk.Combobox(rows, textvariable=selected, values=choices, width=38)
@@ -114,23 +114,60 @@ def choose(previous, error, problem, validate):
                 combo.focus_set()
         ttk.Button(rows, text="Choose file", command=lambda: browse(False)).grid(row=index * 2 + 1, column=1, padx=(5, 0))
         ttk.Button(rows, text="Choose folder", command=lambda: browse(True)).grid(row=index * 2 + 1, column=2, padx=(5, 0))
-        if len(values) == 5:
-            add.state(["disabled"])
         combo.focus_set()
+        update_buttons()
+    def update_buttons():
+        if groups:
+            current = notebook.index(notebook.select())
+            add.state(["disabled"] if len(groups[current][1]) >= 5 else ["!disabled"])
+            remove.state(["disabled"] if current == 0 else ["!disabled"])
+        more.state(["disabled"] if len(groups) >= 4 else ["!disabled"])
+    def remove_chain():
+        current = notebook.index(notebook.select())
+        if current == 0:
+            return
+        rows, _ = groups.pop(current)
+        notebook.forget(rows)
+        rows.destroy()
+        notebook.select(groups[max(0, current - 1)][0])
+        for index, (tab, _) in enumerate(groups[1:], 2):
+            notebook.tab(tab, text=f"Track chain {index}")
+        update_buttons()
+    def add_chain(paths=None):
+        if len(groups) >= 4:
+            return
+        rows = ttk.Frame(notebook, padding=8)
+        rows.columnconfigure(0, weight=1)
+        group = (rows, [])
+        groups.append(group)
+        notebook.add(rows, text="Played instrument / first chain" if len(groups) == 1 else f"Track chain {len(groups)}")
+        notebook.select(rows)
+        for path in paths or [""]:
+            add_row(group, str(path))
     def accept():
         nonlocal result
-        paths = [value.get().strip() for value in values]
-        if not paths[0]:
-            status.set("Choose the instrument or effect first.")
-            return
         try:
-            result = validate(Path(paths[0]), [Path(p) for p in paths[1:] if p])
+            selected = []
+            for index, (_, values) in enumerate(groups):
+                paths = [value.get().strip() for value in values]
+                if not paths[0]:
+                    raise ValueError(f"Choose the first plug-in in chain {index + 1}.")
+                selected.append(validate(Path(paths[0]), [Path(p) for p in paths[1:] if p]))
+            result = {"primary": selected[0], "chains": selected[1:], "edit": edit.get()}
         except (ValueError, OSError) as exc:
             status.set(str(exc))
             return
         close()
-    add = ttk.Button(frame, text="Add insert effect", command=add_row)
-    add.grid(pady=8, sticky="w")
+    actions_row = ttk.Frame(frame)
+    actions_row.grid(pady=8, sticky="w")
+    add = ttk.Button(actions_row, text="Add insert effect", command=lambda: add_row(groups[notebook.index(notebook.select())]))
+    add.pack(side="left")
+    more = ttk.Button(actions_row, text="Add independent track chain", command=add_chain)
+    more.pack(side="left", padx=8)
+    remove = ttk.Button(actions_row, text="Remove selected track chain", command=remove_chain)
+    remove.pack(side="left")
+    edit = tk.BooleanVar(value=bool(previous.get("edit")) if isinstance(previous, dict) else False)
+    ttk.Checkbutton(frame, text="Open vendor editors before starting (close each editor to continue)", variable=edit).grid(sticky="w", pady=5)
     ttk.Label(frame, textvariable=status, wraplength=520).grid(sticky="w", pady=(4, 10))
     actions = ttk.Frame(frame)
     actions.grid(sticky="e")
@@ -138,8 +175,10 @@ def choose(previous, error, problem, validate):
     ttk.Button(actions, text="Open studio", command=accept).pack(side="left")
     root.bind("<Control-Return>", lambda _: accept())
     root.bind("<Command-Return>" if sys.platform == "darwin" else "<Alt-o>", lambda _: accept())
-    for value in previous or [""]:
-        add_row(str(value))
+    initial = [previous.get("primary", [])] + previous.get("chains", []) if isinstance(previous, dict) else [previous or [""]]
+    for paths in initial:
+        add_chain(paths)
+    notebook.bind("<<NotebookTabChanged>>", lambda _: update_buttons())
     root.mainloop()
     return result
 
@@ -151,7 +190,12 @@ def pick_and_launch(args, launch, validate, setup_problem, plugin_error):
         paths = choose(previous, error, setup_problem(), validate)
         if paths is None:
             return
-        args.plugin, *args.insert = paths
+        if isinstance(paths, dict):
+            args.plugin, *args.insert = paths["primary"]
+            args.effect_chain = paths["chains"]
+            args.edit = paths["edit"]
+        else:
+            args.plugin, *args.insert = paths
         print("Opening the local studio with " + args.plugin.name + "…", flush=True)
         try:
             launch(args)

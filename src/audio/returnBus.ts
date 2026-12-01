@@ -1,5 +1,10 @@
 import type { ReturnTarget } from '../studio/mixTargets';
 import { defaultRouting, type StudioRouting, type TrackRoute } from '../studio/routing';
+import { ChannelDevices } from './channelDevices';
+import { LatencyPad } from './latencyPad';
+import { createBudgetedDelay, type BudgetedDelay } from './delayBudget';
+import { neutralChannel, type ChannelSettings } from '../studio/channelSettings';
+import type { ArrangementClock } from '../studio/tempoClock';
 
 const impulses = new WeakMap<BaseAudioContext, AudioBuffer>();
 function roomImpulse(ctx: BaseAudioContext) {
@@ -31,12 +36,22 @@ function roomImpulse(ctx: BaseAudioContext) {
 /** Both the live engine and song exporter connect their tracks to this same graph. */
 export class ReturnBus {
   readonly echo: DelayNode;
+  private readonly echoStorage: BudgetedDelay;
   readonly room: ConvolverNode;
   private echoLevel: GainNode;
   private roomLevel: GainNode;
   private feedback: GainNode;
   private damping: BiquadFilterNode;
   private groups = new Map<string, GainNode>();
+  private groupInputs = new Map<string, GainNode>();
+  private groupDevices = new Map<string, ChannelDevices>();
+  private echoDevices?: ChannelDevices;
+  private roomDevices?: ChannelDevices;
+  private readonly directAlignment: LatencyPad;
+  private readonly echoAlignment: LatencyPad;
+  private readonly roomAlignment: LatencyPad;
+  private readonly groupAlignments = new Map<string, LatencyPad>();
+  private alignmentFrames = 0;
   private ducks = new Map<string, { input: GainNode; key?: GainNode; node: AudioWorkletNode }>();
   private detachDuck(id: string) {
     const old = this.ducks.get(id);
@@ -51,23 +66,49 @@ export class ReturnBus {
   }
   private config = defaultRouting;
   private bpm = 120;
+  get echoLatencyFrames() { return this.echoDevices?.latencyFrames ?? 0; }
+  get roomLatencyFrames() { return this.roomDevices?.latencyFrames ?? 0; }
+  groupLatencyFrames(id: string) { return this.groupDevices.get(id)?.latencyFrames ?? 0; }
+  get latencyFrames() { return Math.max(this.echoLatencyFrames, this.roomLatencyFrames, 0,
+    ...[...this.groupDevices.values()].map(strip => strip.latencyFrames)); }
+  setLatencyAlignment(totalFrames: number) {
+    if (totalFrames < this.latencyFrames) throw Error('Bus alignment is shorter than its insert latency.');
+    this.directAlignment.setFrames(totalFrames);
+    this.echoAlignment.setFrames(totalFrames - this.echoLatencyFrames);
+    this.roomAlignment.setFrames(totalFrames - this.roomLatencyFrames);
+    for (const [id, alignment] of this.groupAlignments)
+      alignment.setFrames(totalFrames - this.groupLatencyFrames(id));
+    this.alignmentFrames = totalFrames;
+  }
   constructor(
     private ctx: BaseAudioContext,
     readonly master: AudioNode,
     private detectorOnly?: string,
   ) {
-    this.echo = ctx.createDelay(12);
-    this.feedback = ctx.createGain();
-    this.damping = ctx.createBiquadFilter();
-    this.damping.type = 'lowpass';
-    this.damping.frequency.value = 4400;
-    this.echoLevel = ctx.createGain();
-    this.echo.connect(this.echoLevel).connect(master);
-    this.echo.connect(this.damping).connect(this.feedback).connect(this.echo);
-    this.room = ctx.createConvolver();
-    this.room.buffer = roomImpulse(ctx);
-    this.roomLevel = ctx.createGain();
-    this.room.connect(this.roomLevel).connect(master);
+    this.echoStorage = createBudgetedDelay(ctx, 12);
+    this.echo = this.echoStorage.node;
+    const nodes: AudioNode[] = [this.echo];
+    const own = <T extends AudioNode>(node: T): T => { nodes.push(node); return node; };
+    try {
+      this.feedback = own(ctx.createGain());
+      this.damping = own(ctx.createBiquadFilter());
+      this.damping.type = 'lowpass';
+      this.damping.frequency.value = 4400;
+      this.echoLevel = own(ctx.createGain());
+      this.directAlignment = new LatencyPad(ctx, master); own(this.directAlignment.input);
+      this.echoAlignment = new LatencyPad(ctx, this.echoLevel); own(this.echoAlignment.input);
+      this.echo.connect(this.echoAlignment.input); this.echoLevel.connect(master);
+      this.echo.connect(this.damping).connect(this.feedback).connect(this.echo);
+      this.room = own(ctx.createConvolver());
+      this.room.buffer = roomImpulse(ctx);
+      this.roomLevel = own(ctx.createGain());
+      this.roomAlignment = new LatencyPad(ctx, this.roomLevel); own(this.roomAlignment.input);
+      this.room.connect(this.roomAlignment.input); this.roomLevel.connect(master);
+    } catch (error) {
+      for (const node of nodes) node.disconnect();
+      this.echoStorage.dispose();
+      throw error;
+    }
   }
   configure(config: StudioRouting, initial = false, currentBpm = this.bpm) {
     const divisionChanged = this.config.delayBeats !== config.delayBeats;
@@ -80,6 +121,19 @@ export class ReturnBus {
     adjust(this.echoLevel.gain, config.echoGain);
     adjust(this.roomLevel.gain, config.roomGain);
     adjust(this.feedback.gain, config.feedback);
+    const returns = (kind: 'echo' | 'room', settings?: ChannelSettings) => {
+      const field = kind === 'echo' ? 'echoDevices' : 'roomDevices';
+      let strip = this[field];
+      if (!strip && settings) {
+        const source = kind === 'echo' ? this.echo : this.room;
+        const alignment = kind === 'echo' ? this.echoAlignment : this.roomAlignment;
+        strip = new ChannelDevices(this.ctx, alignment.input);
+        source.disconnect(alignment.input); source.connect(strip.input); this[field] = strip;
+      }
+      strip?.set(settings ?? neutralChannel, initial);
+      strip?.setTempo(currentBpm, now);
+    };
+    returns('echo', config.echoDevices); returns('room', config.roomDevices);
     for (const group of config.groups) {
       let node = this.groups.get(group.id);
       if (!node) {
@@ -87,7 +141,19 @@ export class ReturnBus {
         node.gain.value = group.mute ? 0 : group.gain;
         if (group.id !== this.detectorOnly) node.connect(this.master);
         this.groups.set(group.id, node);
+        const alignment = new LatencyPad(this.ctx, node);
+        this.groupAlignments.set(group.id, alignment);
+        const input = this.ctx.createGain(); input.connect(alignment.input); this.groupInputs.set(group.id, input);
       } else adjust(node.gain, group.mute ? 0 : group.gain);
+      let strip = this.groupDevices.get(group.id);
+      if (!strip && group.devices) {
+        const input = this.groupInputs.get(group.id)!;
+        const alignment = this.groupAlignments.get(group.id)!;
+        strip = new ChannelDevices(this.ctx, alignment.input);
+        input.disconnect(alignment.input); input.connect(strip.input); this.groupDevices.set(group.id, strip);
+      }
+      strip?.set(group.devices ?? neutralChannel, initial);
+      strip?.setTempo(currentBpm, now);
     }
     for (const [id, old] of this.ducks) {
       const group = config.groups.find((g) => g.id === id);
@@ -138,10 +204,14 @@ export class ReturnBus {
     for (const [id, node] of this.groups) {
       if (!config.groups.some((g) => g.id === id)) {
         node.disconnect();
+        this.groupInputs.get(id)?.disconnect(); this.groupInputs.delete(id);
+        this.groupDevices.get(id)?.dispose(); this.groupDevices.delete(id);
+        this.groupAlignments.get(id)?.dispose(); this.groupAlignments.delete(id);
         this.groups.delete(id);
       }
     }
     if (initial || divisionChanged) this.setTempo(currentBpm, now, initial);
+    this.setLatencyAlignment(Math.max(this.alignmentFrames, this.latencyFrames));
   }
   divisionAutomated = false;
   automationParam(target: ReturnTarget): AudioParam {
@@ -154,13 +224,20 @@ export class ReturnBus {
   }
   setTempo(bpm: number, at: number, initial = false) {
     this.bpm = bpm;
+    this.echoDevices?.setTempo(bpm, at); this.roomDevices?.setTempo(bpm, at);
+    for (const strip of this.groupDevices.values()) strip.setTempo(bpm, at);
     if (this.divisionAutomated) return;
     const value = Math.min(12, (60 * this.config.delayBeats) / bpm);
     if (initial) this.echo.delayTime.setValueAtTime(value, at);
     else this.echo.delayTime.setTargetAtTime(value, at, 0.012);
   }
   group(route: TrackRoute) {
-    return (route.group && this.groups.get(route.group)) || this.master;
+    return (route.group && this.groupInputs.get(route.group)) || this.directAlignment.input;
+  }
+  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number) {
+    this.echoDevices?.scheduleEffects(clock, from, to, at);
+    this.roomDevices?.scheduleEffects(clock, from, to, at);
+    for (const strip of this.groupDevices.values()) strip.scheduleEffects(clock, from, to, at);
   }
   sendLevel(route: TrackRoute) {
     const group = this.config.groups.find((g) => g.id === route.group);
@@ -168,16 +245,22 @@ export class ReturnBus {
   }
   dispose() {
     for (const id of this.ducks.keys()) this.detachDuck(id);
+    this.echoDevices?.dispose(); this.roomDevices?.dispose();
+    for (const strip of this.groupDevices.values()) strip.dispose(); this.groupDevices.clear();
+    this.directAlignment.dispose(); this.echoAlignment.dispose(); this.roomAlignment.dispose();
+    for (const alignment of this.groupAlignments.values()) alignment.dispose(); this.groupAlignments.clear();
     for (const node of [
-      this.echo,
       this.feedback,
       this.damping,
       this.echoLevel,
       this.room,
       this.roomLevel,
       ...this.groups.values(),
+      ...this.groupInputs.values(),
     ])
       node.disconnect();
+    this.echoStorage.dispose();
     this.groups.clear();
+    this.groupInputs.clear();
   }
 }

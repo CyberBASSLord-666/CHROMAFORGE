@@ -61,6 +61,153 @@ function fmCarrier(carrier, modulator, index) {
   const phase = carrier + (sinus(modulator) * index) / (2 * Math.PI);
   return sinus(phase - Math.floor(phase));
 }
+
+// The four-operator path is separate from the established two-operator oscillator.
+// Keep this class in the self-contained worklet asset: live and offline rendering
+// instantiate the same implementation at their own (possibly oversampled) rate.
+const fm4Routes = {
+  stack: { sources: [2, 4, 8, 0], carriers: 1 },
+  pairs: { sources: [2, 0, 8, 0], carriers: 5 },
+  fan: { sources: [14, 0, 0, 0], carriers: 1 },
+  additive: { sources: [0, 0, 0, 0], carriers: 15 },
+};
+const fm4Defaults = [
+  { ratio: 1, level: 1, attack: 0.004, decay: 1.1, sustain: 0.42, release: 0.6 },
+  { ratio: 2, level: 0.34, attack: 0.003, decay: 0.45, sustain: 0.06, release: 0.28 },
+  { ratio: 1, level: 0.6, attack: 0.004, decay: 0.8, sustain: 0.36, release: 0.5 },
+  { ratio: 3, level: 0.2, attack: 0.002, decay: 0.24, sustain: 0.03, release: 0.19 },
+];
+const fm4Bound = (value, fallback, min, max) => Number.isFinite(value) ? clamp(value, min, max) : fallback;
+
+export class Fm4Voice {
+  constructor(rate, config = null, phase = 0) {
+    this.rate = rate;
+    this.smooth = 1 - Math.exp(-1 / (0.008 * rate));
+    this.base = 0;
+    this.held = true;
+    this.previous4 = 0;
+    this.feedback = 0;
+    this.phases = new Float64Array(4);
+    this.envelopes = new Float64Array(4);
+    this.attacking = new Uint8Array([1, 1, 1, 1]);
+    this.releaseSteps = new Float64Array(4);
+    this.ratios = new Float64Array(4);
+    this.levels = new Float64Array(4);
+    this.steps = new Float64Array(4);
+    this.bandGains = new Float64Array(4);
+    this.output = new Float64Array(4);
+    this.routing = new Float64Array(16);
+    this.carriers = new Float64Array(4);
+    this.configure(config, true);
+    for (let i = 0; i < 4; i++) this.phases[i] = (phase * this.ratios[i]) % 1;
+  }
+
+  configure(config, instant = false) {
+    const selected = config && Object.hasOwn(fm4Routes, config.algorithm) ? config.algorithm : 'pairs';
+    this.route = fm4Routes[selected];
+    this.targetFeedback = fm4Bound(config?.feedback, 0, 0, 0.95);
+    this.operators = fm4Defaults.map((fallback, i) => {
+      const op = config?.operators?.[i];
+      return {
+        ratio: fm4Bound(op?.ratio, fallback.ratio, 0.125, 16),
+        level: fm4Bound(op?.level, fallback.level, 0, 1),
+        attack: 1 / (this.rate * fm4Bound(op?.attack, fallback.attack, 0.001, 10)),
+        decay: 1 - Math.exp(-4.6 / (this.rate * fm4Bound(op?.decay, fallback.decay, 0.005, 20))),
+        sustain: fm4Bound(op?.sustain, fallback.sustain, 0, 1),
+        release: this.rate * fm4Bound(op?.release, fallback.release, 0.005, 20),
+      };
+    });
+    if (instant) {
+      this.feedback = this.targetFeedback;
+      for (let i = 0; i < 4; i++) {
+        this.ratios[i] = this.operators[i].ratio;
+        this.levels[i] = this.operators[i].level;
+        this.carriers[i] = this.route.carriers & (1 << i) ? 1 : 0;
+        for (let j = i + 1; j < 4; j++) this.routing[i * 4 + j] = this.route.sources[i] & (1 << j) ? 1 : 0;
+      }
+    }
+  }
+
+  setFrequency(frequency) {
+    this.base = Number.isFinite(frequency) ? Math.max(0, frequency) : 0;
+  }
+
+  sample(held, brightness = 1) {
+    if (this.held && !held) {
+      for (let i = 0; i < 4; i++) this.releaseSteps[i] = this.envelopes[i] / this.operators[i].release;
+    }
+    this.held = held;
+    this.feedback += (this.targetFeedback - this.feedback) * this.smooth;
+    for (let i = 0; i < 4; i++) {
+      const op = this.operators[i];
+      let env = this.envelopes[i];
+      if (!held) env = Math.max(0, env - this.releaseSteps[i]);
+      else if (this.attacking[i]) {
+        env = Math.min(1, env + op.attack);
+        if (env === 1) this.attacking[i] = 0;
+      } else env += (op.sustain - env) * op.decay;
+      this.envelopes[i] = env;
+      this.ratios[i] += (op.ratio - this.ratios[i]) * this.smooth;
+      this.levels[i] += (op.level - this.levels[i]) * this.smooth;
+      const requested = this.base * this.ratios[i];
+      // Fade an operator out near Nyquist instead of folding an out-of-band
+      // requested ratio back into the audible register.
+      this.bandGains[i] = clamp((0.49 - requested) / 0.06, 0, 1);
+      this.steps[i] = Math.min(0.49, requested);
+      const carrier = this.route.carriers & (1 << i) ? 1 : 0;
+      this.carriers[i] += (carrier - this.carriers[i]) * this.smooth;
+      for (let j = i + 1; j < 4; j++) {
+        const target = this.route.sources[i] & (1 << j) ? 1 : 0;
+        const n = i * 4 + j;
+        this.routing[n] += (target - this.routing[n]) * this.smooth;
+      }
+    }
+    let mixed = 0, carriers = 0;
+    for (let i = 3; i >= 0; i--) {
+      let modulation = 0, bandwidth = 0, fastest = 0;
+      for (let j = i + 1; j < 4; j++) {
+        const amount = 8 * this.routing[i * 4 + j] * brightness;
+        modulation += this.output[j] * amount;
+        const depth = this.envelopes[j] * this.levels[j] * this.bandGains[j] * amount;
+        bandwidth += depth * this.steps[j];
+        if (depth > 1e-6) fastest = Math.max(fastest, this.steps[j]);
+      }
+      if (i === 3 && this.feedback > 1e-6) {
+        // A bounded one-sample-delayed path; no instantaneous recursive solve.
+        const feedback = Math.tanh(this.previous4 * this.feedback * 4);
+        modulation += feedback;
+        bandwidth += this.steps[i] * this.feedback * 4;
+        fastest = this.steps[i];
+      }
+      const room = Math.max(0, 0.47 - this.steps[i] - fastest);
+      const taper = bandwidth > room && bandwidth > 0 ? room / bandwidth : 1;
+      const phase = this.phases[i] + modulation * taper / (2 * Math.PI);
+      const value = sinus(phase - Math.floor(phase)) * this.envelopes[i] * this.levels[i] * this.bandGains[i];
+      this.output[i] = value;
+      mixed += value * this.carriers[i];
+      carriers += this.carriers[i];
+      this.phases[i] += this.steps[i];
+      if (this.phases[i] >= 1) this.phases[i]--;
+    }
+    this.previous4 = this.output[3];
+    return mixed / Math.max(1, carriers);
+  }
+}
+
+/** A static routing/level preview, deliberately excluding envelopes and feedback. */
+export function previewFm4Sample(config, phase) {
+  const route = fm4Routes[config?.algorithm] ?? fm4Routes.pairs;
+  const values = [0, 0, 0, 0];
+  let mixed = 0, carriers = 0;
+  for (let i = 3; i >= 0; i--) {
+    const op = config?.operators?.[i] ?? fm4Defaults[i];
+    let modulation = 0;
+    for (let j = i + 1; j < 4; j++) if (route.sources[i] & (1 << j)) modulation += values[j] * 8;
+    values[i] = Math.sin(phase * op.ratio * 2 * Math.PI + modulation) * op.level;
+    if (route.carriers & (1 << i)) { mixed += values[i]; carriers++; }
+  }
+  return mixed / carriers;
+}
 // Each frame contains sine and cosine amplitudes for harmonics 1..32.
 // Tables recombine original additive spectra, or the bounded Fourier projection
 // of an imported cycle. Every mip retains only harmonics safe for its register.
@@ -324,10 +471,11 @@ class PluckedString {
   }
 }
 
-function oscillator(shape, p, dt, fm = 0, wt = 0, string = 0) {
+function oscillator(shape, p, dt, fm = 0, wt = 0, string = 0, fm4 = 0) {
   if (shape === 'string') return string;
   if (shape === 'wavetable') return wt;
   if (shape === 'fm') return fm;
+  if (shape === 'fm4') return fm4;
   if (shape === 'sine') return sinus(p);
   if (shape === 'triangle') return 1 - 4 * Math.abs(p - 0.5);
   if (shape === 'sawtooth') return 2 * p - 1 - blep(p, dt);
@@ -341,6 +489,10 @@ function envelopeStep(level, held, attack, decay, sustain, release, stage) {
 // Immutable source PCM is shared by all instruments in this AudioWorkletGlobalScope.
 const recordedBanks = new Map();
 export function registerRecordedBank(bank) {
+  for (const zone of bank.zones) for (const take of zone.takes) {
+    if (take.right && (!(take.right instanceof Int16Array) || take.right.length !== take.pcm.length))
+      throw Error('A stereo recording needs matching left and right PCM frames.');
+  }
   recordedBanks.set(bank.id, bank.zones);
   const evicted = [];
   if (bank.id.startsWith('user-sample-')) {
@@ -361,6 +513,7 @@ export function registerRecordedBank(bank) {
   return evicted;
 }
 const initial = {
+  fm4: null,
   recordedBank: null,
   tuning: null,
   stringPosition: 0.19,
@@ -497,6 +650,10 @@ export class InstrumentDSP {
   }
 
   enqueue(event, frame) {
+    if (event.type === 'cancelScheduleGroup') {
+      this.queue = this.queue.filter(item => item.event.scheduleGroup !== event.group || item.frame < frame);
+      return;
+    }
     if (event.type === 'panic') {
       // Silence performance events without losing an edit or tempo change that
       // arrived in the same render quantum. Looper automation carries a source.
@@ -505,7 +662,8 @@ export class InstrumentDSP {
           event.type === 'tempo' || (event.type === 'patch' && event.source === undefined),
       );
     } else if (event.type === 'cutTrack') {
-      this.queue = this.queue.filter((item) => item.frame < frame);
+      this.queue = this.queue.filter((item) => item.frame < frame || (event.scheduleGroup &&
+        !item.event.scheduleGroup && (item.event.type === 'tempo' || item.event.type === 'patch' && item.event.source === undefined)));
     } else if (event.type === 'clearSource') {
       this.queue = this.queue.filter(
         (item) => item.event.source !== event.source || item.frame < frame,
@@ -657,6 +815,7 @@ export class InstrumentDSP {
       // Layered samplers share the note's envelope, filter, expression and voice budget.
       // Only notes playing several samples take the multichannel mixing path.
       recordingLayers: recordings?.length > 1 ? recordings : null,
+      stereoRecording: recordings?.some(layer => !!layer.take.right) ?? false,
       amp: 0,
       env: 0,
       held: true,
@@ -672,6 +831,8 @@ export class InstrumentDSP {
       ps: 0,
       ic1: 0,
       ic2: 0,
+      ic1R: 0,
+      ic2R: 0,
       freq: hz(key.note, this.p.tuning),
       bend: 0,
       pressure: 0,
@@ -769,6 +930,10 @@ export class InstrumentDSP {
       }
       // Avoid ramping from the default patch before the first note.
       if (e.instant) Object.assign(this.p, this.target);
+      if ('fm4' in e.values) for (const v of this.voices) {
+        v.fm4A?.configure(this.p.fm4, e.instant);
+        v.fm4B?.configure(this.p.fm4, e.instant);
+      }
       if ('tuning' in e.values) {
         if (this.p.tuning?.keyboardMap)
           this.keys = this.keys.filter((k) => hz(k.note, this.p.tuning) !== null);
@@ -869,6 +1034,8 @@ export class InstrumentDSP {
     this.qInv = 1 / clamp(p.resonance, 0.1, 16);
     this.fmA = p.osc1 === 'fm' || (this.shapes.osc1.previous === 'fm' && this.shapes.osc1.fade < 1);
     this.fmB = p.osc2 === 'fm' || (this.shapes.osc2.previous === 'fm' && this.shapes.osc2.fade < 1);
+    this.fm4A = p.osc1 === 'fm4' || (this.shapes.osc1.previous === 'fm4' && this.shapes.osc1.fade < 1);
+    this.fm4B = p.osc2 === 'fm4' || (this.shapes.osc2.previous === 'fm4' && this.shapes.osc2.fade < 1);
     this.wtA =
       p.osc1 === 'wavetable' ||
       (this.shapes.osc1.previous === 'wavetable' && this.shapes.osc1.fade < 1);
@@ -915,6 +1082,14 @@ export class InstrumentDSP {
     v.freq1 = Math.min(0.465, freq * this.osc1Ratio);
     v.freq2 = Math.min(0.465, freq * this.osc2Ratio);
     v.freqSub = Math.min(0.465, freq * 0.5);
+    if (!v.recording && this.fm4A) {
+      if (!v.fm4A) v.fm4A = new Fm4Voice(this.rate, p.fm4, v.p1);
+      v.fm4A.setFrequency(v.freq1);
+    } else v.fm4A = null;
+    if (!v.recording && this.fm4B) {
+      if (!v.fm4B) v.fm4B = new Fm4Voice(this.rate, p.fm4, v.p2);
+      v.fm4B.setFrequency(v.freq2);
+    } else v.fm4B = null;
     if (!v.recording && this.stringA) this.stringFor(v, 'stringA', v.freq1);
     else if (v.stringA) {
       this.stringPool.push(v.stringA);
@@ -1012,6 +1187,77 @@ export class InstrumentDSP {
     return sample;
   }
 
+  // Stereo sources retain their two planes and one common playback position.
+  // The mono reader and voice path above remain unchanged for existing sounds.
+  readStereoRecording(source, held) {
+    source.leftSample = source.rightSample = 0;
+    if (source.done) return;
+    const looping = source.crossfade > 0 && (held || source.continuous || source.crossing);
+    if (looping && source.position >= source.loopEnd) {
+      const back = source.loopStart + source.crossfade;
+      source.position = back + ((source.position - source.loopEnd) % (source.loopEnd - back));
+      source.crossing = false;
+    }
+    if (source.position >= source.end) { source.done = true; return; }
+    const left = source.take.pcm, right = source.take.right;
+    const i = Math.floor(source.position), fraction = source.position - i;
+    let l = left[i] + (left[i + 1] - left[i]) * fraction;
+    let r = right[i] + (right[i + 1] - right[i]) * fraction;
+    const overlap = source.position - (source.loopEnd - source.crossfade);
+    if (looping && overlap >= 0) {
+      source.crossing = true;
+      const head = source.loopStart + overlap, j = Math.floor(head), fraction = head - j;
+      l += (left[j] + (left[j + 1] - left[j]) * fraction - l) * (overlap / source.crossfade);
+      r += (right[j] + (right[j + 1] - right[j]) * fraction - r) * (overlap / source.crossfade);
+    }
+    source.position += source.step;
+    source.leftSample = l * source.gain / 32768;
+    source.rightSample = r * source.gain / 32768;
+  }
+
+  addStereoLayer(v, source) {
+    if (source.take.right) {
+      this.readStereoRecording(source, v.held);
+      // A stereo recording has center-unity channel balance; its captured image
+      // is not narrowed by the synthesizer's subtle mono-note pan spread.
+      v.sampleL += source.leftSample;
+      v.sampleR += source.rightSample;
+    } else {
+      const mono = this.readRecording(source, v.held);
+      v.sampleL += mono * v.panL;
+      v.sampleR += mono * v.panR;
+    }
+  }
+
+  recordedStereoSample(v) {
+    v.sampleL = v.sampleR = 0;
+    let playing = false;
+    if (v.recordingLayers) {
+      for (const layer of v.recordingLayers) {
+        this.addStereoLayer(v, layer);
+        if (!layer.done) playing = true;
+      }
+    } else {
+      this.addStereoLayer(v, v.recording);
+      playing = !v.recording.done;
+    }
+    if (!playing) { v.key.exhausted = true; v.held = false; v.amp = 0; }
+  }
+
+  filterStereoPlane(v, x, right) {
+    const state1 = right ? v.ic1R : v.ic1, state2 = right ? v.ic2R : v.ic2;
+    const v3 = x - state2, v1 = v.a1 * state1 + v.a2 * v3, v2 = state2 + v.a2 * state1 + v.a3 * v3;
+    if (right) { v.ic1R = 2 * v1 - state1; v.ic2R = 2 * v2 - state2; }
+    else { v.ic1 = 2 * v1 - state1; v.ic2 = 2 * v2 - state2; }
+    let filtered = this.p.filterType === 'highpass' ? x - this.qInv * v1 - v2 : this.p.filterType === 'bandpass' ? v1 : v2;
+    const swap = this.shapes.filterType;
+    if (swap.fade < 1) {
+      const old = swap.previous === 'highpass' ? x - this.qInv * v1 - v2 : swap.previous === 'bandpass' ? v1 : v2;
+      filtered += (old - filtered) * (1 - swap.fade);
+    }
+    return filtered * v.amp * v.gain * 0.25;
+  }
+
   oscillatorSample(v) {
     const p = this.p;
     let fm1 = 0,
@@ -1036,16 +1282,19 @@ export class InstrumentDSP {
     }
     const string1 = this.stringA ? v.stringA.sample(p.stringSympathy) : 0;
     const string2 = this.stringB ? v.stringB.sample(p.stringSympathy) : 0;
-    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1, wt1, string1),
-      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2, wt2, string2);
+    const brightness = 1 - 0.55 * p.velocitySensitivity * (1 - v.velocity);
+    const four1 = this.fm4A ? v.fm4A.sample(v.held, brightness) : 0;
+    const four2 = this.fm4B ? v.fm4B.sample(v.held, brightness) : 0;
+    let osc1 = oscillator(p.osc1, v.p1, v.freq1, fm1, wt1, string1, four1),
+      osc2 = oscillator(p.osc2, v.p2, v.freq2, fm2, wt2, string2, four2);
     const swaps = this.shapes;
     if (swaps.osc1.fade < 1)
       osc1 +=
-        (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1, wt1, string1) - osc1) *
+        (oscillator(swaps.osc1.previous, v.p1, v.freq1, fm1, wt1, string1, four1) - osc1) *
         (1 - swaps.osc1.fade);
     if (swaps.osc2.fade < 1)
       osc2 +=
-        (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2, wt2, string2) - osc2) *
+        (oscillator(swaps.osc2.previous, v.p2, v.freq2, fm2, wt2, string2, four2) - osc2) *
         (1 - swaps.osc2.fade);
     let x = osc1 * (1 - p.mix) + osc2 * p.mix + p.sub * sinus(v.ps) * 0.85;
     v.p1 += v.freq1;
@@ -1087,6 +1336,12 @@ export class InstrumentDSP {
     );
     if (v.amp >= 1) v.attack = false;
     if (v.env >= 1) v.filterAttack = false;
+    if (v.stereoRecording) {
+      this.recordedStereoSample(v);
+      v.stereoL = this.filterStereoPlane(v, v.sampleL, false);
+      v.stereoR = this.filterStereoPlane(v, v.sampleR, true);
+      return 0;
+    }
     const x = v.recording ? this.recordedSample(v) : this.oscillatorSample(v);
     const swaps = this.shapes;
     const v3 = x - v.ic2;
@@ -1125,8 +1380,11 @@ export class InstrumentDSP {
           continue;
         }
         const sample = this.sampleVoice(v);
-        l += sample * v.panL;
-        r += sample * v.panR;
+        if (v.stereoRecording) { l += v.stereoL; r += v.stereoR; }
+        else {
+          l += sample * v.panL;
+          r += sample * v.panR;
+        }
       }
       this.shapes.osc1.fade = Math.min(1, this.shapes.osc1.fade + this.shapeFadeStep);
       this.shapes.osc2.fade = Math.min(1, this.shapes.osc2.fade + this.shapeFadeStep);

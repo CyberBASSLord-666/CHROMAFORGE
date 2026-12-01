@@ -1,6 +1,7 @@
 import type { UserInstrument } from './userInstrument';
 import type { TableName, WaveFrames } from './wavetable';
 import type { ScaleTuning } from './tuning';
+import type { Fm4Patch } from './fm4';
 export const MACROS = ['heat', 'motion', 'space', 'edge'] as const;
 export type Macro = (typeof MACROS)[number];
 export const CONTROL_RANGES = {
@@ -61,8 +62,8 @@ export const isControlTarget = (v: unknown): v is ControlTarget =>
   CONTROL_TARGETS.includes(v as ControlTarget);
 export type Wave = 'sine' | 'triangle' | 'sawtooth' | 'square';
 export const WAVES: Wave[] = ['sine', 'triangle', 'sawtooth', 'square'];
-export type OscillatorWave = Wave | 'fm' | 'wavetable' | 'string';
-export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm', 'wavetable', 'string'];
+export type OscillatorWave = Wave | 'fm' | 'fm4' | 'wavetable' | 'string';
+export const OSCILLATOR_WAVES: OscillatorWave[] = [...WAVES, 'fm', 'fm4', 'wavetable', 'string'];
 export const STRING_EXCITERS = ['finger', 'pick', 'hammer'] as const;
 export const STRING_DEFAULTS = {
   stringPosition: 0.19,
@@ -95,6 +96,7 @@ export interface VisualConfig {
   yTarget: ControlTarget;
 }
 export interface Patch {
+  fm4?: Fm4Patch;
   recordedBank?: string;
   userInstrument?: UserInstrument;
   tuning?: ScaleTuning;

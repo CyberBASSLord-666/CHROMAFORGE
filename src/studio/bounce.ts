@@ -56,6 +56,7 @@ export class BounceCapture {
     frames: number,
     private format: WavPrecision,
     skipFrames = 0,
+    protect = false,
   ) {
     const frameBytes = wavFrameBytes(format);
     const expectedBytes = (frames - skipFrames) * frameBytes;
@@ -72,7 +73,7 @@ export class BounceCapture {
       outputChannelCount: [1],
       channelCount: 2,
       channelCountMode: 'explicit',
-      processorOptions: { frames, format, skipFrames },
+      processorOptions: { frames, format, skipFrames, ...(protect ? { protect: true } : {}) },
     });
     this.done = new Promise((ok, no) => {
       this.finish = ok;

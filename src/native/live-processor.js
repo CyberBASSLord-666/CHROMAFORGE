@@ -212,7 +212,7 @@ export class LiveBlocks {
       offset += 5;
     }
     if (!this.instrument) new Uint8Array(packet, size).set(new Uint8Array(this.input.buffer));
-    this.post({ type: 'block', sequence: this.sequence, packet, underruns: this.underruns }, [
+    this.post({ type: 'block', sequence: this.sequence, frame, packet, underruns: this.underruns }, [
       packet,
     ]);
   }

@@ -13,6 +13,53 @@ const evolve = (state: ReturnType<typeof blankLearnState>, ...commands: LearnCom
   commands.reduce((current, command) => advanceLearn(current, command, LESSONS), state);
 const current = (state: ReturnType<typeof blankLearnState>) => state.runs['first-note'];
 
+// Persisted 1.17 lesson identities: adding lessons must never steal practice credit.
+const LEGACY_LESSONS = new Set([
+  "first-note",
+  "pad-expression",
+  "color-surface",
+  "browse-sounds",
+  "design-sound",
+  "record-loop",
+  "recall-take",
+  "edit-notes",
+  "launch-arrange",
+  "studio-midi-song",
+  "sample-instrument",
+  "studio-conductor",
+  "deliver-arrangement",
+  "timeline-record",
+  "timeline-comp",
+  "timeline-warp",
+  "timeline-export",
+  "hardware-midi",
+  "record-wav",
+  "save-project",
+  "export-midi",
+  "perform-clip-launches",
+  "record-live-mix",
+  "shape-track-effects",
+  "reverse-a-take",
+  "move-a-passage",
+  "draw-mix-movement",
+  "edit-whole-song-time",
+  "song-time-clipboard",
+  "punch-a-take",
+  "build-midi-device",
+  "mpe-fingerboard",
+  "phone-first-wav",
+  "arrange-notes-and-audio",
+  "build-user-instrument",
+  "multisample-dynamics",
+  "controller-expression",
+  "pattern-to-song",
+  "automate-phrase",
+  "mix-and-deliver",
+  "fm-articulation",
+  "transfer-recording-collection",
+  "shape-a-drum-pad"
+]);
+
 test('lesson credits only the matching activity, preserves evidence across replay, and distinguishes skipped work', () => {
   const started = evolve(blankLearnState(), { type: 'begin', id: 'first-note' });
   assert.equal(
@@ -84,10 +131,10 @@ test('completed engine actions reach current observers and cleanup detaches them
 });
 
 test('all lessons have stable unique IDs, actionable steps and navigable targets', () => {
-  assert.equal(LESSONS.length, 43);
+  assert.equal(LESSONS.length, 67);
   assert.equal(
     LESSONS.reduce((n, l) => n + l.steps.length, 0),
-    126,
+    205,
   );
   assert.equal(new Set(LESSONS.map((l) => l.id)).size, LESSONS.length);
   for (const lesson of LESSONS) {
@@ -178,7 +225,7 @@ test('the handbook distinguishes missing downloads from browsing, renaming and m
 test('the two recording and drum lessons leave all 38 prior lessons intact and require their own actions', () => {
   const additions = ['shape-a-drum-pad', 'transfer-recording-collection'];
   const later = ['perform-clip-launches', 'record-live-mix', 'shape-track-effects'];
-  const oldCatalog = LESSONS.filter((lesson) => !additions.includes(lesson.id) && !later.includes(lesson.id));
+  const oldCatalog = LESSONS.filter((lesson) => LEGACY_LESSONS.has(lesson.id) && !additions.includes(lesson.id) && !later.includes(lesson.id));
   assert.equal(oldCatalog.length, 38);
   assert.equal(oldCatalog.reduce((sum, lesson) => sum + lesson.steps.length, 0), 110);
   let previous = advanceLearn(blankLearnState(), { type: 'begin', id: 'first-note' }, oldCatalog);

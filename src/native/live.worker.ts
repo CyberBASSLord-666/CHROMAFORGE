@@ -1,5 +1,6 @@
 // A single ordered, authenticated socket streams directly between the audio thread and desktop.
-type Block = { type: 'block'; sequence: number; packet: ArrayBuffer; underruns: number };
+import { NativeAutomationPlans, type NativeFrameAutomation } from './automation';
+type Block = { type: 'block'; sequence: number; frame: number; packet: ArrayBuffer; underruns: number };
 type Open = {
   type: 'open';
   port: MessagePort;
@@ -9,6 +10,7 @@ type Open = {
   authorization: string;
 };
 let controls: Record<string, number> = {};
+const automation = new NativeAutomationPlans();
 
 function connect({ port, id, frames, lead, authorization }: Open) {
   const socket = new WebSocket('ws://' + self.location.host + '/native/v1/live/stream');
@@ -73,6 +75,15 @@ function connect({ port, id, frames, lead, authorization }: Open) {
       socket.send(JSON.stringify(controls));
       controls = {};
     }
+    const events = automation.events(data.frame, frames);
+    if (events.length) {
+      const message = JSON.stringify({ schedule: { sequence: data.sequence, events } });
+      if (new TextEncoder().encode(message).length > 256 * 1024) {
+        fail('Native automation is too dense for one audio block. Spread its points or use fewer lanes.');
+        return;
+      }
+      socket.send(message);
+    }
     underruns = data.underruns;
     pending.set(data.sequence, performance.now());
     socket.send(data.packet);
@@ -81,8 +92,9 @@ function connect({ port, id, frames, lead, authorization }: Open) {
 self.onmessage = ({
   data,
 }: {
-  data: Open | { type: 'controls'; delta: Record<string, number> };
+  data: Open | { type: 'controls'; delta: Record<string, number> } | { type: 'automation'; value: NativeFrameAutomation; at: number; restore: Record<string, number> };
 }) => {
   if (data.type === 'open') connect(data);
+  else if (data.type === 'automation') automation.replace(data.at, data.value, data.restore);
   else Object.assign(controls, data.delta);
 };

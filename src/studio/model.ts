@@ -1,5 +1,7 @@
 import { parseGrains, type GrainSettings } from './granular';
-import { parseClipLaunch, type ClipLaunch } from './clipLaunch';
+import { parseClipLaunch, parseClipFollow, retainFollowTargets, validateFollowTargets, type ClipLaunch, type ClipFollow } from './clipLaunch';
+import { parseClipGroove, type ClipGroove } from './clipGroove';
+import { parseGrooves, type Groove } from '../loop/groove';
 import { parseMonitorPatch, type MonitorPatch } from '../native/monitorPatch';
 import { parseDrumRack, trackSampleIds, type DrumRack } from './drumRack';
 import { TRACK_LIMIT } from './trackLimit';
@@ -47,13 +49,13 @@ export type TimedDrumClip = {
 export type DrumClip = (
   | TimedDrumClip
   | { kind: 'drums'; steps: boolean[][]; hits?: never; beats?: never }
-) & { launch?: ClipLaunch };
+) & { launch?: ClipLaunch; groove?: ClipGroove };
 export const DRUM_HIT_LIMIT = 16384;
 export type StudioClip = (
   | { kind: 'synth'; phrase: Phrase; continuity?: ClipContinuity }
   | DrumClip
   | SampleClip
-) & { launch?: ClipLaunch };
+) & { launch?: ClipLaunch; groove?: ClipGroove };
 export interface MidiProgram {
   program: number;
   bankMsb?: number;
@@ -95,6 +97,7 @@ export interface StudioScene {
   id: string;
   name: string;
   bars: Bars;
+  follow?: ClipFollow;
 }
 export interface StudioAsset {
   id: string;
@@ -104,6 +107,8 @@ export interface StudioAsset {
 }
 export { stepBeats, type ArrangementStep } from './arrangementStep';
 export interface StudioState {
+  grooves?: Groove[];
+  grooveAmount?: number;
   locators?: SongLocator[];
   automation?: MixLane[];
   routing?: StudioRouting;
@@ -208,14 +213,19 @@ function parseDrums(c: Record<string, unknown>): DrumClip {
 }
 export function parseStudio(value: unknown): StudioState {
   const raw = record(value);
+  const grooves = raw.grooves === undefined ? undefined : parseGrooves(raw.grooves);
+  const grooveIds = new Set(grooves?.map(groove => groove.id));
+  const grooveControls = new Map<string, string>();
   const routing = raw.routing === undefined ? undefined : parseRouting(raw.routing);
   const scenes = list(raw.scenes, SCENE_LIMIT, 'scenes').map((s) => ({
     id: id(s.id, 'scene ID'),
     name: textField(s.name, 'scene name'),
     bars: parseBars(s.bars),
+    ...(s.follow === undefined ? {} : { follow: parseClipFollow(s.follow) }),
   }));
   if (!scenes.length) throw Error('A Studio needs a scene');
   const sceneIds = unique(scenes, 'scene');
+  for (const scene of scenes) validateFollowTargets(scene.follow, sceneIds);
   let encodedSize = 0;
   const assets = list(raw.assets, ASSET_LIMIT, 'sample pool').map((a) => {
     const data = a.data;
@@ -278,7 +288,19 @@ export function parseStudio(value: unknown): StudioState {
         clips[scene] = clip;
       }
       if (c.launch !== undefined) clips[scene].launch = parseClipLaunch(c.launch);
+      if (c.groove !== undefined) {
+        if (kind === 'sample') throw Error('Persistent grooves apply to melodic and drum clips.');
+        const groove = parseClipGroove(c.groove);
+        if (!grooveIds.has(groove.id)) throw Error('Clip refers to a missing project groove.');
+        const controls = JSON.stringify([groove.timing, groove.velocity, groove.quantize]);
+        if (grooveControls.has(groove.id) && grooveControls.get(groove.id) !== controls)
+          throw Error('Clips assigned to one groove must share timing, velocity and quantization controls.');
+        grooveControls.set(groove.id, controls);
+        clips[scene].groove = groove;
+      }
     }
+    const populated = new Set(Object.keys(clips));
+    for (const clip of Object.values(clips)) validateFollowTargets(clip.launch?.follow, populated);
     if (t.drumRack !== undefined && kind !== 'drums') throw Error('A sample drum rack belongs on a drum track.');
     const drumRack = t.drumRack === undefined ? [] : parseDrumRack(t.drumRack, assetIds);
     if(t.midiOut!==undefined && kind!=='synth')throw Error('Only melodic phrase tracks can send hardware MIDI.');
@@ -330,8 +352,10 @@ export function parseStudio(value: unknown): StudioState {
   const automation =
     raw.automation === undefined
       ? []
-      : parseMixLanes(raw.automation, new Set(tracks.map((t) => t.id)));
+      : parseMixLanes(raw.automation, new Set(tracks.map((t) => t.id)), tracks);
   return {
+    ...(grooves === undefined ? {} : { grooves }),
+    ...(raw.grooveAmount === undefined ? {} : { grooveAmount: bounded(raw.grooveAmount, 0, 1.3, 'global groove amount') }),
     ...(raw.locators === undefined ? {} : { locators: parseLocators(raw.locators) }),
     ...(automation.length ? { automation } : {}),
     ...(raw.conductor === undefined ? {} : { conductor: parseConductor(raw.conductor) }),
@@ -347,12 +371,24 @@ export function parseStudio(value: unknown): StudioState {
 export function removeUnusedAssets(state: StudioState): StudioState {
   const used = new Set(state.tracks.flatMap(trackSampleIds));
   // Removing a Session source clip also removes its placements on the ruler.
-  const tracks = state.tracks.map((t) =>
-    t.regions?.some((r) => !t.clips[r.sceneId])
+  const tracks = state.tracks.map((track) => {
+    const targets = new Set(Object.keys(track.clips));
+    let clips = track.clips;
+    for (const [id, clip] of Object.entries(track.clips)) {
+      const follow = retainFollowTargets(clip.launch?.follow, targets);
+      if (follow !== clip.launch?.follow) clips = { ...clips, [id]: { ...clip, launch: { ...clip.launch!, follow } } };
+    }
+    const t = clips === track.clips ? track : { ...track, clips };
+    return t.regions?.some((r) => !t.clips[r.sceneId])
       ? { ...t, regions: t.regions.filter((r) => t.clips[r.sceneId]) }
-      : t,
-  );
-  return { ...state, tracks, assets: state.assets.filter((a) => used.has(a.id)) };
+      : t;
+  });
+  const targets = new Set(state.scenes.map(scene => scene.id));
+  const scenes = state.scenes.map(scene => {
+    const follow = retainFollowTargets(scene.follow, targets);
+    return follow === scene.follow ? scene : { ...scene, follow };
+  });
+  return { ...state, tracks, scenes, assets: state.assets.filter((a) => used.has(a.id)) };
 }
 export function removeScene(state: StudioState, sceneId: string): StudioState {
   if (state.scenes.length === 1) return state;

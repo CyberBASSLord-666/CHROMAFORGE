@@ -10,7 +10,9 @@ export interface UserSample {
   name: string;
   rate: number;
   frames: number;
-  /** Base64 little-endian signed 16-bit mono PCM, at the recording's original rate. */
+  /** Omitted for legacy mono; stereo uses interleaved left/right PCM. */
+  channels?: 2;
+  /** Base64 little-endian signed 16-bit PCM, at the recording's original rate. */
   pcm: string;
 }
 export interface UserZone {
@@ -43,6 +45,12 @@ export const USER_ZONE_LIMIT = 64;
 export const USER_SAMPLE_BYTES = 2 * 1024 * 1024;
 export const MAX_SAMPLE_WAV_FILE_BYTES = USER_SAMPLE_BYTES * 4 + 1024 * 1024;
 export const USER_INSTRUMENT_BYTES = 4 * 1024 * 1024;
+export function userSampleBytes(sample: Pick<UserSample, 'frames' | 'channels'>): number {
+  return sample.frames * (sample.channels ?? 1) * 2;
+}
+export function usesStereoSampler(bank?: UserInstrument): boolean {
+  return bank?.samples.some(sample => sample.channels === 2) ?? false;
+}
 const ids = new WeakMap<UserInstrument, string>();
 const fingerprints = new WeakMap<UserSample, string>();
 const encoder = new TextEncoder();
@@ -58,10 +66,10 @@ function sampleId(value: unknown) {
   return value;
 }
 /** Keep verified PCM immutable so mapping or gain edits only hash small metadata. */
-function canonicalSample(input: unknown, frames: number): UserSample {
+function canonicalSample(input: unknown, frames: number, channels: 1 | 2 = 1): UserSample {
   if (fingerprints.has(input as UserSample)) return input as UserSample;
   const s = record(input);
-  const size = frames * 2;
+  const size = frames * channels * 2;
   const pad = (3 - (size % 3)) % 3;
   if (
     typeof s.pcm !== 'string' ||
@@ -75,6 +83,7 @@ function canonicalSample(input: unknown, frames: number): UserSample {
     name: textField(s.name, 'recording name', 160),
     rate: integer(s.rate, 8000, 192000, 'recording sample rate'),
     frames,
+    ...(channels === 2 ? { channels: 2 as const } : {}),
     pcm: s.pcm,
   });
   const hash = new Sha256();
@@ -93,11 +102,12 @@ export function parseUserInstrument(input: unknown): UserInstrument {
   let bytes = 0;
   const samples = raw.samples.map((item): UserSample => {
     const s = record(item);
-    const frames = integer(s.frames, 2, USER_SAMPLE_BYTES / 2, 'sample frame count');
-    const size = frames * 2;
+    const channels = s.channels === undefined ? 1 : integer(s.channels, 1, 2, 'sample channel count') as 1 | 2;
+    const frames = integer(s.frames, 2, USER_SAMPLE_BYTES / (2 * channels), 'sample frame count');
+    const size = frames * channels * 2;
     bytes += size;
-    if (bytes > USER_INSTRUMENT_BYTES) throw Error('The recordings exceed 4 MiB of mono PCM.');
-    return canonicalSample(s, frames);
+    if (bytes > USER_INSTRUMENT_BYTES) throw Error('The recordings exceed 4 MiB of PCM across all channels.');
+    return canonicalSample(s, frames, channels);
   });
   const recordings = new Map(samples.map((sample) => [sample.id, sample]));
   if (recordings.size !== samples.length) throw Error('Each recording needs a unique ID.');
@@ -167,11 +177,12 @@ export function parseUserInstrument(input: unknown): UserInstrument {
       JSON.stringify({
         name,
         zones,
-        samples: samples.map(({ id, name, rate, frames }, i) => [
+        samples: samples.map(({ id, name, rate, frames, channels }, i) => [
           id,
           name,
           rate,
           frames,
+          ...(channels === 2 ? [2] : []),
           fingerprints.get(samples[i]),
         ]),
       }),
@@ -212,13 +223,21 @@ export function applyUserInstrument(patch: Patch, source: UserInstrument): Patch
 export function decodeUserSample(sample: UserSample) {
   const raw = atob(sample.pcm);
   const pcm = new Int16Array(sample.frames);
+  if (sample.channels === 2) {
+    const right = new Int16Array(sample.frames);
+    for (let i = 0; i < sample.frames; i++) {
+      pcm[i] = raw.charCodeAt(4 * i) | (raw.charCodeAt(4 * i + 1) << 8);
+      right[i] = raw.charCodeAt(4 * i + 2) | (raw.charCodeAt(4 * i + 3) << 8);
+    }
+    return { rate: sample.rate, pcm, right };
+  }
   for (let i = 0; i < pcm.length; i++)
     pcm[i] = raw.charCodeAt(2 * i) | (raw.charCodeAt(2 * i + 1) << 8);
   return { rate: sample.rate, pcm };
 }
-export async function importUserSample(file: Blob & { name: string }): Promise<UserSample> {
+export async function importUserSample(file: Blob & { name: string }, channelMode: 'preserve' | 'mono' = 'preserve'): Promise<UserSample> {
   if (file.size > MAX_SAMPLE_WAV_FILE_BYTES)
-    throw Error('Trim this WAV first. Each recording can use up to 2 MiB of mono PCM.');
+    throw Error('Trim this WAV first. Each recording can use up to 2 MiB of PCM across its channels.');
   const layout = await readWavLayout(file);
   const encoding = layout?.subFormat ?? layout?.format;
   if (
@@ -233,9 +252,10 @@ export async function importUserSample(file: Blob & { name: string }): Promise<U
   )
     throw Error('Choose a mono or stereo PCM WAV (8–32 bit) or a 32-bit float WAV, 8–192 kHz.');
   const frames = layout.dataSize / layout.blockAlign;
-  if (frames < 2 || frames * 2 > USER_SAMPLE_BYTES)
+  const outputChannels = layout.channels === 2 && channelMode !== 'mono' ? 2 : 1;
+  if (frames < 2 || frames * outputChannels * 2 > USER_SAMPLE_BYTES)
     throw Error(
-      'Each recording must contain at least two frames and fit within 2 MiB of mono PCM.',
+      'Each recording must contain at least two frames and fit within 2 MiB of PCM across its channels. Shorten the WAV or explicitly import it as mono.',
     );
   const { bits, channels, rate } = layout;
   const v = new DataView(
@@ -252,13 +272,21 @@ export async function importUserSample(file: Blob & { name: string }): Promise<U
     if (bits === 24) return (v.getUint16(at, true) + (v.getInt8(at + 2) << 16)) / 8388608;
     return v.getInt32(at, true) / 2147483648;
   };
-  const bytes = new Uint8Array(frames * 2);
+  const bytes = new Uint8Array(frames * outputChannels * 2);
   for (let i = 0; i < frames; i++) {
     const at = i * layout.blockAlign;
-    const mono = channels === 1 ? read(at) : (read(at) + read(at + bits / 8)) * 0.5;
-    const code = pcm16Code(mono);
-    bytes[2 * i] = code;
-    bytes[2 * i + 1] = code >> 8;
+    if (outputChannels === 2) {
+      for (let c = 0; c < 2; c++) {
+        const code = pcm16Code(read(at + c * bits / 8));
+        bytes[4 * i + 2 * c] = code;
+        bytes[4 * i + 2 * c + 1] = code >> 8;
+      }
+    } else {
+      const mono = channels === 1 ? read(at) : (read(at) + read(at + bits / 8)) * 0.5;
+      const code = pcm16Code(mono);
+      bytes[2 * i] = code;
+      bytes[2 * i + 1] = code >> 8;
+    }
   }
   const pieces: string[] = [];
   for (let offset = 0; offset < bytes.length; offset += 16384)
@@ -272,5 +300,6 @@ export async function importUserSample(file: Blob & { name: string }): Promise<U
       pcm: btoa(pieces.join('')),
     },
     frames,
+    outputChannels,
   );
 }

@@ -26,11 +26,13 @@ export function ChannelStrip({
   value,
   sampleRate,
   change,
+  isAutomated,
 }: {
   name: string;
   sampleRate: number;
   value?: ChannelSettings;
   change: (v?: ChannelSettings) => void;
+  isAutomated?: (effectId: string, key: string) => boolean;
 }) {
   const id = useId(),
     state = value ?? neutralChannel;
@@ -83,7 +85,7 @@ export function ChannelStrip({
           {sliders(dynamics)}
         </fieldset>
       )}
-      <TrackEffectsPanel name={name} effects={state.effects} bypassed={!state.enabled}
+      <TrackEffectsPanel name={name} effects={state.effects} bypassed={!state.enabled} isAutomated={isAutomated}
         change={effects => {
           const { effects: _old, ...rest } = state;
           change(effects.length ? { ...rest, effects } : rest);

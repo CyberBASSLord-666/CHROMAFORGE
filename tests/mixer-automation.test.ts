@@ -130,7 +130,7 @@ test('all 32 track gains and pans can be automated alongside the master and cros
 
 test('new native-unit lanes use schema 16, validate scope and coexist with legacy levels and bypass settings', async () => {
   const { mixBase } = await import('../src/studio/mixAutomation');
-  const { mixControls, mixTargets, legacyMixTarget } = await import('../src/studio/mixTargets');
+  const { mixControls, channelMixTargets: mixTargets, legacyMixTarget } = await import('../src/studio/mixTargets');
   const s = emptyStudio(),
     track = newTrack('synth', 'Lead', FACTORY_PRESETS[0]);
   track.id = 'voice';

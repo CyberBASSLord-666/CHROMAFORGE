@@ -2,8 +2,10 @@ import { TRACK_LIMIT } from './trackLimit';
 import { bounded, record } from '../model/types';
 import type { StudioState } from './model';
 import type { ArrangementClock } from './tempoClock';
+import type { EffectSampler } from '../audio/effectAutomation';
 
-import { mixBase, mixControls, mixTargets, type MixTarget, type MixAddress } from './mixTargets';
+import { effectAddressValue, isEffectTarget, mixBase, mixControls, mixTargets, type MixTarget, type MixAddress } from './mixTargets';
+import type { ChannelSettings } from './channelSettings';
 export { mixBase, type MixTarget, type MixAddress } from './mixTargets';
 
 export interface MixPoint {
@@ -18,9 +20,9 @@ export interface MixLane extends MixAddress {
 }
 export const MIX_LIMITS = {
   beat: 32768,
-  lanes:
-    TRACK_LIMIT * mixTargets.filter((t) => mixControls[t].scope === 'track').length +
-    mixTargets.filter((t) => mixControls[t].scope === 'global').length,
+  // Actual devices contribute several parameters per instance; cap metadata independently
+  // of the current registry size and keep the shared point budget authoritative.
+  lanes: Math.max(2048, TRACK_LIMIT * mixTargets.filter((t) => mixControls[t].scope === 'track').length),
   points: 512,
   total: 4096,
 } as const;
@@ -28,10 +30,35 @@ export const mixRange = (target: MixTarget): [number, number] => [
   mixControls[target].min,
   mixControls[target].max,
 ];
-export function mixKey({ target, trackId }: MixAddress) {
-  return target + '/' + (trackId ?? '');
+export function mixKey({ target, trackId, effectId }: MixAddress) {
+  return effectId === undefined ? target + '/' + (trackId ?? '')
+    : target + '/' + JSON.stringify([trackId, effectId]);
 }
-export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
+/** The same envelope and original knot identities drive live windows, range
+ * pre-roll and offline renders. A captured control yields to its live value. */
+export function mixEffectSampler(studio: StudioState, trackId: string,
+  include: (lane: MixLane) => boolean = () => true): EffectSampler | undefined {
+  const lanes = studio.automation?.filter(lane => lane.trackId === trackId && isEffectTarget(lane.target) && include(lane));
+  if (!lanes?.length) return undefined;
+  const map = new Map(lanes.map(lane => [JSON.stringify([lane.effectId, lane.target.split('/')[2]]), lane]));
+  const get = (id: string, key: string) => map.get(JSON.stringify([id, key]));
+  const sample: EffectSampler = (id, key, beat) => {
+    const lane = get(id, key);
+    return lane ? mixValueAt(lane.points, beat, mixBase(studio, lane)) : undefined;
+  };
+  sample.points = (id, key) => get(id, key)?.points ?? [];
+  return sample;
+}
+/** Deliberate device deletion is an undoable edit that also removes its lanes.
+ * Imported documents are validated strictly instead of silently pruning. */
+export function pruneDeviceAutomation(studio: StudioState): StudioState {
+  if (!studio.automation?.some(lane => isEffectTarget(lane.target))) return studio;
+  const tracks = new Map(studio.tracks.map(track => [track.id, track]));
+  return { ...studio, automation: studio.automation.filter(lane => !isEffectTarget(lane.target) ||
+    effectAddressValue(tracks.get(lane.trackId!)?.devices?.effects, lane) !== undefined) };
+}
+export function parseMixLanes(raw: unknown, trackIds: Set<string>,
+  tracks?: readonly { id: string; devices?: ChannelSettings }[]): MixLane[] {
   if (!Array.isArray(raw) || raw.length > MIX_LIMITS.lanes)
     throw Error(`Studio supports up to ${MIX_LIMITS.lanes} mixer automation lanes.`);
   const addresses = new Set<string>();
@@ -48,7 +75,16 @@ export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
       trackId = l.trackId;
     } else if (l.trackId !== undefined)
       throw Error('Global mixer automation cannot specify a track.');
-    const k = mixKey({ target, trackId });
+    let effectId: string | undefined;
+    if (isEffectTarget(target)) {
+      if (typeof l.effectId !== 'string' || !l.effectId.trim() || l.effectId.length > 160)
+        throw Error('Device automation requires an existing device identity.');
+      effectId = l.effectId;
+      if (tracks && effectAddressValue(tracks.find(track => track.id === trackId)?.devices?.effects,
+        { target, trackId, effectId }) === undefined)
+        throw Error('Device automation refers to a missing device or parameter.');
+    } else if (l.effectId !== undefined) throw Error('Only device automation can specify a device.');
+    const k = mixKey({ target, trackId, effectId });
     if (addresses.has(k)) throw Error('Duplicate mixer automation lane.');
     addresses.add(k);
     if (
@@ -76,7 +112,7 @@ export function parseMixLanes(raw: unknown, trackIds: Set<string>): MixLane[] {
           : { incomingValue: bounded(v.incomingValue, lo, hi, 'incoming mixer level') }),
       };
     });
-    return { target, ...(trackId ? { trackId } : {}), points };
+    return { target, ...(trackId ? { trackId } : {}), ...(effectId ? { effectId } : {}), points };
   });
 }
 export function editMixPoint(
@@ -103,7 +139,7 @@ export function editMixPoint(
     const { automation: _removed, ...rest } = studio;
     return rest;
   }
-  return { ...studio, automation: parseMixLanes(next, new Set(studio.tracks.map((t) => t.id))) };
+  return { ...studio, automation: parseMixLanes(next, new Set(studio.tracks.map((t) => t.id)), studio.tracks) };
 }
 function pointIndex(points: MixPoint[], beat: number) {
   let lo = 0,
@@ -292,6 +328,7 @@ export function writeMixGesture(
     automation: parseMixLanes(
       [...lanes.filter((l) => mixKey(l) !== key), { ...address, points: next }],
       new Set(studio.tracks.map((t) => t.id)),
+      studio.tracks,
     ),
   };
 }

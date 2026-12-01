@@ -7,6 +7,9 @@ import type { DrumPad } from '../studio/drumRack';
 import type { TrackRoute } from '../studio/routing';
 import type { StageFeed } from '../studio/stageFrames';
 import { ChannelDevices } from './channelDevices';
+import { LatencyPad } from './latencyPad';
+import { DrumPadDevices } from './drumPadDevices';
+import type { EffectSampler } from './trackEffects';
 import { neutralChannel, type ChannelSettings } from '../studio/channelSettings';
 import {
   MACROS,
@@ -46,6 +49,11 @@ interface Hit {
   pan?: StereoPannerNode;
   start: number;
   end: number;
+  naturalEnd: number;
+  velocity: number;
+  edge: number;
+  scheduleGroup?: string;
+  cuts?: { group?: string; at: number; end: number }[];
 }
 
 function disconnectHit(hit: Hit) {
@@ -78,6 +86,26 @@ export class MixStem {
     side: 'A' | 'B';
   };
   private devices?: ChannelDevices;
+  private padDevices?: DrumPadDevices;
+  private padDestination?: AudioNode;
+  private readonly alignment: LatencyPad;
+  get padLatencyFrames() { return this.padDevices?.latencyFrames ?? 0; }
+  get insertLatencyFrames() { return this.padLatencyFrames + (this.devices?.latencyFrames ?? 0); }
+  setDrumRack(rack?: readonly DrumPad[], destination: AudioNode = this.input) {
+    if (this.padDevices && this.padDestination !== destination) {
+      this.padDevices.dispose(); this.padDevices = undefined;
+    }
+    if (!this.padDevices && rack?.some(pad => pad.devices?.enabled)) {
+      this.padDestination = destination;
+      this.padDevices = new DrumPadDevices(this.ctx, destination);
+      this.padDevices.setTempo(this.tempo);
+      this.padDevices.set(rack, true);
+    } else this.padDevices?.set(rack);
+  }
+  setLatencyAlignment(totalFrames: number) {
+    if (totalFrames < this.insertLatencyFrames) throw Error('Track alignment is shorter than its insert latency.');
+    this.alignment.setFrames(totalFrames - this.insertLatencyFrames);
+  }
   private nativeStage?: { sum: GainNode; dry: GainNode; wet: GainNode; disconnect: () => void };
   private nativeActive = false;
   /** Studio pad previews share their track's insert and fader with arrangement playback. */
@@ -87,7 +115,7 @@ export class MixStem {
   attachLiveInsert(graph: LiveTrackGraph, trackId?: string) {
     if (this.nativeStage) throw Error('This strip already owns a native monitor path.');
     const ctx = this.ctx,
-      target = this.devices?.input ?? this.level;
+      target = this.devices?.input ?? this.alignment.input;
     const sum = ctx.createGain(),
       dry = ctx.createGain(),
       wet = ctx.createGain();
@@ -111,7 +139,7 @@ export class MixStem {
     setTimeout(stage.disconnect, 12);
   }
   private settings?: ChannelSettings;
-  private effectWindow?: { clock: ArrangementClock; from: number; to: number; at: (beat: number) => number };
+  private effectWindow?: { clock: ArrangementClock; from: number; to: number; at: (beat: number) => number; sample?: EffectSampler };
   private readonly pan: StereoPannerNode;
   private dryDestination: AudioNode;
   private echoSend?: GainNode;
@@ -136,7 +164,8 @@ export class MixStem {
     this.dryDestination = destination;
     this.input = ctx.createGain();
     this.level = ctx.createGain();
-    this.input.connect(this.level);
+    this.alignment = new LatencyPad(ctx, this.level);
+    this.input.connect(this.alignment.input);
     this.pan = ctx.createStereoPanner();
     this.level.gain.value = 0;
     const output = this.level.connect(this.pan);
@@ -197,15 +226,15 @@ export class MixStem {
     if (this.settings === settings) return;
     this.settings = settings;
     if (!this.devices && settings?.enabled) {
-      this.devices = new ChannelDevices(this.ctx, this.level);
+      this.devices = new ChannelDevices(this.ctx, this.alignment.input);
       this.devices.setTempo(this.tempo, this.ctx.currentTime);
       this.devices.set(settings, true);
       if (this.effectWindow) {
-        const { clock, from, to, at } = this.effectWindow;
-        this.devices.scheduleEffects(clock, from, to, at);
+        const { clock, from, to, at, sample } = this.effectWindow;
+        this.devices.scheduleEffects(clock, from, to, at, sample);
       }
       const source = this.nativeStage?.sum ?? this.input;
-      source.disconnect(this.level);
+      source.disconnect(this.alignment.input);
       source.connect(this.devices.input);
     } else if (this.devices) {
       this.devices.set(settings ?? neutralChannel);
@@ -267,10 +296,73 @@ export class MixStem {
   }
   private hasQueuedMessages = false;
   private queueSequence = 0;
+  private scheduleGroup?: string;
+  /** One reversible scheduler decision. Only its future events may be canceled;
+   * ordinary patch/tempo edits and already sounding voices remain untouched. */
+  withScheduleGroup<T>(group: string | undefined, operation: () => T): T {
+    const previous = this.scheduleGroup;
+    this.scheduleGroup = group;
+    try { return operation(); } finally { this.scheduleGroup = previous; }
+  }
   private send(event: object, at: number) {
     if (!this.synth) return;
     this.hasQueuedMessages = true;
-    this.synth.port.postMessage({ event, at });
+    this.synth.port.postMessage({ event: this.scheduleGroup ? { ...event, scheduleGroup: this.scheduleGroup } : event, at });
+  }
+  cancelScheduleGroup(group: string, from: number) {
+    this.send({ type: 'cancelScheduleGroup', group }, from);
+    for (const hit of this.hits) {
+      if (hit.scheduleGroup === group && hit.start >= from - 1e-7 && hit.start > this.ctx.currentTime) {
+        hit.source.stop(this.ctx.currentTime);
+        hit.end = this.ctx.currentTime;
+        continue;
+      }
+      const removed = hit.cuts?.filter(cut => cut.group === group && cut.at >= from - 1e-7 && cut.at > this.ctx.currentTime);
+      if (!removed?.length || hit.end <= this.ctx.currentTime) continue;
+      hit.cuts = hit.cuts!.filter(cut => !removed.includes(cut));
+      this.restoreHitEnvelope(hit, Math.min(...removed.map(cut => cut.at)));
+    }
+  }
+  private restoreHitEnvelope(hit: Hit, from: number) {
+    const gain = hit.gain.gain;
+    const value = (at: number) => hit.velocity * Math.max(0, Math.min(1, (at - hit.start) / hit.edge, (hit.naturalEnd - at) / hit.edge));
+    const cut = hit.cuts?.filter(c => c.at < hit.naturalEnd).sort((a, b) => a.at - b.at)[0];
+    // An independent earlier cut already owns this envelope. A later canceled
+    // decision never changed it, including the case where its fade is ongoing.
+    if (cut && cut.at < from) {
+      hit.end = cut.end;
+      hit.source.stop(hit.end);
+      return;
+    }
+    gain.cancelScheduledValues(from);
+    gain.linearRampToValueAtTime(value(from), from);
+    const until = cut?.at ?? hit.naturalEnd;
+    if (hit.start + hit.edge > from && hit.start + hit.edge < until)
+      gain.linearRampToValueAtTime(hit.velocity, hit.start + hit.edge);
+    if (hit.naturalEnd - hit.edge > from && hit.naturalEnd - hit.edge < until)
+      gain.setValueAtTime(hit.velocity, hit.naturalEnd - hit.edge);
+    if (cut) {
+      // Rebuild the remaining cut explicitly. Asking cancelAndHoldAtTime to
+      // infer a hold from a just-replaced future ramp can pull the fade back to
+      // `from` on browser AudioParams, attenuating the still-sounding sample.
+      if (cut.at < hit.start + hit.edge || cut.at > hit.naturalEnd - hit.edge)
+        gain.linearRampToValueAtTime(value(cut.at), cut.at);
+      else gain.setValueAtTime(value(cut.at), cut.at);
+      if (cut.end > cut.at) gain.linearRampToValueAtTime(0, cut.end);
+      else gain.setValueAtTime(0, cut.at);
+      hit.end = cut.end;
+    } else { gain.linearRampToValueAtTime(0, hit.naturalEnd); hit.end = hit.naturalEnd; }
+    // Web Audio permits replacing an unelapsed stop time. The original source
+    // keeps its sample position, so canceling a cut never restarts the waveform.
+    hit.source.stop(hit.end);
+  }
+  private cutHit(hit: Hit, at: number, end: number) {
+    (hit.cuts ??= []).push({ group: this.scheduleGroup, at, end });
+    if (hit.end <= at) return;
+    // The original future cut must also anchor its plateau explicitly. A hold
+    // followed by a ramp can otherwise fade from the attack's final point,
+    // long before this scheduled stop. Earlier cuts keep chronological priority.
+    this.restoreHitEnvelope(hit, at);
   }
   confirmQueuedEvents(signal?: AbortSignal): Promise<void> {
     if (!this.synth || !this.hasQueuedMessages) return Promise.resolve();
@@ -343,6 +435,7 @@ export class MixStem {
           ...sound,
           recordedBank: patch.recordedBank ?? null,
           tuning: patch.tuning ?? null,
+          fm4: patch.fm4 ?? null,
           trimDb: patch.trimDb ?? 0,
           waveTable: patch.waveTable ?? 'prism',
           wavePosition: patch.wavePosition ?? 0.5,
@@ -355,14 +448,17 @@ export class MixStem {
       at,
     );
   }
-  setTempo(value: number, at = this.ctx.currentTime) {
+  setTempo(value: number, at = this.ctx.currentTime, deviceAt = at) {
     this.tempo = value;
-    this.devices?.setTempo(value, at);
+    this.padDevices?.setTempo(value, at);
+    this.devices?.setTempo(value, deviceAt);
     this.send({ type: 'tempo', value }, at);
   }
-  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number) {
-    this.effectWindow = { clock, from, to, at };
-    this.devices?.scheduleEffects(clock, from, to, at);
+  scheduleEffects(clock: ArrangementClock, from: number, to: number, at: (beat: number) => number,
+    sample?: EffectSampler, padAt: (beat: number) => number = at) {
+    this.effectWindow = { clock, from, to, at, sample };
+    this.devices?.scheduleEffects(clock, from, to, at, sample);
+    this.padDevices?.scheduleEffects(clock, from, to, padAt);
   }
   event(e: PerformanceEvent, at: number) {
     if (e.type !== 'automation') this.send(e, at);
@@ -383,20 +479,19 @@ export class MixStem {
           : undefined;
     if (choke) {
       for (const h of this.hits) {
-        if (h.choke !== choke || h.start > at || h.end <= at) continue;
+        if (h.choke !== choke || h.start > at || h.naturalEnd <= at || h.end <= this.ctx.currentTime) continue;
         const end = at + 0.003;
-        h.gain.gain.cancelAndHoldAtTime(at);
-        h.gain.gain.linearRampToValueAtTime(0, end);
-        h.source.stop(end);
-        h.end = end;
+        this.cutHit(h, at, end);
       }
     }
+    const output = destination ?? this.sampleInput;
+    const padInput = this.padDevices && this.padDestination === output ? this.padDevices.input(note ?? displayNote ?? -1) : output;
     return this.sample(buffer, at, level, Infinity, 0, buffer.duration, 2 ** ((pad?.transpose ?? 0) / 12), {
       choke,
       pad,
       strict: note !== undefined,
       note: displayNote,
-    }, destination);
+    }, padInput);
   }
   sample(
     buffer: AudioBuffer,
@@ -438,7 +533,8 @@ export class MixStem {
     if (loop) source.loop = true;
     // Shape the individual hit before its choke envelope, track inserts and sends.
     // An unprocessed pad takes the original direct path for exact legacy playback.
-    const hit: Hit = { source, gain, start, end, choke: drum?.choke };
+    const hit: Hit = { source, gain, start, end, naturalEnd: end, velocity, edge,
+      scheduleGroup: this.scheduleGroup, choke: drum?.choke };
     let shaped: AudioNode = source;
     const filter = drum?.pad?.filter;
     if (filter?.enabled) {
@@ -488,14 +584,9 @@ export class MixStem {
   cut(at = this.ctx.currentTime, natural = false) {
     this.send({ type: 'cutTrack', natural }, at);
     for (const hit of this.hits) {
-      if (hit.end <= at || (natural && hit.start < at)) continue;
+      if (hit.naturalEnd <= at || hit.end <= this.ctx.currentTime || (natural && hit.start < at)) continue;
       const fadeEnd = hit.start >= at ? at : at + 0.004;
-      if (fadeEnd > at) {
-        hit.gain.gain.cancelAndHoldAtTime(at);
-        hit.gain.gain.linearRampToValueAtTime(0, fadeEnd);
-      }
-      hit.source.stop(fadeEnd);
-      hit.end = fadeEnd;
+      this.cutHit(hit, at, fadeEnd);
     }
   }
   dispose() {
@@ -524,6 +615,8 @@ export class MixStem {
         this.nativeStage.wet.disconnect();
       }
       this.devices?.dispose();
+      this.padDevices?.dispose();
+      this.alignment.dispose();
       if (this.cross) {
         this.cross.control.stop();
         this.cross.control.disconnect();

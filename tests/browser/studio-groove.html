@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Persistent groove audio checks</title>
+<style>body{font:16px system-ui;background:#141821;color:#e7edf7;padding:30px}button{font:inherit;padding:12px}pre{white-space:pre-wrap}</style></head>
+<body><h1>Persistent groove audio checks</h1><p>Actual OfflineAudioContext, Studio arrangement export and raw freeze source rendering.</p>
+<button id="run">Run groove audio checks</button><pre id="results">Ready</pre>
+<script type="module">
+import { StudioPlayback } from '/src/studio/playback.ts';
+import { MixStem } from '/src/audio/stem.ts';
+import { emptyStudio, newTrack } from '/src/studio/model.ts';
+import { emptyPhrase } from '/src/loop/phrase.ts';
+import { FACTORY_PRESETS } from '/src/model/presets.ts';
+import { assignClipGroove, commitClipGroove } from '/src/studio/clipGroove.ts';
+import { openWavBlob } from '/src/timeline/assets.ts';
+
+const groove = {id:'pocket',name:'Pocket',division:2,beats:2,
+ steps:[null,{offset:.25,velocity:.9},null,{offset:-.15,velocity:.5}],randomTiming:{amount:35,seed:421}};
+function fixture(){
+ const state=emptyStudio(),track={...newTrack('synth','Lead',FACTORY_PRESETS[0]),id:'lead'};
+ state.scenes=[{id:'a',name:'A',bars:1}];
+ const events=[];
+ for(const [beat,note] of [[.5,60],[1.5,64],[2.5,67],[3.5,72]]){
+  events.push({beat,variation:{chance:83,velocity:17},event:{type:'noteOn',source:'keys',id:'reused',note,velocity:.7}},
+   {beat:beat+.15,event:{type:'noteExpression',source:'keys',id:'reused',note,dimension:'pressure',value:.6}},
+   {beat:beat+.3,event:{type:'noteOff',source:'keys',id:'reused',note}});
+ }
+ track.clips.a={kind:'synth',phrase:{...emptyPhrase(),bars:1,layers:[{id:'part',events,variation:{seed:782,pass:3,evolve:true}}]}};
+ state.tracks=[track];state.arrangement=[{id:'one',sceneId:'a',repeats:2}];return state;
+}
+async function samples(blob){const reader=await openWavBlob(blob);return reader.readFrames(0,(blob.size-58)/8);}
+document.querySelector('#run').onclick=async()=>{
+ const button=document.querySelector('#run'),output=document.querySelector('#results'),checks=[];button.disabled=true;
+ const context=new AudioContext({sampleRate:44100}),bus=context.createGain();bus.connect(context.destination);
+ const engine={get now(){return context.currentTime},get state(){return context.state},mixContext:context,masterMixInput:bus,
+  start:()=>context.resume(),onPanic:()=>()=>{},createMixStem:(fault,destination)=>new MixStem(context,destination??bus,fault)};
+ const player=new StudioPlayback(engine);
+ const render=async(state,raw=false)=>{player.setSession(state);player.setTempo(240);return samples(await player.renderArrangement({trackId:'lead',tailSeconds:0,studioTrackOnlyLength:true,freezeSource:raw}));};
+ const compare=(name,a,b)=>{let maximumError=0,energy=0;
+  if(a[0].length!==b[0].length)throw Error('PCM length mismatch');
+  for(let c=0;c<2;c++)for(let i=0;i<a[c].length;i++){maximumError=Math.max(maximumError,Math.abs(a[c][i]-b[c][i]));energy+=a[c][i]**2;}
+  checks.push({name,maximumError,energy,pass:maximumError<1e-7&&energy>1});output.textContent=JSON.stringify({checks},null,2);
+ };
+ try{
+  const source=fixture(),assigned=assignClipGroove(source,[groove],'lead','a','pocket'),committed=commitClipGroove(assigned,'lead','a');
+  compare('Assigned versus committed arrangement',await render(assigned),await render(committed));
+  compare('Global zero versus original source',await render({...assigned,grooveAmount:0}),await render(source));
+  compare('Raw freeze retains groove and note decisions',await render(assigned,true),await render(committed,true));
+  output.textContent=JSON.stringify({sampleRate:44100,checks,passed:checks.every(check=>check.pass)},null,2);
+ }catch(error){output.textContent=JSON.stringify({error:String(error),stack:error?.stack,checks},null,2);}
+ finally{player.dispose();await context.close();button.disabled=false;}
+};
+</script></body></html>

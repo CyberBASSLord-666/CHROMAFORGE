@@ -2,7 +2,10 @@ import { useEffect, useState } from 'react';
 import type { FrozenTrack } from '../studio/freeze';
 import type { NativePrint } from './print';
 import { hasNativeSession } from './session';
-import { readTrackEffect } from './trackInsert';
+import { nativeControlDefaults, readTrackEffect, readTrackEffects } from './trackInsert';
+import type { NativeProgram } from './program';
+import type { NativeAutomationLane } from './automation';
+import { NativeAutomationEditor } from './NativeAutomationEditor';
 
 type Effect = Awaited<ReturnType<typeof readTrackEffect>>;
 interface Props {
@@ -32,7 +35,11 @@ export function TrackInsertControls({
   remove,
 }: Props) {
   const [opened, setOpened] = useState(false);
-  const [effect, setEffect] = useState<Effect>();
+  const [effects, setEffects] = useState<Effect[]>([]);
+  const [chainId, setChainId] = useState('');
+  const effect = effects.find((e) => e.plugin.id === chainId) ?? effects.find((e) => e.plugin.id === monitorEffect?.id) ?? effects.find((e) => e.plugin.id === insert?.plugin.id) ?? effects[0];
+  const [program, setProgram] = useState<NativeProgram>();
+  const [automation, setAutomation] = useState<NativeAutomationLane[]>();
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   const [controlId, setControlId] = useState('');
@@ -42,11 +49,10 @@ export function TrackInsertControls({
     if (!opened || !hasNativeSession()) return;
     const abort = new AbortController();
     setError('');
-    void readTrackEffect(abort.signal)
+    void readTrackEffects(abort.signal)
       .then((result) => {
         if (abort.signal.aborted) return;
-        setEffect(result);
-        setControlId(result.controls[0]?.id ?? '');
+        setEffects(result);
       })
       .catch((problem) => {
         if (!abort.signal.aborted)
@@ -57,9 +63,14 @@ export function TrackInsertControls({
   useEffect(() => {
     setRecall('');
     setOverrides(insert && insert.plugin.id === effect?.plugin.id ? insert.plugin.parameters : {});
+    const saved = insert?.plugin.id === effect?.plugin.id ? insert?.plugin : effect?.plugin;
+    setProgram(saved?.program);
+    setAutomation(saved?.automation);
+    setControlId(effect?.controls[0]?.id ?? '');
   }, [insert?.plugin, effect]);
   const control = effect?.controls.find((c) => c.id === controlId);
-  const value = control ? (overrides[control.id] ?? control.value) : 0;
+  const programDefaults = effect ? nativeControlDefaults({ ...effect.plugin, program, parameters: {} }) : {};
+  const value = control ? (overrides[control.id] ?? programDefaults[control.id] ?? control.value) : 0;
   return (
     <details
       className="song-locators track-native-insert"
@@ -120,7 +131,9 @@ export function TrackInsertControls({
         <p role="status">Reading desktop effect…</p>
       ) : (
         <>
-          <strong>{effect.plugin.name}</strong>
+          <label>Printed effect chain <select disabled={busy} value={effect.plugin.id} onChange={(e) => setChainId(e.target.value)}>
+            {effects.map((entry) => <option key={entry.plugin.id} value={entry.plugin.id}>{entry.plugin.name}</option>)}
+          </select></label>
           {monitorEffect && monitorEffect.id === effect.plugin.id && (
             <div className="locator-saved">
               <button
@@ -128,8 +141,10 @@ export function TrackInsertControls({
                 disabled={busy}
                 onClick={() => {
                   setOverrides({ ...monitorEffect.parameters });
+                  setProgram(monitorEffect.program);
+                  setAutomation(monitorEffect.automation);
                   setRecall(
-                    'Live channel settings copied. Print the insert to save the processed audio. You can bypass the print separately.',
+                    'Live channel settings copied, including its program and automation. Print the insert to save its processed audio. You can bypass the print separately.',
                   );
                 }}
               >
@@ -138,6 +153,11 @@ export function TrackInsertControls({
               {recall && <p role="status">{recall}</p>}
             </div>
           )}
+          {effect.programError && <p role="status">{effect.programError}</p>}
+          <p>{program ? 'The full vendor program is stored with these print settings.' : 'The selected desktop program supplies the native state. The printed WAV remains portable.'}</p>
+          <NativeAutomationEditor effect={{ ...effect.plugin, program, automation, parameters: overrides }}
+            controls={effect.controls.map((p) => ({ ...p, value: programDefaults[p.id] ?? p.value }))} disabled={busy || !effect.parameterScheduling}
+            onChange={(next) => { setOverrides(next.parameters); setAutomation(next.automation); }} />
           {control && (
             <div className="locator-saved">
               <label>
@@ -190,7 +210,7 @@ export function TrackInsertControls({
           <button
             type="button"
             disabled={busy || !!reason}
-            onClick={() => print({ ...effect.plugin, parameters: { ...overrides } })}
+            onClick={() => print({ ...effect.plugin, program, automation, parameters: { ...overrides } })}
           >
             {insert ? 'Replace printed insert' : 'Print native insert'}
           </button>

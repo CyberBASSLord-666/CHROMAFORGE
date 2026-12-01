@@ -79,7 +79,7 @@ test('each sampler extension gates keyboard, Studio track, pooled presets and na
   const plain = await encodeBank([{ ...FACTORY_PRESETS[0], id: 'user-ordinary' }]);
   assert.equal(JSON.parse(await plain.text()).version, 1);
   const unsupported = new Blob([
-    JSON.stringify({ format: 'chromaforge.sample-instrument', version: 3, instrument: source() }),
+    JSON.stringify({ format: 'chromaforge.sample-instrument', version: 4, instrument: source() }),
   ]);
   await assert.rejects(() => readInstrumentFile(unsupported), /supported/);
 });

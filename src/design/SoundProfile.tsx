@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { previewTableSample, stringExcitation } from '../audio/instrument.js';
+import { previewFm4Sample, previewTableSample, stringExcitation } from '../audio/instrument.js';
 import { recordedBankInfo } from '../model/recorded';
 import { RecordedSourceInfo } from './RecordedSource';
 import { Headphones } from 'lucide-react';
@@ -12,6 +12,7 @@ const waveNames = {
   square: 'Pulse',
   sawtooth: 'Saw',
   fm: 'FM',
+  fm4: 'Four-op FM',
   wavetable: 'Wavetable',
   string: 'Modeled string',
 };
@@ -33,6 +34,8 @@ function oscillator(shape: OscillatorWave, phase: number, patch: Patch) {
       return previewTableSample(patch, phase);
     case 'fm':
       return Math.sin(a + patch.fmIndex * Math.sin(phase * patch.fmRatio * 2 * Math.PI));
+    case 'fm4':
+      return previewFm4Sample(patch.fm4, phase);
   }
 }
 function OscillatorPreview({ patch }: { patch: Patch }) {

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MidiManager } from '../midi/manager';
 import { reportLearnAction } from '../learn/model';
-import { DEFAULT_PAD_FILTER, MAX_DRUM_PADS, setDrumPad, type DrumPad } from './drumRack';
+import { DEFAULT_PAD_FILTER, MAX_DRUM_PADS, drumRackEffectCount, setDrumPad, type DrumPad } from './drumRack';
+import { MAX_EFFECT_UNITS } from './trackEffects';
 import { ASSET_LIMIT, emptySteps, parseStudio, type DrumClip, type StudioAsset, type StudioState, type StudioTrack } from './model';
 import { drumHits, gmDrumName, STEP_NOTES } from './percussion';
 import type { StudioPlayback } from './playback';
+import { ChannelStrip } from './ChannelStrip';
 import './drum-rack.css';
 
 function toggleStep(clip: DrumClip | undefined, note: number, index: number): DrumClip {
@@ -194,9 +196,25 @@ export function DrumRackPanel({ studio, track, scene, player, midi, playing, cha
             {Array.from({ length: 8 }, (_, i) => i + 1).map(n => <option key={n} value={n}>Group {n}</option>)}
           </select></label>
         </>}
+        <button type="button" onClick={() => player.stopSampleAudition()}>Stop pad sound</button>
         {midi && <button aria-pressed={armed} disabled={busy} onClick={() => void arm()}>{armed ? 'Disarm drum pad MIDI' : arming ? 'Cancel arming drum pads' : 'Arm drum pad MIDI'}</button>}
       </div>
       {selected && <p>Pan places this pad from −100% left to +100% right. Lower the cutoff to soften bright hits. Raise resonance to emphasize the tone near the cutoff.</p>}
+      {selected && <fieldset className="drum-pad-devices" disabled={disabled}>
+        <legend>MIDI {note} · Pad effects</legend>
+        <p>Hits on this pad share these effects before the track mixer and sends. Choke stops the hit; echo and room tails can continue.</p>
+        <p>{MAX_EFFECT_UNITS - drumRackEffectCount(pads)} of {MAX_EFFECT_UNITS} effect slots available across this drum rack. Nested racks and bypassed devices use slots.</p>
+        {playing && <p>Stop Studio to edit pad effects.</p>}
+        <ChannelStrip name={'Drum pad ' + note + ' · ' + track.name} value={selected.devices} sampleRate={player.sampleRate}
+          change={devices => {
+            try {
+              disarm();
+              const { devices: _old, ...pad } = selected;
+              commit(devices ? { ...pad, devices } : pad);
+              reportLearnAction('drum-pad-devices-edited');
+            } catch (e) { fail(e); }
+          }} />
+      </fieldset>}
       <p>Tab to a pad and press Space or Enter. With a pad focused, keys 1–9 play the first nine pads. Armed MIDI plays the assigned and four factory keys at incoming velocity. Pads in the same choke group silence each other when struck.</p>
       <fieldset className="rack-sequence"><legend>MIDI {note} · first-bar steps</legend><div>
         {Array.from({ length: Math.min(16, Math.ceil((clip?.beats ?? 4) * 4)) }, (_, i) => <button key={i} aria-label={'Pad ' + note + ' step ' + (i + 1)}

@@ -116,6 +116,13 @@ export function TakeRecorder(props: TakeRecorderProps) {
   const correction = useMeasured ? measured : undefined;
   const [channelCount, setChannelCount] = useState(1);
   const [routingNotice, setRoutingNotice] = useState<string>();
+  const [monitoring, setMonitoring] = useState(false);
+  const [monitorBusy, setMonitorBusy] = useState(false);
+  const [monitorNotice, setMonitorNotice] = useState<string>();
+  const [monitorChannels, setMonitorChannels] = useState('0');
+  const [monitorTrack, setMonitorTrack] = useState('');
+  const [monitorLevel, setMonitorLevel] = useState(0.35);
+  const monitorEpoch = useRef(0);
   const [layout, setLayout] = useState<InputLayout>('single');
   const [lanes, setLanes] = useState<InputLane[]>([]);
   const [groups, setGroups] = useState<GroupDraftInfo[]>([]);
@@ -186,6 +193,7 @@ export function TakeRecorder(props: TakeRecorderProps) {
     if (alive.current) setAudition(false);
   }
   function release() {
+    ++monitorEpoch.current;
     opening.current?.abort();
     opening.current = null;
     tap.current?.close();
@@ -193,6 +201,8 @@ export function TakeRecorder(props: TakeRecorderProps) {
     if (alive.current) {
       setInputLabel('');
       setMeter(0);
+      setMonitoring(false);
+      setMonitorBusy(false);
     }
   }
   async function refreshDevices() {
@@ -245,6 +255,8 @@ export function TakeRecorder(props: TakeRecorderProps) {
       setInputLabel(input.label);
       setChannelCount(input.availableChannels);
       setRoutingNotice(input.routingNotice);
+      setMonitorNotice(input.monitorNotice);
+      setMonitorChannels('0');
       setLayout('single');
       setLanes(inputLanes(input.availableChannels, 'single'));
       setElapsed(0);
@@ -586,7 +598,42 @@ export function TakeRecorder(props: TakeRecorderProps) {
       }
     }
   }
-  useEffect(() => props.onPanic?.(endAudition), [props.onPanic]);
+  function stopMonitor() {
+    ++monitorEpoch.current;
+    void tap.current?.monitor();
+    if (alive.current) { setMonitoring(false); setMonitorBusy(false); }
+  }
+  async function toggleMonitor() {
+    if (monitoring || monitorBusy) {
+      stopMonitor();
+      reportLearnAction('input-monitor-stopped');
+      return;
+    }
+    const input = tap.current;
+    if (!input || !['armed', 'recording'].includes(phaseRef.current)) return;
+    const epoch = ++monitorEpoch.current;
+    setMonitorBusy(true);
+    try {
+      const current = latest.current;
+      const devices = current.timeline.tracks.find(track => track.id === monitorTrack)?.devices;
+      await input.monitor({ channels: monitorChannels.split(',').map(Number), gain: monitorLevel,
+        devices, tempo: current.timeline.tempo, beat: current.getBeat() });
+      if (!alive.current || epoch !== monitorEpoch.current || tap.current !== input) return;
+      setMonitoring(true);
+      reportLearnAction('input-monitor-started');
+      say('Input monitoring is on. The take recorder continues to capture the dry input.');
+    } catch (error) {
+      if (alive.current && epoch === monitorEpoch.current) say(takeError(error));
+    } finally {
+      if (alive.current && epoch === monitorEpoch.current) setMonitorBusy(false);
+    }
+  }
+  useEffect(() => props.onPanic?.(() => { endAudition(); stopMonitor(); }), [props.onPanic]);
+  useEffect(() => {
+    const hidden = () => { if (document.hidden) stopMonitor(); };
+    document.addEventListener('visibilitychange', hidden);
+    return () => document.removeEventListener('visibilitychange', hidden);
+  }, []);
   useEffect(() => {
     alive.current = true;
     void refreshDevices();
@@ -745,6 +792,44 @@ export function TakeRecorder(props: TakeRecorderProps) {
             </label>
           )}
         </>
+      )}
+      {source === 'mic' && (armed || recording) && (
+        <details className="tl-details">
+          <summary>Input monitoring {monitoring && <strong> · ON</strong>}</summary>
+          <p>Use headphones, then enable monitoring to hear the selected input through the recorder’s output.
+            Choose an audio track’s channel devices to hear its processing while the recording stays dry.
+            Configure that track before enabling monitoring; stop and enable it again after changing its devices.
+            Monitoring switches off when you release the input, use Panic or hide this tab.</p>
+          {monitorNotice ? <p role="status">{monitorNotice}</p> : <>
+            <div className="take-source">
+              <label>Monitor input
+                <select aria-label="Monitor input" value={monitorChannels} disabled={monitoring || monitorBusy}
+                  onChange={event => setMonitorChannels(event.target.value)}>
+                  {Array.from({ length: channelCount }, (_, i) => <option key={i} value={String(i)}>Input {i + 1} · mono</option>)}
+                  {Array.from({ length: Math.floor(channelCount / 2) }, (_, i) =>
+                    <option key={'pair' + i} value={[i * 2, i * 2 + 1].join(',')}>Inputs {i * 2 + 1}–{i * 2 + 2} · stereo</option>)}
+                </select>
+              </label>
+              <label>Monitor channel devices
+                <select aria-label="Monitor channel devices" value={monitorTrack} disabled={monitoring || monitorBusy}
+                  onChange={event => setMonitorTrack(event.target.value)}>
+                  <option value="">Dry input</option>
+                  {props.timeline.tracks.map(track => <option key={track.id} value={track.id}>{track.name}</option>)}
+                </select>
+              </label>
+              <label>Monitor level · {Math.round(monitorLevel * 100)}%
+                <input type="range" aria-label="Monitor level" min={0} max={1} step={0.01}
+                  value={monitorLevel} onChange={event => {
+                    const value = event.currentTarget.valueAsNumber;
+                    setMonitorLevel(value); tap.current?.setMonitorLevel(value);
+                  }} />
+              </label>
+            </div>
+            <button type="button" aria-pressed={monitoring} onClick={() => void toggleMonitor()}>
+              {monitoring || monitorBusy ? 'Stop input monitoring' : 'Enable input monitoring'}
+            </button>
+          </>}
+        </details>
       )}
       {source === 'mic' && (armed || recording) && (
         <InputRouting

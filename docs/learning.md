@@ -1,16 +1,19 @@
 # Learn CHROMAFORGE
 
-Choose **Learn** to find 43 replayable lessons with 126 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
+Choose **Learn** to find 67 replayable lessons with 205 activity-checked steps. **Search lessons** accepts control names and musical tasks such as “USB knob”, “phone WAV”, “mixdown” and “warp marker”. The topic buttons narrow the results. **Clear filters** restores the full library. Choose **Handbook**, or **Search handbook** with a query entered, for longer instructions and troubleshooting. Both searches run in the browser.
 
 ## Choose a learning path
 
 | Path | Who it suits | Sequence |
 | --- | --- | --- |
+| Effects and automation | A musician shaping tracks and buses | Build parallel racks, map macros, recall variations, process a drum pad, shape delay/chorus/room/dynamics, automate a device and process groups or returns. |
+| Session performance | A player arranging by ear | Learn launch modes, held Repeat, Jump targets, whole-scene follows, persistent grooves and mixer gesture capture. |
+| Native processing | A desktop companion user with authorized plug-ins | Assign different chains, keep vendor programs, automate a parameter and print portable audio. |
 | First recording | A beginner with a phone or computer | Play a pad chord, record a WAV, hear the finished file and request a copy. Find a sound, then save an editable project. |
 | Controller performance | Someone with a standard MIDI controller | Check input activity, bind a physical CC, cross the software pickup point, compare soft and hard attacks on a recorded guitar, shape color and sound, then record notes and audio. |
 | From pattern to song | A musician starting with an empty Studio | Prepare a two-bar pattern, edit a note, copy it to a synth track, program a drum, launch and arrange the scene. Draw phrase automation, balance tracks and deliver an aligned stem. |
-| Sound design and production | A player ready to edit timbre and arrangement | Apply an FM voicing, adjust its envelope, save the patch in a project, revise a MIDI score, edit tempo and meter, mix and render. |
-| Recording and comping | Someone editing longer performances | Record or import takes, audition them, choose sections for a comp, align attacks to beats and export the edited audio. |
+| Sound design and production | A player ready to edit timbre and arrangement | Apply a two- or four-operator FM voice, shape its envelopes, build a mono or stereo sampled instrument, save the project, revise a MIDI score, edit tempo and meter, mix and render. |
+| Recording and comping | Someone editing longer performances | Record dry while monitoring an input, choose sections for a comp, align attacks, process the saved track and export the edited audio. |
 
 Open **Learning path** and choose a sequence. You can start with any lesson in the path. At its end, **Next lesson** opens the next one. A new project makes a convenient practice space for recording and importing. On a populated project, inspect preview and replacement prompts before continuing.
 
@@ -28,7 +31,7 @@ In either search box, press Down to focus the first result. Use Up, Down, Home a
 
 ## Equipment and recovery
 
-The two controller lessons require MIDI hardware for live input and mapping. Use a standalone HTTPS or localhost tab with MIDI permission. Other lessons can be practiced with virtual controls, and **Instrument output** in Timeline lets you make a take without a microphone. For practical checks, search the handbook for “no sound”, “missing download” or “pickup”. For a waveform or color explanation, search for “pitch map”.
+The two controller lessons require MIDI hardware for live input and mapping. Use a standalone HTTPS or localhost tab with MIDI permission. The native processing path requires the desktop companion and installed plug-ins, and input monitoring requires an available input. Other lessons can be practiced with virtual controls, and **Instrument output** in Timeline lets you make a take without a microphone. For practical checks, search the handbook for “no sound”, “missing download” or “pickup”. For a waveform or color explanation, search for “pitch map”.
 
 **Arrange MIDI and audio together** walks through writing a note, placing a recording on the same song ruler, cueing both parts and downloading a stereo mix. Search Learn for the lesson title or find it in **From pattern to song**.
 
@@ -48,3 +51,9 @@ To practice a cross-track edit, open **Make room for a chorus** in the **From pa
 - **Build a track effects chain** adds a resonant filter, motion or saturation, compares playback and renders an isolated stem. Find it in **Sound design and production**.
 
 Each lesson has three steps. Successful edits and playback actions advance the coach; opening the panels alone leaves the current step active.
+
+## Production workshops
+
+The effects and automation path includes each shared stock processor, parallel racks, macros and variations, per-pad processing, parameter lanes and group/return chains. The Session path includes held Repeat, stable Jump targets, scene follows and shared live grooves. Sound design includes four-operator FM and stereo sampled instruments. Recording and comping includes a separate dry-capture monitoring path and Timeline channel processing. The native path explains chain authorization, portable vendor programs, parameter scheduling and portable prints.
+
+All new actions keep their own completion events. A failed import, rejected native state, canceled monitor start or merely opened panel does not receive the successful action credit. Existing lesson IDs and practiced steps remain unchanged. The complete procedures are in the [handbook](HANDBOOK.md) and [production roadmap](PRODUCTION-ROADMAP.md).

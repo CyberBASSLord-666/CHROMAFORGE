@@ -8,6 +8,7 @@ import { StudioPlayback } from '../src/studio/playback';
 import { gmDrumName } from '../src/studio/percussion';
 import { encodeArrangementMidi } from '../src/studio/songMidi';
 import { readFile } from './read-midi';
+import { installLatencyCalibration } from './audio-latency-fixture';
 const original: TimedDrumClip = {
   kind: 'drums',
   beats: 8,
@@ -104,7 +105,8 @@ function playback(events: { at: number; level: number; note: number }[]) {
     },
   };
 }
-test('the audio-clock scheduler uses exact off-grid onsets, velocities and the imported two-bar period', async () => {
+test('the audio-clock scheduler uses exact off-grid onsets, velocities and the imported two-bar period', async t => {
+  installLatencyCalibration(t);
   const events: { at: number; level: number; note: number }[] = [];
   const { player, advance } = playback(events);
   try {
@@ -122,7 +124,8 @@ test('the audio-clock scheduler uses exact off-grid onsets, velocities and the i
     player.dispose();
   }
 });
-test('dense percussion across the pattern wrap is refused without scheduling a partial render', async () => {
+test('dense percussion across the pattern wrap is refused without scheduling a partial render', async t => {
+  installLatencyCalibration(t);
   const events: { at: number; level: number; note: number }[] = [];
   const { player } = playback(events);
   try {

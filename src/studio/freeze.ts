@@ -137,6 +137,7 @@ export function freezeSourceKey(studio: StudioState, track: StudioTrack, bpm: nu
   const cached = table.get(track);
   if (cached?.bpm === bpm) return cached.key;
   const sampleIds = new Set(trackSampleIds(track));
+  const grooveIds = new Set(Object.values(track.clips).flatMap(clip => clip.groove ? [clip.groove.id] : []));
   const source = {
     version: 1,
     kind: track.kind,
@@ -147,6 +148,10 @@ export function freezeSourceKey(studio: StudioState, track: StudioTrack, bpm: nu
     scenes: studio.scenes.map((s) => [s.id, s.bars]),
     layout: objectSignature(track.regions ?? studio.arrangement),
     clips: clipSourceSignature(track.clips),
+    ...(grooveIds.size ? {
+      grooves: studio.grooves?.filter(groove => grooveIds.has(groove.id)),
+      grooveAmount: studio.grooveAmount ?? 1,
+    } : {}),
     ...(track.drumRack?.length ? { drumRack: track.drumRack } : {}),
     patch: patchSignature(track.patch),
     samples: studio.assets

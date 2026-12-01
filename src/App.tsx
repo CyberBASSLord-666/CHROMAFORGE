@@ -5,6 +5,7 @@ import { collectProjectAudio } from './studio/freeze';
 import { recordedAudition } from './model/recordedPatch';
 import type { WavPrecision } from './audio/wav';
 import type { Groove } from './loop/groove';
+import { withStudioGrooves } from './studio/clipGroove';
 import {
   lazy,
   Suspense,
@@ -290,7 +291,7 @@ export function App({ instrument: i, takeStartupCommand }: {
   );
   const liveMidiDevice = useSyncExternalStore(i.liveDevices.subscribe, i.liveDevices.getSnapshot)?.id;
   const [devicePrograms, setDevicePrograms] = useState<MidiDeviceProgram[]>(() => i.initialSession?.project.midiDevices ?? []);
-  const [grooves, setGrooves] = useState<Groove[]>(() => i.initialSession?.project.grooves ?? []);
+  const [fallbackGrooves, setGrooves] = useState<Groove[]>(() => i.initialSession?.project.grooves ?? []);
   const [shelf, setShelf] = useState<Patch[]>(() => {
     try {
       return hasLargeUserShelf() ? [] : loadUserPresets();
@@ -346,6 +347,12 @@ export function App({ instrument: i, takeStartupCommand }: {
     history.getSnapshot,
   );
   const { setStudio } = history;
+  const grooves = studio.grooves ?? fallbackGrooves;
+  const setProjectGrooves = useCallback((next: Groove[]) => {
+    const state = history.getSnapshot().studio;
+    if (state.grooves === undefined) setGrooves(next);
+    else setStudio(withStudioGrooves(state, next));
+  }, [history, setStudio]);
   const [songClipboard, setSongClipboard] = useState<SongClipboard | null>(null);
   const [studioExportBusy, setStudioExportBusy] = useState(false);
   const [consolidating, setConsolidating] = useState(false);
@@ -361,10 +368,22 @@ export function App({ instrument: i, takeStartupCommand }: {
   } | null>(null);
   const [player] = useState(() => new StudioPlayback(i.audio, false, i.midi.output.clock,i.midi.output.studio));
   useEffect(() => {
-    player.setSession(studio);
+    try { player.setSession(studio); }
+    catch (error) {
+      // The document edit remains in history so it can be undone. An audio
+      // allocation failure must not escape a React effect and close the app.
+      try { player.stop(); } catch { /* Preserve the original setup error. */ }
+      clearTimeout(toastTimer.current);
+      setNotice('Studio processing could not be updated. Undo the edit or reduce the effect graph, then restart playback. ' + errorText(error));
+    }
   }, [player, studio]);
   useEffect(() => {
-    player.setTimeline(timeline);
+    try { player.setTimeline(timeline); }
+    catch (error) {
+      try { player.stop(); } catch { /* Preserve the original setup error. */ }
+      clearTimeout(toastTimer.current);
+      setNotice('Timeline processing could not be updated. Undo the edit or reduce the effect graph, then restart playback. ' + errorText(error));
+    }
   }, [player, timeline]);
   useEffect(() => {
     player.setTempo(loop.phrase.bpm);
@@ -1060,6 +1079,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           ? t
           : { ...t, clips: { ...t.clips, [sceneId]: { kind: 'synth', phrase,
             ...(t.clips[sceneId]?.launch ? { launch: t.clips[sceneId].launch } : {}),
+            ...(t.clips[sceneId]?.groove ? { groove: t.clips[sceneId].groove } : {}),
           } } },
       ),
     });
@@ -1680,6 +1700,7 @@ export function App({ instrument: i, takeStartupCommand }: {
           <div id={'learn-' + studioSection}>
             <Suspense fallback={loadingPanel}>
               <Studio
+                grooves={grooves}
                 userPresets={shelf}
                 arrangementAudio={{
                   exportPrintTrack: typeof exportEffectTarget === 'object' ? exportEffectTarget?.trackId : undefined,
@@ -1893,7 +1914,7 @@ export function App({ instrument: i, takeStartupCommand }: {
                   </div>
                 )}
                 <div id="learn-piano-roll">
-                  <PhraseEditor looper={i.loop} notify={notify} grooves={grooves} onGroovesChange={setGrooves} audio={i.audio} patch={patch} />
+                  <PhraseEditor looper={i.loop} notify={notify} grooves={grooves} onGroovesChange={setProjectGrooves} audio={i.audio} patch={patch} />
                 </div>
                 <Suspense fallback={loadingPanel}>
                   <DeviceWorkshop key={resetKey} instrument={i} looper={i.loop} audio={i.audio} patch={patch} programs={devicePrograms}

@@ -8,6 +8,7 @@ import threading
 import time
 
 from live_host import LiveError, LiveHost, live_geometry
+from program import NativeCatalog
 
 MAX_CHANNELS = 4
 
@@ -29,9 +30,10 @@ class Rack:
 
 
 class NativeMonitoring:
-    def __init__(self, selection, manifest, idle_seconds=8):
+    def __init__(self, selection, manifest, idle_seconds=8, catalog=None):
         self.selection = selection
         self.manifest = manifest
+        self.catalog = catalog or NativeCatalog(selection, manifest)
         self.single = LiveHost(selection)
         self.guard = threading.Lock()
         self.idle_seconds = idle_seconds
@@ -85,8 +87,15 @@ class NativeMonitoring:
         pending.finished.set()
 
     def start(self, config, disconnected=lambda: False):
+        live_geometry(config)
+        try:
+            selection, _ = self.catalog.resolve(config.get("pluginId", self.manifest["id"]), config.get("program"))
+        except ValueError as exc:
+            raise LiveError(409, str(exc)) from exc
         pending = self._reserve()
         try:
+            self.single.close()
+            self.single = LiveHost(selection)
             return self.single.start(
                 config, lambda: pending.cancelled.is_set() or disconnected()
             )
@@ -95,26 +104,19 @@ class NativeMonitoring:
 
     def _channels(self, config):
         live_geometry(config)
-        if self.manifest["kind"] != "effect":
-            raise LiveError(
-                422,
-                "Select an audio effect in the launcher for Studio track monitoring.",
-            )
-        plugin_id = config.get("pluginId")
-        if not isinstance(plugin_id, str) or plugin_id != self.manifest["id"]:
-            raise LiveError(
-                409, "The saved effect chain differs from the local selection."
-            )
+        plugin_id = config.get("pluginId", self.manifest["id"])
         channels = config.get("channels")
         if not isinstance(channels, list) or not 1 <= len(channels) <= MAX_CHANNELS:
             raise LiveError(
                 422, "Choose one to four Studio tracks for native monitoring."
             )
-        known = {p["id"] for p in self.manifest["parameters"]}
         seen = set()
+        validated = []
         for item in channels:
             if not isinstance(item, dict):
                 raise LiveError(422, "Choose an existing Studio track.")
+            if set(item) - {"trackId", "pluginId", "parameters", "program"}:
+                raise LiveError(422, "This native host accepts a stereo main bus only. Sidechain pins, auxiliary outputs and browser-supplied plug-in paths are not accepted.")
             track = item.get("trackId")
             if (
                 not isinstance(track, str)
@@ -123,6 +125,13 @@ class NativeMonitoring:
             ):
                 raise LiveError(422, "Choose different Studio tracks with valid IDs.")
             seen.add(track)
+            try:
+                selection, manifest = self.catalog.resolve(item.get("pluginId", plugin_id), item.get("program"))
+            except ValueError as exc:
+                raise LiveError(409, str(exc)) from exc
+            if manifest["kind"] != "effect":
+                raise LiveError(422, "Choose an audio effect chain for each monitored track.")
+            known = {p["id"] for p in manifest["parameters"]}
             controls = item.get("parameters", {})
             if (
                 not isinstance(controls, dict)
@@ -138,7 +147,8 @@ class NativeMonitoring:
                 raise LiveError(
                     422, "Use available effect controls with values from zero to one."
                 )
-        return channels
+            validated.append({**item, "selection": selection, "pluginId": manifest["id"]})
+        return validated
 
     def start_rack(self, config, disconnected=lambda: False):
         channels = self._channels(config)
@@ -154,7 +164,7 @@ class NativeMonitoring:
             for channel in channels:
                 if cancelled():
                     raise LiveError(409, "The Studio track monitoring request ended.")
-                host = LiveHost(self.selection, expire=False)
+                host = LiveHost(channel["selection"], expire=False)
                 hosts.append(host)
                 result = host.start(
                     {
@@ -165,7 +175,7 @@ class NativeMonitoring:
                     cancelled,
                 )
                 rack.streams[result["id"]] = host
-                ready.append({"trackId": channel["trackId"], **result})
+                ready.append({"trackId": channel["trackId"], "pluginId": channel["pluginId"], **result})
             if cancelled():
                 raise LiveError(409, "The Studio track monitoring request ended.")
             with self.guard:

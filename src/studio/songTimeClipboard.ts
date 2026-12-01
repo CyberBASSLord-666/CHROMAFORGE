@@ -281,6 +281,7 @@ export function pasteStudioSongTime(
   const automation = parseMixLanes(
     [...addresses.values()].map((l) => editLane(studio, l, slices)),
     new Set(tracks.map((t) => t.id)),
+    tracks,
   );
 
   const tempoFor = (s: Slice) => studioTempoMap(s.source ?? studio, s.source ? clipboard.bpm : bpm);

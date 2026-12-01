@@ -6,14 +6,19 @@ import numpy as np
 
 from live_worker import LiveProcessor
 from render_worker import InvalidInput
+from automation import block_events, validate_automation
 
 
-def print_track(plugins, samples, rate, parameters, path):
+def print_track(plugins, samples, rate, parameters, path, automation=None):
     if rate != 44100 or samples.shape[0] != 2:
         raise InvalidInput("A Studio track insert needs stereo 44.1 kHz source audio.")
     frames = samples.shape[1]
     block_size = 1024
     host = LiveProcessor(plugins, rate, block_size, parameters)
+    try:
+        automation = validate_automation(automation)
+    except ValueError as exc:
+        raise InvalidInput(str(exc)) from exc
     delay = host.latency
     # Streaming reset=False keeps continuous device state and does not perform the
     # offline host's implicit trimming. Skip the serial chain delay exactly once.
@@ -47,7 +52,7 @@ def print_track(plugins, samples, rate, parameters, path):
             count = min(block_size, max(0, frames - start))
             if count:
                 source[:, :count] = samples[:, start : start + count]
-            output = host.run([], source)
+            output = host.run_timed([], source, block_events(automation, start, block_size))
             if output.shape != source.shape or not np.isfinite(output).all():
                 raise InvalidInput(
                     "The effect returned invalid audio. The original track is intact."

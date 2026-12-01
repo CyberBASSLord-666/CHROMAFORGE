@@ -3,6 +3,8 @@ import { newId } from '../model/types';
 import { defaultRouting, directRoute, type StudioRouting, type TrackRoute } from './routing';
 import type { StudioState } from './model';
 import './routing.css';
+import { ChannelStrip } from './ChannelStrip';
+import { reportLearnAction } from '../learn/model';
 
 function Level({
   label,
@@ -34,9 +36,11 @@ function Level({
 export function RoutingPanel({
   studio,
   change,
+  sampleRate = 44100,
 }: {
   studio: StudioState;
   change: (s: StudioState) => void;
+  sampleRate?: number;
 }) {
   const routing = studio.routing ?? defaultRouting;
   const update = (delta: Partial<StudioRouting>) =>
@@ -107,6 +111,10 @@ export function RoutingPanel({
             value={routing.feedback}
             set={(feedback) => update({ feedback })}
           />
+          <ChannelStrip name="Echo return" value={routing.echoDevices} sampleRate={sampleRate}
+            change={echoDevices => { update({ echoDevices }); reportLearnAction('return-devices-edited'); }} />
+          <ChannelStrip name="Room return" value={routing.roomDevices} sampleRate={sampleRate}
+            change={roomDevices => { update({ roomDevices }); reportLearnAction('return-devices-edited'); }} />
         </fieldset>
         <fieldset>
           <legend>Group buses</legend>
@@ -148,6 +156,11 @@ export function RoutingPanel({
                   })
                 }
               />
+              <ChannelStrip name={'Group ' + g.name} value={g.devices} sampleRate={sampleRate}
+                change={devices => {
+                  update({ groups: routing.groups.map(group => group.id === g.id ? { ...group, devices } : group) });
+                  reportLearnAction('group-devices-edited');
+                }} />
               <button
                 type="button"
                 aria-label={'Mute group ' + g.name}

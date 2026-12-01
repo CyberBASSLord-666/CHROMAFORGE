@@ -1,5 +1,6 @@
 import { takeAuditionRange, type AuditionStatus } from './takeAudition';
 import { TempoRampField } from '../ui/TempoRampField';
+import { ChannelStrip } from '../studio/ChannelStrip';
 import { ProcessTakePanel } from './ProcessTakePanel';
 import { SaveTakeSelection } from './SaveTakeSelection';
 import { ClipEnvelopeEditor } from './ClipEnvelopeEditor';
@@ -56,7 +57,7 @@ interface Props {
   canUndo: boolean;
   canRedo: boolean;
 }
-type Learn = 'timeline-comped' | 'timeline-warped' | 'timeline-tempo-edited';
+type Learn = 'timeline-comped' | 'timeline-warped' | 'timeline-tempo-edited' | 'timeline-devices-edited';
 type Edit = (fn: () => TimelineState, message: string, action?: Learn) => TimelineState | undefined;
 const display = (v: number) => Number(v.toFixed(6));
 function value(s: string, label: string) {
@@ -748,6 +749,12 @@ export function TimelineEditor({
               balance keeps the channels separate, with unity gain at center and a 3 dB boost on
               the hard-panned side. Mono takes feed both sides of the balance control.
             </p>
+            <ChannelStrip name={track.name} value={track.devices} sampleRate={44100}
+              change={devices => edit(() => setTimelineTrack(s, { ...track, devices }),
+                'Audio track devices updated.', 'timeline-devices-edited')} />
+            <p>Clip envelopes and pan feed the channel devices; Track gain follows them.
+              Playback, the linked Studio mix and Timeline WAV exports use these same devices.
+              Extend Session length to leave room for delay and reverb tails.</p>
             <div className="tl-actions">
               <button
                 type="button"

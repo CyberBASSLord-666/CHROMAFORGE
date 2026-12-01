@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { LiveTrackGraph } from '../src/audio/liveTrackGraph';
+import { DELAY_STORAGE_BUDGET_BYTES, delayStorageUsage, reserveDelayStorage } from '../src/audio/delayBudget';
 import { checkRackLease } from '../src/native/liveTrackRack';
 import { LiveBlocks } from '../src/native/live-processor.js';
 import { reserveNativeMonitor } from '../src/native/session';
@@ -126,6 +127,7 @@ test('stereo returns with different native latencies align with the third dry tr
     closeB();
     closeC();
     assert.equal(fast.to.size + slow.to.size + tapC.to.size, 0);
+    assert.equal(delayStorageUsage(ctx as unknown as BaseAudioContext).usedBytes, 0);
   }
 });
 test('restarting a strip disconnects the prior native return without disturbing the other channel', () => {
@@ -145,6 +147,38 @@ test('restarting a strip disconnects the prior native return without disturbing 
   fresh();
   assert.equal(slow.to.size, 1);
   releaseOther();
+});
+test('ordinary backing retains its native lead and fade while releasing the shared delay reservation after close', async () => {
+  const { SynthEngine } = await import('../src/audio/index');
+  const gain = () => ({ value: 1, cancelAndHoldAtTime() {}, cancelScheduledValues() {},
+    linearRampToValueAtTime() {}, setValueAtTime() {} });
+  class Context extends TestContext {
+    currentTime = 1;
+    state = 'running';
+    createGain() { return Object.assign(new TestNode(this), { gain: gain() }); }
+  }
+  const ctx = new Context(), source = ctx.createGain(), dry = ctx.createGain(), sum = ctx.createGain(), engine = new SynthEngine();
+  engine['ctx'] = ctx as unknown as AudioContext;
+  engine['ordinaryInput'] = source as unknown as GainNode;
+  engine['ordinaryDry'] = dry as unknown as GainNode;
+  engine['masterInput'] = sum.node;
+  const pressure = reserveDelayStorage(ctx as unknown as BaseAudioContext,
+    (DELAY_STORAGE_BUDGET_BYTES / 8 - 256) / ctx.sampleRate);
+  assert.throws(() => engine.attachStudioRackClock(809), /Audio delay memory is full/);
+  assert.equal(source.to.size, 0);
+  assert.equal(engine['rackDelay'], 0);
+  pressure.release();
+  const clock = engine.attachStudioRackClock(809);
+  assert.equal(clock.alignedOutput, sum);
+  const delay = [...source.to][0];
+  assert.equal(delay.delayTime.value, 809 / ctx.sampleRate);
+  assert.equal(engine['rackDelay'], 809 / ctx.sampleRate);
+  clock.close(); clock.close();
+  assert.equal(engine['rackDelay'], 0);
+  assert.ok(delayStorageUsage(ctx as unknown as BaseAudioContext).usedBytes > 0, 'retiring fade retains its allocation');
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(source.to.size, 0);
+  assert.equal(delayStorageUsage(ctx as unknown as BaseAudioContext).usedBytes, 0);
 });
 test('rack timing rejects malformed, duplicated, omitted and mismatched channel identities', () => {
   const assignments = [

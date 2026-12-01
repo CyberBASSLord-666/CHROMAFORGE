@@ -1,9 +1,12 @@
-import { legacyMixTarget } from '../studio/mixTargets';
+import { isEffectTarget, legacyMixTarget } from '../studio/mixTargets';
+import { hasExtendedNativeSettings } from '../native/print';
+import { nativeProgramBytes, NATIVE_PROJECT_PROGRAM_BYTES } from '../native/program';
 import { liveDevicePlan } from '../devices/live';
 import { parseMidiDevices, type MidiDeviceProgram } from '../devices/program';
-import { needsExtendedSampler, parseUserInstrument, userInstrumentId, type UserInstrument } from './userInstrument';
+import { needsExtendedSampler, usesStereoSampler, parseUserInstrument, userInstrumentId, type UserInstrument } from './userInstrument';
 import { phraseUsesVariation } from '../loop/noteVariation';
 import { parseGrooves, type Groove } from '../loop/groove';
+import { phraseUsesGrooveIdentity, studioUsesPersistentGrooves } from '../studio/clipGroove';
 import { defaultArpSettings, parseArpSettings, type ArpSettings } from '../arp/settings';
 import { emptyTimeline, parseTimeline, type TimelineState } from '../timeline/model';
 import { emptyStudio, parseStudio, TRACK_LIMIT, type StudioState } from '../studio/model';
@@ -17,12 +20,13 @@ import {
   type KeyboardSettings,
 } from './controller';
 import { parsePatch } from './presets';
+import { patchUsesFm4 } from './fm4';
 import { FM_DEFAULTS, record, textField, type ControlTarget } from './types';
 import type { Patch } from './types';
 
 export interface Project {
   format: 'chromaforge.project';
-  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
+  version: 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18;
   grooves?: Groove[];
   midiDevices?: MidiDeviceProgram[];
   liveMidiDevice?: string;
@@ -129,7 +133,8 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     p.version !== 14 &&
     p.version !== 15 &&
     p.version !== 16 &&
-    p.version !== 17
+    p.version !== 17 &&
+    p.version !== 18
   )
     throw new Error('Unsupported CHROMAFORGE project version');
   let rawPatch = p.patch,
@@ -153,6 +158,13 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   const phrase = parsePhrase(p.phrase);
   const timeline = p.version >= 4 ? parseTimeline(p.timeline) : emptyTimeline(phrase.bpm);
   const studio = p.version >= 3 ? parseStudio(rawStudio) : emptyStudio();
+  const nativePrograms = [
+    ...studio.tracks.flatMap(track => [track.nativeMonitor?.effect.program, track.frozen?.nativeInsert?.plugin.program]),
+    ...timeline.tracks.flatMap(track => track.takes.map(take => take.nativePrint?.program)),
+  ];
+  const nativeBytes = nativePrograms.reduce((sum, program) => sum + (program ? nativeProgramBytes(program) : 0), 0);
+  if (nativeBytes > NATIVE_PROJECT_PROGRAM_BYTES)
+    throw Error('Embedded native programs exceed this project’s 8 MiB budget. Remove unused printed takes or omit their embedded programs before saving.');
   // Older instruments can open ordinary Studio sessions but cannot interpret timed hits or GM programs.
   const extended =
     studio.scenes.length > 8 ||
@@ -197,7 +209,13 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
           (clip) => clip.kind === 'synth' && (clip.continuity || fmAutomation(clip.phrase)),
         ),
     );
-  const grooves = parseGrooves(p.grooves);
+  const externalGrooves = parseGrooves(p.grooves);
+  if (studio.grooves !== undefined && p.grooves !== undefined) {
+    const byId = new Map(externalGrooves.map(groove => [groove.id, JSON.stringify(groove)]));
+    if (byId.size !== studio.grooves.length || studio.grooves.some(groove => byId.get(groove.id) !== JSON.stringify(groove)))
+      throw Error('This project contains conflicting groove pools. Keep the same groove definitions in Studio and the project pool.');
+  }
+  const grooves = studio.grooves ?? externalGrooves;
   const usesTable = (sound: Patch) =>
     sound.visual.pitchReference !== undefined ||
     !!sound.tuning?.keyboardMap ||
@@ -272,6 +290,22 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
   );
   // Launch behavior, serial effects and raw-cache channel layout change the
   // performance, so older apps must reject documents containing these fields.
+  const needsV18 = patchUsesFm4(patch) || usesStereoSampler(patch.userInstrument) ||
+    studio.tracks.some(track => patchUsesFm4(track.patch) || usesStereoSampler(track.patch.userInstrument) ||
+      track.drumRack?.some(pad => pad.devices !== undefined)) ||
+    studioUsesPersistentGrooves(studio) || phraseUsesGrooveIdentity(phrase) ||
+    studio.scenes.some(scene => scene.follow !== undefined) ||
+    studio.routing?.echoDevices !== undefined || studio.routing?.roomDevices !== undefined ||
+    studio.routing?.groups.some(group => group.devices !== undefined) ||
+    studio.automation?.some(lane => isEffectTarget(lane.target)) ||
+    studio.tracks.some(track =>
+      track.devices?.effects?.some(effect => !['filter', 'motion', 'saturation'].includes(effect.kind)) ||
+      hasExtendedNativeSettings(track.nativeMonitor?.effect) ||
+      hasExtendedNativeSettings(track.frozen?.nativeInsert?.plugin) ||
+      Object.values(track.clips).some(clip => clip.launch?.mode === 'repeat' ||
+        clip.launch?.follow?.action === 'jump' || clip.launch?.follow?.alternative === 'jump')) ||
+    timeline.tracks.some(track => track.devices !== undefined ||
+      track.takes.some(take => hasExtendedNativeSettings(take.nativePrint)));
   const needsV17 = studio.tracks.some(track =>
     track.devices?.effects?.length ||
     track.frozen?.sourceChannels !== undefined ||
@@ -329,7 +363,7 @@ export function parseProject(input: unknown, documentBytes?: number): Project {
     ...(grooves.length ? { grooves } : {}),
     ...(midiDevices.length ? { midiDevices } : {}),
     ...(liveMidiDevice ? { liveMidiDevice } : {}),
-    version: needsV17 ? 17 : needsV16 ? 16 : needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
+    version: needsV18 ? 18 : needsV17 ? 17 : needsV16 ? 16 : needsV15 ? 15 : needsV14 ? 14 : needsV13 ? 13 : needsV12 ? 12 : needsV11
       ? 11
       : needsV10
         ? 10
@@ -433,7 +467,7 @@ export function parseShelf(input: unknown): Patch[] {
   if (
     !Array.isArray(shelf.patches) ||
     shelf.patches.length > 256 ||
-    (shelf.version !== 1 && shelf.version !== 2 && shelf.version !== 3)
+    (shelf.version !== 1 && shelf.version !== 2 && shelf.version !== 3 && shelf.version !== 4)
   )
     throw Error('Invalid user preset collection');
   const pool = shelf.version !== 1 ? readSamplePool(shelf.sampleInstruments, 256) : undefined;
@@ -457,7 +491,7 @@ export function packShelf(patches: Patch[]) {
     0,
   );
   if (pcmChars > MAX_PROJECT_BYTES) throw Error('Preset banks must fit within 16 MiB.');
-  return { version: sampleInstruments.some(needsExtendedSampler) ? 3 : 2, patches: entries, sampleInstruments };
+  return { version: sampleInstruments.some(usesStereoSampler) ? 4 : sampleInstruments.some(needsExtendedSampler) ? 3 : 2, patches: entries, sampleInstruments };
 }
 export function loadUserPresets(storage: Pick<Storage, 'getItem'> = localStorage): Patch[] {
   const raw = storage.getItem(PRESETS_KEY);

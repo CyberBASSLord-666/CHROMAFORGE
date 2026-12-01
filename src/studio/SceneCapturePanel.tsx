@@ -68,6 +68,7 @@ export function SceneCapturePanel({
                   ? applyMixTake(appended, mixer.take!, arrangementEndBeat(studio))
                   : appended;
                 commit(next);
+                reportLearnAction('scene-capture-applied');
                 recorder.discard();
                 if (hasMix) {
                   player.mixCapture.discard();

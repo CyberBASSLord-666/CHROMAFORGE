@@ -146,6 +146,7 @@ export function updateNotes(
   notes: EditorNote[],
   transform: (n: EditorNote) => NoteValues,
   beats: number,
+  retimedIdentity: (note: EditorNote) => string = () => 'edit-' + newId(),
 ): Layer {
   const events = layer.events.slice();
   const seen = new Set<string>(),
@@ -171,7 +172,7 @@ export function updateNotes(
     // Imported projects may recycle a gesture ID after release. Give the
     // retimed pair an independent identity so it can cross its old neighbour.
     const retimed = n.start !== v.start || n.length !== v.length;
-    const id = retimed && repeated.has(JSON.stringify([n.source, n.id])) ? 'edit-' + newId() : n.id;
+    const id = retimed && repeated.has(JSON.stringify([n.source, n.id])) ? retimedIdentity(n) : n.id;
     events[n.on] = {
       ...events[n.on],
       beat: v.start,
