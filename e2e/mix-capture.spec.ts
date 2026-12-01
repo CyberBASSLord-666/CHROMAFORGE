@@ -1,5 +1,5 @@
-import { test, expect, type Page, type Locator } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { test, expect, type Page, type Locator, type TestInfo } from '@playwright/test';
+import { readFile, writeFile } from 'node:fs/promises';
 import { FACTORY_PRESETS, makeProject, type Project } from '../src/model';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
@@ -42,6 +42,11 @@ async function downloaded(page: Page, action: Locator, wav = false) {
   const data = await readFile((await file.path())!);
   if (wav) await dismissWavReceipt(page, file.suggestedFilename());
   return data;
+}
+async function attachEvidence(info: TestInfo, name: string, evidence: { body: string | Buffer; contentType: string }) {
+  const path = info.outputPath(name);
+  await writeFile(path, evidence.body);
+  await info.attach(name, { path, contentType: evidence.contentType });
 }
 async function exported(page: Page): Promise<Project> {
   await page.getByRole('button', { name: 'Project', exact: true }).click();
@@ -89,11 +94,11 @@ test('Latch takes over an existing envelope audibly, preserves the surrounding m
   await panel.getByRole('button', { name: 'Finish mixer capture', exact: true }).click();
   await button('Stop studio').click();
   const live = await downloaded(page, page.getByRole('button', { name: 'Finish WAV', exact: true }), true);
-  await info.attach('mixer-live.wav', { body: live, contentType: 'audio/wav' });
+  await attachEvidence(info, 'mixer-live.wav', { body: live, contentType: 'audio/wav' });
   await expect(fader).toHaveValue('72');
   await panel.getByRole('button', { name: 'Apply mixer take', exact: true }).click();
   const saved = await exported(page);
-  await info.attach('mixer-captured-project.json', { body: JSON.stringify(saved, null, 2), contentType: 'application/json' });
+  await attachEvidence(info, 'mixer-captured-project.json', { body: JSON.stringify(saved, null, 2), contentType: 'application/json' });
   expect(saved.studio.tracks[0].gain).toBe(0.72);
   const lane = saved.studio.automation!.find((lane) => lane.target === 'gain')!;
   expect(lane.points[0]).toEqual(original.studio.automation![0].points[0]);
@@ -112,7 +117,7 @@ test('Latch takes over an existing envelope audibly, preserves the surrounding m
   const liveWindows = { baseline: measureTone(live, origin + 0.12), quiet: measureTone(live, origin + quiet[0]) };
   const baseline = liveWindows.baseline.amplitude;
   const liveRatio = liveWindows.quiet.amplitude / baseline;
-  await info.attach('mixer-live-measurements.json', { contentType: 'application/json', body: JSON.stringify({
+  await attachEvidence(info, 'mixer-live-measurements.json', { contentType: 'application/json', body: JSON.stringify({
     estimator: 'least-squares sine/cosine with fitted DC', bpm: 120, sourceFrequencyHz: 440,
     onsetFrame: onset, onsetThresholdPcm16: 500, originSeconds: origin, quietSongSeconds: quiet[0],
     windows: liveWindows, quietToBaselineRatio: liveRatio,
@@ -126,12 +131,12 @@ test('Latch takes over an existing envelope audibly, preserves the surrounding m
   await exp.getByLabel('WAV precision').selectOption('pcm16');
   await exp.getByLabel('Effects tail').selectOption('0');
   const rendered = await downloaded(page, exp.getByRole('button', { name: 'Render WAV', exact: true }), true);
-  await info.attach('mixer-rendered.wav', { body: rendered, contentType: 'audio/wav' });
+  await attachEvidence(info, 'mixer-rendered.wav', { body: rendered, contentType: 'audio/wav' });
   const renderedWindows = { baseline: measureTone(rendered, 0.15), quiet: measureTone(rendered, quiet[0]),
     restored: measureTone(rendered, lane.points.at(-1)!.beat / 2 + 0.15) };
   const full = renderedWindows.baseline.amplitude;
   const quietRatio = renderedWindows.quiet.amplitude / full, restoredRatio = renderedWindows.restored.amplitude / full;
-  await info.attach('mixer-rendered-measurements.json', { contentType: 'application/json', body: JSON.stringify({
+  await attachEvidence(info, 'mixer-rendered-measurements.json', { contentType: 'application/json', body: JSON.stringify({
     estimator: 'least-squares sine/cosine with fitted DC', bpm: 120, sourceFrequencyHz: 440,
     capturedEndBeat: lane.points.at(-1)!.beat, quietSongSeconds: quiet[0], windows: renderedWindows,
     quietToBaselineRatio: quietRatio, restoredToBaselineRatio: restoredRatio,
@@ -163,7 +168,7 @@ test('Session launches and mixer gestures append at the same arrangement offset 
   await expect(mix.getByText(/Use Append captured take/)).toBeVisible();
   await button('Append captured take').click();
   const saved = await exported(page), start = arrangementEndBeat(original.studio);
-  await info.attach('joint-capture-project.json', { body: JSON.stringify(saved, null, 2), contentType: 'application/json' });
+  await attachEvidence(info, 'joint-capture-project.json', { body: JSON.stringify(saved, null, 2), contentType: 'application/json' });
   const points = saved.studio.automation!.find((lane) => lane.target === 'gain')!.points;
   expect(points[0]).toEqual(original.studio.automation![0].points[0]);
   expect(points.slice(1).every((p) => p.beat >= start)).toBe(true);

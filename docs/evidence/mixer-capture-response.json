@@ -1,0 +1,354 @@
+{
+  "scope": "Independent remeasurement of retained diagnostic PCM16 frames. Fits a full [cosine, sine, constant] design matrix with numpy.linalg.lstsq; no browser rerun or app source change.",
+  "diagnosticRun": 46544085909,
+  "candidate": "f362427c827ce5a51ccccbfb8bf623b5ac7d457a",
+  "repetitions": [
+    {
+      "repeat": 1,
+      "audio": [
+        {
+          "file": "repeat-1/mixer-live.wav",
+          "sha256": "37c637cd53ff260c2e3468866cc6b2f9b2c0ba3ebcea04269043e22fda9f03a4",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 106752,
+          "bytes": 427052,
+          "windows": {
+            "baseline": {
+              "startFrame": 16688,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491094038902157,
+              "formerAmplitude": 0.08520634548321246,
+              "reportedAmplitude": 0.08491094038902164,
+              "differenceFromReported": -6.938893903907228e-17,
+              "fittedDC": 8.977057314608913e-07,
+              "rmsResidual": 1.099457803162609e-05
+            },
+            "quiet": {
+              "startFrame": 54816,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.021227721877036778,
+              "formerAmplitude": 0.021250994355832713,
+              "reportedAmplitude": 0.021227721877036837,
+              "differenceFromReported": -5.898059818321144e-17,
+              "fittedDC": 3.8955146368236366e-07,
+              "rmsResidual": 8.98104363505562e-06
+            }
+          },
+          "ratios": {
+            "quiet": {
+              "fitted": 0.24999984430488517,
+              "former": 0.24940624122906,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            }
+          }
+        },
+        {
+          "file": "repeat-1/mixer-rendered.wav",
+          "sha256": "994c18cb7acb6475a652d04999444a88397bf8e9d92053e8a478dc2686b63ba4",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 705600,
+          "bytes": 2822444,
+          "windows": {
+            "baseline": {
+              "startFrame": 6615,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491091079698411,
+              "formerAmplitude": 0.08469428668894322,
+              "reportedAmplitude": 0.08491091079698412,
+              "differenceFromReported": -1.3877787807814457e-17,
+              "fittedDC": 9.23817352404638e-07,
+              "rmsResidual": 1.0875351885750942e-05
+            },
+            "quiet": {
+              "startFrame": 43420,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.021227441319812808,
+              "formerAmplitude": 0.021298608261923903,
+              "reportedAmplitude": 0.021227441319812843,
+              "differenceFromReported": -3.469446951953614e-17,
+              "fittedDC": 2.7122275519073753e-07,
+              "rmsResidual": 8.969560583779007e-06
+            },
+            "restored": {
+              "startFrame": 96115,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491096415314368,
+              "formerAmplitude": 0.08463327049438063,
+              "reportedAmplitude": 0.08491096415314364,
+              "differenceFromReported": 4.163336342344337e-17,
+              "fittedDC": 9.621382442205647e-07,
+              "rmsResidual": 1.0988818227721403e-05
+            }
+          },
+          "ratios": {
+            "quiet": {
+              "fitted": 0.24999662729523767,
+              "former": 0.2514763285054554,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            },
+            "restored": {
+              "fitted": 1.0000006283781326,
+              "former": 0.9992795713034731,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            }
+          },
+          "capturedEndBeat": 4.058956916099773
+        }
+      ]
+    },
+    {
+      "repeat": 2,
+      "audio": [
+        {
+          "file": "repeat-2/mixer-live.wav",
+          "sha256": "9c808d68f52d0ee32b528364bf5a08c64a40f416f8fe9f9de9e3dce0ebdb6317",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 112512,
+          "bytes": 450092,
+          "windows": {
+            "baseline": {
+              "startFrame": 19760,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491094038902157,
+              "formerAmplitude": 0.08520634548321246,
+              "reportedAmplitude": 0.08491094038902164,
+              "differenceFromReported": -6.938893903907228e-17,
+              "fittedDC": 8.977057314608913e-07,
+              "rmsResidual": 1.099457803162609e-05
+            },
+            "quiet": {
+              "startFrame": 60960,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.021227746510284355,
+              "formerAmplitude": 0.021288563876200404,
+              "reportedAmplitude": 0.02122774651028441,
+              "differenceFromReported": -5.551115123125783e-17,
+              "fittedDC": 1.7977561172953667e-07,
+              "rmsResidual": 8.987348311331799e-06
+            }
+          },
+          "ratios": {
+            "quiet": {
+              "fitted": 0.2500001344117603,
+              "former": 0.24984716520197106,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            }
+          }
+        },
+        {
+          "file": "repeat-2/mixer-rendered.wav",
+          "sha256": "d06936311d88c9999c3e673d0509f8a40f0b77db41b56ae6b7e16ddff11446be",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 705600,
+          "bytes": 2822444,
+          "windows": {
+            "baseline": {
+              "startFrame": 6615,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491091079698411,
+              "formerAmplitude": 0.08469428668894322,
+              "reportedAmplitude": 0.08491091079698412,
+              "differenceFromReported": -1.3877787807814457e-17,
+              "fittedDC": 9.23817352404638e-07,
+              "rmsResidual": 1.0875351885750942e-05
+            },
+            "quiet": {
+              "startFrame": 46492,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.021227818747542974,
+              "formerAmplitude": 0.02118232790696006,
+              "reportedAmplitude": 0.02122781874754288,
+              "differenceFromReported": 9.367506770274758e-17,
+              "fittedDC": 2.909113935260714e-07,
+              "rmsResidual": 8.97578785482383e-06
+            },
+            "restored": {
+              "startFrame": 99187,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491089102353491,
+              "formerAmplitude": 0.08510850230742811,
+              "reportedAmplitude": 0.08491089102353533,
+              "differenceFromReported": -4.163336342344337e-16,
+              "fittedDC": 9.231318543521499e-07,
+              "rmsResidual": 1.089951275866793e-05
+            }
+          },
+          "ratios": {
+            "quiet": {
+              "fitted": 0.2500010722803005,
+              "former": 0.25010338636839125,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            },
+            "restored": {
+              "fitted": 0.9999997671271099,
+              "former": 1.0048907150019009,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            }
+          },
+          "capturedEndBeat": 4.19827664399093
+        }
+      ]
+    },
+    {
+      "repeat": 3,
+      "audio": [
+        {
+          "file": "repeat-3/mixer-live.wav",
+          "sha256": "a13afe52cf909d0646e0d85a2980bbbd24f454c744b42fa60f77fddb81e685fa",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 99712,
+          "bytes": 398892,
+          "windows": {
+            "baseline": {
+              "startFrame": 16560,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491094038902157,
+              "formerAmplitude": 0.08520634548321246,
+              "reportedAmplitude": 0.08491094038902164,
+              "differenceFromReported": -6.938893903907228e-17,
+              "fittedDC": 8.977057314608913e-07,
+              "rmsResidual": 1.099457803162609e-05
+            },
+            "quiet": {
+              "startFrame": 52384,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.02122759280577543,
+              "formerAmplitude": 0.021261553146572465,
+              "reportedAmplitude": 0.02122759280577546,
+              "differenceFromReported": -3.122502256758253e-17,
+              "fittedDC": 4.124624396620137e-07,
+              "rmsResidual": 8.974149147509709e-06
+            }
+          },
+          "ratios": {
+            "quiet": {
+              "fitted": 0.2499983242267803,
+              "former": 0.2495301614685665,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            }
+          }
+        },
+        {
+          "file": "repeat-3/mixer-rendered.wav",
+          "sha256": "19c81494724065a173b4313e53eb493662fdc4eab736fe04c3e57993723e67d5",
+          "sampleRate": 44100,
+          "channels": 2,
+          "frames": 705600,
+          "bytes": 2822444,
+          "windows": {
+            "baseline": {
+              "startFrame": 6615,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491091079698411,
+              "formerAmplitude": 0.08469428668894322,
+              "reportedAmplitude": 0.08491091079698412,
+              "differenceFromReported": -1.3877787807814457e-17,
+              "fittedDC": 9.23817352404638e-07,
+              "rmsResidual": 1.0875351885750942e-05
+            },
+            "quiet": {
+              "startFrame": 41116,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.02122743822783407,
+              "formerAmplitude": 0.021294017731285465,
+              "reportedAmplitude": 0.021227438227834072,
+              "differenceFromReported": -3.469446951953614e-18,
+              "fittedDC": 3.324458132031628e-07,
+              "rmsResidual": 9.01095913761143e-06
+            },
+            "restored": {
+              "startFrame": 89971,
+              "frameCount": 2646,
+              "fittedAmplitude": 0.08491102611991416,
+              "formerAmplitude": 0.08520347611535464,
+              "reportedAmplitude": 0.0849110261199143,
+              "differenceFromReported": -1.3877787807814457e-16,
+              "fittedDC": 1.0045090835614548e-06,
+              "rmsResidual": 1.0914694723402533e-05
+            }
+          },
+          "ratios": {
+            "quiet": {
+              "fitted": 0.249996590880851,
+              "former": 0.2514221273211973,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": true
+            },
+            "restored": {
+              "fitted": 1.0000013581638563,
+              "former": 1.006012087075974,
+              "fittedPassUnchangedTolerance": true,
+              "formerPassUnchangedTolerance": false
+            }
+          },
+          "capturedEndBeat": 3.7803174603174603
+        }
+      ]
+    }
+  ],
+  "schemaVersion": 1,
+  "diagnosticRunUrl": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46544085909",
+  "artifactId": 15438171367,
+  "testCommit": "f3dc9c3f4873a17e480171ee9708ce5d8a64b6eb",
+  "archive": {
+    "file": "CHROMAFORGE-1.17.0.zip",
+    "bytes": 44589962,
+    "sha256": "b3e7ddbb721421d28896c4e9aa014fe0c632d04852feac5cd16df3088ec538a5"
+  },
+  "browser": {
+    "engine": "chromium",
+    "executable": "/opt/google/chrome/chrome",
+    "version": "Google Chrome 158.0.8127.88"
+  },
+  "host": {
+    "platform": "linux",
+    "release": "7.0.0-1020-azure",
+    "arch": "x64",
+    "node": "v24.22.3"
+  },
+  "finishedAtUtc": "2026-12-01T00:20:05.255Z",
+  "results": {
+    "startTime": "2026-12-01T00:19:40.824Z",
+    "duration": 24276.125,
+    "expected": 3,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "retries": 0,
+  "sourceSha256": {
+    "src/studio/playback.ts": "ca10f4242144a7e1814cd9b1229a1cba79a400e97c433cd5647675781342fb35",
+    "src/studio/mixCapture.ts": "4c5fa7dd282d9411e4c2d7aa2d6bb855ec21beafe47dcb8254d070e987e128c6",
+    "src/studio/mixAutomation.ts": "871f2fd28e7c62a98190ffe04da6cfb19364ed2074dfcf800f42548bbbfcf571",
+    "src/studio/renderDocument.ts": "44ff78e204ae229a9a39f57c077fb5212609d244f1f71fda1ba6eec398d9f7b8",
+    "src/studio/renderRange.ts": "d3fdaba8d5dac33101f1196a6c017e5fa3728517eb6817ead92ad3485c307b8f",
+    "e2e/tone-amplitude.ts": "286bf8e98ac04cf17d1d66b328b0788c7295415a7c8706ea700275aae19bda30"
+  },
+  "diagnosticTestFiles": {
+    "e2e/mix-capture.spec.ts": "b9b47532d94535c6601b2ae12df05a2d92d72fb22d4a7b2a157f04f7dc33f795",
+    "e2e/tone-amplitude.ts": "286bf8e98ac04cf17d1d66b328b0788c7295415a7c8706ea700275aae19bda30",
+    "e2e/platform/release-progress.cjs": "c6e2112f58da0175a57937c14d2916b1fcec6ef48fa4bacd51904b8feb23c95b",
+    "e2e/platform/webkit-diagnostic.mjs": "851d2ec05e79b8aba05cf6ef7984fe68bad6b46b606157788aab579cda048039",
+    "playwright.config.ts": "4c5a315f7a1cd9fb592456ad389bb2867f90688c64be21bc5e2261a9bf2e6498"
+  },
+  "originalFailedWavRetained": false,
+  "qualification": "These are three fresh post-correction performances. The unavailable original failed WAV cannot be reconstructed. Application audio code is unchanged; the later retention edit writes attachment files explicitly and does not change the measurement or assertions.",
+  "secondImplementationVerification": {
+    "method": "Python standard-library centered normal equations, independent of the NumPy full design-matrix solve",
+    "windowsChecked": 15,
+    "maximumAllowedAmplitudeDifference": 1e-12
+  },
+  "physicalHardwareTested": false
+}
