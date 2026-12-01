@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
+    if: github.ref_name != 'work/webkit-freeze-diagnostic-20261201'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -196,3 +197,61 @@ jobs:
             release-downloads.json
           if-no-files-found: error
           retention-days: 30
+
+  webkit-freeze-diagnostic:
+    if: github.ref_name == 'work/webkit-freeze-diagnostic-20261201'
+    name: Diagnose WebKit freeze against the pinned candidate
+    runs-on: macos-15
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-distribution
+          run-id: 46648560688
+          github-token: ${{ github.token }}
+          path: .freeze-input
+      - name: Verify and extract the unchanged release candidate
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import hashlib, zipfile, json
+          archive = Path('.freeze-input/CHROMAFORGE-1.18.1.zip')
+          data = archive.read_bytes()
+          expected = 'dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6'
+          assert len(data) == 45029119
+          assert hashlib.sha256(data).hexdigest() == expected
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None
+              assert all(n.startswith('CHROMAFORGE-1.18.1/') and '..' not in Path(n).parts for n in z.namelist())
+              z.extractall('.freeze-package')
+          entry = Path('.freeze-package/CHROMAFORGE-1.18.1/dist/assets/index-FfbUkflF.js')
+          assert hashlib.sha256(entry.read_bytes()).hexdigest() == '9678f8ca57cab4e59f6f36b3860c2a3884c94eb768492c194b641be2611c9bc6'
+          print(json.dumps({'candidate': '64c122e07be1664dc140a618331941b9dd457bac', 'archiveBytes': len(data), 'archiveSha256': expected, 'runtimeEntry': 'verified unchanged'}))
+          PYTHON
+      - run: npx --no-install playwright install webkit
+      - name: Repeat raw-freeze scenarios with retained PCM
+        run: npx --no-install playwright test --config playwright.freeze-diagnostic.config.ts --grep 'raw freeze preserves' --repeat-each=3
+      - name: Observe the same scenarios with native source timing
+        if: success() || failure()
+        env:
+          CHROMAFORGE_TRACE_FREEZE: '1'
+        run: npx --no-install playwright test --config playwright.freeze-diagnostic.config.ts --grep 'raw freeze preserves' --repeat-each=3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit-freeze-diagnostic-${{ github.run_attempt }}
+          path: freeze-evidence
+          if-no-files-found: warn
+          retention-days: 14
