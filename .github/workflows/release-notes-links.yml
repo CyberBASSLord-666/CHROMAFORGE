@@ -1,0 +1,185 @@
+name: Normalize published CHROMAFORGE release note links
+
+on:
+  push:
+    branches: [diagnostic/webkit-1-17]
+
+permissions: {}
+
+jobs:
+  release-note-links:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'CyberBASSLord-666/CHROMAFORGE' &&
+      github.ref == 'refs/heads/diagnostic/webkit-1-17' &&
+      startsWith(github.event.head_commit.message, 'Publish CHROMAFORGE release note links')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: chromaforge-v1.17.0-release-note-links
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v1.17.0
+          persist-credentials: false
+      - name: Check the published release, update only its notes, and verify readback
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: CyberBASSLord-666/CHROMAFORGE
+          GH_HOST: github.com
+          GH_PROMPT_DISABLED: '1'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 <<'PY'
+          import hashlib
+          import json
+          import os
+          import posixpath
+          import re
+          import subprocess
+          from pathlib import Path
+          from urllib.parse import quote, unquote, urlsplit, urlunsplit
+
+          repository = 'CyberBASSLord-666/CHROMAFORGE'
+          tag = 'v1.17.0'
+          commit = 'b1cf677dec78874c48a1922d4d780869092e925d'
+          zip_name = 'CHROMAFORGE-1.17.0.zip'
+          zip_size = 44594013
+          zip_digest = 'sha256:32b5a96a9066c774dab7c6cba170e6de04c155b35c3c0f0496ed6bcd66e1dad5'
+          work = Path(os.environ['RUNNER_TEMP']) / 'release-note-links'
+          work.mkdir(parents=True, exist_ok=True)
+          notes_file = work / 'release-notes.md'
+          evidence_file = work / 'evidence.json'
+          evidence = {
+              'repository': repository, 'tag': tag, 'sourceCommit': commit,
+              'runId': os.environ.get('GITHUB_RUN_ID'),
+              'runAttempt': os.environ.get('GITHUB_RUN_ATTEMPT'),
+              'status': 'checking', 'edited': False,
+          }
+
+          def require(condition, message):
+              if not condition:
+                  raise RuntimeError(message)
+
+          def command(*args):
+              # The token stays in GH_TOKEN; neither commands nor evidence contain it.
+              result = subprocess.run(args, capture_output=True, text=True, check=False)
+              require(result.returncode == 0, 'Command failed: ' + ' '.join(args))
+              return result.stdout
+
+          def api(path, paginate=False):
+              options = ['--paginate', '--slurp'] if paginate else []
+              return json.loads(command('gh', 'api', '--method', 'GET', *options, path))
+
+          def digest(text):
+              return hashlib.sha256(text.encode('utf-8')).hexdigest()
+
+          def snapshot():
+              prefix = 'repos/' + repository
+              ref = api(prefix + '/git/ref/tags/' + tag)
+              require(ref['ref'] == 'refs/tags/' + tag, 'Unexpected tag reference.')
+              target = api(prefix + '/commits/' + tag)['sha']
+              require(target == commit, 'The release tag no longer targets the audited commit.')
+              release = api(prefix + '/releases/tags/' + tag)
+              require(release['tag_name'] == tag and release['draft'] is False and
+                      release['prerelease'] is False and bool(release.get('published_at')),
+                      'The audited stable release must already be published.')
+              pages = api(prefix + '/releases/' + str(release['id']) + '/assets?per_page=100', True)
+              assets = sorted(({
+                  'id': asset['id'], 'name': asset['name'], 'size': asset['size'],
+                  'digest': asset.get('digest'),
+              } for page in pages for asset in page), key=lambda asset: asset['id'])
+              require(len({asset['id'] for asset in assets}) == len(assets) and
+                      len({asset['name'] for asset in assets}) == len(assets),
+                      'Release asset identities are ambiguous.')
+              primary = [asset for asset in assets if asset['name'] == zip_name]
+              require(len(primary) == 1 and primary[0]['size'] == zip_size and
+                      primary[0]['digest'] == zip_digest,
+                      'The published primary ZIP does not match the audited package.')
+              identity = {key: release.get(key) for key in (
+                  'id', 'tag_name', 'target_commitish', 'name', 'draft', 'prerelease', 'published_at',
+              )}
+              return {
+                  'release': identity,
+                  'tag': {'ref': ref['ref'], 'object': ref['object'], 'commit': target},
+                  'assets': assets, 'body': release.get('body') or '', 'url': release['html_url'],
+              }
+
+          try:
+              require(os.environ.get('GITHUB_REPOSITORY') == repository,
+                      'This workflow is restricted to the original repository.')
+              require(command('git', 'rev-parse', 'HEAD').strip() == commit,
+                      'The checked-out release is not the audited commit.')
+              source_path = Path('docs/releases/1.17.0.md')
+              source = source_path.read_text(encoding='utf-8')
+              expected_targets = {
+                  '../HANDBOOK.md': 'docs/HANDBOOK.md',
+                  '1.15.0.md': 'docs/releases/1.15.0.md',
+                  '../../VERIFICATION.md': 'VERIFICATION.md',
+                  '../SUITE-WORKFLOWS.md': 'docs/SUITE-WORKFLOWS.md',
+                  '../SUITE-DEVICES.md': 'docs/SUITE-DEVICES.md',
+              }
+              links = re.compile(r'(?P<prefix>\[[^\]\n]+\]\()(?P<target>[^()\s]+)(?P<suffix>\))')
+              replacements = {}
+
+              def rewrite(match):
+                  target = match['target']
+                  parts = urlsplit(target)
+                  if parts.scheme or parts.netloc or target.startswith(('/', '#')):
+                      return match[0]
+                  resolved = posixpath.normpath(str(source_path.parent / unquote(parts.path)))
+                  require(expected_targets.get(target) == resolved,
+                          'An unreviewed relative documentation link was found: ' + target)
+                  require((Path.cwd() / resolved).resolve().is_relative_to(Path.cwd().resolve()) and
+                          Path(resolved).is_file(), 'Missing release documentation: ' + resolved)
+                  command('git', 'cat-file', '-e', 'HEAD:' + resolved)
+                  absolute = urlunsplit((
+                      'https', 'github.com', '/' + repository + '/blob/' + tag + '/' + quote(resolved, safe='/'),
+                      parts.query, parts.fragment,
+                  ))
+                  replacements[target] = {'path': resolved, 'url': absolute}
+                  return match['prefix'] + absolute + match['suffix']
+
+              normalized = links.sub(rewrite, source)
+              require(set(replacements) == set(expected_targets),
+                      'The release notes must contain exactly the five reviewed relative targets.')
+              before = snapshot()
+              require(before['body'] in (source, normalized),
+                      'The release body differs from the audited notes; preserve it for manual review.')
+              evidence.update({
+                  'releaseId': before['release']['id'], 'releaseUrl': before['url'],
+                  'tagIdentity': before['tag'], 'assets': before['assets'],
+                  'sourceNotesSha256': digest(source), 'beforeBodySha256': digest(before['body']),
+                  'expectedBodySha256': digest(normalized), 'links': replacements,
+              })
+              notes_file.write_text(normalized, encoding='utf-8')
+              if before['body'] != normalized:
+                  command('gh', 'release', 'edit', tag, '--repo', repository,
+                          '--notes-file', str(notes_file))
+                  evidence['edited'] = True
+              after = snapshot()
+              require(after['body'] == normalized, 'Release body readback did not match the generated notes.')
+              require(after['release'] == before['release'], 'Release identity or publication state changed.')
+              require(after['tag'] == before['tag'], 'The release tag changed during the notes update.')
+              require(after['assets'] == before['assets'], 'Release asset IDs, names, sizes or digests changed.')
+              evidence.update({'status': 'verified', 'afterBodySha256': digest(after['body']),
+                               'tagUnchanged': True, 'assetsUnchanged': True})
+              print('Verified v1.17.0 release notes: five versioned documentation links; tag and assets unchanged.')
+          except Exception as error:
+              evidence.update({'status': 'failed', 'error': str(error)})
+              raise
+          finally:
+              evidence_file.write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
+          PY
+      - name: Retain release metadata verification
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-note-links-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-note-links/evidence.json
+          if-no-files-found: warn
+          retention-days: 7
