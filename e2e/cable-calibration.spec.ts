@@ -258,8 +258,51 @@ test('a musician retries microphone permission, calibrates a named cable and rec
       window.calibrationBench.tracks.every((t) => t.readyState === 'ended'),
     ),
   ).toBe(true);
-  await button('Enable input').click();
-  await expect(panel.locator('.take-status')).toContainText('Input ready');
+  try {
+    await button('Enable input').click();
+    await expect(panel.locator('.take-status')).toContainText('Input ready');
+  } finally {
+    // Observe the finished attempt without replacing the original assertion or
+    // touching the native module promise, audio clock, or input lifecycle.
+    try {
+      const opening = await page.evaluate(() => {
+        const bench = window.calibrationBench,
+          ctx = bench.ctx;
+        return {
+          capturedAt: performance.now(),
+          timeOrigin: performance.timeOrigin,
+          context: ctx
+            ? {
+                state: ctx.state,
+                sampleRate: ctx.sampleRate,
+                currentTime: ctx.currentTime,
+                sinkId: (ctx as AudioContext & { sinkId?: string }).sinkId ?? null,
+              }
+            : null,
+          selectedSink: bench.sink,
+          getUserMediaCalls: bench.calls,
+          tracks: bench.tracks.map((track) => ({
+            kind: track.kind,
+            readyState: track.readyState,
+          })),
+          takeStatus:
+            document.querySelector('[aria-label="Timeline take recorder"] .take-status')
+              ?.textContent ?? null,
+          resources: performance
+            .getEntriesByType('resource')
+            .filter((entry) => entry.name.includes('take-processor'))
+            .map((entry) => entry.toJSON()),
+        };
+      });
+      await info.attach('virtual-interface-input-opening.json', {
+        body: JSON.stringify(opening, null, 2),
+        contentType: 'application/json',
+      });
+    } catch (error) {
+      // Evidence collection must not hide the original test failure.
+      console.warn('Could not attach virtual-interface input opening evidence:', error);
+    }
+  }
   await button('Play timeline').click();
   await expect(button('Pause timeline')).toBeVisible();
   await runAudio(page, 0.55);

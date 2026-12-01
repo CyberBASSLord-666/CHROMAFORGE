@@ -200,9 +200,9 @@ jobs:
 
   webkit-freeze-diagnostic:
     if: github.ref_name == 'work/webkit-freeze-diagnostic-20261201'
-    name: Diagnose WebKit freeze in the full package sequence
+    name: Diagnose WebKit recorder module loading
     runs-on: macos-15
-    timeout-minutes: 34
+    timeout-minutes: 8
     permissions:
       contents: read
       actions: read
@@ -241,21 +241,18 @@ jobs:
           print(json.dumps({'candidate': '64c122e07be1664dc140a618331941b9dd457bac', 'archiveBytes': len(data), 'archiveSha256': expected, 'runtimeEntry': 'verified unchanged'}))
           PYTHON
       - run: npx --no-install playwright install webkit
-      - name: Build the source checkout under the normal native conditions
-        run: npm run build
-      - name: Replay the complete native WebKit package sequence
-        env:
-          PLATFORM_BROWSER: webkit
-          DISTRIBUTION_DIR: .freeze-input
-          EXPECT_NATIVE_WORKFLOW: '1'
-          EXPECTED_ARCHIVE_SHA256: dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6
-          EVIDENCE_DIR: platform-evidence
-          CHROMAFORGE_TRACE_FREEZE: '0'
-        run: node e2e/platform/release-smoke.mjs
+      - name: Repeat the original four-case prelude with standard Playwright traces
+        shell: bash
+        run: |
+          chromaforge_module_failed=0
+          for chromaforge_module_repetition in 1 2 3; do
+            CHROMAFORGE_MODULE_REPETITION="$chromaforge_module_repetition" npx --no-install playwright test --config playwright.module-diagnostic.config.ts || chromaforge_module_failed=1
+          done
+          exit "$chromaforge_module_failed"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: webkit-package-diagnostic-${{ github.run_attempt }}
-          path: platform-evidence
+          name: webkit-module-diagnostic-${{ github.run_attempt }}
+          path: module-evidence
           if-no-files-found: warn
           retention-days: 14
