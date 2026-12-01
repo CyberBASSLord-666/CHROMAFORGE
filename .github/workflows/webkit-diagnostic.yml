@@ -1,4 +1,4 @@
-name: Diagnose packaged Chrome workshop
+name: Diagnose packaged Chrome mixer capture
 on:
   push:
     branches: [diagnostic/webkit-1-17]
@@ -12,9 +12,9 @@ jobs:
     env:
       # Independently audited candidate and deterministic package identity.
       # The diagnostic commit retains that app commit as its second parent.
-      CHROMAFORGE_APP_COMMIT: 'ef208c89908b3f8088bc44b4ba26a71bf1217fef'
-      EXPECTED_ARCHIVE_SHA256: '450bc6f2a3fabd7524c57223f2029d91a326b4c20f9905fd1e283f99c2e61c62'
-      EXPECTED_ARCHIVE_BYTES: '44586710'
+      CHROMAFORGE_APP_COMMIT: 'f362427c827ce5a51ccccbfb8bf623b5ac7d457a'
+      EXPECTED_ARCHIVE_SHA256: 'b3e7ddbb721421d28896c4e9aa014fe0c632d04852feac5cd16df3088ec538a5'
+      EXPECTED_ARCHIVE_BYTES: '44589962'
       CHROMAFORGE_BROWSER: /opt/google/chrome/chrome
     steps:
       - uses: actions/checkout@v4
@@ -61,12 +61,12 @@ jobs:
           npm run build 2>&1 | tee ../diagnostic-evidence/app-build.log
       - run: npm ci
       - run: npx --no-install playwright install --with-deps chrome
-      - name: Check the keyboard workshop three times in production Google Chrome
+      - name: Check mixer capture three times in production Google Chrome
         run: node e2e/platform/webkit-diagnostic.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: chrome-workshop-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
+          name: chrome-mixer-diagnostic-${{ github.run_id }}-${{ github.run_attempt }}
           path: diagnostic-evidence
           if-no-files-found: error
           retention-days: 7

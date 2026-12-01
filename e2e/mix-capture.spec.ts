@@ -6,6 +6,7 @@ import { defaultMidiSettings } from '../src/midi/settings';
 import { emptyStudio, newTrack } from '../src/studio/model';
 import { arrangementEndBeat } from '../src/studio/conductor';
 import { dismissWavReceipt } from './wav-receipt';
+import { toneAmplitude } from './tone-amplitude';
 
 function project() {
   const rate = 16000, frames = rate * 15, wav = Buffer.alloc(44 + frames * 2);
@@ -55,21 +56,20 @@ async function level(control: Locator, tens: number) {
   for (let i = 0; i < tens; i++) await control.press('PageUp');
   await expect(control).toHaveValue(String(tens * 10));
 }
-function amplitude(wav: Buffer, seconds: number, duration = 0.06) {
+function measureTone(wav: Buffer, seconds: number, duration = 0.06) {
   expect([wav.readUInt16LE(20), wav.readUInt16LE(22), wav.readUInt16LE(34)]).toEqual([1, 2, 16]);
   expect(wav.toString('ascii', 36, 40)).toBe('data');
   const rate = wav.readUInt32LE(24), count = Math.round(duration * rate);
   const start = Math.round(seconds * rate);
-  let real = 0, imaginary = 0;
-  for (let i = 0; i < count; i++) {
-    const value = wav.readInt16LE(44 + (start + i) * 4) / 32768;
-    real += value * Math.cos(2 * Math.PI * 440 * i / rate);
-    imaginary += value * Math.sin(2 * Math.PI * 440 * i / rate);
-  }
-  return 2 * Math.hypot(real, imaginary) / count;
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(start + count).toBeLessThanOrEqual(wav.readUInt32LE(40) / 4);
+  const samples = Float64Array.from({ length: count }, (_, i) => wav.readInt16LE(44 + (start + i) * 4) / 32768);
+  return { amplitude: toneAmplitude(samples, 440, rate), frequencyHz: 440, channel: 0,
+    sampleRate: rate, startFrame: start, frameCount: count,
+    requestedStartSeconds: seconds, requestedDurationSeconds: duration };
 }
 
-test('Latch takes over an existing envelope audibly, preserves the surrounding mix, exports the gestures and undoes the entire pass once', async ({ page }) => {
+test('Latch takes over an existing envelope audibly, preserves the surrounding mix, exports the gestures and undoes the entire pass once', async ({ page }, info) => {
   const original = project(), region = await open(page, original);
   const button = (name: string) => region.getByRole('button', { name, exact: true });
   const panel = region.locator('.mix-capture');
@@ -89,9 +89,11 @@ test('Latch takes over an existing envelope audibly, preserves the surrounding m
   await panel.getByRole('button', { name: 'Finish mixer capture', exact: true }).click();
   await button('Stop studio').click();
   const live = await downloaded(page, page.getByRole('button', { name: 'Finish WAV', exact: true }), true);
+  await info.attach('mixer-live.wav', { body: live, contentType: 'audio/wav' });
   await expect(fader).toHaveValue('72');
   await panel.getByRole('button', { name: 'Apply mixer take', exact: true }).click();
   const saved = await exported(page);
+  await info.attach('mixer-captured-project.json', { body: JSON.stringify(saved, null, 2), contentType: 'application/json' });
   expect(saved.studio.tracks[0].gain).toBe(0.72);
   const lane = saved.studio.automation!.find((lane) => lane.target === 'gain')!;
   expect(lane.points[0]).toEqual(original.studio.automation![0].points[0]);
@@ -107,19 +109,35 @@ test('Latch takes over an existing envelope audibly, preserves the surrounding m
   while (onset < frames && Math.abs(live.readInt16LE(44 + onset * 4)) < 500) onset++;
   expect(onset).toBeLessThan(frames);
   const origin = onset / rate;
-  const baseline = amplitude(live, origin + 0.12);
+  const liveWindows = { baseline: measureTone(live, origin + 0.12), quiet: measureTone(live, origin + quiet[0]) };
+  const baseline = liveWindows.baseline.amplitude;
+  const liveRatio = liveWindows.quiet.amplitude / baseline;
+  await info.attach('mixer-live-measurements.json', { contentType: 'application/json', body: JSON.stringify({
+    estimator: 'least-squares sine/cosine with fitted DC', bpm: 120, sourceFrequencyHz: 440,
+    onsetFrame: onset, onsetThresholdPcm16: 500, originSeconds: origin, quietSongSeconds: quiet[0],
+    windows: liveWindows, quietToBaselineRatio: liveRatio,
+  }, null, 2) });
   expect(baseline).toBeGreaterThan(0.02);
-  expect(amplitude(live, origin + quiet[0]) / baseline).toBeGreaterThan(0.20);
-  expect(amplitude(live, origin + quiet[0]) / baseline).toBeLessThan(0.30);
+  expect(liveRatio).toBeGreaterThan(0.20);
+  expect(liveRatio).toBeLessThan(0.30);
 
   const exp = page.locator('.studio-exports');
   await exp.locator('summary').click();
   await exp.getByLabel('WAV precision').selectOption('pcm16');
   await exp.getByLabel('Effects tail').selectOption('0');
   const rendered = await downloaded(page, exp.getByRole('button', { name: 'Render WAV', exact: true }), true);
-  const full = amplitude(rendered, 0.15);
-  expect(amplitude(rendered, quiet[0]) / full).toBeCloseTo(0.25, 2);
-  expect(amplitude(rendered, lane.points.at(-1)!.beat / 2 + 0.15) / full).toBeCloseTo(1, 2);
+  await info.attach('mixer-rendered.wav', { body: rendered, contentType: 'audio/wav' });
+  const renderedWindows = { baseline: measureTone(rendered, 0.15), quiet: measureTone(rendered, quiet[0]),
+    restored: measureTone(rendered, lane.points.at(-1)!.beat / 2 + 0.15) };
+  const full = renderedWindows.baseline.amplitude;
+  const quietRatio = renderedWindows.quiet.amplitude / full, restoredRatio = renderedWindows.restored.amplitude / full;
+  await info.attach('mixer-rendered-measurements.json', { contentType: 'application/json', body: JSON.stringify({
+    estimator: 'least-squares sine/cosine with fitted DC', bpm: 120, sourceFrequencyHz: 440,
+    capturedEndBeat: lane.points.at(-1)!.beat, quietSongSeconds: quiet[0], windows: renderedWindows,
+    quietToBaselineRatio: quietRatio, restoredToBaselineRatio: restoredRatio,
+  }, null, 2) });
+  expect(quietRatio).toBeCloseTo(0.25, 2);
+  expect(restoredRatio).toBeCloseTo(1, 2);
   await button('Undo Studio edit').click();
   const undone = await exported(page);
   expect(undone.studio.automation).toEqual(original.studio.automation);
@@ -128,7 +146,7 @@ test('Latch takes over an existing envelope audibly, preserves the surrounding m
   expect((await exported(page)).studio.automation).toEqual(saved.studio.automation);
 });
 
-test('Session launches and mixer gestures append at the same arrangement offset in one undoable edit', async ({ page }) => {
+test('Session launches and mixer gestures append at the same arrangement offset in one undoable edit', async ({ page }, info) => {
   const original = project(), region = await open(page, original);
   const button = (name: string) => region.getByRole('button', { name, exact: true });
   const scene = region.locator('.scene-capture'), mix = region.locator('.mix-capture');
@@ -145,6 +163,7 @@ test('Session launches and mixer gestures append at the same arrangement offset 
   await expect(mix.getByText(/Use Append captured take/)).toBeVisible();
   await button('Append captured take').click();
   const saved = await exported(page), start = arrangementEndBeat(original.studio);
+  await info.attach('joint-capture-project.json', { body: JSON.stringify(saved, null, 2), contentType: 'application/json' });
   const points = saved.studio.automation!.find((lane) => lane.target === 'gain')!.points;
   expect(points[0]).toEqual(original.studio.automation![0].points[0]);
   expect(points.slice(1).every((p) => p.beat >= start)).toBe(true);

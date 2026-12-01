@@ -62,6 +62,7 @@ jobs:
           path: |
             test-results/mixer-automation-*/live-section-chase.wav
             test-results/mixer-automation-*/live-section-chase-measurements.json
+            test-results/mix-capture-*/attachments/*
           retention-days: 7
           if-no-files-found: ignore
   release-candidate:

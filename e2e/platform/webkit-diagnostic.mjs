@@ -18,8 +18,9 @@ const expectedSha = process.env.EXPECTED_ARCHIVE_SHA256 || '';
 const expectedBytes = Number(process.env.EXPECTED_ARCHIVE_BYTES);
 const evidenceDir = path.resolve('diagnostic-evidence');
 const sourceDir = path.resolve('app-source');
-const specs = ['e2e/learning-workshops.spec.ts'];
-const selectedTest = 'a keyboard player practices both take backup and drum-pad tone';
+const specs = ['e2e/mix-capture.spec.ts'];
+const supportFiles = ['e2e/tone-amplitude.ts'];
+const selectedTest = 'Latch takes over an existing envelope audibly';
 const browserExecutable = '/opt/google/chrome/chrome';
 const repetitions = 3, expectedTests = 3;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -32,7 +33,7 @@ const evidence = {
   browser: { engine: 'chromium', executable: browserExecutable },
   host: { platform: os.platform(), release: os.release(), arch: os.arch(), node: process.version },
   physicalHardwareTested: false,
-  scope: 'Diagnostic-checkout keyboard workshop test in production Google Chrome against a separately checked-out and built, checksum-pinned application package; focused candidate verification, not a full release-gate substitution.',
+  scope: 'Diagnostic-checkout mixer capture audio test in production Google Chrome against a separately checked-out and built, checksum-pinned application package; focused candidate verification, not a full release-gate substitution.',
 };
 let server;
 await mkdir(evidenceDir, { recursive: true });
@@ -48,7 +49,7 @@ try {
   evidence.testParents = git(process.cwd(), 'show', '-s', '--format=%P', 'HEAD').split(' ').filter(Boolean);
   assert.equal(evidence.checkedOutAppCommit, appCommit, 'Application checkout does not match the audited candidate');
   assert(evidence.testParents.includes(appCommit), 'Diagnostic history must retain the exact application candidate');
-  for (const file of specs) assert((await readFile(file)).equals(await readFile(path.join(sourceDir, file))), 'Diagnostic acceptance spec differs from the candidate: ' + file);
+  for (const file of [...specs, ...supportFiles]) assert((await readFile(file)).equals(await readFile(path.join(sourceDir, file))), 'Diagnostic acceptance spec differs from the candidate: ' + file);
   if (process.env.GITHUB_SHA) assert.equal(evidence.checkedOutTestCommit, process.env.GITHUB_SHA);
   else evidence.testCommit = evidence.checkedOutTestCommit;
   assert.equal(git(sourceDir, 'status', '--porcelain', '--untracked-files=no'), '', 'Candidate build modified tracked application files');
@@ -63,10 +64,10 @@ try {
   evidence.archive = { file: prefix + '.zip', bytes: zip.length, sha256: hash(zip) };
   assert.equal(zip.length, expectedBytes, 'Built candidate ZIP differs from the audited byte size');
   assert.equal(evidence.archive.sha256, expectedSha, 'Built candidate ZIP differs from the audited SHA-256');
-  evidence.testFiles = Object.fromEntries(await Promise.all([...specs,
+  evidence.testFiles = Object.fromEntries(await Promise.all([...specs, ...supportFiles,
     'e2e/platform/release-progress.cjs', 'e2e/platform/webkit-diagnostic.mjs', 'playwright.config.ts']
     .map(async file => [file, hash(await readFile(file))])));
-  const work = await mkdtemp(path.join(os.tmpdir(), 'chromaforge-chrome-workshop-diagnostic-'));
+  const work = await mkdtemp(path.join(os.tmpdir(), 'chromaforge-chrome-mixer-diagnostic-'));
   const entries = unzipSync(zip);
   for (const [name, data] of Object.entries(entries)) {
     assert(name.startsWith(prefix + '/') && !name.includes('\\'));
