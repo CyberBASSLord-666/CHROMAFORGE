@@ -200,9 +200,9 @@ jobs:
 
   webkit-freeze-diagnostic:
     if: github.ref_name == 'work/webkit-freeze-diagnostic-20261201'
-    name: Diagnose WebKit freeze against the pinned candidate
+    name: Diagnose WebKit freeze in the full package sequence
     runs-on: macos-15
-    timeout-minutes: 8
+    timeout-minutes: 34
     permissions:
       contents: read
       actions: read
@@ -241,17 +241,21 @@ jobs:
           print(json.dumps({'candidate': '64c122e07be1664dc140a618331941b9dd457bac', 'archiveBytes': len(data), 'archiveSha256': expected, 'runtimeEntry': 'verified unchanged'}))
           PYTHON
       - run: npx --no-install playwright install webkit
-      - name: Repeat raw-freeze scenarios with retained PCM
-        run: npx --no-install playwright test --config playwright.freeze-diagnostic.config.ts --grep 'raw freeze preserves' --repeat-each=3
-      - name: Observe the same scenarios with native source timing
-        if: success() || failure()
+      - name: Build the source checkout under the normal native conditions
+        run: npm run build
+      - name: Replay the complete native WebKit package sequence
         env:
-          CHROMAFORGE_TRACE_FREEZE: '1'
-        run: npx --no-install playwright test --config playwright.freeze-diagnostic.config.ts --grep 'raw freeze preserves' --repeat-each=3
+          PLATFORM_BROWSER: webkit
+          DISTRIBUTION_DIR: .freeze-input
+          EXPECT_NATIVE_WORKFLOW: '1'
+          EXPECTED_ARCHIVE_SHA256: dae681d1ebc3df490c4215e3cb13aebf26cd767ec64f045e2edfeb8b4403a4e6
+          EVIDENCE_DIR: platform-evidence
+          CHROMAFORGE_TRACE_FREEZE: '0'
+        run: node e2e/platform/release-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: webkit-freeze-diagnostic-${{ github.run_attempt }}
-          path: freeze-evidence
+          name: webkit-package-diagnostic-${{ github.run_attempt }}
+          path: platform-evidence
           if-no-files-found: warn
           retention-days: 14
