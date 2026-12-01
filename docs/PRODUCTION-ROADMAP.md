@@ -4,6 +4,8 @@ Updated **1 December 2026**. This ledger tracks the implementation work followin
 
 ## Current implementation
 
+The 1.18.1 engineering iteration applies established React loading/error boundaries, an independent Standard MIDI File codec for verification, Vite manifest measurements and npm's CycloneDX inventory. It reduces the static startup payload and strengthens interoperability evidence. It does not close the remaining instrument, audio-device or native-ecosystem gaps below. See [engineering practice](ENGINEERING.md), [dependency decisions and candidate adoption criteria](DEPENDENCY-DECISIONS.md), and the [developer walkthrough](lessons/engineering-iteration.md).
+
 | Area | Implemented scope | Acceptance evidence | Remaining work |
 | --- | --- | --- | --- |
 | Shared channel processing | Studio tracks, Timeline recordings, groups and Echo/Room returns share ChannelDevices and ordered effects. | Model tests; actual browser graph, Timeline export and group/return comparisons. | Timeline device automation, arbitrary return graphs, nested groups and independent cue output. |
@@ -45,3 +47,5 @@ Continuous granular scanning and chromatic articulation remain a separate design
 ## Release discipline
 
 Keep schema guards, README, handbook, tutorial catalog, comparison tables, verification and release notes synchronized with shipped behavior. Store reproducible evidence with the source. Run required local gates before updating the private Site and the external repository. Preserve the Site's existing audience and avoid consuming hosted CI minutes for routine development iterations. A development checkpoint is not a published release and a simulated host is not physical qualification.
+
+Evaluate suitable open-source libraries, SDKs and standard protocols before adding a new subsystem. Use the existing stack when it fits; record concrete reasons for custom boundaries. The next audio integration candidate is a bounded streaming-import spike using Mediabunny, followed by a separately versioned stretch-engine evaluation. Neither is installed or qualified by the 1.18.1 engineering iteration. Preserve source precision, bounded memory, cancellation, live/offline agreement and standalone packaging as explicit acceptance requirements.

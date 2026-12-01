@@ -1,5 +1,50 @@
 # CHROMAFORGE verification
 
+## Version 1.18.1
+
+The local patch checkpoint passed **648/648 model, scheduling, DSP, persistence
+and lifecycle tests**, with no failures, skips, cancellations or TODOs. This adds
+five independent MIDI interoperability cases to the 1.18.0 suite. The focused
+MIDI set separately passed **69/69 tests across 14 files**; explicit strict
+TypeScript checks covered the test adapter and new fixtures. Module-path checks,
+application TypeScript and the production build passed.
+
+The [local checkpoint](docs/evidence/1.18.1-engineering-checkpoint.json) retains
+the affected runtime/test hashes and actual local results.
+
+The new optional-panel fixture passed **4/4 checks in the actual managed Chrome
+preview**. It uses the production Dialog and local error/loading boundary with
+one deliberately rejected lazy module and one successful module. It verifies
+the stateful sibling stays mounted and interactive, its timer continues, the
+failure invokes only the local caught-error handler, successful loading remains
+independent, and Close cleans up the timer. This is a generated UI failure test,
+not a physical audio dropout measurement.
+
+The real development app was also exercised through Project and MIDI first-open
+loading, Project keyboard focus/Escape, MIDI Close, and Phrase editor Add note,
+Undo and close/reopen transient Snap reset. Existing MIDI permission behavior is
+unchanged; the panel check does not qualify a connected physical controller.
+
+The production static JavaScript graph fell from **1,159,459 to 1,068,619 bytes**
+(**7.83%**) and from **379,411 to 351,136 per-file gzip bytes** (**7.45%**). The
+four optional components are dynamic manifest entries. These are payload counts,
+not startup-time or full-package-size measurements. See the
+[method and hashes](docs/BENCHMARKS.md#initial-javascript-payload-in-1181).
+
+The reviewed npm graph contains 84 dependency components in the generated
+CycloneDX 1.5 inventory. `npm audit` reported **zero known vulnerabilities** on
+1 December 2026 across all scopes. That is a dated registry-advisory result, not
+a general security guarantee. Runtime dependency versions and existing browser
+notices remain unchanged; pinned `midi-file` is development-only.
+
+The local results above are separate from the release workflow. The patch's
+[release record](https://github.com/CyberBASSLord-666/CHROMAFORGE/releases/tag/v1.18.1)
+and [workflow runs](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions)
+record hosted gate outcomes. The 1.18.0 measurements below remain attributed to
+their original source and environments; they are not silently reclassified as
+new 1.18.1 runs. Audio processing, scheduling and portable formats are unchanged
+by this patch.
+
 ## Version 1.18.0
 
 The finished production source passed **643/643 model, scheduling, DSP, persistence and lifecycle tests**, with no failures, skips, cancellations or TODOs. TypeScript validation, module-path checks and the production build passed. The local Python run passed **eight native host/protocol contracts and three desktop-picker tests**. Those Python contracts use deterministic processor doubles; the packaged native workflow separately loads its actual platform plug-in fixtures.

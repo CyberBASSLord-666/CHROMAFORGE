@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Optional panel loading checks</title>
+  <style>
+    body{font:16px/1.5 system-ui;background:#141821;color:#e7edf7;padding:24px}
+    dialog{max-width:620px;background:#202736;color:inherit;border:1px solid #6b7894;border-radius:12px;padding:24px}
+    button{font:inherit;margin:8px;padding:8px 12px}pre{white-space:pre-wrap}.pass{color:#9ee6b0}.fail{color:#ff9d9d}
+  </style>
+</head>
+<body>
+  <h1>Optional panel loading checks</h1>
+  <p>Actual React boundary and app dialog: lazy loading, local failure, independent controls and successful loading.</p>
+  <div id="fixture"></div>
+  <ol id="checks"></ol>
+  <pre id="results">Running</pre>
+  <script type="module" src="./optional-panels.tsx"></script>
+</body>
+</html>

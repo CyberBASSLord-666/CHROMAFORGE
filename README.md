@@ -1,5 +1,7 @@
 # CHROMAFORGE
 
+**New in 1.18.1** — Optional editors and connection panels load when opened, reducing initial JavaScript by 7.83% (7.45% with gzip). Local panel errors keep surrounding controls available. MIDI interoperability checks now use an independent open-source codec. The engineering guide, dependency decisions and reproducible measurements document the approach. [Loading and interoperability](docs/releases/1.18.1.md)
+
 **New in 1.18.0** — Build parallel effect racks with eight macros and named variations. Automate device parameters, process individual drum pads and recorded tracks, share grooves across clips, and perform held repeats or scene follow actions. Design four-operator FM sounds and preserve stereo recordings in sampled instruments. The desktop companion can retain independent native chains, programs and parameter movements. Twenty-four new workshops accompany the production tools. [Production tools, tutorials and compatibility](docs/releases/1.18.0.md)
 
 **In 1.17.0** — Perform with gate, toggle, legato and seeded follow actions on individual clips, capture mixer gestures and build ordered track effects. [Performance and mixing](docs/releases/1.17.0.md)
@@ -139,6 +141,10 @@ npm start
 ```
 
 Use `npm run dev` during development. For static hosting, serve the contents of `dist/` over HTTPS with the asset directory structure intact. Audio starts from an explicit user gesture. Keep the app in the foreground for performance because browsers may suspend background audio.
+
+### Contributing and continuing development
+
+Follow [the engineering guide](docs/ENGINEERING.md) and [repository instructions](AGENTS.md): prefer established libraries, SDKs and standard protocols; measure the affected behavior; implement and refactor in bounded iterations; update tests, documentation and relevant tutorials together. [Dependency decisions](docs/DEPENDENCY-DECISIONS.md) distinguish adopted packages from candidates that still require qualification. The [developer workshop](docs/lessons/engineering-iteration.md) explains the optional-panel refactor, independent MIDI checks and startup measurements. `npm run measure:startup` reports the production build's static JavaScript/CSS payload using Vite's manifest.
 
 ## Storage, timing and interoperability
 

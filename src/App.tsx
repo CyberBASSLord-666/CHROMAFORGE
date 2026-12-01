@@ -1,4 +1,3 @@
-import { LiveTrackRackPanel } from './native/LiveTrackRackPanel';
 import { liveTrackRack } from './native/liveTrackRack';
 import type { MidiDeviceProgram } from './devices/program';
 import { collectProjectAudio } from './studio/freeze';
@@ -55,7 +54,6 @@ import {
   type Patch,
   type Project,
 } from './model';
-import { MidiPanel } from './midi/MidiPanel';
 import { Learning } from './learn/Learning';
 import { reportLearnAction, type LearnDestination } from './learn/model';
 import { emptyTimeline, changeTempoPoint } from './timeline/model';
@@ -88,11 +86,11 @@ import { ClipSources } from './composer/ClipSources';
 import { LoopPanel } from './loop/LoopPanel';
 import { Stage } from './stage/Stage';
 import { emptyPhrase } from './loop/phrase';
-import { ProjectDesk } from './ui/ProjectDesk';
 import { FaderBank } from './ui/FaderBank';
 import { Keyboard } from './ui/Keyboard';
 import { Macros } from './ui/Macros';
 import { Dialog } from './ui/Dialog';
+import { OptionalPanelBoundary } from './ui/OptionalPanelBoundary';
 import { WavReceipt } from './ui/WavReceipt';
 import {
   listRecordings, loadLastWav, storeLastWav, watchRecordings, wavStorageError,
@@ -125,6 +123,11 @@ const SoundDesigner = lazy(() =>
   import('./design/Editor').then((m) => ({ default: m.SoundDesigner })),
 );
 const Handbook = lazy(() => import('./ui/Handbook').then((m) => ({ default: m.Handbook })));
+const MidiPanel = lazy(() => import('./midi/MidiPanel').then((m) => ({ default: m.MidiPanel })));
+const ProjectDesk = lazy(() => import('./ui/ProjectDesk').then((m) => ({ default: m.ProjectDesk })));
+const LiveTrackRackPanel = lazy(() =>
+  import('./native/LiveTrackRackPanel').then((m) => ({ default: m.LiveTrackRackPanel })),
+);
 const WAV_DOWNLOAD_SETTING = 'chromaforge.wav-download-mode';
 const loadingPanel = (
   <p className="panel-loading" role="status">
@@ -1758,14 +1761,16 @@ export function App({ instrument: i, takeStartupCommand }: {
                 }}
                 playback={player}
                 nativeRack={
-                  <LiveTrackRackPanel
-                    onReveal={exportEffectTarget === 'rack' ? clearExportEffectTarget : undefined}
-                    engine={i.audio}
-                    player={player}
-                    studio={studio}
-                    onChange={setStudio}
-                    startAudio={start}
-                  />
+                  <OptionalPanelBoundary name="Native track effects">
+                    <LiveTrackRackPanel
+                      onReveal={exportEffectTarget === 'rack' ? clearExportEffectTarget : undefined}
+                      engine={i.audio}
+                      player={player}
+                      studio={studio}
+                      onChange={setStudio}
+                      startAudio={start}
+                    />
+                  </OptionalPanelBoundary>
                 }
                 patch={patch}
                 phrase={loop.phrase}
@@ -1979,7 +1984,11 @@ export function App({ instrument: i, takeStartupCommand }: {
               />
             )}
             {panel === 'commands' && <QuickActions actions={shortcuts} onHelp={(query) => openHelp(query, commandOrigin.current)} />}
-            {panel === 'midi' && <MidiPanel manager={i.midi} recorded={!!patch.recordedBank} />}
+            {panel === 'midi' && (
+              <OptionalPanelBoundary name="MIDI connections">
+                <MidiPanel manager={i.midi} recorded={!!patch.recordedBank} />
+              </OptionalPanelBoundary>
+            )}
             {panel === 'presets' && (
               <PresetManager
                 patch={patch}
@@ -1997,32 +2006,34 @@ export function App({ instrument: i, takeStartupCommand }: {
             {panel === 'projects' && (
               <>
                 <DraftRecovery recovery={drafts} blocked={locked} />
-                <ProjectDesk
-                  name={name}
-                  onNameChange={setName}
-                  sessions={sessions}
-                  isDirty={() => baseline !== serializeProject(pack())}
-                  replaceBlocked={locked}
-                  onSave={save}
-                  onOpen={openSaved}
-                  onDiscardChanges={drafts.discardCurrent}
-                  onBundle={bundleOut}
-                  onNew={newSession}
-                  onExport={projectOut}
-                  onImport={(p) => {
-                    restore(p, newId());
-                    notify('Project imported. Save it to keep a local copy.');
-                  }}
-                  previewWavFirst={previewWavFirst}
-                  onPreviewWavFirst={changeWavDownloadSetting}
-                  recordingFormat={recordingFormat}
-                  onRecordingFormat={changeRecordingFormat}
-                  recordingBusy={rec || encoding}
-                  maxRecordingSeconds={i.audio.recordingSecondsFor(recordingFormat)}
-                  onWav={lastWav || hasSavedWav ? openLastWav : undefined}
-                  onRecordings={() => setRecordingsOpen(true)}
-                  notify={notify}
-                />
+                <OptionalPanelBoundary name="Project desk">
+                  <ProjectDesk
+                    name={name}
+                    onNameChange={setName}
+                    sessions={sessions}
+                    isDirty={() => baseline !== serializeProject(pack())}
+                    replaceBlocked={locked}
+                    onSave={save}
+                    onOpen={openSaved}
+                    onDiscardChanges={drafts.discardCurrent}
+                    onBundle={bundleOut}
+                    onNew={newSession}
+                    onExport={projectOut}
+                    onImport={(p) => {
+                      restore(p, newId());
+                      notify('Project imported. Save it to keep a local copy.');
+                    }}
+                    previewWavFirst={previewWavFirst}
+                    onPreviewWavFirst={changeWavDownloadSetting}
+                    recordingFormat={recordingFormat}
+                    onRecordingFormat={changeRecordingFormat}
+                    recordingBusy={rec || encoding}
+                    maxRecordingSeconds={i.audio.recordingSecondsFor(recordingFormat)}
+                    onWav={lastWav || hasSavedWav ? openLastWav : undefined}
+                    onRecordings={() => setRecordingsOpen(true)}
+                    notify={notify}
+                  />
+                </OptionalPanelBoundary>
               </>
             )}
             {panel === 'guide' && (

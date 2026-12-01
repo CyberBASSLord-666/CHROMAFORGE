@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "workspacePackageVersion": "1.18.1",
+  "nodeVersion": "v24.22.3",
+  "method": "Vite index.html entry plus recursive static imports, each asset counted once. Gzip uses Node zlib default options. Excludes dynamic imports, fonts and audio assets; no browser timing or network compression is inferred.",
+  "manifestSha256": "c19a6e1ed0fdb8b60e54c0d7a23d478a3ea5aed352d4912a5c029008dc230903",
+  "javascript": {
+    "assets": [
+      {
+        "file": "assets/factory-voices-RJq_mNoO.js",
+        "bytes": 86593,
+        "gzipBytes": 29792,
+        "sha256": "8df0cb4a2d797491b44ce99e85ce5e628bf5579dba6aa67b4e52b92fd30179e9"
+      },
+      {
+        "file": "assets/index-z5XM6ERA.js",
+        "bytes": 760311,
+        "gzipBytes": 252369,
+        "sha256": "ccf300a51672bd40c871a887633f0e94bb03c702909706110bb6f43194a87cd2"
+      },
+      {
+        "file": "assets/react-runtime-iatO0Ots.js",
+        "bytes": 221715,
+        "gzipBytes": 68975,
+        "sha256": "185c15f97657dac4d2c267d6e9b3f41722341ed56086f901361efe094da5969c"
+      }
+    ],
+    "totals": {
+      "bytes": 1068619,
+      "gzipBytes": 351136
+    }
+  },
+  "css": {
+    "assets": [
+      {
+        "file": "assets/index-D89QCIOI.css",
+        "bytes": 65779,
+        "gzipBytes": 15415,
+        "sha256": "04d94bcde9b9b3ea0540bd5c65a44ceeb96d9c4c68909ffe7f896e7785ce77eb"
+      }
+    ],
+    "totals": {
+      "bytes": 65779,
+      "gzipBytes": 15415
+    }
+  },
+  "deferredEntries": [
+    {
+      "source": "_DemoAudition-Dkp8L0AY.js",
+      "file": "assets/DemoAudition-Dkp8L0AY.js"
+    },
+    {
+      "source": "_PresetBrowser-C_pwJwvp.js",
+      "file": "assets/PresetBrowser-C_pwJwvp.js"
+    },
+    {
+      "source": "src/composer/MelodyTranscription.tsx",
+      "file": "assets/MelodyTranscription-C5CGpow2.js"
+    },
+    {
+      "source": "src/design/Editor.tsx",
+      "file": "assets/Editor-DjQ80dp4.js"
+    },
+    {
+      "source": "src/devices/DeviceWorkshop.tsx",
+      "file": "assets/DeviceWorkshop-pbvqZiQC.js"
+    },
+    {
+      "source": "src/devices/GraphEditor.tsx",
+      "file": "assets/GraphEditor-DxiCvH7a.js"
+    },
+    {
+      "source": "src/devices/render.ts",
+      "file": "assets/render-DCAIQ6a7.js"
+    },
+    {
+      "source": "src/editor/PhraseEditorBody.tsx",
+      "file": "assets/PhraseEditorBody-D7YOKCgN.js"
+    },
+    {
+      "source": "src/midi/MidiPanel.tsx",
+      "file": "assets/MidiPanel-C5z4Q5Nd.js"
+    },
+    {
+      "source": "src/native/LiveTrackRackPanel.tsx",
+      "file": "assets/LiveTrackRackPanel-zRCf_GZT.js"
+    },
+    {
+      "source": "src/studio/bounceToTimeline.ts",
+      "file": "assets/bounceToTimeline-BA7oOqf9.js"
+    },
+    {
+      "source": "src/studio/consolidateRange.ts",
+      "file": "assets/consolidateRange-iUTljSfj.js"
+    },
+    {
+      "source": "src/studio/glasshouse.ts",
+      "file": "assets/glasshouse-DzAXui8x.js"
+    },
+    {
+      "source": "src/studio/MidiSongImport.tsx",
+      "file": "assets/MidiSongImport-DkfFy6cB.js"
+    },
+    {
+      "source": "src/studio/originalSongs/lastTrain.ts",
+      "file": "assets/lastTrain-B_UT76R_.js"
+    },
+    {
+      "source": "src/studio/originalSongs/longWay.ts",
+      "file": "assets/longWay-C-RqysAt.js"
+    },
+    {
+      "source": "src/studio/portablePassage.ts",
+      "file": "assets/portablePassage-C_IxrlJF.js"
+    },
+    {
+      "source": "src/studio/songMidi.ts",
+      "file": "assets/songMidi-DYF4vpO2.js"
+    },
+    {
+      "source": "src/studio/Studio.tsx",
+      "file": "assets/Studio-B4XynarX.js"
+    },
+    {
+      "source": "src/studio/tidalThread.ts",
+      "file": "assets/tidalThread-bOOHLMW5.js"
+    },
+    {
+      "source": "src/timeline/effectExport.ts",
+      "file": "assets/effectExport-CzeMcWbr.js"
+    },
+    {
+      "source": "src/timeline/package.ts",
+      "file": "assets/package-CgLdyDrn.js"
+    },
+    {
+      "source": "src/timeline/recordingReceipts.ts",
+      "file": "assets/recordingReceipts-CXA_Fixe.js"
+    },
+    {
+      "source": "src/timeline/TimelineWorkspace.tsx",
+      "file": "assets/TimelineWorkspace-DZl5sxln.js"
+    },
+    {
+      "source": "src/ui/Handbook.tsx",
+      "file": "assets/Handbook-vI9HXlP-.js"
+    },
+    {
+      "source": "src/ui/ProjectDesk.tsx",
+      "file": "assets/ProjectDesk-C48zsWgO.js"
+    },
+    {
+      "source": "src/ui/Recordings.tsx",
+      "file": "assets/Recordings-Bynx-_X-.js"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 {
   "name": "chromaforge",
-  "version": "1.18.0",
+  "version": "1.18.1",
   "private": true,
   "type": "module",
   "description": "Play color. A browser-native spectral synthesizer and phrase workstation.",
@@ -13,6 +13,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --import tsx --test tests/*.test.*",
     "test:e2e": "playwright test",
+    "measure:startup": "node scripts/measure-startup.mjs",
     "start": "node scripts/play.mjs"
   },
   "dependencies": {
@@ -30,6 +31,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "fake-indexeddb": "^6.2.4",
+    "midi-file": "1.2.4",
     "tsx": "^4.20.6",
     "typescript": "~5.9.3",
     "vite": "^7.3.8"

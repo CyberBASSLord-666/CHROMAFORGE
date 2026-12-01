@@ -1,0 +1,116 @@
+{
+  "version": "1.18.1",
+  "date": "2026-12-01",
+  "kind": "local-development-acceptance",
+  "baselineSiteSourceCommit": "df37090e100a1a38696cec8ab429affe5a521c59",
+  "files": [
+    {
+      "path": "e2e/optional-panels.spec.ts",
+      "sha256": "0cec937b346e8c7bbea1f3f89f981b65003844c07e701586b2312328d3120d0b"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "2ac29d02858bc8d68a6f1a0d4faaece5155bc541256a205002ee320e53a69298"
+    },
+    {
+      "path": "package.json",
+      "sha256": "96b1836c9b35ad2be60f9815be6dcfd7c84a317354f90c78d4e0c2cfabd931ca"
+    },
+    {
+      "path": "scripts/measure-startup.mjs",
+      "sha256": "896a7030a1f3e68402fff4574c3bf5b0925889489a497bd1276b5e6cf8cdd8d8"
+    },
+    {
+      "path": "src/App.tsx",
+      "sha256": "70251a4e37297b334c72f1af2642e6bb9c8e0f3fd32b535dfdb9012c6e30ce44"
+    },
+    {
+      "path": "src/editor/PhraseEditor.tsx",
+      "sha256": "1e3cee2e77ffc9d0d14206dbba0c5090aef0b92e5c890aa615e7b6601150da32"
+    },
+    {
+      "path": "src/editor/PhraseEditorBody.tsx",
+      "sha256": "efd4ac00e0fada8f65ae3e52e9e2ecd891d4a014024c458c08ca620af3e68a6f"
+    },
+    {
+      "path": "src/ui/OptionalPanelBoundary.tsx",
+      "sha256": "c122434b568a87d01eacb6ccc3d5e04e0cdc56da592882d091f0f6c074489385"
+    },
+    {
+      "path": "tests/browser/optional-panels.html",
+      "sha256": "db6ef602014563d4a692271d3f132d1829fa4e42a7b3514d9a6760a073f80459"
+    },
+    {
+      "path": "tests/browser/optional-panels.tsx",
+      "sha256": "a79d119568f33d051cf7f6f6348c16ecbcc175cde054f00c896baecfefdd4e4c"
+    },
+    {
+      "path": "tests/midi-interop.test.ts",
+      "sha256": "4512295439811dd9e0b75cfd5af86b451154f3bf2eeb34d0d7f7a85df8fc845a"
+    },
+    {
+      "path": "tests/read-midi.ts",
+      "sha256": "3b688b74c3d28b0c8395e246461f1d0bb8a5bffe115177c510bf77d2d41b0533"
+    },
+    {
+      "path": "vite.config.ts",
+      "sha256": "a3c18a0a87ca7a4482015f0f2cc4b77598bb5e71f3f469265b2a00f158ffb9bf"
+    }
+  ],
+  "modelTests": {
+    "total": 648,
+    "passed": 648,
+    "failed": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMilliseconds": 125012.854107
+  },
+  "focusedMidiTests": {
+    "passed": 69,
+    "total": 69,
+    "files": 14,
+    "strictTypes": "passed"
+  },
+  "build": {
+    "modulePaths": "passed",
+    "typescript": "passed",
+    "vite": "passed",
+    "standaloneArchive": "created"
+  },
+  "browserFixture": {
+    "urlPath": "/tests/browser/optional-panels.html",
+    "environment": "managed Chrome development preview",
+    "passed": 4,
+    "total": 4,
+    "caughtErrors": [
+      "Error: Expected fixture lazy module failure"
+    ],
+    "uncaughtErrors": [],
+    "checks": [
+      "Loading retains the real Dialog and independent stateful control",
+      "Rejected lazy module is caught locally; sibling state, ticking and focus survive",
+      "Independent lazy module resolves and responds after the other module fails",
+      "Original Close action works and releases sibling timer"
+    ]
+  },
+  "actualAppChecks": [
+    "Project desk first-open loading and controls",
+    "Project Close focus and Escape",
+    "MIDI connections first-open loading and Close",
+    "Phrase editor Add note and Undo",
+    "Phrase editor transient snap reset from0.5 to0.25 on close/reopen"
+  ],
+  "startupEvidence": [
+    "startup-1.18.0.json",
+    "startup-1.18.1.json"
+  ],
+  "independentStartupReview": "Both before archive and after build static import closures independently parsed; asset bytes, gzip and SHA-256 exactly matched",
+  "npmAudit": "npm-audit-2026-12-01.json",
+  "qualification": "Local development UI/model/build evidence; hosted release gates recorded separately. No new physical hardware, first-paint timing, CPU or audio dropout qualification is inferred.",
+  "productionRegression": {
+    "file": "e2e/optional-panels.spec.ts",
+    "discovery": "1 test found",
+    "execution": "not included in this local checkpoint; hosted release gate records the result"
+  }
+}

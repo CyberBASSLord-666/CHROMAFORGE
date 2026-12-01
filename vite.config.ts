@@ -5,6 +5,8 @@ export default defineConfig({
   base: './',
   esbuild: { jsx: 'automatic' },
   build: {
+    // The supported manifest lets local checks measure the complete static import graph.
+    manifest: true,
     assetsInlineLimit: 0,
     rollupOptions: {
       output: {

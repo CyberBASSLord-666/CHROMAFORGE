@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "version": "1.18.0",
+  "sourceCommit": "df37090e100a1a38696cec8ab429affe5a521c59",
+  "method": "Initial HTML module script and modulepreload links, gzip per file with Node zlib default options; excludes dynamic imports, CSS, fonts and audio assets.",
+  "nodeVersion": "v24.22.3",
+  "assets": [
+    {
+      "file": "assets/index-BcKEUhZb.js",
+      "bytes": 851151,
+      "gzipBytes": 280644,
+      "sha256": "e76d3bbe0d91ec200591cbc02cbf6a4390a47bd8797a9aa605437bcb1a0d9e27"
+    },
+    {
+      "file": "assets/react-runtime-iatO0Ots.js",
+      "bytes": 221715,
+      "gzipBytes": 68975,
+      "sha256": "185c15f97657dac4d2c267d6e9b3f41722341ed56086f901361efe094da5969c"
+    },
+    {
+      "file": "assets/factory-voices-RJq_mNoO.js",
+      "bytes": 86593,
+      "gzipBytes": 29792,
+      "sha256": "8df0cb4a2d797491b44ce99e85ce5e628bf5579dba6aa67b4e52b92fd30179e9"
+    }
+  ],
+  "totals": {
+    "bytes": 1159459,
+    "gzipBytes": 379411
+  }
+}

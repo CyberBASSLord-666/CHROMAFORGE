@@ -4,6 +4,16 @@ These results cover CHROMAFORGE’s local instrument, packaged application and d
 
 ## Playing latency
 
+### Initial JavaScript payload in 1.18.1
+
+The optional-panel refactor uses the existing React/Vite stack. It defers the Phrase editor body, MIDI connections, Project desk and native-rack controls. The production entry plus its recursively imported static JavaScript totals **1,068,619 bytes**, down from **1,159,459** in 1.18.0. Per-file gzip totals fall from **379,411 to 351,136 bytes**. The reduction is **90,840 raw bytes (7.83%)**, or **28,275 gzip bytes (7.45%)**. The independently cacheable React and factory-voice chunks are unchanged.
+
+The baseline was measured from the 1.18.0 HTML entry and its two static module imports. The after measurement traverses Vite's standard manifest, counting each static asset once. Both use Node 24.22.3 and default `zlib.gzipSync` options. Reproduce with `npm run build` followed by `npm run measure:startup`. [Baseline asset hashes](evidence/startup-1.18.0.json) · [After measurement and deferred entries](evidence/startup-1.18.1.json) · [Method walkthrough](lessons/engineering-iteration.md)
+
+This is a payload comparison, not a new startup-time or audio-latency benchmark. Dynamic panel downloads, fonts and audio assets are excluded; the complete application is not 7.83% smaller. First-open latency, real network compression, mobile CPU and total memory need separate measurements. The playing-latency observations below retain their original version and environment scope.
+
+### Existing event-to-audio observations
+
 A browser automation driver pressed and released A 24 times through a fresh profile. Each keyboard event captured the active audio clock. An independent AudioWorklet monitored the post-master analyser and timestamped the first sample over 0.006 of full scale following at least 65 ms of quiet. The instrument used a 2 ms sine attack and its standard master dynamics. The observer ran on a silent parallel output. FFprobe independently decoded the resulting stereo 16-bit capture. The local server and virtual audio backend ran on Linux at 44.1 kHz.
 
 | Browser | Trials | Event to first output sample, median | 95th percentile | Maximum | First render of Start audio | Audio activation |

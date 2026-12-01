@@ -40,3 +40,7 @@ The in-app **Learn** coach checks the action you perform. These written workshop
 - [Native session processing](../NATIVE-SESSION-TUTORIAL.md): independent desktop chains, vendor programs and parameter movement.
 
 For each exercise, keep the editable project and listen to its exported audio. A successful save proves that the settings are retained; the rendered result checks what those settings actually do. [Learning controls](../learning.md) explains practice credit, replay and resuming a workshop. [Verification](../../VERIFICATION.md) records measured results and the distinction between software checks and physical equipment qualification.
+
+## Developer workshops
+
+[Reuse a foundation and measure the result](engineering-iteration.md) walks through React panel loading and failure containment, Vite startup measurements, independent MIDI interoperability checks and the standard dependency inventory. This engineering workshop is separate from the 67 musician lessons and does not change their IDs, activity checks or saved progress.

@@ -26,6 +26,7 @@ const paths = [
   'playwright.config.ts',
   'tsconfig.json',
   'vite.config.ts',
+  'AGENTS.md',
   'README.md',
   'VERIFICATION.md',
 ];
