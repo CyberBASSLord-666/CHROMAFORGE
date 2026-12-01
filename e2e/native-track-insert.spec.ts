@@ -145,7 +145,7 @@ test('two arrangement tracks keep independent native prints, bypass, range and p
     expect(option).toBeTruthy();
     await picker.selectOption(option!);
     if (!(await insert.evaluate((n) => (n as HTMLDetailsElement).open)))
-      await insert.locator('summary').click();
+      await insert.locator(':scope > summary').click();
     const control = insert.getByLabel('Effect parameter');
     await expect(control).toBeVisible();
     const id = await control

@@ -104,7 +104,7 @@ async function openWithScore(page: Page, url: string, json: Buffer) {
   await btn(page, 'Studio').click();
   await btn(page.getByRole('region', { name: 'Multitrack studio' }), 'Mixer').click();
   const rack = page.locator('details.native-track-rack');
-  await rack.locator('summary').click();
+  await rack.locator(':scope > summary').click();
   return rack;
 }
 async function chooseParameter(rack: Locator, channel: string, prefix = 'output_gain') {
@@ -327,7 +327,7 @@ test(title, async ({ page, browser, baseURL }, info) => {
     await expect(notice).toContainText('High reed');
     await btn(notice, 'Open print controls for High reed').click();
     const insert = next.locator('details.track-native-insert');
-    await expect(insert.locator('summary')).toBeFocused();
+    await expect(insert.locator(':scope > summary')).toBeFocused();
     await expect(insert).toContainText('High reed');
     await insert
       .getByRole('combobox', { name: 'Effect parameter', exact: true })
@@ -338,7 +338,7 @@ test(title, async ({ page, browser, baseURL }, info) => {
       insert.getByRole('spinbutton', { name: 'Parameter position (%)', exact: true }),
     ).toHaveValue('55');
     await btn(notice, 'Open live track effects').click();
-    await expect(restored.locator('summary')).toBeFocused();
+    await expect(restored.locator(':scope > summary')).toBeFocused();
   } finally {
     await fresh.close();
   }
@@ -374,7 +374,7 @@ test(title, async ({ page, browser, baseURL }, info) => {
     await expect(btn(notice, 'Record live mix')).toHaveCount(0);
     await btn(notice, 'Open print controls for House kit').click();
     const drumInsert = portable.locator('details.track-native-insert');
-    await expect(drumInsert.locator('summary')).toBeFocused();
+    await expect(drumInsert.locator(':scope > summary')).toBeFocused();
     await expect(drumInsert).toContainText('House kit');
     await expect(drumInsert).toContainText('open the desktop companion');
   } finally {

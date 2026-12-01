@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-01",
+  "candidateSource": "01ea96bf9dca235d67a78e07a7303c5df388006d",
+  "run": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46617000199",
+  "artifactId": 15471775786,
+  "status": "Audio assertions passed; the complete browser scenario failed at a later ambiguous focus locator. This is not a complete release-gate pass.",
+  "processor": "Installed CHOW Tape Model VST3, two persistent instances, Linux hosted Chrome 158.0.8127.88",
+  "measurements": {
+    "source": "Installed CHOW Tape Model, two persistent instances and real browser recorder",
+    "channelLatency": [
+      {
+        "trackId": "28e575a9-8086-4adc-9ac6-140520db2eaf",
+        "latencyFrames": 33
+      },
+      {
+        "trackId": "97761674-764c-46f9-89af-1ecc052a3749",
+        "latencyFrames": 38
+      }
+    ],
+    "gainPercent": {
+      "normal": [
+        50,
+        55
+      ],
+      "quiet": [
+        22,
+        55
+      ],
+      "bypassed": [
+        "bypassed",
+        30
+      ]
+    },
+    "normal": {
+      "rate": 44100,
+      "frames": 127872,
+      "channels": [
+        {
+          "attackFrame": 27625,
+          "level": 0.0416959700368464,
+          "fundamental": 0.05711681737380282,
+          "otherPitch": 2.966814206163236e-07
+        },
+        {
+          "attackFrame": 27625,
+          "level": 0.05869202994872685,
+          "fundamental": 0.08091044644791695,
+          "otherPitch": 1.0976514526205143e-07
+        }
+      ],
+      "onsetDifferenceMs": 0,
+      "sha256": "3a09ba783acbcdc7285318193240c04265730823db0445d50812bbf714904563"
+    },
+    "quiet": {
+      "rate": 44100,
+      "frames": 128768,
+      "channels": [
+        {
+          "attackFrame": 27625,
+          "level": 0.006026370626824575,
+          "fundamental": 0.00825623059227856,
+          "otherPitch": 1.6938546684802016e-07
+        },
+        {
+          "attackFrame": 27625,
+          "level": 0.05868345649752403,
+          "fundamental": 0.08091043138702167,
+          "otherPitch": 7.350101171343938e-07
+        }
+      ],
+      "onsetDifferenceMs": 0,
+      "sha256": "6c116db0dceb494aa2ddec7dee53920e374d4d7500d09284e5b70c5203f57cec"
+    },
+    "bypassed": {
+      "rate": 44100,
+      "frames": 128768,
+      "channels": [
+        {
+          "attackFrame": 28067,
+          "level": 0.05522917805331859,
+          "fundamental": 0.0757508416784384,
+          "otherPitch": 3.501852426470463e-07
+        },
+        {
+          "attackFrame": 28067,
+          "level": 0.010430667607850545,
+          "fundamental": 0.014388287856789373,
+          "otherPitch": 2.4396302807480306e-07
+        }
+      ],
+      "onsetDifferenceMs": 0,
+      "sha256": "12126625f3c631f15d1522f55bd5e75ffd01f4b6e59b071eee71f91b2bf39fd2"
+    }
+  },
+  "measurementBoundary": "Onset detection compares approximately 5 ms RMS windows. Zero reported difference establishes agreement at that probe resolution, not a one-sample physical latency measurement.",
+  "independentCheck": "Retained WAVs were reread; SHA-256 values and recomputed probes matched the JSON. Every original pitch-isolation, gain-ratio, onset and unclipped-output assertion passed.",
+  "failure": {
+    "spec": "e2e/live-track-rack.spec.ts",
+    "line": 330,
+    "cause": "The descendant summary locator matched both the outer Native track insert and new nested Native parameter automation.",
+    "correction": "Select :scope > summary for the outer-panel action and focus assertions. Focus and PCM acceptance criteria remain unchanged.",
+    "notCompletedInThisRun": [
+      "focus/copy-settings flow after the failing assertion",
+      "subsequent standalone branch"
+    ]
+  }
+}

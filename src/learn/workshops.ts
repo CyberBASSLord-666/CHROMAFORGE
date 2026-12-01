@@ -581,13 +581,13 @@ export const WORKSHOPS: readonly Lesson[] = [
       ),
       task(
         'Shape that channel',
-        'Expand Channel devices on that track. Raise or lower the low shelf a little, or enable Compressor. Use Bypass to compare. Use Reset devices if you prefer the original sound.',
+        'Expand Channel devices on that track. Raise or lower the low shelf a little, or enable Compressor. Use Bypass to compare. If an edit changes insert latency, playback stops to rebuild alignment; restart from Arrange to hear the change. Use Reset devices if you prefer the original sound.',
         'devices-edited',
         'mixer',
       ),
       task(
         'Export the processed track',
-        'Stop Studio, open Export song and choose One track stem · WAV. Select Stem track, choose an effects tail and Render WAV. The stem includes its track level, pan and effects and begins at the same time as the mix.',
+        'If a latency change stopped playback, choose Arrange → Play arrangement to hear the processed result. Stop Studio if it is playing, then open Export song and choose One track stem · WAV. Select Stem track, choose an effects tail and Render WAV. The stem includes its track level, pan and effects and begins at the same time as the mix.',
         'studio-stem-exported',
         'song-export',
       ),

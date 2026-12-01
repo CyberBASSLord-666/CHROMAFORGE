@@ -80,7 +80,7 @@ test('shared sends produce a timed echo and a room tail, group mute silences the
   await page.goto('./');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Mixer', exact: true }).click();
-  await page.locator('.studio-buses summary').click();
+  await page.locator('.studio-buses > summary').click();
   await page.getByRole('button', { name: 'Add group', exact: true }).click();
   await page.locator('.track-sends summary').click();
   await page.getByLabel('Output group for Pulse').selectOption({ label: 'Group 1' });

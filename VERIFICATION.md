@@ -34,6 +34,23 @@ Playwright discovery identifies **280 production-browser scenarios** and **133 p
 
 The [release workflow](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/workflows/check.yml) independently validates the checksum-pinned distribution with Chrome, Edge and the packaged desktop/native gates before publishing a GitHub release. The native package checks now include the new program/authorization/automation contracts. Inspect the published release's actual run for its final hosted results; this local verification record does not predeclare a CI outcome. The [release notes](docs/releases/1.18.0.md), [production roadmap](docs/PRODUCTION-ROADMAP.md), [workflow comparison](docs/SUITE-WORKFLOWS.md) and [device inventory](docs/SUITE-DEVICES.md) preserve the remaining software and physical qualification work.
 
+The [first 1.18 candidate](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46617000199) reproduced the submitted ZIP checksum and passed the Windows/macOS native, CoreMIDI and Android gates. Release publication was withheld. Its terminal production and packaged browser results were:
+
+| First-candidate gate | Passed | Failures retained for correction |
+| --- | --- | --- |
+| Chrome production | 276/280 | Repeat control lookup, a workshop's obsolete transport expectation, nested native-summary focus and nested return-summary lookup. |
+| Edge production | 276/280 | The same four cases as Chrome. |
+| Native Windows Edge package | 129/133 | The same four cases as Chrome. |
+| Native macOS WebKit package | 127/133 | The four Windows cases, plus two live envelope probes that discarded the actual 48 kHz output. |
+
+The Repeat controls now use their exact combobox roles. Finishing scene capture is explicitly required to leave transport stopped. The producer workshop now asserts the intentional stop and notice when enabling a latency-changing compressor, restarts the arrangement, verifies the processor remains enabled and retains its processed-WAV-only completion requirement. Its instructions explain that restart. Native and return panel selectors identify the direct summary child; the focus and audio requirements remain intact. The live envelope probes use the actual output sample rate, retain the original probe times, prepare only the dry reference source through the existing resampler and independently calculate gain or pan. Their six-decimal live comparisons, exact 44.1 kHz offline checks and stem/reopened-project byte comparisons are unchanged. The live envelope tests do not independently validate the resampler algorithm.
+
+The installed Linux rack test retained three real CHOW Tape Model recordings with independent control behavior, pitch isolation and aligned detected onsets, then failed at the nested-summary focus locator. The retained WAVs were independently reread and matched their measurement JSON and hashes. Zero onset difference here is measured with approximately 5 ms RMS windows, not a physical sample-accurate interface claim. Later interactions in that failed scenario remain unverified by this first run. [Measured native rack checkpoint and incomplete-test boundary](docs/evidence/1.18-native-rack-checkpoint.json)
+
+The complete rack-macro scenario passed on the native Windows package. All seven downloaded WAVs contained 88200 stereo frames at 44.1 kHz. Variation recall, Undo, Redo and project reopen produced zero peak and RMS difference against their saved references. The independently derived parallel-filter transfer differed by at most 4.40e-8. [Macro measurements and source/run identity](docs/evidence/1.18-rack-macro-checkpoint.json)
+
+The 65-check development-browser digest above identifies the audio source actually measured. Subsequent runtime edits changed two workshop instruction strings only; the hosted-candidate corrections otherwise concern tests and verification evidence. The final release workflow must still validate the complete corrected package before publication; no earlier partial run is counted as a passed release.
+
 ## Version 1.17.0
 
 The full model suite passed all 540 tests locally with no failures, skips or cancellations, including three new measurement regressions. The 40 focused playback/capture checks, including the shared-stop regression, also passed. TypeScript validation, module-path checks and the production build passed. Inspect the published release's run below for the final production-browser and platform results.

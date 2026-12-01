@@ -1,0 +1,210 @@
+{
+  "date": "2026-12-01",
+  "candidateSource": "01ea96bf9dca235d67a78e07a7303c5df388006d",
+  "run": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46617000199",
+  "artifactId": 15472365272,
+  "environment": "Native Windows Edge, unpacked checksum-pinned 1.18 distribution",
+  "scenario": "e2e/rack-macros.spec.ts",
+  "status": "This complete rack-macro scenario passed. The enclosing packaged suite passed 129/133 and withheld the release for separate UI/test failures.",
+  "measurements": {
+    "renders": {
+      "dry": {
+        "file": "dry.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      },
+      "bright": {
+        "file": "bright.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      },
+      "dark": {
+        "file": "dark.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      },
+      "recalled": {
+        "file": "recalled.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      },
+      "undone": {
+        "file": "undone.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      },
+      "redone": {
+        "file": "redone.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      },
+      "reopened": {
+        "file": "reopened.wav",
+        "bytes": 705658,
+        "rate": 44100,
+        "frames": 88200,
+        "channels": 2
+      }
+    },
+    "comparisons": {
+      "brightVersusDark": {
+        "actualLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceEnergy": 267.7710717679871,
+        "relativeRmsError": 1.178746676506374,
+        "peakError": 0.0918167233467102
+      },
+      "recalled": {
+        "actualLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceEnergy": 1097.2053501207545,
+        "relativeRmsError": 0,
+        "peakError": 0
+      },
+      "undone": {
+        "actualLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceEnergy": 267.7710717679871,
+        "relativeRmsError": 0,
+        "peakError": 0
+      },
+      "redone": {
+        "actualLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceEnergy": 1097.2053501207545,
+        "relativeRmsError": 0,
+        "peakError": 0
+      },
+      "reopened": {
+        "actualLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceLayout": [
+          44100,
+          2,
+          88200
+        ],
+        "referenceEnergy": 1097.2053501207545,
+        "relativeRmsError": 0,
+        "peakError": 0
+      }
+    },
+    "errors": [],
+    "transfer": [
+      {
+        "variation": "Bright",
+        "frequencyHz": 500,
+        "channel": 0,
+        "referenceAmplitude": 0.08544931286565977,
+        "actual": 0.9994279654089793,
+        "expected": 0.9994279616969833
+      },
+      {
+        "variation": "Bright",
+        "frequencyHz": 500,
+        "channel": 1,
+        "referenceAmplitude": 0.08544931286565977,
+        "actual": 0.9994279654089793,
+        "expected": 0.9994279616969833
+      },
+      {
+        "variation": "Bright",
+        "frequencyHz": 6000,
+        "channel": 0,
+        "referenceAmplitude": 0.08544860886287822,
+        "actual": 0.8631587468007268,
+        "expected": 0.8631587451450361
+      },
+      {
+        "variation": "Bright",
+        "frequencyHz": 6000,
+        "channel": 1,
+        "referenceAmplitude": 0.08544860886287822,
+        "actual": 0.8631587468007268,
+        "expected": 0.8631587451450361
+      },
+      {
+        "variation": "Dark",
+        "frequencyHz": 500,
+        "channel": 0,
+        "referenceAmplitude": 0.08544931286565977,
+        "actual": 0.4203376879567708,
+        "expected": 0.42033764396440737
+      },
+      {
+        "variation": "Dark",
+        "frequencyHz": 500,
+        "channel": 1,
+        "referenceAmplitude": 0.08544931286565977,
+        "actual": 0.4203376879567708,
+        "expected": 0.42033764396440737
+      },
+      {
+        "variation": "Dark",
+        "frequencyHz": 6000,
+        "channel": 0,
+        "referenceAmplitude": 0.08544860886287822,
+        "actual": 0.49890148588823247,
+        "expected": 0.4989014807282177
+      },
+      {
+        "variation": "Dark",
+        "frequencyHz": 6000,
+        "channel": 1,
+        "referenceAmplitude": 0.08544860886287822,
+        "actual": 0.49890148588823247,
+        "expected": 0.4989014807282177
+      }
+    ],
+    "brightToDarkHighToneRatio": 1.7301186130243313,
+    "savedVersion": 18
+  },
+  "maximumTransferRatioError": 4.399236341878776e-08,
+  "comparisonBoundary": "Generated 500 Hz and 6 kHz input. The reference is an independently derived parallel Butterworth transfer, with float32 stems and exact recorded variation/reopen comparisons."
+}

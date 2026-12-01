@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { dismissWavReceipt } from './wav-receipt';
+import { pcmReaderAtRate } from '../src/timeline/dsp';
 
 test.use({ hasTouch: true });
 
@@ -47,33 +48,66 @@ const timeline = (page: Page) =>
     .getByRole('navigation', { name: 'Workspace views' })
     .getByRole('button', { name: 'Timeline', exact: true });
 
+type LiveProbeCapture = { sampleRate: number; probes: number[][] };
+// Convert only the known dry PCM. Envelope and pan expectations below remain
+// independent, and the offline 44.1 kHz golden comparisons remain unchanged.
+function drySourceAtRate(sampleRate: number) {
+  return pcmReaderAtRate({
+    id: 'clip-envelope-fixture', name: 'Two voices.wav', bytes: 44 + frames * 4,
+    sampleRate: rate, channels: 2, frames, duration: frames / rate,
+  }, sampleRate, {
+    readFrames: async (start, count) => [0, 1].map(ch => Float32Array.from({ length: count }, (_, i) =>
+      start + i >= 0 && start + i < frames ? original(start + i, ch) / 32768 : 0)),
+  });
+}
+
 async function liveSamples(page: Page, probeFrames: number[]) {
-  await page.evaluate((probeFrames) => {
-    const probes: number[][] = [];
-    Object.assign(window, { clipProbes: probes });
+  await page.evaluate(({ probeFrames, sourceRate }) => {
+    const capture: LiveProbeCapture = { sampleRate: 0, probes: [] };
+    let context: BaseAudioContext | undefined;
     let frame = 0;
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      const result = start.apply(this, args);
       const buffer = this.buffer;
-      if (buffer?.numberOfChannels === 2 && buffer.sampleRate === 44100 && !this.loop) {
-        for (const i of probeFrames)
+      if (buffer?.numberOfChannels === 2 && !this.loop &&
+        !(this.context instanceof OfflineAudioContext) && buffer.sampleRate === this.context.sampleRate &&
+        (!context || this.context === context)) {
+        context = this.context;
+        capture.sampleRate = context.sampleRate;
+        for (const sourceFrame of probeFrames) {
+          // Retain the authored probe times, including just after the 0.5 s step.
+          const i = Math.round(sourceFrame * capture.sampleRate / sourceRate);
           if (i >= frame && i < frame + buffer.length) {
-            probes.push([
+            capture.probes.push([
               i,
               buffer.getChannelData(0)[i - frame],
               buffer.getChannelData(1)[i - frame],
             ]);
           }
+        }
         frame += buffer.length;
       }
-      return start.apply(this, args);
+      return result;
     };
-  }, probeFrames);
-  await page.getByRole('button', { name: 'Play timeline', exact: true }).click();
+    const hook = AudioBufferSourceNode.prototype.start;
+    Object.assign(window, { clipProbes: capture, restoreClipProbes: () => {
+      if (AudioBufferSourceNode.prototype.start === hook) AudioBufferSourceNode.prototype.start = start;
+    } });
+  }, { probeFrames, sourceRate: rate });
   const live = () =>
-    page.evaluate(() => (window as Window & { clipProbes: number[][] }).clipProbes);
-  await expect.poll(async () => (await live()).length).toBe(probeFrames.length);
-  return live();
+    page.evaluate(() => (window as unknown as { clipProbes: LiveProbeCapture }).clipProbes);
+  try {
+    await page.getByRole('button', { name: 'Play timeline', exact: true }).click();
+    await expect.poll(async () => (await live()).probes.length).toBe(probeFrames.length);
+    return await live();
+  } finally {
+    await page.evaluate(() => {
+      const state = window as Window & { restoreClipProbes?: () => void };
+      state.restoreClipProbes?.();
+      delete state.restoreClipProbes;
+    });
+  }
 }
 
 test('clip volume point edits reach the live stereo buffers, master, stem and portable project', async ({
@@ -166,9 +200,20 @@ test('clip volume point edits reach the live stereo buffers, master, stem and po
   // Read the actual live AudioBufferSource buffers at independent frame positions.
   const probeFrames = [10003, 22051, 31519, 44387, 77111];
   const probeReadback = await liveSamples(page, probeFrames);
-  for (const [i, l, r] of probeReadback) {
-    expect(l).toBeCloseTo((original(i, 0) / 32768) * level(i), 6);
-    expect(r).toBeCloseTo((original(i, 1) / 32768) * level(i), 6);
+  const dry = drySourceAtRate(probeReadback.sampleRate);
+  const liveVerification = await Promise.all(probeReadback.probes.map(async ([i, l, r]) => {
+    const [left, right] = await dry.readFrames(i, 1);
+    const gain = level(i / probeReadback.sampleRate * rate);
+    return { outputFrame: i, second: i / probeReadback.sampleRate,
+      observed: [l, r], expected: [left[0] * gain, right[0] * gain] };
+  }));
+  await writeFile(info.outputPath('clip-volume-live-probes.json'), JSON.stringify({
+    sourceRate: rate, sampleRate: probeReadback.sampleRate, requestedSourceFrames: probeFrames,
+    probes: liveVerification,
+  }, null, 2));
+  for (const probe of liveVerification) {
+    expect(probe.observed[0]).toBeCloseTo(probe.expected[0], 6);
+    expect(probe.observed[1]).toBeCloseTo(probe.expected[1], 6);
   }
   const master = await mix(page);
   expect(master.readUInt16LE(20)).toBe(3);
@@ -221,7 +266,8 @@ test('clip volume point edits reach the live stereo buffers, master, stem and po
         points,
         maxAmplitudeError: maxError,
         samplesComparedPerChannel: frames - 800,
-        liveProbes: probeReadback,
+        liveSampleRate: probeReadback.sampleRate,
+        liveProbes: probeReadback.probes,
         stemAndRestoredMasterEqual: true,
         masterSha256: createHash('sha256').update(master).digest('hex'),
       },
@@ -270,20 +316,29 @@ test('pan envelopes move real stereo playback, rendered mix and stem and reopen 
   await expect(control.locator('summary')).toContainText('3 points');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  const expected = (i: number) => {
-    const pan = Math.min(1, Math.max(-1, (i / rate - 1) * 2));
-    const left = original(i, 0) / 32768,
-      right = original(i, 1) / 32768;
+  const panned = (second: number, left: number, right: number) => {
+    const pan = Math.min(1, Math.max(-1, (second - 1) * 2));
     const angle = ((pan < 0 ? pan + 1 : pan) * Math.PI) / 2;
     return pan < 0
       ? [left + right * Math.cos(angle), right * Math.sin(angle)]
       : [left * Math.cos(angle), right + left * Math.sin(angle)];
   };
-  const probes = await liveSamples(page, [10003, 22051, 31519, 44387, 77111]);
-  for (const [i, left, right] of probes) {
-    const [l, r] = expected(i);
-    expect(left).toBeCloseTo(l, 6);
-    expect(right).toBeCloseTo(r, 6);
+  const expected = (i: number) => panned(i / rate, original(i, 0) / 32768, original(i, 1) / 32768);
+  const probeFrames = [10003, 22051, 31519, 44387, 77111];
+  const capture = await liveSamples(page, probeFrames);
+  const probes = capture.probes, dry = drySourceAtRate(capture.sampleRate);
+  const liveVerification = await Promise.all(probes.map(async ([i, left, right]) => {
+    const source = await dry.readFrames(i, 1);
+    return { outputFrame: i, second: i / capture.sampleRate, observed: [left, right],
+      expected: panned(i / capture.sampleRate, source[0][0], source[1][0]) };
+  }));
+  await writeFile(info.outputPath('clip-pan-live-probes.json'), JSON.stringify({
+    sourceRate: rate, sampleRate: capture.sampleRate, requestedSourceFrames: probeFrames,
+    probes: liveVerification,
+  }, null, 2));
+  for (const probe of liveVerification) {
+    expect(probe.observed[0]).toBeCloseTo(probe.expected[0], 6);
+    expect(probe.observed[1]).toBeCloseTo(probe.expected[1], 6);
   }
   const master = await mix(page);
   expect(master.readUInt16LE(20)).toBe(3);
@@ -332,6 +387,7 @@ test('pan envelopes move real stereo playback, rendered mix and stem and reopen 
         frames,
         channels: 2,
         maxError,
+        liveSampleRate: capture.sampleRate,
         probes,
         comparedFramesPerChannel: frames - 800,
         stemAndRestoredMasterEqual: true,

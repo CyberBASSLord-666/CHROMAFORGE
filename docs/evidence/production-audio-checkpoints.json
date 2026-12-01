@@ -285,6 +285,11 @@
     "fileCount": 421,
     "sha256": "059eebd20aa9d2e2a511b509cb91007eaa354a4a52407fa16019dc6d80f02602"
   },
+  "postMeasurementRuntimeChanges": {
+    "files": ["src/learn/workshops.ts"],
+    "scope": "Two producer-workshop instruction strings explain the intentional transport stop after an insert-latency edit and restarting from Arrange. No audio, scheduling, rendering or fixture code changed after this 65-check measurement batch.",
+    "validation": "Focused learning, clip-launch and latency model checks passed; the complete corrected distribution remains subject to the release workflow."
+  },
   "localGates": {
     "modelTests": {
       "passed": 643,

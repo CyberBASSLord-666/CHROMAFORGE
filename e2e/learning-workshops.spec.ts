@@ -216,7 +216,23 @@ test('a producer adjusts a real FM envelope, saves a project, and receives credi
   await compressor.check();
   await expect(compressor).toBeChecked();
   await head(page, 'Export the processed track');
+  // Enabling the native channel compressor changes the alignment plan. The
+  // transport stops intentionally, and the processed song must restart cleanly.
+  await expect(button(studio, 'Stop studio')).toBeDisabled();
+  await expect(studio.locator('.studio-mode')).toHaveText('Stopped');
+  await expect(studio.getByRole('alert')).toHaveText(
+    'Insert latency changed. Playback stopped at the current beat; restart to use the new alignment.',
+  );
+  await button(studio, 'Arrange').click();
+  await button(studio, 'Play arrangement').click();
+  await expect(studio.locator('.studio-mode')).toHaveText('Arrangement live');
+  await expect(button(studio, 'Stop studio')).toBeEnabled();
+  await expect(studio.getByRole('alert')).toHaveCount(0);
+  await button(studio, 'Mixer').click();
+  await channel.getByLabel('Channel devices for ' + track, { exact: true }).click();
+  await expect(compressor).toBeChecked();
   await button(studio, 'Stop studio').click();
+  await expect(studio.locator('.studio-mode')).toHaveText('Stopped');
   await button(coach(page), 'Show Export song').click();
   const out = page.locator('#learn-song-export');
   await out.getByLabel('File to export').selectOption('midi');
