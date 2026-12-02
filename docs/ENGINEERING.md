@@ -161,6 +161,11 @@ The default route serves one expressive instrument, short phrase capture and fil
 handoff. `?workspace=legacy` selects the retained application for existing songs.
 The native-launch fragment selects legacy before the credential is consumed;
 workspace-preserving recovery links must not forward that fragment.
+Keep credential consumption synchronous before the first boot `await`. Loading
+the interface or saved work can wait; clearing the one-use launcher credential
+from the address cannot depend on a deferred module request. The native browser
+gate checks the URL immediately after document load. Preserve that assertion
+when changing the startup graph.
 See [workspace routing](../src/workspace.ts) and the
 [product scope](PRODUCT-SCOPE.md).
 

@@ -1,0 +1,140 @@
+{
+  "version": "1.19.0",
+  "kind": "rejected-release-candidate",
+  "candidateNumber": 1,
+  "recordedAt": "2026-12-02T19:36:46Z",
+  "commit": "244c59d7e8ca7b441fbe9d3631e019dc40695aba",
+  "tree": "7f8ab348ea1e097c47a2b916572ad46a3272fac1",
+  "workflow": {
+    "id": 46952631596,
+    "url": "https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46952631596",
+    "status": "completed",
+    "conclusion": "cancelled",
+    "terminalStatusSource": "GitHub connector readback by the release owner. Relevant job logs were separately inspected for the native failure and interrupted browser/platform work."
+  },
+  "distribution": {
+    "filename": "CHROMAFORGE-1.19.0.zip",
+    "sha256": "52d04ee117ba66322a1eb1d8e9bc6b085e45f9697bcd9181d487e430d4827378",
+    "bytes": 45220629,
+    "candidateBuildVerified": true,
+    "chromeBuildVerified": true,
+    "publishedByThisRun": false,
+    "publicationEvidence": "A required native gate failed and the remaining jobs, including release publication, were cancelled. This run did not qualify the candidate for publication."
+  },
+  "jobSummary": {
+    "total": 11,
+    "allTerminal": true,
+    "success": 2,
+    "failure": 1,
+    "cancelled": 8
+  },
+  "jobs": [
+    {
+      "name": "release-candidate",
+      "conclusion": "success",
+      "scope": "Built and verified the submitted checksum-pinned distribution. This is not a platform or browser acceptance result."
+    },
+    {
+      "name": "Native Windows VST3 companion",
+      "conclusion": "success",
+      "scope": "The Windows native companion job completed successfully for this candidate. It does not qualify the cancelled packaged Windows browser feature suite."
+    },
+    {
+      "id": 143718413246,
+      "name": "Native Ubuntu VST3 companion",
+      "conclusion": "failure",
+      "failureAt": "2026-12-02T19:32:34Z",
+      "failureSource": "scripts/verify-native-live.mjs:33",
+      "scope": "The native browser integration check failed immediately after navigation because the launcher credential fragment had not yet been consumed. The failing check precedes Start audio and opening the native controls."
+    },
+    {
+      "id": 143717974641,
+      "name": "verify Chrome",
+      "conclusion": "cancelled",
+      "modelTests": { "passed": 698, "failed": 0 },
+      "checksumVerification": "passed",
+      "interruptedPhase": "Playwright font installation",
+      "productionBrowserSuiteStarted": false,
+      "scope": "Model tests and the rebuilt ZIP checksum passed. Cancellation occurred before the production-browser suite."
+    },
+    {
+      "id": 143717974512,
+      "name": "verify Edge",
+      "conclusion": "cancelled",
+      "interruptedPhase": "apt/media setup",
+      "modelSuiteStarted": false,
+      "productionBrowserSuiteStarted": false,
+      "scope": "Cancelled during environment setup before model or browser checks."
+    },
+    {
+      "id": 143718413227,
+      "name": "Packaged Windows Edge",
+      "conclusion": "cancelled",
+      "initialPackageSmoke": "passed",
+      "featureCasesPlanned": 139,
+      "featureCasesCompleted": 16,
+      "featureCasesPassed": 16,
+      "interruptedFeatureCase": 17,
+      "focusedCasesReached": false,
+      "scope": "The initial unpacked-package smoke check and 16 feature cases passed. Cancellation interrupted case 17; the log audit found no assertion failure. The incomplete suite is not a passed packaged-browser gate."
+    },
+    {
+      "id": 143718413250,
+      "name": "Android system WebView package",
+      "conclusion": "cancelled",
+      "applicationStartedAt": "2026-12-02T19:34:32Z",
+      "cancellationObservedAt": "2026-12-02T19:34:38Z",
+      "scope": "The fixture installed, setup completed and CHROMAFORGE started before cancellation. No assertion, timeout or application error was found in the inspected log. No completed Android acceptance result is claimed."
+    },
+    {
+      "name": "Packaged macOS WebKit",
+      "conclusion": "cancelled",
+      "scope": "No completed acceptance result. Its log request returned BlobNotFound; missing logs are not evidence of an application assertion failure."
+    },
+    {
+      "name": "Native macOS Chrome CoreMIDI input",
+      "conclusion": "cancelled",
+      "scope": "No completed acceptance result. Its log request returned BlobNotFound; missing logs are not evidence of an application assertion failure."
+    },
+    {
+      "name": "Native macOS VST3 companion",
+      "conclusion": "cancelled",
+      "scope": "No completed acceptance result is claimed."
+    },
+    {
+      "name": "Release publication",
+      "conclusion": "cancelled",
+      "scope": "The required gates did not complete successfully; this run did not publish the candidate."
+    }
+  ],
+  "diagnoses": [
+    {
+      "kind": "executed-gate-failure",
+      "boundary": "Native launcher credential consumption",
+      "expected": "The page URL hash is empty immediately after page.goto completes.",
+      "observed": "The URL still contained a native credential fragment. The credential value is intentionally omitted from this record.",
+      "cause": "src/main.tsx awaited a dynamic import of native/session before calling claimNativeSession. Document navigation could complete while that asynchronous import was pending.",
+      "correction": "The corrected source statically imports claimNativeSession and consumes the fragment synchronously before boot yields, while retaining the legacy workspace query.",
+      "assertionPolicy": "The existing empty-hash assertion remains unchanged; no wait, retry or weaker credential check was added.",
+      "limits": "The later Python CalledProcessError messages propagate the Node process exit. This failure does not establish a vendor DSP regression or a completed native-browser qualification. The corrected source still requires a new qualified candidate."
+    },
+    {
+      "kind": "static-contract-mismatch",
+      "boundary": "Opening status text",
+      "candidateText": "Loading your instrument and saved work.",
+      "existingAssertion": "e2e/opening-status.spec.ts requires the status to contain 'Loading the instrument'.",
+      "correction": "index.html now says 'Loading the instrument and saved work.'.",
+      "assertionPolicy": "The existing browser assertion remains unchanged.",
+      "executedFailureInThisRun": false,
+      "limits": "The mismatch was found by source inspection. The main browser suites were cancelled before execution, and the focused cases were not reached in the incomplete packaged Windows feature run. No executed browser failure is attributed to this text mismatch."
+    }
+  ],
+  "limitations": [
+    "The completed model, checksum and Windows native results belong only to the identified rejected candidate.",
+    "Cancelled jobs and partially completed feature suites do not qualify a release or establish failure of an unexecuted assertion.",
+    "The new focused browser scenarios were not reached by this hosted run.",
+    "No physical MIDI controller, audio-interface round-trip or critical listening qualification is claimed.",
+    "A corrected successor must retain every required release gate and verify its own immutable source and archive."
+  ],
+  "outcome": "First 1.19.0 candidate rejected after the native-session claim timing failure. The native boot correction and independently found startup-text correction are batched for a successor; no retry or successor result is implied by this record."
+}

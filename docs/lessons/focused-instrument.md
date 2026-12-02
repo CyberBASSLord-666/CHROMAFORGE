@@ -134,6 +134,9 @@ the work focused while retaining existing behavior:
    the focused view by default and legacy at `?workspace=legacy`. Native-launch
    credentials establish the legacy route before their fragment is consumed;
    recovery links preserve the workspace without forwarding the credential.
+   Consume the credential synchronously before awaiting saved work or a dynamic
+   interface import. A smaller startup graph must retain the existing guarantee
+   that the launcher credential is gone from the address at document load.
    [Bootstrap](../../src/main.tsx) · [Routing](../../src/workspace.ts)
 2. **Keep the music model; isolate the shelf.** Sketches use the existing
    `chromaforge.project` format. `parseSketch` rejects legacy tracks, recordings

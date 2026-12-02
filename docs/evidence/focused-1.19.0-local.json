@@ -1,6 +1,6 @@
 {
   "version": "1.19.0",
-  "phase": "local candidate before hosted release gates",
+  "phase": "corrected local candidate before successor hosted release gates",
   "sourceBaseline": {
     "githubCommit": "ab9117ec50848023d762cc8e1eb1818b899effe8",
     "siteCommit": "f7c95296aa4e107b45b68f33c60dbc7e03f4d9be"
@@ -14,7 +14,8 @@
     "cancelled": 0,
     "skipped": 0,
     "todo": 0,
-    "durationMilliseconds": 128605.757766
+    "durationMilliseconds": 128605.757766,
+    "scope": "The full integrated suite passed before the two startup corrections recorded below. The unchanged full suite must run again in the successor hosted workflow."
   },
   "applicationTypecheck": "passed",
   "modulePathCheck": "passed",
@@ -58,7 +59,7 @@
     ]
   },
   "startupReport": "startup-1.19.0.json",
-  "startupManifestSha256": "25c7539b36b3915b9239196354b6d1d8efddd7ba231199127a270fce6653b8a8",
+  "startupManifestSha256": "4c09041df44a9ff6ec38f6917ff05b695ba1ba80f609d495b86df9ab241b7121",
   "runtimeAndBoundaryFiles": [
     {
       "path": "e2e/focused-instrument.spec.ts",
@@ -69,6 +70,11 @@
       "path": "e2e/legacy-url.mjs",
       "bytes": 310,
       "sha256": "b94d7b69f8b4294d690d503f91268136ba84d3f8b0542e83ea194703e04c40b8"
+    },
+    {
+      "path": "index.html",
+      "bytes": 1483,
+      "sha256": "e69361a7125794013359754683d933a359c377f00b04e3082fa6fc5cf0e99853"
     },
     {
       "path": "package-lock.json",
@@ -182,8 +188,8 @@
     },
     {
       "path": "src/main.tsx",
-      "bytes": 3484,
-      "sha256": "a1d314a795b28c94a459fcada26168352a2c2c96a5509bcaf6301915edf66c2c"
+      "bytes": 3625,
+      "sha256": "e30a9ac03c10f5f1b022f9965f5d323a8ed6919f5b59a9a211131563f02ea749"
     },
     {
       "path": "src/midi/MidiPanel.tsx",
@@ -240,5 +246,26 @@
       "bytes": 4030,
       "sha256": "195b1127ecc682a8da239133e47648646b8186aa263af895c50340a2016dad88"
     }
-  ]
+  ],
+  "correctiveChecks": {
+    "rejectedCandidate": "1.19.0-rejected-candidate.json",
+    "changes": [
+      "Restored synchronous native credential consumption before boot yields.",
+      "Preserved the existing opening-status wording contract."
+    ],
+    "workspaceRouting": {
+      "tests": 4,
+      "pass": 4,
+      "fail": 0
+    },
+    "startupGraphAndLegacyNavigation": {
+      "tests": 11,
+      "pass": 11,
+      "fail": 0
+    },
+    "applicationTypecheck": "passed",
+    "productionBuild": "passed",
+    "fullLocalModelSuiteRepeated": false,
+    "fullHostedSuite": "required before publication"
+  }
 }

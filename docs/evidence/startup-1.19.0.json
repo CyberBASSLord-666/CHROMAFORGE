@@ -4,20 +4,20 @@
   "nodeVersion": "v24.22.3",
   "defaultWorkspace": "instrument",
   "method": "Each workspace counts the Vite index.html entry, its selected dynamic workspace entry, separately emitted boot restoration/session modules, and recursive static imports, with each asset counted once per graph. Top-level totals describe the default instrument, not the bootstrap alone. Other dynamic panels, fonts and audio assets are excluded. Gzip uses Node zlib default options; no browser timing or network compression is inferred.",
-  "manifestSha256": "25c7539b36b3915b9239196354b6d1d8efddd7ba231199127a270fce6653b8a8",
+  "manifestSha256": "4c09041df44a9ff6ec38f6917ff05b695ba1ba80f609d495b86df9ab241b7121",
   "javascript": {
     "assets": [
       {
-        "file": "assets/FocusedApp-DiIUdaX4.js",
-        "bytes": 38439,
-        "gzipBytes": 12756,
-        "sha256": "0da81080b0ca489ac93a246faeab323eea55e0bd439f9f49b02063e4fd1a96cc"
+        "file": "assets/FocusedApp-DxukbWqN.js",
+        "bytes": 38441,
+        "gzipBytes": 12761,
+        "sha256": "8a55f8bad3bf716ba04281b41c5b28f1025e8ce12d78c16c93d97197a0750972"
       },
       {
-        "file": "assets/WavReceipt-B1-k7GBd.js",
+        "file": "assets/WavReceipt-C9NHdp7i.js",
         "bytes": 195141,
-        "gzipBytes": 67911,
-        "sha256": "4d9217175bdc76a37876bd4aec29b5d116b6fc44102139416919dbfdd88ba60b"
+        "gzipBytes": 67914,
+        "sha256": "fe3cc0c741ada5a97a4b0698d8dbc5a148211f14d454065669950c3f982dfdff"
       },
       {
         "file": "assets/factory-voices-RJq_mNoO.js",
@@ -26,16 +26,16 @@
         "sha256": "8df0cb4a2d797491b44ce99e85ce5e628bf5579dba6aa67b4e52b92fd30179e9"
       },
       {
-        "file": "assets/index-DF-jN0Cs.js",
-        "bytes": 341259,
-        "gzipBytes": 112639,
-        "sha256": "37e0300bbbae1438890c7c3926bc898336a5ecb4afac8092c8b89a194e171d81"
+        "file": "assets/index-DIS-4JlN.js",
+        "bytes": 342869,
+        "gzipBytes": 113355,
+        "sha256": "9a94e4c72bcbd71647e116c79b60c74644c1471872cff0b49657da923c832523"
       },
       {
-        "file": "assets/plus-CCZdAgml.js",
+        "file": "assets/plus-BFxXHdeI.js",
         "bytes": 159,
         "gzipBytes": 153,
-        "sha256": "edcf35ed998855d688eb07faab6b96514c98885848789fc80523f49e0691b971"
+        "sha256": "e686f97ef5dd0ef17a592eb9ab40ef593a163d7fea62f2e262004c35c42ab2ce"
       },
       {
         "file": "assets/react-runtime-iatO0Ots.js",
@@ -44,39 +44,39 @@
         "sha256": "185c15f97657dac4d2c267d6e9b3f41722341ed56086f901361efe094da5969c"
       },
       {
-        "file": "assets/recentSounds-CdaYrJxO.js",
+        "file": "assets/recentSounds-CcWBDM4-.js",
         "bytes": 861,
         "gzipBytes": 534,
-        "sha256": "a703273f10aeb9182e68dc444db07c98d14948ad1f26fcfa27c2b769fa8c92c8"
+        "sha256": "082722bafbd37311a7c91f24b168a599a911adebd5a893574272102beb61963c"
       },
       {
-        "file": "assets/save-403JHa8B.js",
+        "file": "assets/save-IZUMUeKC.js",
         "bytes": 333,
         "gzipBytes": 233,
-        "sha256": "894de3cd6863e827918abb65487058fb1029c11fe39d489a6a297e3ac0ef0f59"
+        "sha256": "d86f3e7676491e13400f2c407e6063cd8265bc41b8fa762c071df182a227fa13"
       },
       {
-        "file": "assets/search-D-wjSS4_.js",
-        "bytes": 1321,
-        "gzipBytes": 784,
-        "sha256": "aa1a794cf901e97f5c364f82dcd319975d056d21114eacd5ee9efe7680a3b797"
+        "file": "assets/search-Ds5NJqbT.js",
+        "bytes": 1322,
+        "gzipBytes": 785,
+        "sha256": "a0f584a068cf117d1310034df53ce568479102b1de15875a8db32976a0ae19d1"
       },
       {
-        "file": "assets/sketch-CjTzayvg.js",
+        "file": "assets/sketch-g0G52DAM.js",
         "bytes": 6573,
         "gzipBytes": 2761,
-        "sha256": "0b01fc49986923d56bc0b8405230021ed85b3e9401cfc551463af5b182283a7a"
+        "sha256": "218476b4fb4f0e77eadd554bba91c5a6a00eb41a03a19ff8fe0b9520c8abc78a"
       },
       {
-        "file": "assets/upload-C0ZWYeBy.js",
+        "file": "assets/upload-DLH_h7yQ.js",
         "bytes": 236,
         "gzipBytes": 196,
-        "sha256": "aafe31eabd7ebb5f8a24444bc45550fefd6f4b1d9d7ed16710478bae8f5da034"
+        "sha256": "386d4c6a5a6db4a801108040700fd611f6d49f85b0907892f38af6c437928cea"
       }
     ],
     "totals": {
-      "bytes": 892630,
-      "gzipBytes": 296734
+      "bytes": 894243,
+      "gzipBytes": 297459
     }
   },
   "css": {
@@ -107,136 +107,132 @@
   },
   "deferredEntries": [
     {
-      "source": "_App-C-VdzaI4.js",
-      "file": "assets/App-C-VdzaI4.js"
+      "source": "_App-DOreJ4ca.js",
+      "file": "assets/App-DOreJ4ca.js"
     },
     {
-      "source": "_ArpPanel-BS-DvJij.js",
-      "file": "assets/ArpPanel-BS-DvJij.js"
+      "source": "_ArpPanel-DqL0bEJv.js",
+      "file": "assets/ArpPanel-DqL0bEJv.js"
     },
     {
-      "source": "_assets-AkfbYj2x.js",
-      "file": "assets/assets-AkfbYj2x.js"
+      "source": "_assets-BzZwpHXk.js",
+      "file": "assets/assets-BzZwpHXk.js"
     },
     {
-      "source": "_DemoAudition-CIqpNZlp.js",
-      "file": "assets/DemoAudition-CIqpNZlp.js"
+      "source": "_DemoAudition-DjKw6Ui_.js",
+      "file": "assets/DemoAudition-DjKw6Ui_.js"
     },
     {
-      "source": "_playback-BLOYEQvB.js",
-      "file": "assets/playback-BLOYEQvB.js"
+      "source": "_playback-B0wf8gpa.js",
+      "file": "assets/playback-B0wf8gpa.js"
     },
     {
-      "source": "_PresetBrowser-Dnk4Buqp.js",
-      "file": "assets/PresetBrowser-Dnk4Buqp.js"
+      "source": "_PresetBrowser-DKxBIQf8.js",
+      "file": "assets/PresetBrowser-DKxBIQf8.js"
     },
     {
       "source": "src/composer/MelodyTranscription.tsx",
-      "file": "assets/MelodyTranscription-D2vRSh-x.js"
+      "file": "assets/MelodyTranscription-C7BScSby.js"
     },
     {
       "source": "src/design/Editor.tsx",
-      "file": "assets/Editor-Cq4pTcJo.js"
+      "file": "assets/Editor-AVnBufBN.js"
     },
     {
       "source": "src/devices/DeviceWorkshop.tsx",
-      "file": "assets/DeviceWorkshop-CZsmUddn.js"
+      "file": "assets/DeviceWorkshop-Bk3HXio2.js"
     },
     {
       "source": "src/devices/GraphEditor.tsx",
-      "file": "assets/GraphEditor-JmBA3XlH.js"
+      "file": "assets/GraphEditor-CY56nr-u.js"
     },
     {
       "source": "src/devices/render.ts",
-      "file": "assets/render-CR0Ph1qE.js"
+      "file": "assets/render-gdHzkHn1.js"
     },
     {
       "source": "src/editor/PhraseEditorBody.tsx",
-      "file": "assets/PhraseEditorBody-x1MzLIsg.js"
+      "file": "assets/PhraseEditorBody-DXQRc8Nl.js"
     },
     {
       "source": "src/focus/handoff.ts",
-      "file": "assets/handoff-1eJ65UI1.js"
+      "file": "assets/handoff-CbNLb36L.js"
     },
     {
       "source": "src/midi/MidiPanel.tsx",
-      "file": "assets/MidiPanel-D36jJe6Q.js"
+      "file": "assets/MidiPanel-D6JS_f8F.js"
     },
     {
       "source": "src/native/LiveTrackRackPanel.tsx",
-      "file": "assets/LiveTrackRackPanel-meNw97zW.js"
-    },
-    {
-      "source": "src/native/session.ts",
-      "file": "assets/session-Bn7ExjTQ.js"
+      "file": "assets/LiveTrackRackPanel-4e0HeMGY.js"
     },
     {
       "source": "src/studio/bounceToTimeline.ts",
-      "file": "assets/bounceToTimeline-ChHkUpZC.js"
+      "file": "assets/bounceToTimeline-D8lOq3ZC.js"
     },
     {
       "source": "src/studio/consolidateRange.ts",
-      "file": "assets/consolidateRange-BWC9i1Z4.js"
+      "file": "assets/consolidateRange-NugIR_ln.js"
     },
     {
       "source": "src/studio/glasshouse.ts",
-      "file": "assets/glasshouse-HFiGYlWy.js"
+      "file": "assets/glasshouse-ZlOlI1n4.js"
     },
     {
       "source": "src/studio/MidiSongImport.tsx",
-      "file": "assets/MidiSongImport-CTyH3AA5.js"
+      "file": "assets/MidiSongImport-C8aMYZdj.js"
     },
     {
       "source": "src/studio/originalSongs/lastTrain.ts",
-      "file": "assets/lastTrain-Dk3eYv4B.js"
+      "file": "assets/lastTrain-C9QKUVvj.js"
     },
     {
       "source": "src/studio/originalSongs/longWay.ts",
-      "file": "assets/longWay-Du9McoMt.js"
+      "file": "assets/longWay-ClIF4-2_.js"
     },
     {
       "source": "src/studio/portablePassage.ts",
-      "file": "assets/portablePassage-Bker4XTU.js"
+      "file": "assets/portablePassage-4RzMhG1q.js"
     },
     {
       "source": "src/studio/songMidi.ts",
-      "file": "assets/songMidi-CxT9HhiU.js"
+      "file": "assets/songMidi-DQUThh4A.js"
     },
     {
       "source": "src/studio/Studio.tsx",
-      "file": "assets/Studio-BN650Mp3.js"
+      "file": "assets/Studio-C6RPYaaw.js"
     },
     {
       "source": "src/studio/tidalThread.ts",
-      "file": "assets/tidalThread-B5PQeFqg.js"
+      "file": "assets/tidalThread-B_MtGN7d.js"
     },
     {
       "source": "src/timeline/effectExport.ts",
-      "file": "assets/effectExport-B-1YrKmc.js"
+      "file": "assets/effectExport-BPl7MNZ5.js"
     },
     {
       "source": "src/timeline/package.ts",
-      "file": "assets/package-C7XRJrzD.js"
+      "file": "assets/package-BKuzZEFS.js"
     },
     {
       "source": "src/timeline/recordingReceipts.ts",
-      "file": "assets/recordingReceipts-CEC7bNwC.js"
+      "file": "assets/recordingReceipts-DN2tIAH0.js"
     },
     {
       "source": "src/timeline/TimelineWorkspace.tsx",
-      "file": "assets/TimelineWorkspace-Kf3Y8U-s.js"
+      "file": "assets/TimelineWorkspace-ZbAaP6IP.js"
     },
     {
       "source": "src/ui/Handbook.tsx",
-      "file": "assets/Handbook-Bkf-5Xpm.js"
+      "file": "assets/Handbook-DRsUTnNT.js"
     },
     {
       "source": "src/ui/ProjectDesk.tsx",
-      "file": "assets/ProjectDesk-vnGSuKwE.js"
+      "file": "assets/ProjectDesk-CG3PvByn.js"
     },
     {
       "source": "src/ui/Recordings.tsx",
-      "file": "assets/Recordings-Di2DCfuV.js"
+      "file": "assets/Recordings-CtfBqVt1.js"
     }
   ],
   "bootstrap": {
@@ -252,10 +248,10 @@
           "sha256": "8df0cb4a2d797491b44ce99e85ce5e628bf5579dba6aa67b4e52b92fd30179e9"
         },
         {
-          "file": "assets/index-DF-jN0Cs.js",
-          "bytes": 341259,
-          "gzipBytes": 112639,
-          "sha256": "37e0300bbbae1438890c7c3926bc898336a5ecb4afac8092c8b89a194e171d81"
+          "file": "assets/index-DIS-4JlN.js",
+          "bytes": 342869,
+          "gzipBytes": 113355,
+          "sha256": "9a94e4c72bcbd71647e116c79b60c74644c1471872cff0b49657da923c832523"
         },
         {
           "file": "assets/react-runtime-iatO0Ots.js",
@@ -265,8 +261,8 @@
         }
       ],
       "totals": {
-        "bytes": 649567,
-        "gzipBytes": 211406
+        "bytes": 651177,
+        "gzipBytes": 212122
       }
     },
     "css": {
@@ -285,148 +281,144 @@
     },
     "deferredEntries": [
       {
-        "source": "_App-C-VdzaI4.js",
-        "file": "assets/App-C-VdzaI4.js"
+        "source": "_App-DOreJ4ca.js",
+        "file": "assets/App-DOreJ4ca.js"
       },
       {
-        "source": "_ArpPanel-BS-DvJij.js",
-        "file": "assets/ArpPanel-BS-DvJij.js"
+        "source": "_ArpPanel-DqL0bEJv.js",
+        "file": "assets/ArpPanel-DqL0bEJv.js"
       },
       {
-        "source": "_assets-AkfbYj2x.js",
-        "file": "assets/assets-AkfbYj2x.js"
+        "source": "_assets-BzZwpHXk.js",
+        "file": "assets/assets-BzZwpHXk.js"
       },
       {
-        "source": "_DemoAudition-CIqpNZlp.js",
-        "file": "assets/DemoAudition-CIqpNZlp.js"
+        "source": "_DemoAudition-DjKw6Ui_.js",
+        "file": "assets/DemoAudition-DjKw6Ui_.js"
       },
       {
-        "source": "_playback-BLOYEQvB.js",
-        "file": "assets/playback-BLOYEQvB.js"
+        "source": "_playback-B0wf8gpa.js",
+        "file": "assets/playback-B0wf8gpa.js"
       },
       {
-        "source": "_PresetBrowser-Dnk4Buqp.js",
-        "file": "assets/PresetBrowser-Dnk4Buqp.js"
+        "source": "_PresetBrowser-DKxBIQf8.js",
+        "file": "assets/PresetBrowser-DKxBIQf8.js"
       },
       {
-        "source": "_WavReceipt-B1-k7GBd.js",
-        "file": "assets/WavReceipt-B1-k7GBd.js"
+        "source": "_WavReceipt-C9NHdp7i.js",
+        "file": "assets/WavReceipt-C9NHdp7i.js"
       },
       {
         "source": "src/composer/MelodyTranscription.tsx",
-        "file": "assets/MelodyTranscription-D2vRSh-x.js"
+        "file": "assets/MelodyTranscription-C7BScSby.js"
       },
       {
         "source": "src/design/Editor.tsx",
-        "file": "assets/Editor-Cq4pTcJo.js"
+        "file": "assets/Editor-AVnBufBN.js"
       },
       {
         "source": "src/devices/DeviceWorkshop.tsx",
-        "file": "assets/DeviceWorkshop-CZsmUddn.js"
+        "file": "assets/DeviceWorkshop-Bk3HXio2.js"
       },
       {
         "source": "src/devices/GraphEditor.tsx",
-        "file": "assets/GraphEditor-JmBA3XlH.js"
+        "file": "assets/GraphEditor-CY56nr-u.js"
       },
       {
         "source": "src/devices/render.ts",
-        "file": "assets/render-CR0Ph1qE.js"
+        "file": "assets/render-gdHzkHn1.js"
       },
       {
         "source": "src/editor/PhraseEditorBody.tsx",
-        "file": "assets/PhraseEditorBody-x1MzLIsg.js"
+        "file": "assets/PhraseEditorBody-DXQRc8Nl.js"
       },
       {
         "source": "src/focus/FocusedApp.tsx",
-        "file": "assets/FocusedApp-DiIUdaX4.js"
+        "file": "assets/FocusedApp-DxukbWqN.js"
       },
       {
         "source": "src/focus/handoff.ts",
-        "file": "assets/handoff-1eJ65UI1.js"
+        "file": "assets/handoff-CbNLb36L.js"
       },
       {
         "source": "src/focus/sketch.ts",
-        "file": "assets/sketch-CjTzayvg.js"
+        "file": "assets/sketch-g0G52DAM.js"
       },
       {
         "source": "src/midi/MidiPanel.tsx",
-        "file": "assets/MidiPanel-D36jJe6Q.js"
+        "file": "assets/MidiPanel-D6JS_f8F.js"
       },
       {
         "source": "src/native/LiveTrackRackPanel.tsx",
-        "file": "assets/LiveTrackRackPanel-meNw97zW.js"
-      },
-      {
-        "source": "src/native/session.ts",
-        "file": "assets/session-Bn7ExjTQ.js"
+        "file": "assets/LiveTrackRackPanel-4e0HeMGY.js"
       },
       {
         "source": "src/studio/bounceToTimeline.ts",
-        "file": "assets/bounceToTimeline-ChHkUpZC.js"
+        "file": "assets/bounceToTimeline-D8lOq3ZC.js"
       },
       {
         "source": "src/studio/consolidateRange.ts",
-        "file": "assets/consolidateRange-BWC9i1Z4.js"
+        "file": "assets/consolidateRange-NugIR_ln.js"
       },
       {
         "source": "src/studio/glasshouse.ts",
-        "file": "assets/glasshouse-HFiGYlWy.js"
+        "file": "assets/glasshouse-ZlOlI1n4.js"
       },
       {
         "source": "src/studio/MidiSongImport.tsx",
-        "file": "assets/MidiSongImport-CTyH3AA5.js"
+        "file": "assets/MidiSongImport-C8aMYZdj.js"
       },
       {
         "source": "src/studio/originalSongs/lastTrain.ts",
-        "file": "assets/lastTrain-Dk3eYv4B.js"
+        "file": "assets/lastTrain-C9QKUVvj.js"
       },
       {
         "source": "src/studio/originalSongs/longWay.ts",
-        "file": "assets/longWay-Du9McoMt.js"
+        "file": "assets/longWay-ClIF4-2_.js"
       },
       {
         "source": "src/studio/portablePassage.ts",
-        "file": "assets/portablePassage-Bker4XTU.js"
+        "file": "assets/portablePassage-4RzMhG1q.js"
       },
       {
         "source": "src/studio/songMidi.ts",
-        "file": "assets/songMidi-CxT9HhiU.js"
+        "file": "assets/songMidi-DQUThh4A.js"
       },
       {
         "source": "src/studio/Studio.tsx",
-        "file": "assets/Studio-BN650Mp3.js"
+        "file": "assets/Studio-C6RPYaaw.js"
       },
       {
         "source": "src/studio/tidalThread.ts",
-        "file": "assets/tidalThread-B5PQeFqg.js"
+        "file": "assets/tidalThread-B_MtGN7d.js"
       },
       {
         "source": "src/timeline/effectExport.ts",
-        "file": "assets/effectExport-B-1YrKmc.js"
+        "file": "assets/effectExport-BPl7MNZ5.js"
       },
       {
         "source": "src/timeline/package.ts",
-        "file": "assets/package-C7XRJrzD.js"
+        "file": "assets/package-BKuzZEFS.js"
       },
       {
         "source": "src/timeline/recordingReceipts.ts",
-        "file": "assets/recordingReceipts-CEC7bNwC.js"
+        "file": "assets/recordingReceipts-DN2tIAH0.js"
       },
       {
         "source": "src/timeline/TimelineWorkspace.tsx",
-        "file": "assets/TimelineWorkspace-Kf3Y8U-s.js"
+        "file": "assets/TimelineWorkspace-ZbAaP6IP.js"
       },
       {
         "source": "src/ui/Handbook.tsx",
-        "file": "assets/Handbook-Bkf-5Xpm.js"
+        "file": "assets/Handbook-DRsUTnNT.js"
       },
       {
         "source": "src/ui/ProjectDesk.tsx",
-        "file": "assets/ProjectDesk-vnGSuKwE.js"
+        "file": "assets/ProjectDesk-CG3PvByn.js"
       },
       {
         "source": "src/ui/Recordings.tsx",
-        "file": "assets/Recordings-Di2DCfuV.js"
+        "file": "assets/Recordings-CtfBqVt1.js"
       }
     ]
   },
@@ -442,16 +434,16 @@
       "javascript": {
         "assets": [
           {
-            "file": "assets/FocusedApp-DiIUdaX4.js",
-            "bytes": 38439,
-            "gzipBytes": 12756,
-            "sha256": "0da81080b0ca489ac93a246faeab323eea55e0bd439f9f49b02063e4fd1a96cc"
+            "file": "assets/FocusedApp-DxukbWqN.js",
+            "bytes": 38441,
+            "gzipBytes": 12761,
+            "sha256": "8a55f8bad3bf716ba04281b41c5b28f1025e8ce12d78c16c93d97197a0750972"
           },
           {
-            "file": "assets/WavReceipt-B1-k7GBd.js",
+            "file": "assets/WavReceipt-C9NHdp7i.js",
             "bytes": 195141,
-            "gzipBytes": 67911,
-            "sha256": "4d9217175bdc76a37876bd4aec29b5d116b6fc44102139416919dbfdd88ba60b"
+            "gzipBytes": 67914,
+            "sha256": "fe3cc0c741ada5a97a4b0698d8dbc5a148211f14d454065669950c3f982dfdff"
           },
           {
             "file": "assets/factory-voices-RJq_mNoO.js",
@@ -460,16 +452,16 @@
             "sha256": "8df0cb4a2d797491b44ce99e85ce5e628bf5579dba6aa67b4e52b92fd30179e9"
           },
           {
-            "file": "assets/index-DF-jN0Cs.js",
-            "bytes": 341259,
-            "gzipBytes": 112639,
-            "sha256": "37e0300bbbae1438890c7c3926bc898336a5ecb4afac8092c8b89a194e171d81"
+            "file": "assets/index-DIS-4JlN.js",
+            "bytes": 342869,
+            "gzipBytes": 113355,
+            "sha256": "9a94e4c72bcbd71647e116c79b60c74644c1471872cff0b49657da923c832523"
           },
           {
-            "file": "assets/plus-CCZdAgml.js",
+            "file": "assets/plus-BFxXHdeI.js",
             "bytes": 159,
             "gzipBytes": 153,
-            "sha256": "edcf35ed998855d688eb07faab6b96514c98885848789fc80523f49e0691b971"
+            "sha256": "e686f97ef5dd0ef17a592eb9ab40ef593a163d7fea62f2e262004c35c42ab2ce"
           },
           {
             "file": "assets/react-runtime-iatO0Ots.js",
@@ -478,39 +470,39 @@
             "sha256": "185c15f97657dac4d2c267d6e9b3f41722341ed56086f901361efe094da5969c"
           },
           {
-            "file": "assets/recentSounds-CdaYrJxO.js",
+            "file": "assets/recentSounds-CcWBDM4-.js",
             "bytes": 861,
             "gzipBytes": 534,
-            "sha256": "a703273f10aeb9182e68dc444db07c98d14948ad1f26fcfa27c2b769fa8c92c8"
+            "sha256": "082722bafbd37311a7c91f24b168a599a911adebd5a893574272102beb61963c"
           },
           {
-            "file": "assets/save-403JHa8B.js",
+            "file": "assets/save-IZUMUeKC.js",
             "bytes": 333,
             "gzipBytes": 233,
-            "sha256": "894de3cd6863e827918abb65487058fb1029c11fe39d489a6a297e3ac0ef0f59"
+            "sha256": "d86f3e7676491e13400f2c407e6063cd8265bc41b8fa762c071df182a227fa13"
           },
           {
-            "file": "assets/search-D-wjSS4_.js",
-            "bytes": 1321,
-            "gzipBytes": 784,
-            "sha256": "aa1a794cf901e97f5c364f82dcd319975d056d21114eacd5ee9efe7680a3b797"
+            "file": "assets/search-Ds5NJqbT.js",
+            "bytes": 1322,
+            "gzipBytes": 785,
+            "sha256": "a0f584a068cf117d1310034df53ce568479102b1de15875a8db32976a0ae19d1"
           },
           {
-            "file": "assets/sketch-CjTzayvg.js",
+            "file": "assets/sketch-g0G52DAM.js",
             "bytes": 6573,
             "gzipBytes": 2761,
-            "sha256": "0b01fc49986923d56bc0b8405230021ed85b3e9401cfc551463af5b182283a7a"
+            "sha256": "218476b4fb4f0e77eadd554bba91c5a6a00eb41a03a19ff8fe0b9520c8abc78a"
           },
           {
-            "file": "assets/upload-C0ZWYeBy.js",
+            "file": "assets/upload-DLH_h7yQ.js",
             "bytes": 236,
             "gzipBytes": 196,
-            "sha256": "aafe31eabd7ebb5f8a24444bc45550fefd6f4b1d9d7ed16710478bae8f5da034"
+            "sha256": "386d4c6a5a6db4a801108040700fd611f6d49f85b0907892f38af6c437928cea"
           }
         ],
         "totals": {
-          "bytes": 892630,
-          "gzipBytes": 296734
+          "bytes": 894243,
+          "gzipBytes": 297459
         }
       },
       "css": {
@@ -541,174 +533,170 @@
       },
       "deferredEntries": [
         {
-          "source": "_App-C-VdzaI4.js",
-          "file": "assets/App-C-VdzaI4.js"
+          "source": "_App-DOreJ4ca.js",
+          "file": "assets/App-DOreJ4ca.js"
         },
         {
-          "source": "_ArpPanel-BS-DvJij.js",
-          "file": "assets/ArpPanel-BS-DvJij.js"
+          "source": "_ArpPanel-DqL0bEJv.js",
+          "file": "assets/ArpPanel-DqL0bEJv.js"
         },
         {
-          "source": "_assets-AkfbYj2x.js",
-          "file": "assets/assets-AkfbYj2x.js"
+          "source": "_assets-BzZwpHXk.js",
+          "file": "assets/assets-BzZwpHXk.js"
         },
         {
-          "source": "_DemoAudition-CIqpNZlp.js",
-          "file": "assets/DemoAudition-CIqpNZlp.js"
+          "source": "_DemoAudition-DjKw6Ui_.js",
+          "file": "assets/DemoAudition-DjKw6Ui_.js"
         },
         {
-          "source": "_playback-BLOYEQvB.js",
-          "file": "assets/playback-BLOYEQvB.js"
+          "source": "_playback-B0wf8gpa.js",
+          "file": "assets/playback-B0wf8gpa.js"
         },
         {
-          "source": "_PresetBrowser-Dnk4Buqp.js",
-          "file": "assets/PresetBrowser-Dnk4Buqp.js"
+          "source": "_PresetBrowser-DKxBIQf8.js",
+          "file": "assets/PresetBrowser-DKxBIQf8.js"
         },
         {
           "source": "src/composer/MelodyTranscription.tsx",
-          "file": "assets/MelodyTranscription-D2vRSh-x.js"
+          "file": "assets/MelodyTranscription-C7BScSby.js"
         },
         {
           "source": "src/design/Editor.tsx",
-          "file": "assets/Editor-Cq4pTcJo.js"
+          "file": "assets/Editor-AVnBufBN.js"
         },
         {
           "source": "src/devices/DeviceWorkshop.tsx",
-          "file": "assets/DeviceWorkshop-CZsmUddn.js"
+          "file": "assets/DeviceWorkshop-Bk3HXio2.js"
         },
         {
           "source": "src/devices/GraphEditor.tsx",
-          "file": "assets/GraphEditor-JmBA3XlH.js"
+          "file": "assets/GraphEditor-CY56nr-u.js"
         },
         {
           "source": "src/devices/render.ts",
-          "file": "assets/render-CR0Ph1qE.js"
+          "file": "assets/render-gdHzkHn1.js"
         },
         {
           "source": "src/editor/PhraseEditorBody.tsx",
-          "file": "assets/PhraseEditorBody-x1MzLIsg.js"
+          "file": "assets/PhraseEditorBody-DXQRc8Nl.js"
         },
         {
           "source": "src/focus/handoff.ts",
-          "file": "assets/handoff-1eJ65UI1.js"
+          "file": "assets/handoff-CbNLb36L.js"
         },
         {
           "source": "src/midi/MidiPanel.tsx",
-          "file": "assets/MidiPanel-D36jJe6Q.js"
+          "file": "assets/MidiPanel-D6JS_f8F.js"
         },
         {
           "source": "src/native/LiveTrackRackPanel.tsx",
-          "file": "assets/LiveTrackRackPanel-meNw97zW.js"
-        },
-        {
-          "source": "src/native/session.ts",
-          "file": "assets/session-Bn7ExjTQ.js"
+          "file": "assets/LiveTrackRackPanel-4e0HeMGY.js"
         },
         {
           "source": "src/studio/bounceToTimeline.ts",
-          "file": "assets/bounceToTimeline-ChHkUpZC.js"
+          "file": "assets/bounceToTimeline-D8lOq3ZC.js"
         },
         {
           "source": "src/studio/consolidateRange.ts",
-          "file": "assets/consolidateRange-BWC9i1Z4.js"
+          "file": "assets/consolidateRange-NugIR_ln.js"
         },
         {
           "source": "src/studio/glasshouse.ts",
-          "file": "assets/glasshouse-HFiGYlWy.js"
+          "file": "assets/glasshouse-ZlOlI1n4.js"
         },
         {
           "source": "src/studio/MidiSongImport.tsx",
-          "file": "assets/MidiSongImport-CTyH3AA5.js"
+          "file": "assets/MidiSongImport-C8aMYZdj.js"
         },
         {
           "source": "src/studio/originalSongs/lastTrain.ts",
-          "file": "assets/lastTrain-Dk3eYv4B.js"
+          "file": "assets/lastTrain-C9QKUVvj.js"
         },
         {
           "source": "src/studio/originalSongs/longWay.ts",
-          "file": "assets/longWay-Du9McoMt.js"
+          "file": "assets/longWay-ClIF4-2_.js"
         },
         {
           "source": "src/studio/portablePassage.ts",
-          "file": "assets/portablePassage-Bker4XTU.js"
+          "file": "assets/portablePassage-4RzMhG1q.js"
         },
         {
           "source": "src/studio/songMidi.ts",
-          "file": "assets/songMidi-CxT9HhiU.js"
+          "file": "assets/songMidi-DQUThh4A.js"
         },
         {
           "source": "src/studio/Studio.tsx",
-          "file": "assets/Studio-BN650Mp3.js"
+          "file": "assets/Studio-C6RPYaaw.js"
         },
         {
           "source": "src/studio/tidalThread.ts",
-          "file": "assets/tidalThread-B5PQeFqg.js"
+          "file": "assets/tidalThread-B_MtGN7d.js"
         },
         {
           "source": "src/timeline/effectExport.ts",
-          "file": "assets/effectExport-B-1YrKmc.js"
+          "file": "assets/effectExport-BPl7MNZ5.js"
         },
         {
           "source": "src/timeline/package.ts",
-          "file": "assets/package-C7XRJrzD.js"
+          "file": "assets/package-BKuzZEFS.js"
         },
         {
           "source": "src/timeline/recordingReceipts.ts",
-          "file": "assets/recordingReceipts-CEC7bNwC.js"
+          "file": "assets/recordingReceipts-DN2tIAH0.js"
         },
         {
           "source": "src/timeline/TimelineWorkspace.tsx",
-          "file": "assets/TimelineWorkspace-Kf3Y8U-s.js"
+          "file": "assets/TimelineWorkspace-ZbAaP6IP.js"
         },
         {
           "source": "src/ui/Handbook.tsx",
-          "file": "assets/Handbook-Bkf-5Xpm.js"
+          "file": "assets/Handbook-DRsUTnNT.js"
         },
         {
           "source": "src/ui/ProjectDesk.tsx",
-          "file": "assets/ProjectDesk-vnGSuKwE.js"
+          "file": "assets/ProjectDesk-CG3PvByn.js"
         },
         {
           "source": "src/ui/Recordings.tsx",
-          "file": "assets/Recordings-Di2DCfuV.js"
+          "file": "assets/Recordings-CtfBqVt1.js"
         }
       ]
     },
     "legacy": {
       "entryKeys": [
         "index.html",
-        "_App-C-VdzaI4.js",
-        "src/native/session.ts"
+        "_App-DOreJ4ca.js"
       ],
       "workspaceSource": "src/App.tsx",
       "startupSourcesNotSeparatelyEmitted": [
-        "src/ui/Sessions.ts"
+        "src/ui/Sessions.ts",
+        "src/native/session.ts"
       ],
       "javascript": {
         "assets": [
           {
-            "file": "assets/App-C-VdzaI4.js",
-            "bytes": 113065,
-            "gzipBytes": 39766,
-            "sha256": "23689f51bab7669a27bad7272a1e58771a3a168a433b60d7c8b1742e7a8cc92c"
+            "file": "assets/App-DOreJ4ca.js",
+            "bytes": 112934,
+            "gzipBytes": 39725,
+            "sha256": "9ba42830b35e20051b604d2b0f8ce332d470265f1a60371f2b03a58eab0ca64b"
           },
           {
-            "file": "assets/ArpPanel-BS-DvJij.js",
+            "file": "assets/ArpPanel-DqL0bEJv.js",
             "bytes": 2596,
             "gzipBytes": 1161,
-            "sha256": "a51804131b7dc9fa5e835a0eccdca9fabfae6f076e43f32fb5091ba3e651d063"
+            "sha256": "ebf8abbe06c9188d7d8ae50cac1dd2ec2eec4c45b07ead88ab0923589f276c56"
           },
           {
-            "file": "assets/WavReceipt-B1-k7GBd.js",
+            "file": "assets/WavReceipt-C9NHdp7i.js",
             "bytes": 195141,
-            "gzipBytes": 67911,
-            "sha256": "4d9217175bdc76a37876bd4aec29b5d116b6fc44102139416919dbfdd88ba60b"
+            "gzipBytes": 67914,
+            "sha256": "fe3cc0c741ada5a97a4b0698d8dbc5a148211f14d454065669950c3f982dfdff"
           },
           {
-            "file": "assets/assets-AkfbYj2x.js",
+            "file": "assets/assets-BzZwpHXk.js",
             "bytes": 21268,
             "gzipBytes": 7884,
-            "sha256": "df2151f6c5773e8bcc9bcd15b66a447f5313d65b18dc877ed2b43d0f8867c7e8"
+            "sha256": "ee8347a1b5edd76f8e69dd5c89aecde699e8f08492f1f53cb74cefe70437b2c0"
           },
           {
             "file": "assets/factory-voices-RJq_mNoO.js",
@@ -717,45 +705,39 @@
             "sha256": "8df0cb4a2d797491b44ce99e85ce5e628bf5579dba6aa67b4e52b92fd30179e9"
           },
           {
-            "file": "assets/index-DF-jN0Cs.js",
-            "bytes": 341259,
-            "gzipBytes": 112639,
-            "sha256": "37e0300bbbae1438890c7c3926bc898336a5ecb4afac8092c8b89a194e171d81"
+            "file": "assets/index-DIS-4JlN.js",
+            "bytes": 342869,
+            "gzipBytes": 113355,
+            "sha256": "9a94e4c72bcbd71647e116c79b60c74644c1471872cff0b49657da923c832523"
           },
           {
-            "file": "assets/playback-BLOYEQvB.js",
-            "bytes": 113818,
-            "gzipBytes": 36210,
-            "sha256": "8296754559ec15d3db091ea54c25675ff7efd85e4cbe1f4e8891d2be0b738750"
+            "file": "assets/playback-B0wf8gpa.js",
+            "bytes": 113814,
+            "gzipBytes": 36217,
+            "sha256": "32f4a7e034b8ee230fdc593458d1cba1128fd5edfd9588e94f87a2019f22d76d"
           },
           {
-            "file": "assets/presetBank-CGdptVJO.js",
+            "file": "assets/presetBank-CgmNecWh.js",
             "bytes": 2704,
-            "gzipBytes": 1312,
-            "sha256": "0f9d92a29276525f384c7fd55d03adcc5247139c1d87420667442d542e89feb5"
+            "gzipBytes": 1313,
+            "sha256": "6fb50efbfa0ea16880b575dac78ab65a02161198bc4eed93979b184a6f0d9e2a"
           },
           {
-            "file": "assets/radio-CPSdK5dy.js",
+            "file": "assets/radio-BliRoDYp.js",
             "bytes": 380,
-            "gzipBytes": 255,
-            "sha256": "5c273c94f1896cfc700ff5d757f3c3ab285f6f32d8b7b92f0f8abbc67ec4720f"
+            "gzipBytes": 256,
+            "sha256": "a27ad63ca15771de61f2df7267b0e642b77ac80824d5f2fc36eebfb7fccf8fb9"
           },
           {
             "file": "assets/react-runtime-iatO0Ots.js",
             "bytes": 221715,
             "gzipBytes": 68975,
             "sha256": "185c15f97657dac4d2c267d6e9b3f41722341ed56086f901361efe094da5969c"
-          },
-          {
-            "file": "assets/session-Bn7ExjTQ.js",
-            "bytes": 1879,
-            "gzipBytes": 1058,
-            "sha256": "fc784cbb2d008f244b03ffc3b3f9c5759a9be3c5ccc67da195762532cca65bfa"
           }
         ],
         "totals": {
-          "bytes": 1100418,
-          "gzipBytes": 366963
+          "bytes": 1100014,
+          "gzipBytes": 366592
         }
       },
       "css": {
@@ -792,124 +774,124 @@
       },
       "deferredEntries": [
         {
-          "source": "_DemoAudition-CIqpNZlp.js",
-          "file": "assets/DemoAudition-CIqpNZlp.js"
+          "source": "_DemoAudition-DjKw6Ui_.js",
+          "file": "assets/DemoAudition-DjKw6Ui_.js"
         },
         {
-          "source": "_PresetBrowser-Dnk4Buqp.js",
-          "file": "assets/PresetBrowser-Dnk4Buqp.js"
+          "source": "_PresetBrowser-DKxBIQf8.js",
+          "file": "assets/PresetBrowser-DKxBIQf8.js"
         },
         {
           "source": "src/composer/MelodyTranscription.tsx",
-          "file": "assets/MelodyTranscription-D2vRSh-x.js"
+          "file": "assets/MelodyTranscription-C7BScSby.js"
         },
         {
           "source": "src/design/Editor.tsx",
-          "file": "assets/Editor-Cq4pTcJo.js"
+          "file": "assets/Editor-AVnBufBN.js"
         },
         {
           "source": "src/devices/DeviceWorkshop.tsx",
-          "file": "assets/DeviceWorkshop-CZsmUddn.js"
+          "file": "assets/DeviceWorkshop-Bk3HXio2.js"
         },
         {
           "source": "src/devices/GraphEditor.tsx",
-          "file": "assets/GraphEditor-JmBA3XlH.js"
+          "file": "assets/GraphEditor-CY56nr-u.js"
         },
         {
           "source": "src/devices/render.ts",
-          "file": "assets/render-CR0Ph1qE.js"
+          "file": "assets/render-gdHzkHn1.js"
         },
         {
           "source": "src/editor/PhraseEditorBody.tsx",
-          "file": "assets/PhraseEditorBody-x1MzLIsg.js"
+          "file": "assets/PhraseEditorBody-DXQRc8Nl.js"
         },
         {
           "source": "src/focus/FocusedApp.tsx",
-          "file": "assets/FocusedApp-DiIUdaX4.js"
+          "file": "assets/FocusedApp-DxukbWqN.js"
         },
         {
           "source": "src/focus/handoff.ts",
-          "file": "assets/handoff-1eJ65UI1.js"
+          "file": "assets/handoff-CbNLb36L.js"
         },
         {
           "source": "src/focus/sketch.ts",
-          "file": "assets/sketch-CjTzayvg.js"
+          "file": "assets/sketch-g0G52DAM.js"
         },
         {
           "source": "src/midi/MidiPanel.tsx",
-          "file": "assets/MidiPanel-D36jJe6Q.js"
+          "file": "assets/MidiPanel-D6JS_f8F.js"
         },
         {
           "source": "src/native/LiveTrackRackPanel.tsx",
-          "file": "assets/LiveTrackRackPanel-meNw97zW.js"
+          "file": "assets/LiveTrackRackPanel-4e0HeMGY.js"
         },
         {
           "source": "src/studio/bounceToTimeline.ts",
-          "file": "assets/bounceToTimeline-ChHkUpZC.js"
+          "file": "assets/bounceToTimeline-D8lOq3ZC.js"
         },
         {
           "source": "src/studio/consolidateRange.ts",
-          "file": "assets/consolidateRange-BWC9i1Z4.js"
+          "file": "assets/consolidateRange-NugIR_ln.js"
         },
         {
           "source": "src/studio/glasshouse.ts",
-          "file": "assets/glasshouse-HFiGYlWy.js"
+          "file": "assets/glasshouse-ZlOlI1n4.js"
         },
         {
           "source": "src/studio/MidiSongImport.tsx",
-          "file": "assets/MidiSongImport-CTyH3AA5.js"
+          "file": "assets/MidiSongImport-C8aMYZdj.js"
         },
         {
           "source": "src/studio/originalSongs/lastTrain.ts",
-          "file": "assets/lastTrain-Dk3eYv4B.js"
+          "file": "assets/lastTrain-C9QKUVvj.js"
         },
         {
           "source": "src/studio/originalSongs/longWay.ts",
-          "file": "assets/longWay-Du9McoMt.js"
+          "file": "assets/longWay-ClIF4-2_.js"
         },
         {
           "source": "src/studio/portablePassage.ts",
-          "file": "assets/portablePassage-Bker4XTU.js"
+          "file": "assets/portablePassage-4RzMhG1q.js"
         },
         {
           "source": "src/studio/songMidi.ts",
-          "file": "assets/songMidi-CxT9HhiU.js"
+          "file": "assets/songMidi-DQUThh4A.js"
         },
         {
           "source": "src/studio/Studio.tsx",
-          "file": "assets/Studio-BN650Mp3.js"
+          "file": "assets/Studio-C6RPYaaw.js"
         },
         {
           "source": "src/studio/tidalThread.ts",
-          "file": "assets/tidalThread-B5PQeFqg.js"
+          "file": "assets/tidalThread-B_MtGN7d.js"
         },
         {
           "source": "src/timeline/effectExport.ts",
-          "file": "assets/effectExport-B-1YrKmc.js"
+          "file": "assets/effectExport-BPl7MNZ5.js"
         },
         {
           "source": "src/timeline/package.ts",
-          "file": "assets/package-C7XRJrzD.js"
+          "file": "assets/package-BKuzZEFS.js"
         },
         {
           "source": "src/timeline/recordingReceipts.ts",
-          "file": "assets/recordingReceipts-CEC7bNwC.js"
+          "file": "assets/recordingReceipts-DN2tIAH0.js"
         },
         {
           "source": "src/timeline/TimelineWorkspace.tsx",
-          "file": "assets/TimelineWorkspace-Kf3Y8U-s.js"
+          "file": "assets/TimelineWorkspace-ZbAaP6IP.js"
         },
         {
           "source": "src/ui/Handbook.tsx",
-          "file": "assets/Handbook-Bkf-5Xpm.js"
+          "file": "assets/Handbook-DRsUTnNT.js"
         },
         {
           "source": "src/ui/ProjectDesk.tsx",
-          "file": "assets/ProjectDesk-vnGSuKwE.js"
+          "file": "assets/ProjectDesk-CG3PvByn.js"
         },
         {
           "source": "src/ui/Recordings.tsx",
-          "file": "assets/Recordings-Di2DCfuV.js"
+          "file": "assets/Recordings-CtfBqVt1.js"
         }
       ]
     }

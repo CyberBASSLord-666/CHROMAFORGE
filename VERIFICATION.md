@@ -51,10 +51,10 @@ from the earlier development preview or previous release results.
 
 The [schema-2 startup report](docs/evidence/startup-1.19.0.json) counts the complete
 selected boot path, including required dynamic workspace/restoration imports.
-The default instrument loads **892,630 raw JavaScript bytes / 296,734 per-file gzip
-bytes**; legacy loads **1,100,418 / 366,963**. Default CSS is **76,035 / 18,847**.
+The default instrument loads **894,243 raw JavaScript bytes / 297,459 per-file gzip
+bytes**; legacy loads **1,100,014 / 366,592**. Default CSS is **76,035 / 18,847**.
 Compared with the 1.18.1 default JavaScript graph, the focused route saves
-**197,407 raw bytes (18.11%)** and **61,672 gzip bytes (17.21%)**. Fonts, audio
+**195,794 raw bytes (17.96%)** and **60,947 gzip bytes (17.01%)**. Fonts, audio
 assets and deferred optional panels are excluded; startup time, total distribution
 size, memory and physical audio latency were not newly benchmarked.
 
@@ -64,13 +64,47 @@ new advisory audit; the previous audit retains its own date and source scope.
 
 ### Release gates and limits
 
-The candidate is submitted once to the existing checksum-pinned release workflow.
-Publication requires the two production-browser checks, candidate archive build,
-seven platform jobs and final asset upload/download verification. Windows Edge
-and macOS WebKit exercise the new focused scenarios as well as legacy behavior;
-Android and native fixtures retain their explicit legacy route. Required gates
-remain enabled. The immutable release commit, job results and verified archive
-are recorded by GitHub; the Site receipt is updated only after those gates pass.
+The [first 1.19.0 candidate](docs/evidence/1.19.0-rejected-candidate.json), commit
+`244c59d7e8ca7b441fbe9d3631e019dc40695aba`, was rejected. Its
+[workflow](https://github.com/CyberBASSLord-666/CHROMAFORGE/actions/runs/46952631596)
+finished cancelled: the candidate archive build and Windows native VST3 job
+passed, the Ubuntu native job failed, and eight remaining jobs were cancelled.
+The Ubuntu failure occurred immediately after browser navigation, before Start
+audio or the native controls: asynchronous loading of the native-session module
+left the launcher credential fragment in the URL when the existing empty-hash
+assertion ran. The corrected source consumes that fragment synchronously before
+boot yields. The assertion is unchanged; this is a startup credential-handling
+failure, not evidence of a vendor DSP regression.
+
+Chrome completed **698/698 model tests** and rebuilt the submitted ZIP checksum,
+then was cancelled during Playwright font setup before its browser suite. Edge
+was cancelled during environment setup. Packaged Windows Edge passed its initial
+smoke check and **16 of 139** feature cases before cancellation interrupted case
+17; this is not a passed feature suite. Android installed and started the app
+before cancellation without a completed acceptance result. The new focused
+browser cases were not reached by this run. No release was published from it.
+
+Separately, source inspection found that the candidate's startup wording,
+“Loading your instrument and saved work,” did not match the existing
+`opening-status` assertion's “Loading the instrument” text. The HTML now says
+“Loading the instrument and saved work.” The assertion remains intact. This was
+a static finding, not an executed browser-test failure in the cancelled run.
+
+The corrected source passed the existing **4/4 workspace-routing tests**, full
+application TypeScript and the production build locally. The **698/698** model
+result above remains the integrated checkpoint taken before these corrections;
+it is not relabeled as a new full-suite execution on the corrected source. These
+narrow checks do not replace the unchanged hosted native or browser gates.
+
+These corrections are batched for a successor candidate. Publication still
+requires the two production-browser checks, candidate archive build, seven
+platform jobs and final asset upload/download verification against that
+successor's immutable source and checksum. Windows Edge and macOS WebKit include
+the new focused scenarios alongside legacy behavior; Android and native fixtures
+retain their explicit legacy route. All required gates remain enabled. GitHub's
+actual successor results establish qualification; neither the rejected run's
+partial successes nor this record predeclare a pass. The Site receipt is updated
+only after the required gates succeed.
 
 No physical controller, USB/audio-interface round-trip measurement or critical
 listening evaluation was performed for this change. The curated front page reuses

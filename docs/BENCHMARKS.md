@@ -31,13 +31,13 @@ panels remain outside these payload totals.
 
 | Selected boot graph | JavaScript bytes | Per-file gzip bytes | CSS bytes | CSS gzip bytes |
 | --- | ---: | ---: | ---: | ---: |
-| Default instrument | 892,630 | 296,734 | 76,035 | 18,847 |
-| Legacy workspace | 1,100,418 | 366,963 | 66,032 | 17,172 |
+| Default instrument | 894,243 | 297,459 | 76,035 | 18,847 |
+| Legacy workspace | 1,100,014 | 366,592 | 66,032 | 17,172 |
 
 The [1.19.0 report](evidence/startup-1.19.0.json) includes the dynamically selected
 interface and restoration graph, not just the bootstrap. Compared with 1.18.1's
-then-default static graph, default JavaScript falls by 197,407 raw bytes (18.11%)
-and 61,672 gzip bytes (17.21%). Both totals include the interface needed at boot;
+then-default static graph, default JavaScript falls by 195,794 raw bytes (17.96%)
+and 60,947 gzip bytes (17.01%). Both totals include the interface needed at boot;
 the 1.19 report resolves Vite's source-less emitted workspace aliases using only
 unambiguous direct boot imports. No speed, memory, installed-size or latency claim
 is inferred from the byte comparison. The legacy workspace remains distributed.

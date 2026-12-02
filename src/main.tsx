@@ -12,6 +12,7 @@ import './ui/adaptive.css';
 import { Instrument } from './instrument';
 import { workspaceShortcut } from './ui/workspaceShortcut';
 import { nativeWorkspaceURL, workspaceMode } from './workspace';
+import { claimNativeSession } from './native/session';
 const mode = workspaceMode(window.location);
 const startup = document.getElementById('instrument-startup')!;
 let commandRequested = false;
@@ -54,7 +55,8 @@ async function boot() {
     const address = nativeWorkspaceURL(window.location.href);
     if (address !== window.location.href)
       window.history.replaceState(window.history.state, '', address);
-    const { claimNativeSession } = await import('./native/session');
+    // Consume launcher credentials synchronously before boot yields. An async
+    // import here can leave the bearer in the address after document load.
     claimNativeSession();
   }
   try {
