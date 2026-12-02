@@ -4,7 +4,7 @@ import { FACTORY_PRESETS } from '../src/model/presets';
 test('keyboard browsing reaches the last sound, auditions without loading, stars it and recalls it', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const browse = page.getByRole('button', { name: /Browse presets/ });
   await browse.click();
   const rack = page.getByRole('dialog', { name: 'Preset browser' });
@@ -35,7 +35,7 @@ test('windowed results, family filters and template pickers remain reachable on 
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: /Browse presets/ }).click();
   const bank = page.getByRole('dialog', { name: 'Preset browser' }),
     rows = bank.locator('.cd-preset');
@@ -84,7 +84,7 @@ test('transfers a versioned user-preset bank between fresh devices and rejects a
   page,
   browser,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: /Browse presets/ }).click();
   const source = page.getByRole('dialog', { name: 'Preset browser' });
   await source.getByLabel('Preset name', { exact: true }).fill('Pocket keys');

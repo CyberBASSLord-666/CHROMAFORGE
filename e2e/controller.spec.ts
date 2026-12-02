@@ -19,7 +19,7 @@ async function exportFromDesk(page: Page): Promise<Project> {
 test('virtual chord, velocity, pressure and pedal round-trip through recording, local save and version 1 import', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const keys = page.getByRole('region', { name: 'Performance keyboard' });
@@ -148,7 +148,7 @@ test('virtual chord, velocity, pressure and pedal round-trip through recording, 
 test('losing window focus releases a held virtual chord and pedal, and the same shortcut plays again', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const keys = page.getByRole('region', { name: 'Performance keyboard' });
   const latch = keys.getByRole('button', { name: 'Sustain latch' });
@@ -172,7 +172,7 @@ test.describe('small touch screen', () => {
   test('stage sliders have accessible names, touch-sized hit targets, and restore focus', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
     );

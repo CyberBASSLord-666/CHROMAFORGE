@@ -103,7 +103,7 @@ test('master precision preserves the limited stereo transients and tail for all 
     },
     await sourceProject(),
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const panel = page.locator('.studio-exports');
   await panel.locator('summary').click();

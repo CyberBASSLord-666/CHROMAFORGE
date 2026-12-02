@@ -3,7 +3,7 @@ import { Track, finishMidi, tickAt } from '../src/loop/smf';
 
 test('edit tempo and meter, undo, save the song and restore both maps', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   const conductor = studio.getByRole('region', { name: 'Studio conductor' });
@@ -90,7 +90,7 @@ test('an unsupported source tempo defaults to fixed project BPM while preserving
   notes.event(0, [0x90, 64, 102]);
   notes.event(tickAt(1), [0x80, 64, 0]);
   const end = tickAt(3);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   await studio.getByRole('button', { name: 'Import MIDI song' }).click();

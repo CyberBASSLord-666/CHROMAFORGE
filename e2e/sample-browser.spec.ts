@@ -24,7 +24,7 @@ function wav(frequency: number, frames = 16000) {
 }
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
 async function open(p: Page) {
-  await p.goto('./');
+  await p.goto('./?workspace=legacy');
   await button(p, 'Sound design').click();
   await button(p, 'Build a sample instrument').click();
   const editor = p.getByRole('dialog', { name: 'Sample instrument editor' });

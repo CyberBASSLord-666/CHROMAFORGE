@@ -150,7 +150,7 @@ test('a four-channel audio device records separate stereo pairs with distinct to
   baseURL,
 }) => {
   await installDevice(page, 4);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Timeline').click();
   const rec = recorder(page);
   await button(rec, 'Enable input').click();
@@ -210,7 +210,7 @@ test('a four-channel audio device records separate stereo pairs with distinct to
   const other = await browser.newContext({ baseURL });
   try {
     const p = await other.newPage();
-    await p.goto('/');
+    await p.goto('/?workspace=legacy');
     await button(p, 'Project').click();
     await p
       .getByLabel('Import project JSON')
@@ -237,7 +237,7 @@ test('single-channel negotiation and a stereo downmix do not expose phantom hard
     try {
       const p = await ctx.newPage();
       await installDevice(p, device.count, device.settings, true);
-      await p.goto('/');
+      await p.goto('/?workspace=legacy');
       await button(p, 'Timeline').click();
       const rec = recorder(p);
       await button(rec, 'Enable input').click();
@@ -286,7 +286,7 @@ test('cancel captures no tracks, then select nonadjacent mono inputs and recover
       return transaction.apply(this, args);
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Timeline').click();
   await button(page, 'Add audio track').click();
   const rec = recorder(page);
@@ -331,7 +331,7 @@ test('a page interruption preserves a complete group of disk-backed blocks for r
   page,
 }) => {
   await installDevice(page, 2);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Timeline').click();
   const rec = recorder(page);
   await button(rec, 'Enable input').click();

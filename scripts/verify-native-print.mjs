@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { chromium } from '@playwright/test';
+import { legacyURL } from '../e2e/legacy-url.mjs';
 
 const [python, plugin] = process.argv.slice(2);
 if (!python || !plugin)
@@ -26,7 +27,10 @@ try {
     host.once('exit', fail);
     host.once('error', fail);
     reader.on('line', (line) => {
-      if (/^http:\/\/127\.0\.0\.1:\d+\/#native=/.test(line)) {
+      let candidate;
+      try { candidate = new URL(line); } catch { return; }
+      if (candidate.protocol === 'http:' && candidate.hostname === '127.0.0.1' && candidate.port
+        && candidate.pathname === '/' && candidate.hash.startsWith('#native=')) {
         clearTimeout(timer);
         host.off('exit', fail);
         reader.close();
@@ -42,7 +46,7 @@ try {
     viewport: { width: 390, height: 844 },
     acceptDownloads: true,
   });
-  await page.goto(link);
+  await page.goto(legacyURL(link));
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   if (new URL(page.url()).hash) throw Error('Launcher credential still appears in the URL.');
   const panel = page.locator('details.native-print');

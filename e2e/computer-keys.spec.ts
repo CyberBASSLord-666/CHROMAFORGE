@@ -39,7 +39,7 @@ test('assigning a chord key to a single note releases held voices, records the m
       JSON.stringify({ time: Date.now(), project: s }),
     );
   }, session);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const keyboard = page.getByRole('region', { name: 'Performance keyboard' }),

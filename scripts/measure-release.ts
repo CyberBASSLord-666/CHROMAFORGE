@@ -9,8 +9,9 @@ import { chromium } from '@playwright/test';
 import { makeProject, FACTORY_PRESETS } from '../src/model/index';
 import { emptyPhrase } from '../src/loop/phrase';
 import { defaultMidiSettings } from '../src/midi/settings';
+import { legacyURL } from '../e2e/legacy-url.mjs';
 
-const target = process.env.CHROMAFORGE_URL ?? 'http://127.0.0.1:4173';
+const target = legacyURL(process.env.CHROMAFORGE_URL ?? 'http://127.0.0.1:4173');
 const folder = resolve(process.argv[2] ?? 'measurement-output');
 await mkdir(folder, { recursive: true });
 const native = await chromium.launch({
@@ -187,6 +188,7 @@ try {
   ).version;
   const result = {
     version,
+    workspace: 'legacy',
     date: new Date().toISOString(),
     platform: platform() + ' ' + release(),
     browser: native.version(),

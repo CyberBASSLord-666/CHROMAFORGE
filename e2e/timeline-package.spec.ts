@@ -86,7 +86,7 @@ test('a three-minute stereo take survives a portable package transfer between tw
         { level: 0 },
       ),
     );
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     const project = page.getByRole('button', { name: 'Project', exact: true });
     await project.click();
     await page.getByLabel('Import portable project bundle').setInputFiles(path);
@@ -112,7 +112,7 @@ test('a three-minute stereo take survives a portable package transfer between tw
     const restored = unzipSync(await readFile(out));
     expect(digest(Buffer.from(restored['audio/' + id + '.wav']))).toBe(id);
     const second = await ctx.newPage();
-    await second.goto('/');
+    await second.goto('/?workspace=legacy');
     await second.getByRole('button', { name: 'Project', exact: true }).click();
     await second
       .getByLabel('Import portable project bundle')

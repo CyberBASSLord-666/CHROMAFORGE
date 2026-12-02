@@ -29,7 +29,7 @@ test('records a played guitar through the live keyboard and restores its source 
     if (response.ok())
       for (const file of files) if (response.url().endsWith('/' + file)) fetched.add(file);
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button(page, 'Start audio').click();
   await expect(button(page, 'Audio on')).toBeVisible();
   expect(fetched.size).toBe(0);
@@ -86,7 +86,7 @@ test('a failed recording download can be retried and the player can switch back 
 }) => {
   const wav = '**/' + bank.zones[0].files[0];
   await page.route(wav, (route) => route.fulfill({ status: 503, body: '' }));
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button(page, 'Start audio').click();
   await expect(button(page, 'Audio on')).toBeVisible();
   await selectGuitar(page);
@@ -160,7 +160,7 @@ test('Studio renders real alternating performances and velocity boundaries into 
       JSON.stringify({ time: Date.now(), project: data }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button(page, 'Studio').click();
   await button(page, 'Arrange').click();
   const rack = page.locator('.studio-exports');

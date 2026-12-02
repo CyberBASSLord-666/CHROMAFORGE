@@ -7,7 +7,7 @@ for (const demo of demoSongs)
   test(
     'Studio library imports and renders ' + demo.title + ' section by section',
     async ({ page }) => {
-      await page.goto('/');
+      await page.goto('/?workspace=legacy');
       await page.getByRole('button', { name: 'Studio', exact: true }).click();
       await page.getByRole('button', { name: 'Import MIDI song', exact: true }).click();
       const modal = page.getByRole('dialog', { name: 'Import MIDI song' });

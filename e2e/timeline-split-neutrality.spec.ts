@@ -59,7 +59,7 @@ for (const linked of [false, true]) {
   test(
     'same-material split is sample-identical in the float Timeline mix: ' + mode,
     async ({ page }, info) => {
-      await page.goto('./');
+      await page.goto('./?workspace=legacy');
       await page.getByRole('button', { name: 'Timeline', exact: true }).click();
       const editor = page.getByRole('region', { name: 'Timeline editor' });
       const recorder = page.getByRole('region', { name: 'Timeline take recorder' });

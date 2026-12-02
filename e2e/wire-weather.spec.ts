@@ -6,7 +6,7 @@ import { recording } from './wav-spectrum';
 test('Wire & Weather loads beside Circuit Bloom and renders four scored sections and the tuned wire hook', async ({
   page,
 }, info) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });

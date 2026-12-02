@@ -26,7 +26,7 @@ async function exportJSON(page: Page) {
 test('patch design, saved preset rename, duplication and deletion survive reload', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Sound design', exact: true }).click();
   await page
     .getByRole('group', { name: 'Oscillator A' })
@@ -78,7 +78,7 @@ test('patch design, saved preset rename, duplication and deletion survive reload
 test('import restores phrase automation and maps, exports identical data, rejects damaged files atomically', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const p = structuredClone(FACTORY_PRESETS[2]),
     phrase = emptyPhrase(),
     midi = defaultMidiSettings();

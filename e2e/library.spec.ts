@@ -4,7 +4,7 @@ import { PRESET_LIBRARY_INFO } from '../src/model/presets';
 test('browse the factory catalog progressively, audition without replacing a patch and reopen a saved favorite', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const browse = page.getByRole('button', { name: /Browse presets/ });
   await browse.click();
   const shelf = page.getByRole('dialog', { name: 'Preset browser' });

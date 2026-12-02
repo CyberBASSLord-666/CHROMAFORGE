@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('discover, audition and pivot similar sounds, then restore the original filtered shelf', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: /Browse presets/ }).click();
   const shelf = page.getByRole('dialog', { name: 'Preset browser' });
   await shelf.getByLabel('Sound pack').selectOption('Mainstage');

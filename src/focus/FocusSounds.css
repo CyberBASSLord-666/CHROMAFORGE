@@ -1,0 +1,55 @@
+.focus-sounds {
+  min-width: 0;
+  color: var(--ink, #f2f2ee);
+}
+.focus-sounds-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.focus-sounds-heading h2 { font-size: 20px; }
+.focus-sounds-heading p,
+.focus-sounds-locked { color: var(--muted, #a1a8ac); font-size: 13px; line-height: 1.5; }
+.focus-sounds-heading p { margin-top: 4px; }
+.focus-sounds button { min-height: 44px; }
+.focus-sounds-stop { padding: 8px 10px; flex-shrink: 0; }
+.focus-sounds-current { margin: 16px 0 12px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.focus-sounds-current span { color: var(--muted, #a1a8ac); margin-right: 5px; }
+.focus-sounds-scopes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.focus-sounds-scopes button { padding: 8px 5px; }
+.focus-sounds-scopes button[aria-pressed='true'] { border-color: var(--lime, #c5f780); background: #c5f78016; color: var(--lime, #c5f780); }
+.focus-sounds-filters { display: grid; grid-template-columns: minmax(0, 1fr) 120px; gap: 10px; margin: 14px 0; }
+.focus-sounds-filters label { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.focus-sounds-filters label > span:first-child { font-size: 12px; color: var(--muted, #a1a8ac); }
+.focus-sounds-search-field { position: relative; display: flex; align-items: center; }
+.focus-sounds-search-field > svg { position: absolute; left: 10px; color: var(--muted, #a1a8ac); pointer-events: none; }
+.focus-sounds .focus-sounds-search-field input { width: 100%; min-width: 0; min-height: 44px; padding-left: 34px; font-size: 14px; }
+.focus-sounds-role select { min-width: 0; min-height: 44px; font-size: 14px; }
+.focus-sounds-results-heading { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted, #a1a8ac); margin-bottom: 8px; }
+.focus-sounds-results { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 7px; }
+.focus-sounds-result { min-width: 0; display: flex; border: 1px solid var(--line, #33373b); background: #ffffff03; border-radius: 8px; }
+.focus-sounds-result.is-selected { border-color: #91b95e; background: #c5f78009; }
+.focus-sounds .focus-sounds-load { min-width: 0; flex: 1; align-items: stretch; justify-content: center; flex-direction: column; gap: 5px; padding: 11px 12px; background: transparent; border: 0; text-align: left; border-radius: 7px; }
+.focus-sounds .focus-sounds-load:hover:enabled { background: #ffffff08; }
+.focus-sounds-name { display: flex; align-items: center; justify-content: space-between; gap: 7px; line-height: 1.35; }
+.focus-sounds-name strong { font-size: 14px; overflow-wrap: anywhere; }
+.focus-sounds-name svg { color: var(--lime, #c5f780); flex-shrink: 0; }
+.focus-sounds-hint { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.45; font-weight: 400; color: var(--muted, #a1a8ac); }
+.focus-sounds-actions { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 3px; }
+.focus-sounds-actions button { width: 44px; padding: 5px; background: transparent; border-color: transparent; }
+.focus-sounds-actions button[aria-pressed='true'] { color: var(--lime, #c5f780); }
+.focus-sounds-pagination { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.focus-sounds-pagination button { padding: 8px 10px; }
+.focus-sounds-pagination span { font-size: 12px; color: var(--muted, #a1a8ac); }
+.focus-sounds-empty { padding: 20px 12px; border: 1px dashed var(--line, #33373b); border-radius: 8px; text-align: center; color: var(--muted, #a1a8ac); font-size: 14px; }
+.focus-sounds-empty button { margin: 12px 4px 0; padding: 8px 12px; }
+.focus-sounds-locked { margin-top: 10px; }
+.focus-sounds-status { min-height: 19px; margin-top: 9px; font-size: 12px; line-height: 1.5; color: var(--muted, #a1a8ac); }
+@media (max-width: 380px) {
+  .focus-sounds-filters { grid-template-columns: minmax(0, 1fr) 98px; gap: 7px; }
+  .focus-sounds .focus-sounds-search-field input { font-size: 13px; }
+  .focus-sounds-scopes button { font-size: 12px; }
+  .focus-sounds-pagination button { padding: 8px; font-size: 12px; }
+}

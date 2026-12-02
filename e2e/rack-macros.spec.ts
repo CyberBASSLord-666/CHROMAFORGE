@@ -62,7 +62,7 @@ async function open(page: Page) {
     localStorage.setItem('chromaforge.last-session', 'rack-macro-e2e');
     localStorage.setItem('chromaforge.session.v1.rack-macro-e2e', JSON.stringify({ time: Date.now(), project }));
   }, fixture());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   return mixer(page);
 }
 

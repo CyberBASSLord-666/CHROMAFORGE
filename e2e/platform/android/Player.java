@@ -70,7 +70,8 @@ public final class Player extends Activity {
       }
     });
     setContentView(view);
-    view.loadUrl("http://127.0.0.1:" + uri.getPort() + "/");
+    // This fixture retains the existing recording/project compatibility checks.
+    view.loadUrl("http://127.0.0.1:" + uri.getPort() + "/?workspace=legacy");
   }
 
   @Override public void onDestroy() {

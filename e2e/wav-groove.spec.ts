@@ -15,7 +15,7 @@ test('a drum WAV yields an editable named project groove with its performed acce
   ])
     for (let i = 0; i < 320; i++)
       pcm[2 * (rate * at + i)] = Math.round(accent * 20000 * Math.cos(i * 0.4) * Math.exp(-i / 55));
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const editor = page.locator('.phrase-editor');
   await editor.locator(':scope > summary').click();
   const pool = editor.locator('.pe-grooves');

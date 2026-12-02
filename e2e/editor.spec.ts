@@ -6,7 +6,7 @@ import { collectNotes, pointsFor } from '../src/editor/sequence';
 test('compose, drag and resize a phrase, edit automation, undo and hear the exported project notes', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const editor = page.locator('.phrase-editor');
   await editor.locator('summary').click();
   await editor.getByRole('button', { name: 'Add note', exact: true }).click();
@@ -76,7 +76,7 @@ test.describe('touch phrase editing', () => {
   test('tap a grid cell to compose and use exact automation values on a narrow display', async ({
     page,
   }) => {
-    await page.goto('./');
+    await page.goto('./?workspace=legacy');
     const editor = page.locator('.phrase-editor');
     await editor.locator('summary').tap();
     const grid = editor.getByRole('img', { name: 'Editable piano roll' });

@@ -15,7 +15,7 @@ test('places aligned desktop stems at the cursor in a single undoable edit and e
   const names = ['01 Drums', '02 Bass', '03 Other', '04 Vocals'];
   const files = await Promise.all(names.map((name, i) => wav(name + '.wav', (i + 1) * 0.31)));
   await page.setViewportSize({ width: 360, height: 760 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page.getByLabel('Cursor beat', { exact: true }).fill('4');
   await page.getByRole('button', { name: 'Seek', exact: true }).click();

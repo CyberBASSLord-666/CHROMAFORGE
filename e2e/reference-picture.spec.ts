@@ -9,7 +9,7 @@ test('score to a local picture, seek a frame, play the audio clock and relink fr
 }) => {
   const src = await readFile('e2e/fixtures/reference-cue.webm');
   const picture = { name: 'Reference.webm', mimeType: 'video/webm', buffer: src };
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const ref = page.locator('.picture-reference');
   await ref.locator('summary').click();
@@ -64,7 +64,7 @@ test('score to a local picture, seek a frame, play the audio clock and relink fr
     viewport: { width: 360, height: 800 },
   });
   try {
-    await fresh.goto('/');
+    await fresh.goto('/?workspace=legacy');
     await fresh.getByRole('button', { name: 'Project', exact: true }).click();
     await fresh
       .getByLabel('Import project JSON')

@@ -46,7 +46,7 @@ function checkPerformedGrid(project: Project, division: number, gate: number) {
 test('capture recalls the heard patch and generated arpeggio after an unarmed performance and a preset change', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const arp = page.getByRole('region', { name: 'Arpeggiator' });
@@ -94,7 +94,7 @@ test('capture recalls the heard patch and generated arpeggio after an unarmed pe
 test('phrase recorder stores individually gated notes produced by a sustained arpeggio', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const arp = page.getByRole('region', { name: 'Arpeggiator' });
@@ -126,7 +126,7 @@ test('phrase recorder stores individually gated notes produced by a sustained ar
 test('arp mode clears the virtual pedal and pressure; parameter-only edits protect unsaved settings', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const keyboard = page.getByRole('region', { name: 'Performance keyboard' }),

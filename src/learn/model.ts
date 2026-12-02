@@ -136,6 +136,7 @@ export type LearnAction =
   | 'envelope-edited';
 
 export type LearnDestination =
+  | 'handoff'
   | 'recordings'
   | 'performance'
   | 'presets'

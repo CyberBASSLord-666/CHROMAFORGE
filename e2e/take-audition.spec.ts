@@ -32,7 +32,7 @@ test('audition an uncomped source on a muted track from a keyboard cursor and he
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const recorder = page.getByRole('region', { name: 'Timeline take recorder' });
   const editor = page.getByRole('region', { name: 'Timeline editor' });

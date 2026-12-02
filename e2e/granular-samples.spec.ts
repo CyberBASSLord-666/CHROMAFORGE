@@ -39,7 +39,7 @@ test('auditions independent granular pitch, prints a sustained texture to master
   studio.tracks = [track]; studio.arrangement = [{id:'play',sceneId:scene.id,repeats:1}];
   const project = makeProject('Texture test',FACTORY_PRESETS[0],{...emptyPhrase(),bpm:120},defaultMidiSettings(),undefined,studio);
   const button = (name: string) => page.getByRole('button',{name,exact:true});
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button('Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({name:'texture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(project))});
   await expect(page.getByRole('dialog',{name:'Project desk'})).toBeHidden();

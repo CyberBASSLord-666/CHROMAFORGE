@@ -10,7 +10,7 @@ const coach = (page: Page) => page.getByRole('region', { name: 'Lesson coach' })
 test('dismissal persists; genuine playing completes the first lesson and replay preserves credit', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const invitation = page.getByRole('region', { name: 'Optional first lesson' });
   await invitation.getByRole('button', { name: 'Skip all tutorials' }).click();
   await expect(invitation).toHaveCount(0);
@@ -55,7 +55,7 @@ test('mobile library filters, restores focus on Escape, and keeps skipped steps 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 650 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await learn(page).click();
   const desk = library(page);
   await desk.getByRole('button', { name: 'Studio', exact: true }).click();
@@ -79,7 +79,7 @@ test('mobile library filters, restores focus on Escape, and keeps skipped steps 
 });
 
 test('keyboard and pointer handbook transitions return to the control that originally opened the guides', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const handbook = page.getByRole('button', { name: 'Musician’s handbook', exact: true });
   await handbook.click();
   await page.getByRole('button', { name: 'Interactive lessons', exact: true }).click();
@@ -99,7 +99,7 @@ test('keyboard and pointer handbook transitions return to the control that origi
 test('sound library lesson follows actual filter, favorite and load inside the native instrument dialog', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await learn(page).click();
   await library(page).getByRole('button', { name: 'Start lesson: Find a sound' }).click();
   await coach(page).getByRole('button', { name: 'Show Preset browser' }).click();
@@ -125,7 +125,7 @@ test('sound library lesson follows actual filter, favorite and load inside the n
 test('studio coaching navigates to real scene, arrangement, mixer and song-export controls', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await learn(page).click();
   await library(page)
     .getByRole('button', { name: 'Start lesson: Launch, arrange and mix a scene' })
@@ -159,7 +159,7 @@ test('a narrow-screen keyboard player can find, skip and resume a Timeline lesso
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await learn(page).press('Enter');
   const desk = library(page);
   await desk.getByRole('button', { name: 'Timeline', exact: true }).press('Space');
@@ -200,7 +200,7 @@ test('real synth print, source audition and WAV download complete the Timeline l
       .click();
     await coach(page).getByRole('button', { name: 'Show Timeline' }).click();
   };
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   await startLesson('Record and hear a take');
@@ -239,7 +239,7 @@ test('comp, warp and tempo lessons credit edits that actually change an imported
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const startLesson = async (name: string) => {
     await learn(page).click();
     await library(page)

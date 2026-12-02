@@ -28,7 +28,7 @@ function songSeconds(beat: number) {
 
 test('Late Crest moves a five-track section and renders its accelerating and easing tempo in a reopened project', async ({ page, browser }, info) => {
   test.setTimeout(120000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Browse demo songs').click();
   const demos = page.getByRole('dialog', { name: 'Demo songs' });
   await demos.getByRole('searchbox').fill('Tidal Thread');

@@ -24,7 +24,7 @@ test('reverse just the selected passage into a take copy, retrieve its samples a
     source.writeInt16LE(((i * 31) % 24001) - 12000, 44 + i * 4);
     source.writeInt16LE(((i * 41) % 22001) - 11000, 46 + i * 4);
   }
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page
     .getByLabel('Import timeline audio file')

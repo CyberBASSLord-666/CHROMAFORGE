@@ -16,7 +16,7 @@ test('command search opens Timeline, a synth chord prints to an original WAV, an
   browser,
   baseURL,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.keyboard.press('Control+k');
   const finder = page.getByRole('dialog', { name: 'Find a command' });
   await finder.getByRole('searchbox').fill('long takes');
@@ -49,7 +49,7 @@ test('command search opens Timeline, a synth chord prints to an original WAV, an
   const second = await browser.newContext({ baseURL });
   try {
     const dest = await second.newPage();
-    await dest.goto('/');
+    await dest.goto('/?workspace=legacy');
     await dest.getByRole('button', { name: 'Project', exact: true }).click();
     await dest
       .getByLabel('Import project JSON')

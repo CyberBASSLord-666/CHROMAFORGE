@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 test('Studio stage shows audible mix pitches, keeps the arrangement transport and live keyboard, and clears on stop', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Load demo', exact: true }).click();
   await page.getByRole('button', { name: 'Mixer', exact: true }).click();

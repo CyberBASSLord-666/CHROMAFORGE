@@ -77,7 +77,7 @@ test('shared sends produce a timed echo and a room tail, group mute silences the
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, fixture());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Mixer', exact: true }).click();
   await page.locator('.studio-buses > summary').click();
@@ -258,7 +258,7 @@ async function observeColdNote(page: Page, detailed = false) {
 test('a held key survives cold audio startup while released taps stay silent', async ({ page }, info) => {
   await observeColdNote(page);
   await gateInstrumentDownload(page);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await beginColdStart(page);
   await page.getByLabel('Field view').selectOption('pitch-map');
   await page.locator('.cf-field-surface').focus();
@@ -307,7 +307,7 @@ test('MIDI and pointer holds survive cold audio startup and release independentl
 }) => {
   await gateInstrumentDownload(page);
   await installSimulatedInput(page);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Connect MIDI' }).click();
   await expect(page.getByLabel('Input device')).toHaveValue('test:keyboard');
   await page.getByRole('button', { name: 'Close dialog' }).click();
@@ -335,7 +335,7 @@ test('MIDI and pointer holds survive cold audio startup and release independentl
 test('failed startup, Panic and blur discard pending attacks before a fresh key plays', async ({ page }, info) => {
   await observeColdNote(page, true);
   await gateInstrumentDownload(page);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const releaseLimit = FACTORY_PRESETS[0].release + 0.35;
   try {
     await beginColdStart(page);
@@ -391,7 +391,7 @@ test('failed startup, Panic and blur discard pending attacks before a fresh key 
 });
 
 test('field view follows the active preset and survives a project export', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByLabel('Field view').selectOption('pitch-map');
   await page.getByText('PITCH CLASS / REGISTER', { exact: true }).waitFor();
@@ -439,7 +439,7 @@ test('selected beats retain a ringing note and omit a later attack from the effe
     localStorage.setItem('chromaforge.last-session', 'r');
     localStorage.setItem('chromaforge.session.v1.r', JSON.stringify({ time: Date.now(), project }));
   }, p);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.locator('.studio-exports summary').click();
   await page.getByLabel('Render range').selectOption('selection');
@@ -478,7 +478,7 @@ test('repeated stereo masters keep identical PCM and retire completed offline wo
       JSON.stringify({ time: Date.now(), project }),
     );
   }, fixture());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.locator('.studio-exports summary').click();
   await page.getByLabel('Effects tail').selectOption('2');

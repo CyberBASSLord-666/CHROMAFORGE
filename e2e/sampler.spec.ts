@@ -41,7 +41,7 @@ test('explicit microphone capture handles denial and cancellation, records PCM, 
       },
     });
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' }),
     button = (name: string) =>

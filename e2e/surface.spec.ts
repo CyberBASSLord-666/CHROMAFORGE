@@ -16,7 +16,7 @@ test('can retry a failed audio start and resume after output suspension', async 
       },
     });
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const start = page.getByRole('button', { name: 'Start audio', exact: true });
   await start.click();
   await expect(page.locator('.toast')).toContainText('Simulated output device unavailable');
@@ -34,7 +34,7 @@ test('phone viewport fits the instrument; XY, macro reset, pad chord and Panic w
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const heat = page.getByRole('slider', { name: 'Heat', exact: true });

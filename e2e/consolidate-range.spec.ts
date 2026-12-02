@@ -42,7 +42,7 @@ test('a mixed Studio and audio range produces two aligned playable float clips, 
   frames[originalPulse * 2] = 0.5;
   frames[originalPulse * 2 + 1] = -0.25;
   const source = Buffer.from(await encodeWav([frames.buffer], rate, 'float32').arrayBuffer());
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({
     name: 'align.json',
@@ -124,7 +124,7 @@ test('a mixed Studio and audio range produces two aligned playable float clips, 
   });
   try {
     const phone = await fresh.newPage();
-    await phone.goto('/');
+    await phone.goto('/?workspace=legacy');
     await button(phone, 'Project').click();
     await phone.getByLabel('Import portable project bundle').setInputFiles({
       name: 'align.chromaforge',
@@ -240,7 +240,7 @@ test('joined melodic passages remain editable notes with one undo, and editing t
     undefined,
     studio,
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Project').click();
   await page
     .getByLabel('Import project JSON')

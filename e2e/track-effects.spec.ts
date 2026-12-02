@@ -33,7 +33,7 @@ async function open(page: Page, project: ReturnType<typeof fixture>) {
     localStorage.setItem('chromaforge.last-session', 'effects');
     localStorage.setItem('chromaforge.session.v1.effects', JSON.stringify({ time: Date.now(), project: p }));
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Mixer', exact: true }).click();
   await page.getByLabel('Channel devices for Signal').click();

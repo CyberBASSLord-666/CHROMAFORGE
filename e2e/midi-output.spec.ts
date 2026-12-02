@@ -72,7 +72,7 @@ test('an explicitly chosen system output receives local keys and pads, isolates 
       },
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Start audio').click();
   await expect(button('Audio on')).toBeVisible();

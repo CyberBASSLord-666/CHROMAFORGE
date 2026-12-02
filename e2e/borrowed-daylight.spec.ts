@@ -7,7 +7,7 @@ test('Borrowed Daylight previews, opens and exports a full studio master and an 
   page,
 }, info) => {
   test.setTimeout(180_000);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Browse demo songs', exact: true }).click();
   const browser = page.getByRole('dialog', { name: 'Demo songs' });
@@ -133,7 +133,7 @@ test('Borrowed Daylight previews, opens and exports a full studio master and an 
 test('replacing a session from either demo picker keeps the project tempo undoable', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const bpm = page.getByRole('spinbutton', { name: 'Tempo in BPM' });
   await bpm.fill('103');
   await bpm.press('Enter');

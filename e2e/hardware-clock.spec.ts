@@ -72,7 +72,7 @@ test('Studio arrangement synchronizes simulated hardware and accepts isolated in
       },
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const b = (name: string) => page.getByRole('button', { name, exact: true });
   await b('Start audio').click();
   await b('Studio').click();

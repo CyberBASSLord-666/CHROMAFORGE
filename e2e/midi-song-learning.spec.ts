@@ -5,7 +5,7 @@ import { readMidi } from '../src/composer/midiImport';
 test('learn to import the example, play its arrangement, revise a note and export the editable song', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Learn', exact: true }).click();
   const library = page.getByRole('dialog', { name: 'Learn CHROMAFORGE' });
   await library.getByRole('button', { name: 'Start lesson: Make a MIDI song your own' }).click();

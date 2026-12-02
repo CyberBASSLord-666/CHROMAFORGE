@@ -76,7 +76,7 @@ test('visible field freezes through nested dialogs while MIDI, WAV recording and
   page,
 }) => {
   await installSimulatedInput(page);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Start audio').click();
   await button(page, 'Connect MIDI').click();
   const midi = page.getByRole('dialog', { name: 'MIDI connections' });
@@ -145,7 +145,7 @@ test('scrolling back to the field on a small display resumes real canvas paintin
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 540 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await resumed(page);
   const field = page.locator('.cf-field-surface');
   await page.evaluate(() =>

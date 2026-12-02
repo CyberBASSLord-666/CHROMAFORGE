@@ -43,7 +43,7 @@ test('capture an actual bar-quantized Session performance, replay/export its aud
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, input);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const openStudio = () => page.getByRole('button', { name: 'Studio', exact: true }).click();
   await openStudio();
@@ -164,7 +164,7 @@ test('capture independent clip launches and a per-track stop from Session into a
       JSON.stringify({ project: p, time: Date.now() }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const region = page.getByRole('region', { name: 'Multitrack studio' });
   const button = (name: string) => region.getByRole('button', { name, exact: true });

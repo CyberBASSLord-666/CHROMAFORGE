@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 test('the rendered instrument exports its stereo performance with a valid PCM WAV header', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();

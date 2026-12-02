@@ -84,7 +84,7 @@ test('mic take uses explicit input permission, real PCM storage, retriable disk 
       return original.apply(this, args);
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Timeline take recorder' });
   const click = (name: string) => panel.getByRole('button', { name, exact: true }).click();
@@ -136,7 +136,7 @@ test('mic take uses explicit input permission, real PCM storage, retriable disk 
 test('twelve-minute WAV is imported at its native sample rate and original tail samples remain available after reload', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Timeline take recorder' });
   await panel.getByLabel('Import timeline audio file').evaluate((field: HTMLInputElement) => {
@@ -209,7 +209,7 @@ test('printing the instrument over an audible timeline records only the live syn
   audio.writeUInt32LE(frames * 2, 40);
   for (let i = 0; i < frames; i++)
     audio.writeInt16LE(Math.round(12000 * Math.sin((2 * Math.PI * 220 * i) / rate)), 44 + i * 2);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Timeline take recorder' }),
     button = (name: string) => panel.getByRole('button', { name, exact: true });
@@ -252,7 +252,7 @@ test('closing an active take preserves committed PCM for placement in the next t
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Timeline take recorder' }),
     button = (name: string) => panel.getByRole('button', { name, exact: true });
@@ -270,7 +270,7 @@ test('closing an active take preserves committed PCM for placement in the next t
     .toBeGreaterThan(-40);
   await page.close();
   const next = await context.newPage();
-  await next.goto('/');
+  await next.goto('/?workspace=legacy');
   await next.getByRole('button', { name: 'Timeline', exact: true }).click();
   const recorder = next.getByRole('region', { name: 'Timeline take recorder' });
   await recorder.getByRole('button', { name: 'Recover interrupted takes' }).click();

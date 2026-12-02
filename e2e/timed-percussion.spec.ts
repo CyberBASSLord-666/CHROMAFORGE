@@ -65,7 +65,7 @@ test('off-grid GM hits retain edited velocities, repeat length and onset spacing
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const region = page.getByRole('region', { name: 'Multitrack studio' }),

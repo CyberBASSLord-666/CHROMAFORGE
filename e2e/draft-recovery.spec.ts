@@ -20,13 +20,13 @@ test('two tabs editing one named session recover independently; restore preserve
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let desk = await openDesk(page);
   await desk.getByLabel('Session name').fill('Stage original');
   await desk.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(desk.getByRole('button', { name: /Stage original/ })).toBeVisible();
   const second = await context.newPage();
-  await second.goto('/');
+  await second.goto('/?workspace=legacy');
   const other = await openDesk(second);
   await desk.getByLabel('Session name').fill('First edit');
   await other.getByLabel('Session name').fill('Second edit');
@@ -64,7 +64,7 @@ test('anonymous drafts survive immediate reload with IndexedDB blocked, retainin
   await page.addInitScript(() =>
     Object.defineProperty(window, 'indexedDB', { get: () => undefined, configurable: true }),
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let desk = await openDesk(page);
   await desk.getByLabel('Session name').fill('Unsaved sketch');
   await page.reload();
@@ -109,7 +109,7 @@ test('large sample-backed checkpoint survives reload and restores all bytes, phr
     studio,
   );
   p.controller.velocity = 76;
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let desk = await openDesk(page);
   await desk.getByLabel('Import project JSON').setInputFiles({
     name: 'set.json',
@@ -138,7 +138,7 @@ test('large sample-backed checkpoint survives reload and restores all bytes, phr
 test('an aborted IndexedDB transaction and full fallback preserve the last checkpoint; retry persists the latest edit', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const desk = await openDesk(page);
   await desk.getByLabel('Session name').fill('Committed draft');
   await checkpoint(page);
@@ -199,13 +199,13 @@ test('existing tabs return to their own named or anonymous session when another 
   page,
   context,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let first = await openDesk(page);
   await first.getByLabel('Session name').fill('Stage A');
   await first.getByRole('button', { name: 'Save project', exact: true }).click();
   await expect(first.getByRole('button', { name: /Stage A/ })).toBeVisible();
   const other = await context.newPage();
-  await other.goto('/');
+  await other.goto('/?workspace=legacy');
   const second = await openDesk(other);
   await second.getByLabel('Session name').fill('Stage B');
   await second.getByRole('button', { name: 'Save as copy' }).click();
@@ -230,7 +230,7 @@ test('existing tabs return to their own named or anonymous session when another 
 test('a control edit during a queued repeat save remains recoverable beside the original named snapshot', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let desk = await openDesk(page);
   await desk.getByLabel('Session name').fill('Latency take');
   await desk.getByRole('button', { name: 'Save project', exact: true }).click();

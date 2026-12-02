@@ -76,7 +76,7 @@ test('freezing renders one phase-aligned performance, preserves mix and undo, an
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Arrange', exact: true }).click();
   const before = await master(page);

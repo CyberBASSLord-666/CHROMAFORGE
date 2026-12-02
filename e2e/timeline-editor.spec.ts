@@ -37,7 +37,7 @@ async function importTone(page: Page, name: string, freq: number) {
 test('timeline edits retain source takes while comping, splitting, undoing, warping and exporting exact metadata', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await importTone(page, 'take-a.wav', 220);
   await importTone(page, 'take-b.wav', 440);
@@ -97,7 +97,7 @@ test('timeline edits retain source takes while comping, splitting, undoing, warp
 test('waveform take-lane drag selects a snapped range and keyboard scrub moves by the displayed grid', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await importTone(page, 'line.wav', 330);
   const editor = page.getByRole('region', { name: 'Timeline editor' });

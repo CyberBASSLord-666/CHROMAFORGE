@@ -23,7 +23,7 @@ test('moves a recorded passage between two independent projects, renders its WAV
   track.clips[studio.scenes[0].id] = { kind: 'sample', assetId: 'session-hit' };
   studio.tracks = [track]; studio.arrangement = [{ id: 'intro', sceneId: studio.scenes[0].id, repeats: 1 }];
   const session = makeProject('Kit source', FACTORY_PRESETS[0], emptyPhrase(), defaultMidiSettings(), undefined, studio);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button(page, 'Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({
     name: 'source.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(session)),

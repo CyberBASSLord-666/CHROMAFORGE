@@ -43,7 +43,7 @@ test('real stereo Web Audio spectrum tracks a calibrated sweep and tuner measure
     };
     Object.assign(window, { analysisProbe: helper });
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const view = page.getByLabel('Field view');
   await view.selectOption('spectrum');
@@ -113,7 +113,7 @@ test('Studio sample playback reaches the post-master tuner without a synth or MI
   wav.writeUInt32LE(n * 2, 40);
   for (let i = 0; i < n; i++)
     wav.writeInt16LE(Math.round(5000 * Math.sin((2 * Math.PI * 329.62756 * i) / rate)), 44 + i * 2);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Studio').click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
@@ -147,7 +147,7 @@ test('an offscreen field retires the stereo FFT tap and resumes it on return', a
       return Reflect.apply(disconnect, this, args);
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByLabel('Field view').selectOption('spectrum');
   const field = page.locator('section.cf-field');

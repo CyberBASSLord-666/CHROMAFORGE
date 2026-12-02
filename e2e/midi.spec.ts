@@ -6,7 +6,7 @@ test('simulated MIDI controller learns a real control, retains assignments, and 
   page,
 }) => {
   await installSimulatedInput(page);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Connect MIDI' }).click();
   const panel = page.getByRole('dialog', { name: 'MIDI connections' });
   await expect(panel.getByText('WAITING FOR INPUT')).toBeVisible();
@@ -54,7 +54,7 @@ test('recovers from an initially denied MIDI request and reports an empty device
       },
     });
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Connect MIDI' }).click();
   const panel = page.getByRole('dialog', { name: 'MIDI connections' });
   await expect(panel.getByText('Permission denied', { exact: true })).toBeVisible();
@@ -67,7 +67,7 @@ test('a simulated 16-note MIDI chord sustains, releases, and survives rapid repe
   page,
 }) => {
   await installSimulatedInput(page);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio' }).click();
   await expect(page.getByRole('button', { name: 'Audio on' })).toBeVisible();
   await page.getByRole('button', { name: 'Connect MIDI' }).click();
@@ -116,7 +116,7 @@ test('automatic project resume preserves newer controller settings and explicit 
     await page.evaluate(cc => window.chromaforgeTestMidi.message([0xb0, cc, 0]), cc);
     await expect(panel.getByText('CC ' + cc + ' · Ch 1', {exact:true})).toBeVisible();
   };
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button('Connect MIDI').click();
   await learn(71);
   await panel.getByRole('button', {name:'Close dialog',exact:true}).click();

@@ -5,7 +5,7 @@ import { measureMasterLevels } from '../src/audio/masterLevels';
 test('analyze the finished stereo WAV on demand while its download remains available', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
   await page.keyboard.down('a');

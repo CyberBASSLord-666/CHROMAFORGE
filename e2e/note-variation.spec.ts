@@ -119,7 +119,7 @@ test('a seeded evolving Studio sequence produces identical worklet attacks and v
       return Reflect.apply(send, this, [message, ...rest]);
     };
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
@@ -165,7 +165,7 @@ test('piano roll applies chance, pass, reseed and undo, and v8 preserves editabl
   page,
 }) => {
   await setup(page);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const editor = page.locator('.phrase-editor');
   await editor.locator(':scope > summary').click();
   const variation = editor.locator('.pe-variation');

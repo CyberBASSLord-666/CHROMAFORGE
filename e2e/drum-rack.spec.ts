@@ -43,7 +43,7 @@ test('independent drum WAV pads play from MIDI and a phone, transfer with the so
   test.setTimeout(90000);
   await installSimulatedInput(page, 'Studio rack controller');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Start audio').click();
   await button('Connect MIDI').click();

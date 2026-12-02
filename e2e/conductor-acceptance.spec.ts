@@ -191,7 +191,7 @@ test('conductor changes render on the source clock and survive MIDI, JSON and le
   baseURL,
 }, testInfo) => {
   test.setTimeout(90000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Studio').click();
   await button(page, 'Import MIDI song').click();
   const dialog = page.getByRole('dialog', { name: 'Import MIDI song' });
@@ -236,7 +236,7 @@ test('conductor changes render on the source clock and survive MIDI, JSON and le
   const context = await browser.newContext({ baseURL });
   try {
     const next = await context.newPage();
-    await next.goto('/');
+    await next.goto('/?workspace=legacy');
     await restore(next, saved);
     expect(await project(next)).toEqual(saved);
     // V1.4 emits version 5 for a timed percussion track and has no conductor.
@@ -276,7 +276,7 @@ test('an authored linear tempo ramp moves recorded WAV landmarks and exports an 
   page,
 }, info) => {
   await page.setViewportSize({ width: 320, height: 790 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Studio').click();
   await button(page, 'Import MIDI song').click();
   const importer = page.getByRole('dialog', { name: 'Import MIDI song' });

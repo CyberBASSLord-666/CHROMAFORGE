@@ -7,6 +7,7 @@ import { emptyPhrase } from '../src/loop/phrase';
 import { demoStudio, emptyStudio, newTrack } from '../src/studio/model';
 import { dismissWavReceipt } from './wav-receipt';
 import { measureRackWav } from './live-rack-audio';
+import { legacyURL } from './legacy-url.mjs';
 
 const real = process.env.CHROMAFORGE_NATIVE_RACK_URL;
 const title = real
@@ -91,7 +92,7 @@ async function installManifest(page: Page, failFirst: boolean) {
 }
 
 async function openWithScore(page: Page, url: string, json: Buffer) {
-  await page.goto(url);
+  await page.goto(legacyURL(url));
   expect(new URL(page.url()).hash).toBe('');
   await btn(page, 'Project').click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });

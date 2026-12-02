@@ -26,7 +26,7 @@ test('save a warped waveform selection as its exact stereo source frames and kee
     source.writeIntLE(70000 - ((f * 193) % 200000), 47 + f * stride, 3);
   }
   await page.setViewportSize({ width: 320, height: 760 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Timeline editor' });
   const button = (name: string) => editor.getByRole('button', { name, exact: true });

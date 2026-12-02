@@ -4,6 +4,7 @@ import {promisify} from 'node:util';
 import {writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {legacyURL} from '../../legacy-url.mjs';
 
 const execute = promisify(execFile);
 const pkg = 'org.chromaforge.smoke';
@@ -255,7 +256,7 @@ export async function verifyNative({base,port,evidence,evidenceDir,pcm,work}) {
       fwd=await adb('forward','tcp:0','localabstract:webview_devtools_remote_'+pid);assert.match(fwd,/^\d+$/);
       const target=await until('loopback QA WebView debug target',async()=>{
         const res=await fetch('http://127.0.0.1:'+fwd+'/json/list',{signal:AbortSignal.timeout(2500)});
-        const list=await res.json();return list.find(x=>x.type==='page'&&x.url===base+'/');
+        const list=await res.json();return list.find(x=>x.type==='page'&&x.url===legacyURL(base));
       },35000);
       const pathname=new URL(target.webSocketDebuggerUrl).pathname;assert.match(pathname,/^\/devtools\/page\/[\w.-]+$/);
       cd=await debuggerConnection('ws://127.0.0.1:'+fwd+pathname,evidence.androidPageEvents);

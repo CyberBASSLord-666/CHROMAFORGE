@@ -130,7 +130,7 @@ test('independent synth and sample stems reach the stereo recorder with their ow
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
@@ -175,7 +175,7 @@ test('preset audition produces monitor sound without changing the selected patch
     };
     AudioNode.prototype.connect = install as typeof connect;
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
   const current = page.getByRole('button', {
@@ -243,7 +243,7 @@ test('offline song and float stem share their timeline; a muted sampler stem ret
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByText('Export song', { exact: true }).click();
   await page.getByLabel('Effects tail').selectOption('0');
@@ -306,7 +306,7 @@ test('cancelling a long offline render downloads no partial take and permits ano
   }, project);
   const downloads: string[] = [];
   page.on('download', (d) => downloads.push(d.suggestedFilename()));
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByText('Export song', { exact: true }).click();
   await page.getByRole('button', { name: 'Render WAV', exact: true }).click();

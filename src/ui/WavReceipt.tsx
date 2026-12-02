@@ -5,6 +5,7 @@ import { reportLearnAction } from '../learn/model';
 import { Dialog } from './Dialog';
 import { readWavMetadata } from './wavRecovery';
 import { WavLevels } from './WavLevels';
+import { workspaceRecoveryURL } from '../workspace';
 import './wav-receipt.css';
 
 export interface WavReceiptProps {
@@ -15,6 +16,7 @@ export interface WavReceiptProps {
   storageError?: string;
   fromHistory?: boolean;
   storage: 'saving' | 'saved' | 'unavailable';
+  savedHint?: string;
 }
 
 function embeddedSite() {
@@ -22,7 +24,7 @@ function embeddedSite() {
   const address = new URL(window.location.href);
   if (!['https:', 'http:'].includes(address.protocol) || address.origin !== window.location.origin)
     return null;
-  return address.origin + address.pathname;
+  return workspaceRecoveryURL(address.href);
 }
 
 const storageText: Record<WavReceiptProps['storage'], string> = {
@@ -47,6 +49,7 @@ export function WavReceipt({
   onRetry,
   storageError,
   fromHistory,
+  savedHint,
 }: WavReceiptProps) {
   const { blob, name } = take;
   const filenameId = useId();
@@ -227,7 +230,7 @@ export function WavReceipt({
           )}
         </div>
         <div className="wav-receipt-status" role="status">
-          <p>{fromHistory ? 'Saved in this browser’s Recordings.' : storageText[storage]}</p>
+          <p>{fromHistory ? 'Saved in this browser’s Recordings.' : storage === 'saved' && savedHint ? savedHint : storageText[storage]}</p>
           {storage === 'unavailable' && storageError && <p>{storageError}</p>}
           {feedback && <p>{feedback}</p>}
         </div>

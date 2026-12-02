@@ -96,7 +96,7 @@ function session() {
   );
 }
 async function load(page: Page, fixture = session()) {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });
   await desk.getByLabel('Import project JSON').setInputFiles({
@@ -350,7 +350,7 @@ test('64 Timeline tracks remain navigable at 320px, route audio to the last trac
   });
   try {
     const fresh = await other.newPage();
-    await fresh.goto('/');
+    await fresh.goto('/?workspace=legacy');
     await fresh.getByRole('button', { name: 'Project', exact: true }).click();
     await fresh.getByLabel('Import portable project bundle').setInputFiles({
       name: 'capacity.chromaforge',

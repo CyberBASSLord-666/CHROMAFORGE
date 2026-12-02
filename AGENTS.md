@@ -4,8 +4,27 @@
 
 Read `docs/ENGINEERING.md`, `docs/PRODUCTION-ROADMAP.md`, and the relevant section of
 `VERIFICATION.md` before changing a subsystem. Preserve existing user work and the
-Site's owner-private audience. Keep the production release distinct from a local
+Site's current audience; inspect the actual access configuration before deployment
+and do not change sharing as part of a release. Keep the production release distinct from a local
 development checkpoint; do not attach old qualification results to changed code.
+
+## Keep the approved product scope
+
+Read `docs/PRODUCT-SCOPE.md`. The active product is an expressive instrument with
+fast phrase capture and portable audio/MIDI handoff: **play → capture → export**.
+The default experience should make those three tasks clear and dependable.
+
+Full-featured DAW development and Live Suite parity are retired goals. Studio,
+Timeline, native hosting and the historical comparison inventories remain a
+legacy compatibility and maintenance track. Preserve access, recovery, playback
+and export for existing projects; do not expand those systems from an old backlog
+or comparison table. New user direction can change the scope; historical plans
+alone cannot. Do not silently import a legacy song as a reduced instrument sketch.
+
+Keep focused sketch saves and recovery separate from legacy session state.
+Reuse the proven engine, MIDI path, phrase model, export codecs and learning
+infrastructure instead of forking their behavior. Favor fixes that improve the
+three core tasks over more workspaces, preset counts or processing families.
 
 ## Prefer established foundations
 

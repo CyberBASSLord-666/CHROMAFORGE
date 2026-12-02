@@ -96,7 +96,7 @@ function amplitude(wav: Buffer, atBeat: number, hz: number) {
 test('whole-song time moves audible MIDI and the correct recorded samples together, with atomic undo and portable restore', async ({ page, browser }, info) => {
   test.setTimeout(100000);
   const setup = score(), audio = positionalAudio();
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({
     name: 'landmark.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(setup)),
@@ -144,7 +144,7 @@ test('whole-song time moves audible MIDI and the correct recorded samples togeth
   const fresh = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: {width: 320, height: 760} });
   try {
     const phone = await fresh.newPage();
-    await phone.goto('/');
+    await phone.goto('/?workspace=legacy');
     await button(phone, 'Project').click();
     await phone.getByLabel('Import portable project bundle').setInputFiles({ name: 'edited.chromaforge', mimeType: 'application/octet-stream', buffer: bytes });
     await expect(phone.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
@@ -167,7 +167,7 @@ test('the song clipboard moves recorded samples and notes to another beat, survi
   test.setTimeout(120000);
   const setup = score();
   const project = { name: 'clipboard.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(setup)) };
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Project').click();
   await page.getByLabel('Import project JSON').setInputFiles(project);
   await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
@@ -245,7 +245,7 @@ test('the song clipboard moves recorded samples and notes to another beat, survi
 });
 
 test('the song-time lesson credits four completed commands and lets the musician replay it', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({name:'practice.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(score()))});
   await expect(page.getByRole('dialog', { name: 'Project desk' })).toBeHidden();
@@ -272,7 +272,7 @@ test('the song-time lesson credits four completed commands and lets the musician
 
 test('extend the Crest of Tidal Thread and render the portable practice score as stereo PCM24', async ({ page }, info) => {
   test.setTimeout(120000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Browse demo songs').click();
   const demos = page.getByRole('dialog', { name: 'Demo songs' });
   await demos.getByRole('searchbox').fill('Tidal Thread');

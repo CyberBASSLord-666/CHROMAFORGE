@@ -69,7 +69,7 @@ test('batch-transpose two source clips, verify repeated MIDI attacks and paired 
   page,
 }, info) => {
   await page.setViewportSize({ width: 320, height: 820 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Project').click();
   await page
     .getByLabel('Import project JSON')

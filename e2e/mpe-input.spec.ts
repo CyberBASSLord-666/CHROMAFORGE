@@ -7,7 +7,7 @@ test('simulated lower-zone MPE records a chord, saves individual expression, rec
   page,
 }, testInfo) => {
   await installSimulatedInput(page, 'Simulated expressive controller');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
@@ -102,7 +102,7 @@ test('play and shape a virtual MPE pad using only a keyboard, even after hardwar
       },
     }),
   );
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Connect MIDI' }).click();

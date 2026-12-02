@@ -28,7 +28,7 @@ test('render a finished arrangement, aligned individual track stems and editable
   page,
 }) => {
   test.setTimeout(90000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Load demo', exact: true }).click();
   const tempo = page.getByRole('spinbutton', { name: 'Tempo in BPM' });

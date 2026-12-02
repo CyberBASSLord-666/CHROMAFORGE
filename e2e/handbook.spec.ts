@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 test('search the offline handbook and switch to replayable lessons', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const openBook = page.getByRole('button', { name: 'Musician’s handbook', exact: true });
   await openBook.click();
   await page.keyboard.press('Escape');

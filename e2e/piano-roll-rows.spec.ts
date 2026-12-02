@@ -38,7 +38,7 @@ async function load(page: Page) {
       0.25,
     ),
   ];
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });
   const song = makeProject('Pitch rows', FACTORY_PRESETS[0], phrase, defaultMidiSettings());

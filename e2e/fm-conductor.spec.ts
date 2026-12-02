@@ -125,7 +125,7 @@ test('FM designer, live conductor and offline stem produce measured sidebands an
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, session);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Sound design', exact: true }).click();
   await page

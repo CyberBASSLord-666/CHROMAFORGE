@@ -10,7 +10,7 @@ test('shipped realtime recorder and offline bounce modules preserve every PCM16 
   page.on('response', response => {
     if (response.request().resourceType() === 'script' && response.ok()) scripts.add(response.url());
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Load demo', exact: true }).click();

@@ -237,7 +237,7 @@ async function open(page: Page, withLanes: boolean, project = setup(withLanes)) 
       JSON.stringify({ project: p, time: Date.now() }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
 }
 test('author a ramp using exact values, drag its endpoint, undo the gesture, audition and reopen the named session', async ({
   page,
@@ -415,7 +415,7 @@ test('fractional hold boundaries retain their sample-frame interval across a tem
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const exp = page.locator('.studio-exports');
   await exp.locator('summary').click();
@@ -492,7 +492,7 @@ test('synth and drum tracks apply their own held mutes and reopen clearly in the
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, p);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const exp = page.locator('.studio-exports');
   await exp.locator('summary').click();
@@ -605,7 +605,7 @@ test('the master envelope gates the shared return after a source ends and allows
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, p);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const exp = page.locator('.studio-exports');
   await exp.locator('summary').click();

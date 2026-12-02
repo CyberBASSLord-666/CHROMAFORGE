@@ -12,7 +12,7 @@ async function project(page: Page) {
 }
 
 async function choosePreview(page: Page) {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const desk = await project(page);
   const mode = desk.getByLabel('When a WAV is ready');
   await expect(mode).toHaveValue('automatic');

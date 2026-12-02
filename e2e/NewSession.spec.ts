@@ -8,7 +8,7 @@ async function openDesk(page: Page) {
 test('saved-session selection and explicit New survive reload without removing prior saves', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const desk = await openDesk(page);
   await desk.getByLabel('Session name').fill('First session');
   await desk.getByRole('button', { name: 'Save project', exact: true }).click();
@@ -32,7 +32,7 @@ test('saved-session selection and explicit New survive reload without removing p
 test('New session preserves unsaved changes on Cancel or save failure, then supports save-first and discard', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const desk = await openDesk(page);
   await desk.getByLabel('Session name').fill('Keep this performance');
   const create = desk.getByRole('button', { name: 'New session', exact: true });

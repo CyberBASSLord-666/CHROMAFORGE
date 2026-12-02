@@ -75,7 +75,7 @@ test('edit MIDI and audio on one ruler, undo, reopen the portable song and rende
   browser,
 }, info) => {
   test.setTimeout(90000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const p = makeProject(
     'Shared ruler',
     { ...FACTORY_PRESETS[0], release: 0.035, delay: 0, reverb: 0 },
@@ -143,7 +143,7 @@ test('edit MIDI and audio on one ruler, undo, reopen the portable song and rende
   });
   try {
     const second = await context.newPage();
-    await second.goto('/');
+    await second.goto('/?workspace=legacy');
     await action(second, 'Project').click();
     await second.getByLabel('Import portable project bundle').setInputFiles({
       name: 'song.chromaforge',
@@ -166,7 +166,7 @@ test('edit MIDI and audio on one ruler, undo, reopen the portable song and rende
 test('the populated song editor fits phones, tablets, laptops and wide displays', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await action(page, 'Studio').click();
   await action(page, 'Load demo').click();
   await action(page, 'Arrange').click();
@@ -205,7 +205,7 @@ test('the Glasshouse arrangement keeps every masthead control onscreen around th
     undefined,
     studio,
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await action(page, 'Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({
     name: 'Glasshouse-at-Dusk.chromaforge.json',
@@ -289,7 +289,7 @@ test('maximum-length song and device labels fit the active controls and saved pr
     undefined,
     studio,
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await action(page, 'Project').click();
   await page
     .getByLabel('Import project JSON')
@@ -350,7 +350,7 @@ test('maximum-length song and device labels fit the active controls and saved pr
 });
 
 test('an audio-only song can play and export before a MIDI scene exists', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const editor = await openEditor(page);
   await editor.getByLabel('Audio file for arrangement').setInputFiles(calibrationWav());
   await expect(
@@ -365,7 +365,7 @@ test('an audio-only song can play and export before a MIDI scene exists', async 
 test('the replayable shared-ruler lesson advances on five completed musical actions', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await action(page, 'Learn').click();
   const lib = page.getByRole('dialog', { name: 'Learn CHROMAFORGE' });
   await lib
@@ -397,7 +397,7 @@ test('the replayable shared-ruler lesson advances on five completed musical acti
 test('a pasted phrase can have its own melody and be dragged independently on the grid', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const editor = await openEditor(page);
   await editor.getByRole('button', { name: 'Place clip at cursor' }).click();
   const notes = editor.locator('summary').filter({ hasText: 'Source notes' });
@@ -430,7 +430,7 @@ test('ruler selects all-track time by dragging either way and by keyboard at pho
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await action(page, 'Studio').click();
   await action(page, 'Arrange').click();
   const editor = page.getByRole('region', { name: 'Song clip editor' });

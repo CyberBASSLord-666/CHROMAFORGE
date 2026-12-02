@@ -67,7 +67,7 @@ test('listen to two real multitrack demos from Demos, with monitor signal and a 
       return Reflect.apply(strike, this, args);
     };
   }, project);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
   await page.getByRole('button', { name: 'Browse demo songs', exact: true }).click();
@@ -122,7 +122,7 @@ test('direct mobile demo listening reports a missing score, cancels a pending fe
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page.getByRole('button', { name: 'Browse demo songs', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'Demo songs' }),
@@ -160,7 +160,7 @@ test('direct mobile demo listening reports a missing score, cancels a pending fe
 test('a preview ends and releases its private instrument graph after the advertised excerpt', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Browse demo songs', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'Demo songs' });
   await modal.getByRole('button', { name: 'Listen to Open Circuit Rain' }).click();

@@ -79,7 +79,7 @@ async function previewEvidence(receipt: Locator) {
 test('a completed chord downloads automatically, previews and downloads again, and reopens unchanged after refresh', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const finish = await playIntoRecorder(page, page);
   const first = await wavEvidence(await downloadFrom(page, finish));
   const receipt = receiptIn(page);
@@ -112,7 +112,7 @@ test('a same-origin sandbox without download permission retains a playable WAV a
   page,
   baseURL,
 }) => {
-  const app = new URL('./', baseURL).href;
+  const app = new URL('./?workspace=legacy', baseURL).href;
   await page.route('**/wav-recovery-embed', (route) =>
     route.fulfill({
       contentType: 'text/html',

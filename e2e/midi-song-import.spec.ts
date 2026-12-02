@@ -202,7 +202,7 @@ test('a nine-bar type-1 song plays through Studio, renders real late and early a
   baseURL,
 }) => {
   test.setTimeout(90_000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Studio').click();
   const modal = await openFile(page);
   await button(modal, 'Import selected tracks').click();
@@ -248,7 +248,7 @@ test('a nine-bar type-1 song plays through Studio, renders real late and early a
   const context = await browser.newContext({ baseURL });
   try {
     const dest = await context.newPage();
-    await dest.goto('/');
+    await dest.goto('/?workspace=legacy');
     await button(dest, 'Project').click();
     const desk = dest.getByRole('dialog', { name: 'Project desk' });
     await desk.getByLabel('Import project JSON').setInputFiles({
@@ -271,7 +271,7 @@ test('a nine-bar type-1 song plays through Studio, renders real late and early a
 test('cancelling, rejecting or undoing an import preserves an existing song and tempo; redo restores the selected tracks', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const composer = page.locator('#clip-sources');
   await composer.locator('summary').click();
   await button(composer, 'Prepare pattern').click();
@@ -361,7 +361,7 @@ test.describe('phone beginner workflow', () => {
   test('touch imports the included song, starts the arrangement, and keeps the review controls inside the phone viewport', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     await button(page, 'Studio').tap();
     await button(page, 'Import MIDI song').tap();
     const modal = importer(page);

@@ -89,6 +89,10 @@ export function helpResults<T>(
 }
 
 export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
+  'Play, capture and export an idea': 'focused instrument getting started play capture phrase sketch WAV MIDI export first note',
+  'Save and reopen a sketch': 'sketch save reopen portable JSON backup recovery instrument idea',
+  'Take an idea into another music app': 'handoff export phrase WAV MIDI sketch JSON other DAW editable notes audio',
+  'Continue an existing Studio or Timeline project': 'legacy workspace existing song project compatibility Studio Timeline bundle reopen',
   'Transpose several melodic clips together': 'batch edit MIDI notes across multiple clips transpose semitones octave velocity dynamics note range multi-clip lead harmony',
   'Copy, cut and paste a passage': 'song time clipboard reuse move copy cut paste insert range tracks selection chorus rearrange cursor export import portable passage between projects WAV recording download',
   'Insert, duplicate and delete song time': 'ripple arrangement time range selection chorus cut shorten move silence audio MIDI undo across all tracks',
@@ -136,6 +140,7 @@ export const CHAPTER_TERMS: Readonly<Record<string, string>> = {
   'Mix a drum track against a melody': 'gain pan mono stereo width equalizer eq stem mixdown level',
 };
 export const LESSON_TERMS: Readonly<Record<string, string>> = {
+  'focused-handoff': 'sketch save backup portable phrase WAV MIDI export handoff editable notes audio JSON',
   'stereo-sample-instrument': 'stereo WAV multisample sampler left right zone round robin velocity layer root loop',
   'insert-alignment': 'latency compensation PDC timing alignment delay group native frozen range export',
   'process-a-drum-pad': 'per pad drum sample effect chain rack compressor delay reverb processing choke tails',

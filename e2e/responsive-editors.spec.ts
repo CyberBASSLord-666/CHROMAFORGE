@@ -7,7 +7,7 @@ test.describe('touch editing', () => {
   test('select a later scene and program its last sixteenth without horizontal panning, then edit after rotation', async ({
     page,
   }) => {
-    await page.goto('./');
+    await page.goto('./?workspace=legacy');
     await page.getByRole('button', { name: 'Studio', exact: true }).tap();
     const studio = page.getByRole('region', { name: 'Multitrack studio' });
     const button = (s: string) => studio.getByRole('button', { name: s, exact: true });
@@ -35,7 +35,7 @@ test.describe('touch editing', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
-    await page.goto('./');
+    await page.goto('./?workspace=legacy');
     await page.getByRole('button', { name: 'Timeline', exact: true }).tap();
     const wav = encodeWav([new Float32Array(8000 * 2 * 4).fill(0.15).buffer], 8000, 'float32');
     await page
@@ -74,7 +74,7 @@ test.describe('touch editing', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('./');
+    await page.goto('./?workspace=legacy');
     const editor = page.locator('.phrase-editor');
     await editor.locator('summary').tap();
     await editor
@@ -105,7 +105,7 @@ test.describe('touch editing', () => {
 });
 test('precision design at 200% zoom and ultrawide conductor layout', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.addStyleTag({ content: 'html{zoom:2}' });
   await page.getByRole('button', { name: 'Sound design', exact: true }).click();
   const panel = page.locator('.cd-designer');

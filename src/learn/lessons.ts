@@ -451,6 +451,7 @@ export const LESSONS: readonly Lesson[] = [
 ];
 
 export const DESTINATION_LABELS: Record<LearnDestination, string> = {
+  handoff: 'Export',
   pattern: 'Pattern maker',
   timeline: 'Timeline',
   performance: 'Performance',

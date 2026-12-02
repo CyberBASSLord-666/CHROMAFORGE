@@ -73,7 +73,7 @@ test('two different live takes keep their exact WAVs after reload, search, renam
   page,
 }) => {
   test.setTimeout(150_000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const first = await capture(page, 'a');
   const second = await capture(page, 'g');
@@ -158,7 +158,7 @@ test('a full browser store leaves the WAV downloadable and retries the same take
       return put.call(this, value, key);
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Record WAV', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Finish WAV', exact: true })).toBeVisible();
@@ -207,7 +207,7 @@ test('a full browser store leaves the WAV downloadable and retries the same take
 test('a named recording collection transfers its exact playable WAV to an empty browser', async ({ page, browser }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const take = await capture(page, 'd');
   await openLibrary(page);

@@ -32,7 +32,7 @@ async function open(page: Page, input = project()) {
     localStorage.setItem('chromaforge.last-session', 'mix-capture');
     localStorage.setItem('chromaforge.session.v1.mix-capture', JSON.stringify({ project: p, time: Date.now() }));
   }, input);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   return page.getByRole('region', { name: 'Multitrack studio' });

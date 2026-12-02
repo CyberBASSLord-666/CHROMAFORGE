@@ -42,7 +42,7 @@ const test = base.extend<{ insertURL: string }>({
       },
     });
     try {
-      await use(fixture.origin + '/#native=' + key);
+      await use(fixture.origin + '/?workspace=legacy#native=' + key);
     } finally {
       await fixture.close();
     }
@@ -205,7 +205,7 @@ test('two arrangement tracks keep independent native prints, bypass, range and p
   });
   try {
     const other = await fresh.newPage();
-    await other.goto('/');
+    await other.goto('/?workspace=legacy');
     await button(other, 'Project').click();
     await other.getByLabel('Import portable project bundle').setInputFiles({
       name: 'native-tracks.chromaforge',

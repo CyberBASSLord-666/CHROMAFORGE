@@ -6,7 +6,7 @@ import { dismissWavReceipt } from './wav-receipt';
 test('builds and prints a seeded pitch map and four-note chord, then records the same live device', async ({ page }, info) => {
   await installSimulatedInput(page, 'Pitch workshop controller');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Start audio').click();
   await button('Connect MIDI').click();

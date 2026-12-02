@@ -144,7 +144,7 @@ for (const native of [true, false])
       (native ? 'native scheduled output' : 'cancellable timer output'),
     async ({ page }) => {
       await installOutput(page, native);
-      await page.goto('/');
+      await page.goto('/?workspace=legacy');
       const button = (name: string) => page.getByRole('button', { name, exact: true });
       await button('Project').click();
       const desk = page.getByRole('dialog', { name: 'Project desk' });
@@ -302,7 +302,7 @@ test('seeking an armed arrangement cuts the previous external notes; Panic retra
     },
   ];
   track.clips.final = { kind: 'synth', phrase };
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Project').click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });

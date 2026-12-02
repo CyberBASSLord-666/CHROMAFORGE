@@ -194,7 +194,7 @@ test('a musician retries microphone permission, calibrates a named cable and rec
   test.setTimeout(75000);
   await installInterface(page);
   await installSimulatedInput(page, 'Bench keyboard');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   // Fail at device installation with its actual inventory instead of waiting for
   // an unavailable <option> for the duration of the run.
   expect(

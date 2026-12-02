@@ -6,7 +6,7 @@ import { acousticDrumFixture } from '../tests/drum-take-fixture';
 test('reviews a real drum recording, previews corrected hits and adds an undoable track to the selected scene', async ({ page }) => {
   test.setTimeout(60000);
   const button = (name: string) => page.getByRole('button', {name,exact:true});
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await button('Studio').click();
   await button('Add track').click();
   await button('Add scene').click();

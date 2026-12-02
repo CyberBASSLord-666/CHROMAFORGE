@@ -63,7 +63,7 @@ async function payloadIndex(page: Page) {
 test('large project revision commits before index, survives reload, and recovers a previous durable revision', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let desk = await openDesk(page);
   const p = largeProject();
   await desk.getByLabel('Import project JSON').setInputFiles({

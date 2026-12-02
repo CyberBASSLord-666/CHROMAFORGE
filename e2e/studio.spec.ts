@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 test('starter song launches clips and scenes, records the studio mix, and retains arrangement and mixer edits', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   const button = (name: string) =>
@@ -79,7 +79,7 @@ test('starter song launches clips and scenes, records the studio mix, and retain
 test('blank studio accepts programmable drums and an embedded WAV clip and rejects a damaged file', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   const button = (name: string) =>
@@ -148,7 +148,7 @@ test('blank studio accepts programmable drums and an embedded WAV clip and rejec
 test('a session clip opens in the actual piano roll and writes back to the original slot with Studio undo', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   await studio.getByRole('button', { name: 'Load demo' }).click();

@@ -18,7 +18,7 @@ test('desktop print carries native parameters into the portable project and retr
   const fixture = await startPrintFixture(baseURL!, key, output);
   try {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(fixture.origin + '/#native=' + key);
+    await page.goto(fixture.origin + '/?workspace=legacy#native=' + key);
     await page.getByRole('button', { name: 'Timeline', exact: true }).click();
     expect(new URL(page.url()).hash).toBe('');
     const panel = page.locator('details.native-print');
@@ -71,7 +71,7 @@ test('web edition explains how to open the companion, without trying a local net
   page.on('request', (request) => {
     if (request.url().includes('/native/v1/')) traffic.push(request.url());
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page.locator('details.native-print > summary').click();
   await expect(page.getByRole('link', { name: 'Download desktop package' })).toBeVisible();

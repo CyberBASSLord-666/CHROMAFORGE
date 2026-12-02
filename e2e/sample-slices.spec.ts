@@ -41,7 +41,7 @@ test('a user loop becomes a playable transient kit with editable cuts, a saved s
         : start.call(this, when, offset, duration);
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Connect MIDI').click();
   const midiPanel = page.getByRole('dialog', { name: 'MIDI connections' });

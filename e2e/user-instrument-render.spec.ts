@@ -117,7 +117,7 @@ test('a pooled user instrument restored into Studio renders its velocity layers,
     },
     { doc: disk, shelf: saved },
   );
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const picker = page.getByLabel('Track sound', { exact: true });
   await page.getByLabel('Search track sound').fill('My saved bell');
@@ -199,7 +199,7 @@ test('a full-size sampled instrument handles repeated sixteen-note chords, macro
     defaultMidiSettings(),
   );
   await installSimulatedInput(page);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });
   // A disk-backed selection matches the normal browser file picker. Playwright's

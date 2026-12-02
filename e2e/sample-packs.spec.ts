@@ -8,7 +8,7 @@ for (const pack of SAMPLE_PACKS) {
     page.on('request', (request) => {
       if (request.url().includes('/sample-packs/')) fetched.push(request.url());
     });
-    await page.goto('./');
+    await page.goto('./?workspace=legacy');
     await page.getByRole('button', { name: 'Sound design', exact: true }).click();
     await page.getByRole('button', { name: 'Build a sample instrument', exact: true }).click();
     const editor = page.getByRole('dialog', { name: 'Sample instrument editor' });

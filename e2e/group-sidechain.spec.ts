@@ -86,7 +86,7 @@ test('group stem responds to a real isolated key without leaking its signal, rec
       JSON.stringify({ time: Date.now(), project }),
     );
   }, p);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Mixer', exact: true }).click();
   await page.locator('.studio-buses summary').first().click();
@@ -141,7 +141,7 @@ test('live group key attenuates a sustained part in the recorded stereo master',
       JSON.stringify({ time: Date.now(), project }),
     );
   }, p);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Arrange', exact: true }).click();

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 test('compose a musical phrase, export its MIDI, then import a selected bar without losing the existing phrase on cancellation', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const source = page.locator('#clip-sources');
   await source.locator('summary').click();
   await source

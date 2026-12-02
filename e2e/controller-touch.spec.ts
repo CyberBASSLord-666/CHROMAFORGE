@@ -9,7 +9,7 @@ test('two simulated touch contacts record independent velocity, pressure, glissa
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Touch contact injection uses Chromium DevTools.');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const loop = page.getByRole('region', { name: 'Phrase looper' });
@@ -65,7 +65,7 @@ test('simulated pen force adds polyphonic aftertouch without changing a fixed at
   browserName,
 }) => {
   test.skip(browserName !== 'chromium', 'Pen contact injection uses Chromium DevTools.');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const rack = page.getByRole('region', { name: 'Performance keyboard' });

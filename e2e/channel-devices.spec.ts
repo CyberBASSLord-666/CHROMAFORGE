@@ -103,7 +103,7 @@ test('channel EQ, width, dynamics and bypass change the rendered stereo signal',
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, stereoFixture());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Mixer', exact: true }).click();
   await page.getByLabel('Channel devices for Test signal').click();
@@ -172,7 +172,7 @@ test('editable parametric bands shape real stereo playback, mixer and isolated W
     });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   await page
     .getByLabel('Import project JSON')

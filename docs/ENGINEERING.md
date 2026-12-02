@@ -67,13 +67,36 @@ checkpoint. UI changes require the real browser controls where the environment
 supports them. Follow the managed preview instructions instead of starting a
 second development server.
 
-`measure:startup` reads Vite's generated `.vite/manifest.json`. It follows static
-imports from `index.html`, counts each JavaScript and CSS asset once, and reports
-raw and per-file gzip bytes with SHA-256 identifiers. Dynamic entries are listed
-separately. This is a static payload measurement: it does not establish first
-paint time, interaction latency, real server compression, or a reduction in the
-complete installed application. Fonts, audio assets, and dynamically opened
-workspaces are outside its totals.
+`measure:startup` reads Vite's generated `.vite/manifest.json`. Its schema 2 report
+accounts for the selected workspace even when that workspace is a dynamic import:
+
+| Report field | Required startup modules |
+| --- | --- |
+| `bootstrap` | `index.html` and its recursive static imports. |
+| `workspaces.instrument` | Bootstrap, `FocusedApp`, focused sketch restoration when separately emitted, and the static closure of each. |
+| `workspaces.legacy` | Bootstrap, legacy `App`, legacy session/native restoration when separately emitted, and the static closure of each. |
+| Top-level `javascript` and `css` | The complete default instrument path, identical to the instrument workspace totals. |
+
+Each JavaScript and CSS asset is counted once within a graph, with raw bytes,
+per-file gzip bytes and SHA-256 identifiers. A restoration module that Vite folds
+into an included static chunk is listed under
+`startupSourcesNotSeparatelyEmitted`; it must not be added a second time.
+Optional dynamic panels remain in `deferredEntries`. Missing workspace roots or
+static manifest dependencies fail the measurement instead of returning a partial
+startup total. The [graph helper](../scripts/startup-graph.mjs) defines the required
+boot imports alongside the [application bootstrap](../src/main.tsx).
+
+The small bootstrap alone is not the default experience's download cost. Compare
+complete required boot graphs when reviewing a workspace split. Retain historical
+schema 1 reports with their original source identity and method; do not relabel
+their static-entry totals as measurements of the new focused route.
+
+This is a static payload measurement. It does not establish first paint time,
+interaction latency, real server compression, or a reduction in the complete
+installed application. Fonts, audio assets and optional controls remain outside
+its totals. Build the exact candidate before measuring: the report's package
+version comes from the current source manifest and cannot prove that an older
+`dist/` directory was rebuilt from that source.
 
 Use React's module-level `lazy` with a nearby `Suspense` boundary for optional
 panels. A collapsed editor must defer its body, not merely hide it with CSS.
@@ -132,6 +155,42 @@ Record dropped events, exact source/archive hashes, browser build, repetitions
 and retries alongside the result. An isolated pass does not establish the cause
 of an earlier failure or replace the full release gates.
 
+## Focused workspace boundaries
+
+The default route serves one expressive instrument, short phrase capture and file
+handoff. `?workspace=legacy` selects the retained application for existing songs.
+The native-launch fragment selects legacy before the credential is consumed;
+workspace-preserving recovery links must not forward that fragment.
+See [workspace routing](../src/workspace.ts) and the
+[product scope](PRODUCT-SCOPE.md).
+
+Reuse the shared `Instrument`, MIDI manager, phrase looper/editor and validated
+project format. The focused sketch boundary rejects legacy Studio/Timeline/device
+content before it writes anything. Named sketches and per-tab recovery drafts use
+separate focused namespaces; large payloads reuse the existing IndexedDB revision
+transaction under disjoint keys. A late save may remain on the shelf without
+selecting a newer workspace's project. Revision checks prevent stale recovery
+cleanup from removing a newer write. Keep the musical snapshot separate from its
+currently selected identity. [Sketch persistence](../src/focus/sketch.ts)
+
+Phrase WAV handoff adapts a validated snapshot to the existing offline renderer:
+one synth track, one scene, one arrangement pass, constant phrase tempo, unity
+track/master gain and centered pan. The adapter requests 24-bit stereo output at
+the renderer's existing 44.1 kHz rate with a four-second tail, forwards cancellation
+and disposes the renderer. It does not create a second DSP implementation or
+convert the musician's sketch into a legacy song. MIDI handoff calls the existing
+Standard MIDI File encoder. [WAV adapter](../src/focus/handoff.ts) ·
+[MIDI encoder](../src/loop/midiFile.ts)
+
+Keep the complete learning progress registry while narrowing the visible catalog.
+The focused view reuses the first-note and phrase-recording lesson IDs and adds
+one handoff lesson. Opening either view must preserve the other view's progress.
+Tests of render-plan adaptation, cancellation and resource cleanup do not replace
+actual exported PCM checks. Storage model tests do not replace real save, import,
+download and recovery interaction. The
+[focused walkthrough](lessons/focused-instrument.md) connects those boundaries to
+the musician's three tasks.
+
 ## Dependency inventory and updates
 
 npm already generates the standard CycloneDX format. Regenerate the committed
@@ -161,6 +220,10 @@ The deployment scopes and upstream licenses are summarized in
 [Dependency decisions](DEPENDENCY-DECISIONS.md). Runtime notices live in
 `public/licenses`; development-only notices live in `docs/licenses`.
 
+For 1.19.0, the application component and root references were regenerated with
+the version metadata; the same 86 dependency components remain. No dependency
+addition or upgrade is implied by that inventory refresh.
+
 The inventory does not include the user's separately installed native plug-ins,
 Python environment, downloaded separation models, or original/third-party media
 assets. Those retain their native setup and asset attribution records. Do not
@@ -185,6 +248,9 @@ should inflate the other category's lesson counts.
 
 The [reuse and performance walkthrough](lessons/engineering-iteration.md) covers
 the first implementation of this approach. The
+[focused instrument walkthrough](lessons/focused-instrument.md) teaches the
+play/capture/handoff workflow and explains its reuse and compatibility boundaries.
+The
 [production roadmap](PRODUCTION-ROADMAP.md) tracks remaining product work; the
 [verification record](../VERIFICATION.md) separates development results from
 released cross-platform evidence.

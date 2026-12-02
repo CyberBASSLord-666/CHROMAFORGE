@@ -45,7 +45,7 @@ test('two selected audio clips on different tracks change together, retain an un
   baseURL,
 }, info) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const openTimeline = (p: Page) =>
     p
       .getByRole('navigation', { name: 'Workspace views' })
@@ -157,7 +157,7 @@ test('two selected audio clips on different tracks change together, retain an un
   const fresh = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   try {
     const p = await fresh.newPage();
-    await p.goto('./');
+    await p.goto('./?workspace=legacy');
     await p.getByRole('button', { name: 'Project', exact: true }).click();
     await p.getByLabel('Import portable project bundle').setInputFiles({
       name: 'Batch.chromaforge',

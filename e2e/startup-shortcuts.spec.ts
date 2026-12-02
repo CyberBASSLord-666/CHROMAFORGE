@@ -8,7 +8,7 @@ test('a command shortcut during saved-project restoration opens once and hands o
 }) => {
   const patch = FACTORY_PRESETS.find((p) => p.name === 'Glass Orchard')!;
   const project = makeProject('Slow storage', patch, emptyPhrase(), defaultMidiSettings());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await expect(page.getByRole('button', { name: 'Start audio', exact: true })).toBeVisible();
   await page.evaluate(async (data) => {
     const id = 'startup-study',

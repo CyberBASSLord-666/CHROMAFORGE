@@ -8,7 +8,7 @@ test('Tidal Thread previews, opens, survives portable-project import, and prints
   page,
 }, info) => {
   test.setTimeout(120_000);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Browse demo songs', exact: true }).click();
   const browser = page.getByRole('dialog', { name: 'Demo songs' });

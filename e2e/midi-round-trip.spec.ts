@@ -54,7 +54,7 @@ test('musician measures a named simulated echo path while the performing MIDI po
       value: async () => access,
     });
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Connect MIDI' }).click();
   const panel = page.getByRole('dialog', { name: 'MIDI connections' });
   await panel.getByText('MIDI return-path test', { exact: true }).click();

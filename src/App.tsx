@@ -1,4 +1,7 @@
 import { liveTrackRack } from './native/liveTrackRack';
+import { workspaceShortcut } from './ui/workspaceShortcut';
+import { workspaceURL } from './workspace';
+export { workspaceShortcut } from './ui/workspaceShortcut';
 import type { MidiDeviceProgram } from './devices/program';
 import { collectProjectAudio } from './studio/freeze';
 import { recordedAudition } from './model/recordedPatch';
@@ -163,10 +166,6 @@ function Prism() {
       </g>
     </svg>
   );
-}
-export function workspaceShortcut(e: KeyboardEvent, code: 'KeyK' | 'KeyS') {
-  return e.code === code && (e.metaKey || e.ctrlKey) &&
-    !e.isComposing && !e.repeat && !e.altKey && !e.shiftKey;
 }
 export function App({ instrument: i, takeStartupCommand }: {
   instrument: Instrument;
@@ -1421,6 +1420,10 @@ export function App({ instrument: i, takeStartupCommand }: {
   );
   return (
     <div className={'instrument ' + (focused ? 'focus-mode' : '')}>
+      <aside className="legacy-workspace-banner" aria-label="Legacy workspace">
+        <span><strong>Legacy workspace</strong> · Your existing songs, recordings, and projects remain here.</span>
+        <a href={workspaceURL(window.location.href, 'instrument')}>Open focused instrument</a>
+      </aside>
       <header className="mast">
         <div className="brand">
           <div className="mark">

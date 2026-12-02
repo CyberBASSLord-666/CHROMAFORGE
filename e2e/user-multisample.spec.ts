@@ -33,7 +33,7 @@ async function openEditor(page: Page, existing = false) {
 test('builds velocity zones and alternates from WAVs, records both layers, and restores the complete project', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const editor = await openEditor(page);
   await editor.getByLabel('Instrument name').fill('Found percussion');
   await editor
@@ -121,7 +121,7 @@ test('transfers an instrument file, keeps a draft after rejected imports, and fi
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const editor = await openEditor(page);
   await editor.getByRole('button', { name: 'Open Kiln Bells example' }).click();
   await expect(editor.getByLabel('Instrument name')).toHaveValue('Kiln Bells');
@@ -179,7 +179,7 @@ test('transfers an instrument file, keeps a draft after rejected imports, and fi
 test('opens an SFZ with local WAVs, reports unsupported mappings, and delivers an SFZ and real sample files in a ZIP', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const editor = await openEditor(page);
   await editor.getByText('SFZ instrument exchange', { exact: true }).click();
   const upload = (text: string) =>
@@ -219,7 +219,7 @@ test('two mapped layers sound together in a live take and a restored Studio mast
   const { defaultMidiSettings } = await import('../src/midi/settings');
   const { emptyPhrase } = await import('../src/loop/phrase');
   const { emptyStudio, newTrack } = await import('../src/studio/model');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const editor = await openEditor(page);
   await editor.getByLabel('Zone WAV files').setInputFiles(tone('Body_A3.wav', 327));
   await expect(editor.getByLabel('Playback layer')).toHaveValue('1');

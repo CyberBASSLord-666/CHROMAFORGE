@@ -16,7 +16,7 @@ async function recordings(page: Page) {
 test('saved searches restore library filters and similarity order, persist separately for recordings, and undo removal', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const shelf = await presets(page);
   await shelf.getByLabel('Sound pack').selectOption('Mainstage');
   await shelf.getByLabel('Sound category').selectOption('Lead');

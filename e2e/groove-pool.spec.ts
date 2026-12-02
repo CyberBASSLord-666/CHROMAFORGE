@@ -106,7 +106,7 @@ test('extracts a device and project groove, hears actual A/B, commits and undoes
       sessionStorage.setItem('groove:seed', 'done');
     }
   }, initial);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   let pool = await openGroove(page);
   await page.getByLabel('Editor source').selectOption('pocket');
   await pool.getByLabel('Groove name').fill('After midnight');
@@ -195,7 +195,7 @@ test('a saved timing variation spreads a chord, keeps its gates and accents, and
       sessionStorage.setItem('human:seed', 'yes');
     }
   }, initial);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const pool = await openGroove(page);
   await pool.getByLabel('Groove name').fill('Four players');
   await pool.getByRole('button', { name: 'Extract groove' }).click();

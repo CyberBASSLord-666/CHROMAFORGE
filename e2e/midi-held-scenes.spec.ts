@@ -62,7 +62,7 @@ async function render(browser: Browser, baseURL: string | undefined, linked: boo
   const ctx = await browser.newContext({ baseURL });
   try {
     const page = await ctx.newPage();
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     await page.getByRole('button', { name: 'Project', exact: true }).click();
     const desk = page.getByRole('dialog', { name: 'Project desk' });
     await desk

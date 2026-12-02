@@ -35,6 +35,7 @@ import {
 } from './model';
 import type { LearnCommand, LearnDestination, LearnState, Lesson, LessonRun } from './model';
 import { DESTINATION_LABELS, LESSONS } from './lessons';
+import { INSTRUMENT_LESSONS, LEARNING_CATALOG } from './instrumentLessons';
 import { useLessonPanelHost } from './panelHost';
 import { LEARNING_PATHS } from './paths';
 import { helpResults, LESSON_TERMS } from './search';
@@ -42,6 +43,7 @@ import { navigateResults } from './resultKeys';
 import './learn.css';
 
 export interface LearningProps {
+  scope?: 'instrument' | 'all';
   libraryOpen: boolean;
   onLibraryChange: (open: boolean, origin?: HTMLElement) => void;
   returnTarget?: HTMLElement | null;
@@ -64,7 +66,7 @@ const icons = {
 function readState() {
   try {
     const raw = localStorage.getItem(LEARN_STORAGE);
-    const state = parseLearnState(raw, LESSONS);
+    const state = parseLearnState(raw, LEARNING_CATALOG);
     if (!raw && localStorage.getItem('chromaforge.guide') === 'seen') state.dismissed = true;
     return state;
   } catch {
@@ -72,7 +74,7 @@ function readState() {
   }
 }
 function reduce(state: LearnState, command: LearnCommand) {
-  return advanceLearn(state, command, LESSONS);
+  return advanceLearn(state, command, LEARNING_CATALOG);
 }
 function practiced(run?: LessonRun) {
   return run?.marks.filter((mark) => mark === 'practiced').length ?? 0;
@@ -82,6 +84,7 @@ function mastered(run?: LessonRun) {
 }
 
 interface LibraryProps {
+  scope: 'instrument' | 'all';
   returnTarget?: HTMLElement | null;
   state: LearnState;
   onBegin: (lesson: Lesson, replay: boolean, path?: string) => void;
@@ -90,15 +93,17 @@ interface LibraryProps {
   onHandbook?: (query?: string) => void;
   initialQuery?: string;
 }
-function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, initialQuery = '' }: LibraryProps) {
+function Library({ scope, state, onBegin, close, dismiss, onHandbook, returnTarget, initialQuery = '' }: LibraryProps) {
+  const lessons = scope === 'instrument' ? INSTRUMENT_LESSONS : LESSONS;
+  const paths = scope === 'instrument' ? [] : LEARNING_PATHS;
   const dialog = useRef<HTMLDialogElement>(null);
   const [group, setGroup] = useState<Lesson['group'] | 'All'>('All');
   const [query, setQuery] = useState(initialQuery);
-  const [pathId, setPath] = useState(initialQuery ? '' : (state.path ?? ''));
-  const path = LEARNING_PATHS.find((p) => p.id === pathId);
+  const [pathId, setPath] = useState(initialQuery || scope === 'instrument' ? '' : (state.path ?? ''));
+  const path = paths.find((p) => p.id === pathId);
   const cards = useRef<HTMLDivElement>(null);
   const results = useMemo(() => {
-    const course = path ? path.lessons.map((id) => LESSONS.find((l) => l.id === id)!) : LESSONS;
+    const course = path ? path.lessons.map((id) => lessons.find((l) => l.id === id)!) : lessons;
     return helpResults(
       course.filter((l) => group === 'All' || l.group === group),
       query,
@@ -108,7 +113,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
         text: [l.intro, l.group, ...l.steps.map((s) => s.instruction)].join(' '),
       }),
     );
-  }, [path, group, query]);
+  }, [path, group, query, lessons]);
   useLayoutEffect(() => {
     const element = dialog.current;
     // Safari leaves pointer-opened buttons unfocused. Keep the original trigger
@@ -120,7 +125,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
   }, []);
-  const complete = LESSONS.filter((l) => mastered(state.runs[l.id]) === l.steps.length).length;
+  const complete = lessons.filter((l) => mastered(state.runs[l.id]) === l.steps.length).length;
   return (
     <dialog
       ref={dialog}
@@ -136,7 +141,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
           <BookOpen aria-hidden="true" />
           <div>
             <h2 id="cf-learn-library-title">Learn CHROMAFORGE</h2>
-            <p>Short lessons you play on the instrument.</p>
+            <p>{scope === 'instrument' ? 'Three short lessons: play, capture and export.' : 'Short lessons you play on the instrument.'}</p>
           </div>
         </div>
         <button type="button" aria-label="Close lessons" onClick={close}>
@@ -146,9 +151,9 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
       <div className="cf-learn-library-body">
         <div className="cf-learn-library-stats">
           <span>
-            {complete} of {LESSONS.length} lessons practiced
+            {complete} of {lessons.length} lessons practiced
           </span>
-          <progress aria-label="Lessons practiced" max={LESSONS.length} value={complete} />
+          <progress aria-label="Lessons practiced" max={lessons.length} value={complete} />
         </div>
         <div className="cf-learn-discovery">
           <label>
@@ -156,7 +161,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
             <input
               type="search"
               aria-label="Search lessons"
-              placeholder="Try “phone WAV” or “mixdown”"
+              placeholder={scope === 'instrument' ? 'Try “phrase” or “WAV”' : 'Try “phone WAV” or “mixdown”'}
               value={query}
               maxLength={180}
               onChange={(e) => setQuery(e.target.value)}
@@ -168,7 +173,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
               }}
             />
           </label>
-          <label>
+          {scope === 'all' && <label>
             Learning path
             <select
               value={pathId}
@@ -178,17 +183,17 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
               }}
             >
               <option value="">All lessons</option>
-              {LEARNING_PATHS.map((p) => (
+              {paths.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title} · {p.level}
                 </option>
               ))}
             </select>
-          </label>
+          </label>}
         </div>
         {path && <p className="cf-learn-path-goal">{path.goal}</p>}
         <div className="cf-learn-filters" aria-label="Lesson topics" role="group">
-          {(['All', ...GROUPS] as const).map((name) => (
+          {(['All', ...GROUPS] as const).filter((name) => name === 'All' || lessons.some((lesson) => lesson.group === name)).map((name) => (
             <button
               type="button"
               key={name}
@@ -278,6 +283,7 @@ function Library({ state, onBegin, close, dismiss, onHandbook, returnTarget, ini
 }
 
 export function Learning({
+  scope = 'all',
   libraryOpen,
   onLibraryChange,
   returnTarget,
@@ -288,16 +294,18 @@ export function Learning({
   initialQuery,
   onHandbook,
 }: LearningProps) {
+  const lessons = scope === 'instrument' ? INSTRUMENT_LESSONS : LESSONS;
   const activePanelHost = useLessonPanelHost() ?? panelHost;
   const [state, dispatch] = useReducer(reduce, undefined, readState);
   const [saveFailed, setSaveFailed] = useState(false);
   const [message, setMessage] = useState('');
   const coachTitle = useRef<HTMLHeadingElement>(null);
   const requestFocus = useRef<'coach' | 'entry' | null>(null);
-  const active = LESSONS.find((lesson) => lesson.id === state.active);
-  const path = LEARNING_PATHS.find((p) => p.id === state.path);
-  const nextId = active && path && path.lessons[path.lessons.indexOf(active.id) + 1];
-  const nextLesson = nextId && LESSONS.find((l) => l.id === nextId);
+  const active = lessons.find((lesson) => lesson.id === state.active);
+  const path = scope === 'all' ? LEARNING_PATHS.find((p) => p.id === state.path) : undefined;
+  const sequence = scope === 'instrument' ? lessons.map((lesson) => lesson.id) : path?.lessons;
+  const nextId = active && sequence && sequence[sequence.indexOf(active.id) + 1];
+  const nextLesson = nextId && lessons.find((l) => l.id === nextId);
   const run = active && state.runs[active.id];
   const step = active && run ? active.steps[run.position] : undefined;
   useEffect(() => {
@@ -368,7 +376,7 @@ export function Learning({
             <p>Start audio and play your first note in two steps.</p>
           </div>
           <div className="cf-learn-buttons">
-            <button type="button" className="cf-learn-primary" onClick={() => begin(LESSONS[0])}>
+            <button type="button" className="cf-learn-primary" onClick={() => begin(lessons[0])}>
               Start first lesson <ArrowRight size={14} />
             </button>
             <button type="button" className="cf-learn-text" onClick={dismiss}>
@@ -416,7 +424,7 @@ export function Learning({
                   className="cf-learn-location"
                   onClick={() => onNavigate(step.location)}
                 >
-                  <PanelTop size={14} aria-hidden="true" /> Show {DESTINATION_LABELS[step.location]}
+                  <PanelTop size={14} aria-hidden="true" /> Show {scope === 'instrument' && step.location === 'projects' ? 'Sketches' : DESTINATION_LABELS[step.location]}
                 </button>
                 <div>
                   <button
@@ -510,6 +518,7 @@ export function Learning({
         )}
       {libraryOpen && (
         <Library
+          scope={scope}
           returnTarget={returnTarget}
           state={state}
           onBegin={begin}

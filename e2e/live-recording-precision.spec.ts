@@ -9,7 +9,7 @@ for (const [precision, formatId, bits] of [
     if (precision === 'pcm24') await page.setViewportSize({ width: 320, height: 568 });
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     await button('Project').click();
     await page.getByText('Live WAV recording settings', { exact: true }).click();
     await page.getByLabel('Recording precision').selectOption(precision);

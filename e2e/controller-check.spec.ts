@@ -6,7 +6,7 @@ test('a simulated selected port creates a controller report that survives closin
   page,
 }, testInfo) => {
   await installSimulatedInput(page, 'Simulated controller check');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Connect MIDI', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'MIDI connections' });
   await expect(panel.getByLabel('Input device')).toHaveValue('test:keyboard');

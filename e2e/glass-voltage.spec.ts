@@ -29,7 +29,7 @@ function verifyScore(bytes: Buffer) {
 test('Glass Voltage plays its three meters, preserves its cross-scene held note in MIDI, and bounces to the score duration', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Studio').click();
   await button('Import MIDI song').click();

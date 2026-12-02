@@ -116,7 +116,7 @@ test('clip volume point edits reach the live stereo buffers, master, stem and po
   baseURL,
 }, info) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await timeline(page).click();
   await page.getByText('Session & track settings', { exact: true }).click();
   await page.getByLabel('Session length in beats').fill('4');
@@ -241,7 +241,7 @@ test('clip volume point edits reach the live stereo buffers, master, stem and po
   const fresh = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   try {
     const p = await fresh.newPage();
-    await p.goto('./');
+    await p.goto('./?workspace=legacy');
     await p.getByRole('button', { name: 'Project', exact: true }).click();
     await p.getByLabel('Import portable project bundle').setInputFiles({
       name: 'Volume.chromaforge',
@@ -283,7 +283,7 @@ test('pan envelopes move real stereo playback, rendered mix and stem and reopen 
   baseURL,
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await timeline(page).click();
   await page.getByText('Session & track settings', { exact: true }).click();
   await page.getByLabel('Session length in beats').fill('4');
@@ -364,7 +364,7 @@ test('pan envelopes move real stereo playback, rendered mix and stem and reopen 
   const fresh = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
   try {
     const p = await fresh.newPage();
-    await p.goto('./');
+    await p.goto('./?workspace=legacy');
     await p.getByRole('button', { name: 'Project', exact: true }).click();
     await p.getByLabel('Import portable project bundle').setInputFiles({
       name: 'Moving clip.chromaforge',

@@ -13,7 +13,7 @@ async function command(page: Page, label: string) {
 }
 
 test('command search starts and finishes an audible take and returns focus after download', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await command(page, 'Record WAV');
   await expect(page.getByRole('button', { name: 'Finish WAV', exact: true })).toBeVisible();
   await command(page, 'Focus playable keys');
@@ -66,7 +66,7 @@ test('command search starts and finishes an audible take and returns focus after
 });
 
 test('focus command opens Studio play-along and lands on the active piano or pad', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const rack = page.locator('details.play-along');
   await expect(rack).toBeAttached();

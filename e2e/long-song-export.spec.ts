@@ -37,7 +37,7 @@ test('an eight-minute arrangement renders complete aligned mix and stem with sou
     undefined,
     studio,
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });
   await desk

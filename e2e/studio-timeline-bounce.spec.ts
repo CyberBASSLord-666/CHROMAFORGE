@@ -29,7 +29,7 @@ async function openBounce(page: Page) {
     undefined,
     studio,
   );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const nav = (name: string) => page.getByRole('button', { name, exact: true });
   await nav('Project').click();
   const desk = page.getByRole('dialog', { name: 'Project desk' });

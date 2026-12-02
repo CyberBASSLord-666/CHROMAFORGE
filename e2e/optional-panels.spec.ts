@@ -31,7 +31,7 @@ test('cold Project loading loops keyboard focus and restores it through nested d
     await route.continue();
   });
   try {
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     expect(requested).toHaveLength(0);
     const trigger = page.getByRole('button', { name: 'Project', exact: true });
     await trigger.focus();
@@ -171,7 +171,7 @@ test('a failed Project desk chunk stays local while the original phrase keeps so
     aborted.push(route.request().url());
     await route.abort('failed');
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   const audioOn = page.getByRole('button', { name: 'Audio on', exact: true });
   await expect(audioOn).toBeVisible();

@@ -6,7 +6,7 @@ import { liveFixture } from '../tests/live-import-fixture';
 test('Live Set and Clip intake uses Studio sound selection and exports a playable portable project', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await button('Studio').click();
   await button('Import MIDI song').click();

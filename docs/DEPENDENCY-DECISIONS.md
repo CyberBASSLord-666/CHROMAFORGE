@@ -4,6 +4,56 @@ Reviewed **1 December 2026**. This ledger distinguishes adopted foundations from
 evaluated candidates. It records integration decisions; it does not claim that an
 upstream library is qualified inside CHROMAFORGE before the listed checks pass.
 
+## Applied in 1.19: reuse the instrument, capture and handoff foundations
+
+**Problem:** narrowing the default experience to play, capture and export must
+preserve existing sounds, expression, saved work and project compatibility.
+Creating a second engine, MIDI codec, recovery store implementation or learning
+progress format would add another behavior to maintain during that transition.
+
+**Decision:** keep the current dependency graph and add small application-level
+adapters. No runtime or development dependency is added or upgraded for this
+scope change. React/React DOM 19.3.1 and Vite 7.3.8 remain the interface/build
+foundation; the existing focus-trap 8.2.6 / tabbable 6.5.2 integration continues
+to own modal keyboard containment. Their existing upstream sources, licenses and
+shipping scopes remain recorded below. The standard npm CycloneDX inventory is
+regenerated for application version 1.19.0 while preserving its 86 dependency
+components.
+
+| Boundary | Reused foundation | Narrow application adaptation |
+| --- | --- | --- |
+| Playing and expression | Existing `Instrument`, Web Audio engine, Web MIDI manager, virtual controller and MPE handling | A focused entrance and a small selection of existing factory sounds; no changed voicing or new DSP. |
+| Phrase capture/editing | Existing phrase looper, recent-performance history and editor | One current sound/phrase with explicit save and replacement choices. |
+| Local persistence | Existing validated project model and IndexedDB revision transaction | Separate focused named-save/draft keys, selection ownership and revision-checked cleanup; legacy content is rejected before writes. |
+| Phrase WAV | Existing `StudioPlayback` offline renderer and WAV encoder | A private one-track/one-pass plan at phrase tempo, 24-bit stereo 44.1 kHz output, four-second tail, cancellation and cleanup. |
+| MIDI handoff | Existing Standard MIDI File encoder; pinned development-only `midi-file` 1.2.4 independent codec | Export the captured phrase and supported expression; keep WAV for the instrument's rendered sound. |
+| Learning | Existing action-checked coach and persistent progress | Three visible focused lessons, shared historical IDs and a complete internal progress registry. |
+| Startup accounting | Vite's standard manifest and Node's gzip/SHA-256 implementations | Count the selected dynamic workspace and required restoration modules as startup, with a separate bootstrap graph. |
+
+The local project model remains `chromaforge.project`. The focused importer does
+not strip legacy tracks, recordings or device settings to make them fit. The WAV
+render plan is ephemeral and does not alter a saved legacy session. Existing
+schemas, codecs, upstream notices and protocol limits remain the authoritative
+boundaries. [Sketch adapter](../src/focus/sketch.ts) ·
+[Phrase renderer adapter](../src/focus/handoff.ts) ·
+[Learning catalog](../src/learn/instrumentLessons.ts)
+
+**Acceptance:** verify actual play/capture/export controls; reopen named sketches
+and portable files; retain legacy selection, projects and drafts; exercise storage
+failure and late-save selection; preserve complete recorded-instrument PCM and
+supported expression. Check WAV bytes and timing independently and parse MIDI with
+the existing independent codec. Keep visible lessons and previously earned credit
+consistent across both workspaces. Count the complete selected startup graph,
+not only its loader. The [verification record](../VERIFICATION.md) identifies
+checks actually performed; this decision does not predeclare their results.
+
+**Tradeoff and rollback:** the offline adapter still depends on the established
+renderer, including its related code and fixed handoff choices. That cost is
+accepted to preserve its existing audio behavior while narrowing the interface.
+The retained legacy route remains available for existing songs. A route or adapter
+rollback must retain focused saves and provide a readable export path; it must not
+delete them or rewrite legacy projects.
+
 ## Adopted: optional UI loading through React and Vite
 
 **Problem:** the main workspaces were already lazy, but optional connection,
@@ -207,14 +257,19 @@ requirements, not proof of the user's installed versions. NumPy, SciPy and
 ONNX Runtime remain bounded ranges in the optional separator requirements; do
 not infer exact installed versions or bundle licenses from these range strings.
 
-## Next integration candidates — not installed or qualified
+## Deferred integration candidates — not installed or qualified
 
-| Priority | Candidate / upstream license | Concrete target | Required proof before adoption |
-| --- | --- | --- | --- |
-| 1 | [Mediabunny](https://mediabunny.dev/guide/reading-media-files), MPL-2.0 | Stream supported compressed audio into the existing persistent Timeline asset store. | Bound decoded memory and queued writes; preserve source rate, frame count, stereo, decoder delay and cancellation; capability-check each browser codec; preserve the existing WAV path. |
-| 2 | [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT | Optional higher-quality polyphonic pitch/time processing. | Version the sonic mode; preserve legacy playback; measure linked-microphone phase, seek/crop identity, latency, live/offline agreement, memory and listening quality. |
-| 3 | [libsamplerate](https://libsndfile.github.io/libsamplerate/), BSD-2-Clause | Independent resampling quality reference before considering a runtime mode. | Rate-pair sweeps, alias/passband measurements, duration/impulse alignment, chunk-size independence, seek/preroll and CPU. |
-| 4 | [Web Audio Modules 2](https://www.webaudiomodules.com/docs/intro/), SDK manifest declares MIT | A small standard browser plug-in adapter around one pinned, same-origin module. | Saved instance state, real timestamped automation, measured latency, offline/freeze parity, failure cleanup, missing-module behavior and standalone operation. |
+The earlier DAW-expansion research below is retained for reference. It is not the
+active integration backlog. Reopen a candidate only when a concrete problem in
+playing, phrase capture or handoff justifies the additional dependency and its
+qualification work. [Current product boundary](PRODUCT-SCOPE.md)
+
+| Candidate / upstream license | Earlier target | Required proof before adoption |
+| --- | --- | --- |
+| [Mediabunny](https://mediabunny.dev/guide/reading-media-files), MPL-2.0 | Stream supported compressed audio into the existing persistent Timeline asset store. | Bound decoded memory and queued writes; preserve source rate, frame count, stereo, decoder delay and cancellation; capability-check each browser codec; preserve the existing WAV path. |
+| [Signalsmith Stretch](https://github.com/Signalsmith-Audio/signalsmith-stretch), MIT | Optional higher-quality polyphonic pitch/time processing. | Version the sonic mode; preserve legacy playback; measure linked-microphone phase, seek/crop identity, latency, live/offline agreement, memory and listening quality. |
+| [libsamplerate](https://libsndfile.github.io/libsamplerate/), BSD-2-Clause | Independent resampling quality reference before considering a runtime mode. | Rate-pair sweeps, alias/passband measurements, duration/impulse alignment, chunk-size independence, seek/preroll and CPU. |
+| [Web Audio Modules 2](https://www.webaudiomodules.com/docs/intro/), SDK manifest declares MIT | A small standard browser plug-in adapter around one pinned, same-origin module. | Saved instance state, real timestamped automation, measured latency, offline/freeze parity, failure cleanup, missing-module behavior and standalone operation. |
 
 These are research dispositions, not package-version approvals. Pin and record the
 actual evaluated source before implementing a spike. Browser codec support,

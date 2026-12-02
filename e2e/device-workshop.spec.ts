@@ -6,7 +6,7 @@ import { dismissWavReceipt } from './wav-receipt';
 test('build a MIDI graph on a phone, audition it, write a phrase, download its WAV and recover the project device', async ({ page, browser }, info) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const workshop = page.locator('details.device-workshop');
   await workshop.locator(':scope > summary').click();
   const action = (name: string) => workshop.getByRole('button', { name, exact: true });
@@ -87,7 +87,7 @@ test('build a MIDI graph on a phone, audition it, write a phrase, download its W
 
 test('a device plays live from a named MIDI input, survives project transfer and releases both harmony voices', async ({ page, browser }, info) => {
   await installSimulatedInput(page, 'Workshop USB controller');
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const b = (name: string) => page.getByRole('button', { name, exact: true });
   await b('Start audio').click();
   await b('Connect MIDI').click();

@@ -1,5 +1,81 @@
 # CHROMAFORGE verification
 
+## Version 1.19.0 — focused instrument candidate
+
+The default application now follows **play → capture → export**. Studio,
+Timeline and native hosting remain available through **Legacy workspace**. The
+focused sketch shelf, recovery namespace and learning view preserve the previous
+workspace's saved state. No project codec, MIDI codec or DSP engine was replaced.
+
+### Current local evidence
+
+The integrated local candidate passed **698/698 tests**, with no failures,
+skips, cancellations or TODOs, using Node **24.22.3**. The application TypeScript,
+module-path checks and production build passed. The full suite includes 46 added
+checks for focused sketch persistence/import, renderer lifecycle, sound discovery,
+learning compatibility, routing and startup-graph accounting. The final model run
+took 128.606 seconds. See [local evidence](docs/evidence/focused-1.19.0-local.json).
+
+The six new focused browser scenarios collect and typecheck. Together with the
+existing legacy suite, **288 scenarios in 131 files** collect without skipped
+assertions or altered retries. Existing navigations explicitly choose the legacy
+workspace; its feature assertions remain intact. The packaged Windows Edge and
+macOS WebKit selection includes all six new focused cases, alongside its prior
+133 cases. Collection and typechecking do not establish browser execution.
+
+During candidate integration, actual managed Chrome UI checks completed:
+
+- Clearing and replacing the editable sketch name without crashing the instrument.
+- Audio start, computer-key phrase recording, replay and named sketch save.
+- A three-note phrase rendered to stereo **44.1 kHz / 24-bit PCM**, **6.0 seconds**
+  for one 120 BPM bar plus the four-second tail. The receipt's analysis reported
+  **-22.1 LUFS**, **-10.4 dBTP** estimated true peak and **-10.4 dBFS** sample peak.
+- Completed WAV, MIDI and portable-sketch download requests. The first file import
+  check was interrupted; that observation is not counted as a completed import.
+- All three focused lessons completed their actual play/record/replay/save/export
+  actions, including **4 of 4** handoff steps and modal lesson guidance.
+- An edited name and selected Subduction patch recovered into a second tab, saved,
+  and survived reopening. This exercises the real persistence UI; it is not a
+  claim that a browser can recover an uncommitted last live gesture.
+- The legacy entrance opened Studio and Timeline controls at `?workspace=legacy`.
+- A **390 × 844 CSS-pixel iframe** (375-pixel content width after the scrollbar)
+  showed the narrow layout without horizontal document overflow. Its export cards
+  stacked vertically and remained usable. This is a responsive-layout observation,
+  not physical phone or touch-hardware qualification.
+
+These observations were taken while integrating the candidate. Final checksum
+and platform qualification are established by the release workflow, not inferred
+from the earlier development preview or previous release results.
+
+### Loading and reuse
+
+The [schema-2 startup report](docs/evidence/startup-1.19.0.json) counts the complete
+selected boot path, including required dynamic workspace/restoration imports.
+The default instrument loads **892,630 raw JavaScript bytes / 296,734 per-file gzip
+bytes**; legacy loads **1,100,418 / 366,963**. Default CSS is **76,035 / 18,847**.
+Compared with the 1.18.1 default JavaScript graph, the focused route saves
+**197,407 raw bytes (18.11%)** and **61,672 gzip bytes (17.21%)**. Fonts, audio
+assets and deferred optional panels are excluded; startup time, total distribution
+size, memory and physical audio latency were not newly benchmarked.
+
+The dependency versions and all **86 dependency components** are unchanged. The
+standard CycloneDX inventory identifies application version 1.19.0. This is not a
+new advisory audit; the previous audit retains its own date and source scope.
+
+### Release gates and limits
+
+The candidate is submitted once to the existing checksum-pinned release workflow.
+Publication requires the two production-browser checks, candidate archive build,
+seven platform jobs and final asset upload/download verification. Windows Edge
+and macOS WebKit exercise the new focused scenarios as well as legacy behavior;
+Android and native fixtures retain their explicit legacy route. Required gates
+remain enabled. The immutable release commit, job results and verified archive
+are recorded by GitHub; the Site receipt is updated only after those gates pass.
+
+No physical controller, USB/audio-interface round-trip measurement or critical
+listening evaluation was performed for this change. The curated front page reuses
+existing factory patches; it is not evidence of newly improved sound quality.
+
 ## Version 1.18.1
 
 The local patch checkpoint passed **652/652 model, scheduling, DSP, persistence

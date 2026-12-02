@@ -26,7 +26,7 @@ function source24(value: (frame: number, ch: number) => number) {
 }
 
 async function open(page: Page) {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page.getByText('Session & track settings', { exact: true }).click();
   await page.getByLabel('Session length in beats').fill('4');

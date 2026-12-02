@@ -108,7 +108,7 @@ test('punch-out closes the actual recorder and changes only the selected part of
       Object.defineProperty(navigator, 'mediaDevices', { configurable: true, get: () => devices });
     });
   }
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   if (print) await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const recorder = page.getByRole('region', { name: 'Timeline take recorder' });

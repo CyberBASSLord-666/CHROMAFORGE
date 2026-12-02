@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:a7f972b2-3a34-4bd8-8bdd-536ecb521a4c",
+  "serialNumber": "urn:uuid:b4286489-dbe0-4173-8f26-826af85b58f7",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-01T12:04:54.617Z",
+    "timestamp": "2026-12-02T19:08:08.343Z",
     "lifecycles": [
       {
         "phase": "pre-build"
@@ -19,13 +19,13 @@
       }
     ],
     "component": {
-      "bom-ref": "chromaforge@1.18.1",
+      "bom-ref": "chromaforge@1.19.0",
       "type": "application",
       "name": "chromaforge",
-      "version": "1.18.1",
+      "version": "1.19.0",
       "scope": "required",
-      "description": "Play color. A browser-native spectral synthesizer and phrase workstation.",
-      "purl": "pkg:npm/chromaforge@1.18.1",
+      "description": "Play color. An expressive instrument for phrase capture and portable audio/MIDI handoff.",
+      "purl": "pkg:npm/chromaforge@1.19.0",
       "properties": [
         {
           "name": "cdx:npm:package:private",
@@ -2817,7 +2817,7 @@
   ],
   "dependencies": [
     {
-      "ref": "chromaforge@1.18.1",
+      "ref": "chromaforge@1.19.0",
       "dependsOn": [
         "@fontsource/barlow@5.3.0",
         "@fontsource/dm-sans@5.3.0",

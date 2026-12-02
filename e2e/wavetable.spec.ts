@@ -84,7 +84,7 @@ test('imported WAV cycles play at keyboard pitch and the recorded wavetable scan
       JSON.stringify({ time: Date.now(), project: s }),
     );
   }, session);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Sound design', exact: true }).click();
   await page

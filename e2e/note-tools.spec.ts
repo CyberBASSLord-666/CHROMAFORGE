@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 test('select non-adjacent notes with accessible controls, preview a velocity ramp, undo as one edit, then swing just a beat range', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const editor = page.locator('.phrase-editor');
   await editor.locator('summary').click();
   const button = (name: string) => editor.getByRole('button', { name, exact: true }),

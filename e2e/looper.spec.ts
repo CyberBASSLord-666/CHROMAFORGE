@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('keyboard phrase records, replays, accepts an overdub, and undoes the overdub', async ({
   page,
 }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   const rack = page.getByRole('region', { name: 'Phrase looper' });

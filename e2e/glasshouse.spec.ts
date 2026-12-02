@@ -11,7 +11,7 @@ test('preview and reopen the four-track Kiln Bells score, then export its comple
   page.on('request', (request) => {
     if (request.url().endsWith('/kiln-bells.chromainstrument.json')) requests++;
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Browse demo songs', exact: true }).click();
   const gallery = page.getByRole('dialog', { name: 'Demo songs' });
   await gallery.getByRole('searchbox').fill('Kiln Bells');
@@ -81,7 +81,7 @@ test('preview and reopen the four-track Kiln Bells score, then export its comple
 });
 
 test('a missing demo asset preserves the current session and a retry loads the sampled score', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
   const load = studio.getByRole('button', { name: 'Load demo', exact: true });

@@ -125,7 +125,7 @@ for (const { label, width, height, touch } of screens) {
       page,
     }) => {
       test.setTimeout(60000);
-      await page.goto('/');
+      await page.goto('/?workspace=legacy');
       expect(await page.evaluate(() => globalThis.isSecureContext)).toBe(true);
       await fits(page);
       await activate(button(page, 'Start audio'), touch);
@@ -170,7 +170,7 @@ test('laptop keyboard reaches audio and navigates the project dialog without los
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const start = button(page, 'Start audio');
   for (let i = 0; i < 70 && !(await start.evaluate((e) => e === document.activeElement)); i++)
     await page.keyboard.press('Tab');
@@ -198,7 +198,7 @@ test('a host denying MIDI shows the real embedding restriction and keeps touch i
     route.fulfill({
       status: 200,
       headers: { 'Content-Type': 'text/html', 'Permissions-Policy': 'midi=()' },
-      body: '<!doctype html><title>Restricted host</title><iframe title="Instrument" allow="autoplay" style="position:fixed;inset:0;width:100%;height:100%;border:0" src="/"></iframe>',
+      body: '<!doctype html><title>Restricted host</title><iframe title="Instrument" allow="autoplay" style="position:fixed;inset:0;width:100%;height:100%;border:0" src="/?workspace=legacy"></iframe>',
     }),
   );
   await page.goto('/restricted-midi-host');
@@ -208,7 +208,7 @@ test('a host denying MIDI shows the real embedding restriction and keeps touch i
   await expect(panel.getByText(/blocked by this page.s permissions policy/i)).toBeVisible();
   const link = panel.getByRole('link', { name: /Open instrument in a new tab/ });
   await expect(link).toHaveAttribute('target', '_blank');
-  await expect(link).toHaveAttribute('href', new URL('/', page.url()).href);
+  await expect(link).toHaveAttribute('href', new URL('/?workspace=legacy', page.url()).href);
   await panel.getByRole('button', { name: 'Close dialog' }).click();
   await frame.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(frame.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();

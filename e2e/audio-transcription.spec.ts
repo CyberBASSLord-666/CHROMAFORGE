@@ -42,7 +42,7 @@ function recording() {
 test('a local stereo WAV excerpt becomes editable MIDI with rests and dynamics, only after explicit phrase replacement', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const composer = page.locator('.clip-sources');
   await composer.locator('summary').click();
   await composer.getByRole('button', { name: 'Prepare pattern', exact: true }).click();
@@ -98,7 +98,7 @@ test('an existing Timeline WAV can be selected, cancellation discards a pending 
       return post.call(this, value, transfers as StructuredSerializeOptions);
     };
   });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const recorder = page.getByRole('region', { name: 'Timeline take recorder' });
   await recorder

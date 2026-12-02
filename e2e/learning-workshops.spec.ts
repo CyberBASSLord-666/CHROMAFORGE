@@ -17,7 +17,7 @@ test.describe('phone learning', () => {
   test('record a real chord, play the file, request a copy and continue to the next path lesson', async ({
     page, browserName,
   }) => {
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     await button(page, 'Learn').tap();
     const desk = library(page);
     await desk.getByRole('combobox', { name: 'Learning path' }).selectOption('first-recording');
@@ -89,7 +89,7 @@ test('search lessons and help with musical aliases, keyboard navigation and a re
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Learn').click();
   const desk = library(page),
     search = desk.getByRole('searchbox', { name: 'Search lessons' });
@@ -150,7 +150,7 @@ test('a hardware lesson waits for pickup, then tracks a fresh note from the simu
       (bytes) => window.dispatchEvent(new CustomEvent('practice-midi', { detail: bytes })),
       data,
     );
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Start audio').click();
   await lesson(page, 'Map a controller knob by ear');
   await button(page, 'Connect MIDI').click();
@@ -176,7 +176,7 @@ test('a hardware lesson waits for pickup, then tracks a fresh note from the simu
 test('a producer adjusts a real FM envelope, saves a project, and receives credit only for a processed single stem', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Start audio').click();
   await lesson(page, 'Design a playable FM bell');
   await button(coach(page), 'Show Sound design').click();
@@ -257,7 +257,7 @@ test('a producer adjusts a real FM envelope, saves a project, and receives credi
 test('make a melody and drum arrangement from a blank project, then add and export a real automation point', async ({
   page,
 }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Start audio').click();
   await lesson(page, 'Build a two-track song from scratch');
   await button(coach(page), 'Show Pattern maker').click();
@@ -328,7 +328,7 @@ test('a keyboard player practices both take backup and drum-pad tone using the s
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 390, height: 844 });
   page.on('download', () => page.bringToFront());
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await button(page, 'Start audio').click();
   await button(page, 'Record WAV').click();
   await page.keyboard.down('g');

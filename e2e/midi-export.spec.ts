@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 test('export a recorded computer-keyboard phrase as a Standard MIDI File', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const rack = page.getByRole('region', { name: 'Phrase looper' });
   const button = rack.getByRole('button', { name: 'Export MIDI' });
   await expect(button).toBeDisabled();

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/model';
 
 test('sound-design edits reach the faders and are written into the phrase', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByText('Virtual faders', { exact: true }).click();
   const strip = page.getByRole('slider', { name: 'Fader 5: Drive' });
   const initial = await strip.getAttribute('aria-valuetext');

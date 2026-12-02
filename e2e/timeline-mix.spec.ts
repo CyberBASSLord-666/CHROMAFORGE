@@ -89,7 +89,7 @@ test('a disk-backed timeline take reaches live Studio capture, the combined mast
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page
     .getByLabel('Import timeline audio file')
@@ -177,7 +177,7 @@ test('linear MIDI regions and disk-backed audio reach one downloaded WAV without
       JSON.stringify({ time: Date.now(), project: p }),
     );
   }, project);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   await page
     .getByLabel('Import timeline audio file')

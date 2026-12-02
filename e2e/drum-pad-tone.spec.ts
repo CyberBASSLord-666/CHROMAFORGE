@@ -45,7 +45,7 @@ test('per-pad pan and resonant low-pass persist and print to live capture, maste
   track.clips[scene.id] = { kind:'drums', beats:4, hits:[{beat:.25,note:36,velocity:112},{beat:2.25,note:38,velocity:112}] };
   studio.tracks = [track]; studio.arrangement = [{id:'play', sceneId:scene.id,repeats:1}];
   const input = makeProject('Left and right kit', FACTORY_PRESETS[0], {...emptyPhrase(),bpm:120}, defaultMidiSettings(), undefined, studio);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   const button = (label: string) => page.getByRole('button',{name:label,exact:true});
   await button('Project').click();
   await page.getByLabel('Import project JSON').setInputFiles({name:'kit.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(input))});

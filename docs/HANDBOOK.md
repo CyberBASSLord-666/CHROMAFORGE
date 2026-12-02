@@ -1,6 +1,102 @@
 # CHROMAFORGE musician’s handbook
 
+The default instrument follows **play → capture → export**. Start with the next
+four chapters. Later chapters describe shared instrument controls or are marked
+**Legacy workspace** for earlier Studio/Timeline projects. Their original titles
+and links remain intact.
+
+## Play, capture and export an idea
+
+1. Choose **Start audio**. Touch a piano key, use its displayed computer key, or
+   choose **Connect MIDI** and select a controller. Release the key and listen
+   to the sound fade. Use **Resume audio** after an interruption and **Panic** to
+   clear held notes and effect tails.
+2. Open the sound browser, choose a sound and play it. Move a performance macro
+   or drag the XY field while listening. The labels show which sound controls
+   you are changing. **Edit sound** opens the existing detailed editor.
+3. In **Phrase looper**, choose the tempo and 1, 2, 4 or 8 bars. Choose **Record**,
+   play your idea and release the keys. Choose **Stop phrase**, then **Play phrase** to hear
+   it. A full recorded pass can also enter playback automatically. Stop before
+   opening a different sketch or exporting.
+4. If you forgot to record, choose **Capture last take**. Review a recent
+   performance and choose **Open captured take** when you want to use it. Read
+   the replacement choices before changing an existing phrase.
+5. Open **Sketches**, name the idea and choose **Save sketch**. This retains an
+   editable copy in this browser. **Export sketch** creates a JSON backup you
+   can keep outside browser storage.
+6. In **Export**, choose **Render phrase WAV**. When the recording window is
+   ready, play the file and choose **Download WAV**. Choose **Export MIDI** when
+   you also want editable notes and controller data for another instrument.
+
+Choose **Learn** for **Play your first note**, **Record a phrase**, and **Keep
+and export your idea**. The three lessons have eight action-checked steps.
+**Show** moves to the relevant controls. **Skip step**, **Exit lesson** and
+**Replay lesson** let you practice at your own pace. Earlier lesson credit is
+retained. The legacy workspace keeps its separate full lesson browsing view.
+
+## Save and reopen a sketch
+
+A sketch keeps the current sound, phrase and supported MIDI, virtual-controller
+and arpeggiator settings. Open **Sketches**, give it a recognizable name and
+choose **Save sketch**. Open an item from that shelf to return to the idea.
+Export a sketch JSON before changing devices or clearing browser data.
+
+Local sketches and recovery belong to the current browser profile and site
+origin. A local save is not a cloud backup. If storage is unavailable, use an
+exported file and read the reported error before closing the tab. Recovery can
+only return data that was successfully stored; an interruption is not a promise
+that every last live gesture was saved.
+
+The focused shelf is separate from legacy sessions. Opening the instrument does
+not load, replace or convert a Studio/Timeline song. A sketch uses the existing
+validated project format with only the state supported by the instrument view.
+The importer rejects unsupported legacy content instead of dropping it. Open
+full song projects and `.chromaforge` bundles in **Legacy workspace**.
+
+## Take an idea into another music app
+
+| Choose | What to expect | How to continue |
+| --- | --- | --- |
+| **Render phrase WAV** | Audio from the current phrase and sound. | Listen in the recording window, download the WAV, and place it on an audio track in another application. |
+| **Export MIDI** | Editable notes, timing and supported controller/expression events. | Import onto a MIDI instrument track and select a sound there. Keep the WAV as an audio reference. |
+| **Export sketch** | Editable CHROMAFORGE sound and phrase settings in JSON. | Keep a backup and reopen it in the focused instrument. |
+
+MIDI does not contain the instrument audio. The receiving instrument may handle
+expression or controller messages differently. WAV preserves the rendered audio
+for listening and arranging. A sketch preserves the CHROMAFORGE editing state.
+Keep the files together under a useful idea name.
+
+A finished render and a saved download are different steps. Play the recording
+before choosing **Download WAV**, then check the browser’s downloads list. The
+operating system chooses the final file location. Keep the app open until the
+operation finishes; read an error or cancellation message before retrying.
+
+The focused view exports an instrument phrase. Multitrack stems, full-song
+exports, audio comping and native plug-in workflows belong to the retained
+legacy workspace. Continue larger production work in your chosen DAW.
+
+## Continue an existing Studio or Timeline project
+
+Choose **Legacy workspace** to open the earlier application at
+`?workspace=legacy`. Its **Project** desk, Studio, Timeline, recording shelf,
+native companion controls and full lessons remain available. Open saved projects
+there and use their existing playback, recovery and export controls.
+
+The focused sketch shelf does not overwrite legacy saves, the last-opened legacy
+session or legacy recovery records. If you choose a song in the sketch importer,
+read the explanation and open it in the legacy workspace. No partial import is
+needed. Keep a project bundle when the song includes longer recordings.
+
+Later chapters marked **Legacy workspace** describe those retained controls.
+Other chapters explain shared instrument behavior, but references to **Project**,
+**Studio**, **Timeline** or full-song exports use the legacy workspace. The
+focused view uses **Sketches** for its own ideas. See the
+[product scope](PRODUCT-SCOPE.md) for the maintenance policy and
+[verification record](../VERIFICATION.md) for tested behavior and limits.
+
 ## Make a first song
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 **Make a WAV with the keyboard or a screen reader.** Press **Ctrl+K** (**⌘K** on Mac), type **Record WAV**, and press Enter. This also starts audio if needed. Reopen the command menu and choose **Focus playable keys** to move directly to the first piano key or performance pad. Hold Enter or Space to play the focused key and release it to stop. Choose **Finish WAV** from the same menu. The recording window focuses **Download WAV**. A screen reader also announces the filename. Press Enter to save a copy, use the audio player to preview it, or press Escape to return to your keys. Choose **Open recordings** from the command menu to retrieve saved takes.
 
@@ -24,12 +120,16 @@ The first-run invitation offers **Start first lesson** and **Skip all tutorials*
 
 ## Transpose several melodic clips together
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open **Studio → Session → Edit notes across clips**. Search by track or scene and check the source clips you want to edit. All arrangement placements of each chosen source will use the change.
 2. For example, select a lead and a harmony, enter **12** under **Transpose (semitones)** and **125** under **Note velocity (%)**. This raises both melodies one octave and makes attacks 25% stronger, up to the maximum velocity.
 3. Open **Limit which notes change** to select a pitch range and a range of attack beats. Beats start at zero in each source. A range from 0 to 2 includes notes starting before beat 2.
 4. Check the matching note count and choose **Apply to selected clips**. **Undo Studio edit** restores all the selected sources together. The Session mixer, drum parts and unselected clips keep their settings.
 
 ## Bend one voice in Tidal Thread
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 **Tidal Thread** is an original 12-bar song at 106 BPM. Its Bending reeds track plays two notes together. The lower reed holds its pitch while the upper reed sweeps into focus. Felt keys, a low bass, answering bells and a swung drum groove accompany them. Try the edit with a mouse, keyboard or touchscreen.
 
@@ -72,6 +172,8 @@ If loading fails, keep the instrument selected and choose **Retry instrument** w
 
 ## Convert a drum recording to an editable clip
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open **Studio → Session** and select the destination scene by its column heading or the **Session scene** menu on a narrow screen. Set the project tempo to the performance tempo if you want its attacks to line up with beat numbers. The scene length sets how much audio to analyse.
 2. Expand **Convert a drum recording to a clip**, choose a drum-only WAV, and enter **Excerpt start (seconds)** if the groove begins later in the file. Listen using **Original recording**, then choose **Detect drum hits**.
 3. Choose **Listen to drum clip** to hear the detected timing on Studio’s drum kit. Use **Next hit** to inspect the draft. Choose **Kick**, **Snare** or **Hi-hat** under **Drum classification**, adjust **Beat from start** or **Hit velocity**, then choose **Apply hit**. Add or remove hits to repair missed doubles or noise.
@@ -80,6 +182,8 @@ If loading fails, keep the instrument selected and choose **Retry instrument** w
 The analyser follows transients without quantizing them and estimates velocity from attack strength. Use a clean drum stem with distinct hits. Simultaneous strikes, rapid rolls and pitched instruments can produce merged or misclassified hits. Open and pedal hats initially map to the closed-hat key. The committed editor supports other GM percussion keys.
 
 ## Play and remix a complete demo song
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 To hear a song first, open **Demos**, search its title and choose **Listen** for an excerpt of up to 20 seconds. **Stop preview** ends the excerpt. Choose **Open in Studio** when you want to play the full arrangement.
 
@@ -91,9 +195,13 @@ To hear a song first, open **Demos**, search its title and choose **Listen** for
 
 ## Bring a Live Set or Clip into Studio
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 Choose **Studio → Import MIDI song → Choose MIDI or Live file**. Select a Live 11/12 **.als** arrangement or saved MIDI **.alc**, review the tracks, choose your replacement sounds and import. [Supported timing, sounds and step-by-step examples](LIVE-IMPORT.md)
 
 ## Turn a sample into a granular texture
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 1. In **Studio → Session**, add a **Sample** track and choose **Import audio sample**. Try a piano note, a bowed chord or a few seconds of room tone. Open **Sample editor → Granular playback** and choose **Audition sample** to hear the source.
 2. Turn on **Granular mode**. Set **Grain position** to 20% and **Grain spray** to 0% to hold one spot near the beginning. Choose **Audition sample** again. Move the position to 80% and audition the decay instead. With a slice kit, the same percentage applies inside each pad's boundaries.
@@ -318,12 +426,16 @@ The live **Arpeggiator** turns keys held now into a rhythmic line. Enable it and
 
 ## Make a bass duck under a kick
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. In **Studio → Mixer**, expand **Groups and effect returns** and add two groups. Rename them Kick and Bass.
 2. In each instrument’s **Routing and sends**, choose its output group. Open Bass under Group buses and expand **Sidechain compression**. Set **Key signal** to Kick.
 3. Play a scene containing both sounds. Bring the threshold down until the bass dips on a kick. Shorten Attack for a faster dip. Lengthen Release for a more audible swell. The detector reads both channels of the key group after its fader. Shared echo and room sends branch before the group compressor.
 4. Under **Export song** select **Mixer group · WAV**, choose Bass and render. The kick shapes the isolated bass WAV without being mixed into it. Choose Stereo mix to hear both parts. Selecting Off for Key signal bypasses compression.
 
 ## Import a multitrack MIDI song
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 Open **Demos**, then choose **Listen** beside a title for a 20-second preview played by its actual Studio instruments. **Stop preview** ends it, or choose another song to switch. Your open song stays in place and a live WAV recording remains free of demo audio. Choose **Open tracks** to inspect the instruments and select the parts you want to import.
 
@@ -341,6 +453,8 @@ Choose **Browse demo songs** to search twelve original arrangements by title, st
 Whole-song import supports beat-timed SMF 0/1, up to 4 MiB, 256 source tracks and 200,000 input events. Select up to 32 playable parts with a combined maximum of 64,000 Studio events. The importer can place up to 1,024 quarter notes across 32 scenes. This covers 256 bars in 4/4 or a different bar count in another meter. Consecutive unedited imported clips in their original order carry held notes and pedal through the scene boundary. Independent scene launches, repeats, edits and reordered clips use their own starting note states. Check the preview for the opening meter, bar count and duration. The conductor accepts 10–1,000 BPM and up to 2,048 markers per map. If the file’s tempo map exceeds these limits, choose the fixed project tempo to keep its beat positions and meter. To try one passage in the instrument instead, use **Pattern maker & MIDI import** in Performance.
 
 ## Build a Studio arrangement
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 **Session** is a grid of tracks and scenes. **Load demo** opens the selected **Demo session**. The default, **Circuit Bloom**, starts with **Pulse**. **Glasshouse at Dusk** opens four editable tracks at 132 BPM. Choose **Arrange → Play arrangement** to hear the sampled Kiln Bells, bass, keys and drums. **Export song → Render WAV** writes the complete mix. **Wire & Weather** opens a four-section arrangement for three modeled strings, bass and electronic percussion. The demo replaces the current Studio after confirmation. A synth track uses one patch across its clips. A drum track can hold a 16-step kick, snare, hi-hat and clap pattern or imported MIDI percussion. Select an imported drum clip and use **Timed percussion** to edit the beat, MIDI key, velocity or gate of each hit. The local kit plays General MIDI percussion keys 35–81 and uses a shared sound for additional keys. The MIDI export keeps each hit’s key, velocity and gate. A sample track holds imported audio. While Studio is running, scene launches enter at the next bar. Individual clips use their own launch grid; the default is four quarter-note beats.
 
@@ -415,6 +529,8 @@ Import mono or stereo samples the current browser can decode. Each asset is limi
 
 ## Mix a drum track against a melody
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open a populated arrangement, or load a bundled demo into a fresh project. Choose **Arrange → Play arrangement**. Listen for a passage where the melody and kick enter together. Lower the listening volume to a comfortable level before comparing tracks.
 2. In **Mixer**, use **Solo** on the drum track briefly to identify its part, then release Solo. Lower its **Level** a little, listen with the melody, and raise it until the beat is clear without masking the tune.
 3. Open **Channel devices** on the drum track. Change **Low shelf · 160 Hz** by a few decibels and use **Bypass** to compare at similar loudness. Try **Stereo width** at 0% to hear the track in mono, then return it to 100% or your preferred setting. **Reset devices** restores the track’s neutral processing.
@@ -429,6 +545,8 @@ Import mono or stereo samples the current browser can decode. Each asset is limi
 
 ## Conduct the tempo and meter
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 In **Studio → Arrange**, **Conductor** lists tempo and meter markers by their bar and beat. A tempo marker sets the BPM from its position onward. A meter marker starts a new bar and defines its beat count and unit. For example, 6/8 has six eighth-note beats per bar. A change in the middle of a bar starts a new numbered bar at that position. **Quarter-note position** always counts from zero at the beginning of the song.
 
 1. Stop Studio. To slow the second bar of a 4/4 song, choose **New tempo marker**, enter position 4 and 96 BPM, then **Add tempo marker**.
@@ -437,6 +555,8 @@ In **Studio → Arrange**, **Conductor** lists tempo and meter markers by their 
 4. Play the arrangement from its beginning or use **Play from section** on a row to start there. Arrange and its audio and MIDI exports follow the conductor. Session launches and the phrase looper use the project BPM. Timeline audio follows its own tempo map.
 
 ## Record a take on the audio Timeline
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 Open **Timeline** for a long performance such as a vocal, guitar line or live synth part. **Performance** plays the current instrument, **Studio** arranges repeating clips, and **Timeline** places recorded audio along a beat ruler. Keep short one-shot or looping samples in Studio. Use a timeline take when you want to choose different performances for different sections of a song.
 
@@ -473,12 +593,16 @@ Long takes use browser audio storage. For existing WAVs, use mono or stereo 16-,
 
 ## Import aligned WAV stems or separate one recording
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open **Timeline**. Move the playhead to the destination, or choose **Return to timeline start** for beat zero. Stop playback before importing.
 2. Open **Import aligned WAV stems**. Choose two to eight mono or stereo WAVs together in **Choose aligned WAV stems**. Export every file over the same range at the same sample rate, including its leading silence. For example, select `01 Drums.wav`, `02 Bass.wav`, `03 Other.wav` and `04 Vocals.wav` from the same separation job. The lanes take their names from the WAVs and share the cursor position. The waveform and audible onset can differ between tracks.
 3. Choose **Play timeline** and use **Solo track** on individual lanes to hear each instrument. Use **Undo timeline edit** to remove the group or **Redo timeline edit** to restore it. **Export project bundle** keeps the audio with your edits. Importing can be cancelled. If a WAV has a different length or sample rate, export that file again using the same settings and select the group once more.
 4. For a single finished song, open **Separate one recording on your computer**, download the desktop package and its **stem separation guide**, and follow the one-time model setup. In the extracted folder, run `python native/separate_stems.py`, choose the source WAV, and save to a new folder. Separation runs locally. The four estimates can contain bleed, particularly when instruments overlap. Use headphones and compare the original recording before making mix decisions.
 
 ## Assemble a comp and align its timing
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 A take is a recorded performance. A comp is the sequence of take ranges heard on a track. To use the first verse from take one and the second verse from take two, select the first take lane, set the first verse’s start and end beats, then choose **Use take in range**. Repeat for the second verse with take two. Listen across the join. The original takes remain available for another choice. The renderer uses short fades at section boundaries or crossfades where both recordings have usable material.
 
@@ -503,6 +627,8 @@ For two drum overheads, import both microphones from each performance onto two T
 Linked comping cuts each member at the same session position and keeps its original playback offset. Align separately recorded takes first. Warp and move controls still edit the selected take. Equally aligned warp maps on a paired performance share their first microphone’s grain timing for phase-coherent playback and stems.
 
 ## Choose an export and back up the session
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 | Deliverable | When to choose it |
 | --- | --- |
@@ -552,6 +678,8 @@ Under **Project → When a WAV is ready**, choose **Preview before downloading**
 
 ## Insert, duplicate and delete song time
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 To hear the difference on an existing song, open **Demos → Tidal Thread → Open in Studio**. Stop playback, choose **Studio → Arrange** and find **Song time** in the song clip editor. Beat 0 is the first downbeat. In 4/4 the second bar starts at beat 4.
 
 1. **Make a one-bar break.** Set **Song range start beat** to **4** and **Song range end beat** to **8**. Choose **Insert silence**. The later notes, recordings, locators and mix moves shift together. The source recording resumes at the sample where the break began. Existing synth releases and effects can ring into the gap.
@@ -564,6 +692,8 @@ Drag across the numbered ruler to select a range with a pointer or use the two b
 Open **Learn → Make room for a chorus** to practice these commands with live feedback.
 
 ## Copy, cut and paste a passage
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 In **Studio → Arrange → Song time**, you can reuse a passage on all tracks at a different place in the song.
 
@@ -587,6 +717,8 @@ The passage carries source instruments and ordinary channel effects. External MI
 
 ## Consolidate a song range into audio clips
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. In **Studio → Arrange → Song clip editor → Song time**, select beats **0–8** for two bars in 4/4. Expand **Consolidate selected tracks**.
 2. Check the drum, synth or recorded audio tracks you want. Choose **Consolidate range to clips**. Each Timeline lane gets a separate stereo 32-bit float WAV covering the same beats, including any rests.
 3. Choose **Preview clip** to listen or **Download WAV** beside the track you want. The new lanes start muted. Open **Timeline** to trim, warp or unmute a clip. **Undo timeline edit** removes the entire batch.
@@ -594,12 +726,16 @@ The passage carries source instruments and ordinary channel effects. External MI
 
 ## Join instrument regions as editable MIDI
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. In **Studio → Arrange → Song time**, choose a passage of up to **32 beats**. Enable only melodic instrument tracks in **Consolidate selected tracks**.
 2. Choose **Join as editable MIDI**. The range on each chosen track becomes one region. Original sources stay available in Session.
 3. Expand **Source notes**, choose a note, change **Note number** or **Note duration**, and choose **Apply note edit**. **Undo Studio edit** reverses the note edit first, then the join.
 4. If the range cuts through a held note or pedal, move its edges between notes. Use **Consolidate range to clips** for a passage with loop-crossing notes, linked performance clips, variable notes or patch automation.
 
 ## Shape the volume of a recording
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 Open **Timeline** and select a recorded comp section. Expand **Clip volume envelope**. A point specifies a time in the original audio file and a volume. For example, to fade the start of a two-second recording:
 
@@ -612,11 +748,15 @@ To change several clips at once, open **Timeline → Edit multiple clips**. Sele
 
 ## Audition an individual Timeline take
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open **Timeline** and select a **Take lane**. Enter a beat inside that recording in **Cursor beat** and choose **Seek**. The audition panel shows the source filename, its position in the original file, and the time from the take's first source frame.
 2. Choose **Audition take from cursor** to hear up to three seconds at the original recording speed. **Stop take preview** or Escape ends it early. A muted track or a different take in the comp can still be auditioned.
 3. Enable **Scrub take lanes** to listen with a mouse, pen or touch. Press inside a take waveform, drag to hear another position, and release to stop. Switch off **Scrub take lanes** to select a passage for the comp again. **Play timeline** plays the edited arrangement, including its warps, clip envelopes, panning and mute settings.
 
 ## Reverse, normalize or fade part of a take
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 1. In **Timeline**, import a WAV and select its track and take. Enter **Range start beat** and **Range end beat** inside the recording. To hear a particular attack, enable **Scrub take lanes** and hold the waveform there.
 2. Open **Process selected audio** and choose an operation. **Reverse** turns a cymbal tail into a swell. **Peak normalize** sets the loudest selected sample to your chosen dBFS target while preserving the balance of the two channels. **Remove DC offset** removes the mean of each channel. Fades run across the selected range.
@@ -625,12 +765,16 @@ To change several clips at once, open **Timeline → Edit multiple clips**. Sele
 
 ## Shape a track with the parametric EQ
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open **Studio → Mixer**, expand **Channel devices** on the track, then open **Parametric EQ** and choose **Add EQ band**. A new bell starts flat at 1 kHz.
 2. For a bass track, try a bell at **80 Hz**, **+3 dB**, and **Q 1**. Drag the sliders during playback or enter an exact number and press Enter. Lower gain to cut that frequency. Higher Q narrows the affected range.
 3. Add another band and select **High-pass** to cut low rumble, **Shelf** types to tilt the lows or highs, or **Notch** to remove a narrow tone. **Edit band** selects any of the eight slots. **Bypass band** lets you hear one band's contribution. The response graph and its frequency readouts show the combined filter response.
 4. Master and track WAVs include the active bands. After freezing, the EQ remains adjustable while the cached instrumental performance plays. Project files and portable passages retain the band settings. Choose **Remove selected band** to discard one band.
 
 ## Move a recording between speakers
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 1. Open **Timeline**, select a comp section, and expand **Clip pan envelope**. Start with track pan centered. For a two-second clip, set **Pan source seconds** to **0**, **Clip pan (%)** to **−100** and **Pan curve to next point** to **Linear**. Choose **Add pan point**.
 2. Choose **New pan point**, enter **1.5** seconds and **100%**, and add it. Play the Timeline to hear the sound travel from left to right. Select the first point and apply **Hold** for an instant change at 1.5 seconds instead.
@@ -653,6 +797,8 @@ Under **Collections → Transfer collections**, export the group names and membe
 
 ## Arrange MIDI clips and audio on one ruler
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 In **Studio → Arrange**, open the **Song clip editor**. Each lane is an instrument, drum part, sample, or audio track. The horizontal ruler counts quarter-note beats from zero. The white playhead follows what you hear. Press **Fit song** to see all placed material.
 
 1. Set **Song cursor beat** to **0** and press Enter. Choose **New blank MIDI clip** and **Place clip at cursor**. Under **Source notes**, enter **60** for middle C, **0** for the note start, **1** for duration and **100** for velocity. Press **Add source note**. Choose **New note** to add another pitch.
@@ -666,6 +812,8 @@ Use **Undo Studio edit** for MIDI placement and source edits. **Undo audio edit*
 
 ## Print a desktop plug-in to a WAV
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 1. Open **Timeline → Native plug-in print** to download the desktop package. Extract it. Follow the commands for your operating system in **docs/NATIVE-PLUGINS.md** in the package.
 2. Launch the companion with an installed instrument or effect and open its local session link. To use a project from the hosted studio, export its project bundle and import that bundle in the local studio.
 3. For an instrument, select a working phrase or a MIDI file. For an effect, select a project recording or a WAV from disk. Expand **Plug-in parameters** to find a control. Set **Tail** to leave room for the instrument or reverb to decay.
@@ -673,6 +821,8 @@ Use **Undo Studio edit** for MIDI placement and source edits. **Undo audio edit*
 5. To revisit your settings, launch the same plug-in, open the project and choose **Recall settings from a print**. The printed WAV plays on other devices even when the plug-in is unavailable.
 
 ## Hear desktop effects on several Studio tracks
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 1. Start the **desktop companion** from the extracted package’s **native** folder. Choose an installed **effect** under **Instrument or effect**, add any serial inserts and choose **Open studio**. Keep the companion open. A project from the hosted studio can travel here with **Project → Export project bundle**.
 2. Add two internal Studio tracks. Try drums and keys. Stop Studio playback and open **Studio → Mixer → Live track effects**. Under **Tracks to monitor**, check both parts. You can select up to four. Each gets its own copy of the desktop effect chain. Unfreeze a frozen or printed part first. An external MIDI track sends note messages to other equipment and has no internal audio for the effect.
@@ -689,6 +839,8 @@ Use **Undo Studio edit** for MIDI placement and source edits. **Undo audio edit*
 4. Select the target notes, preview the timing and velocity amounts, and audition the groove. **Apply groove** makes an undoable edit. Save the project to keep the extracted groove.
 
 ## Score a reference video
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 1. Open **Timeline → Reference video** and choose a local movie your browser can play. The picture starts at beat one. Set its frame rate to the rate used in the edit. On a variable-frame-rate source, navigation uses the selected time grid.
 2. Import or record an audio take. **Play timeline** plays the score with the picture muted. Use **Go to frame** or **Previous frame** and **Next frame** to cue a hit. Beat positions follow the timeline tempo map.
@@ -713,6 +865,8 @@ Caches created before 1.17 retain their original stereo interpretation. Unfreeze
 
 ## Build a parallel rack and its macros
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 Open **Studio → Mixer → Channel devices → Track effects** and add **Parallel effect rack**. A rack sends its input to each chain and mixes the results. Rename the chains, change their levels or pan, mute a branch, and add effects inside it. Effects after the rack process the combined result. Nest another rack when the two branches need different internal blends.
 
 A new two-chain rack starts with two 50% branches. Keep the overall level comfortable when adding or raising branches. Whole-rack bypass restores the original dry signal. Use **Stereo delay**, **Stereo chorus**, **Algorithmic room**, **Compressor** and **Noise gate** alongside the original filter, motion and saturation. The [effect lessons](lessons/parallel-effects.md) describe each device and the measurements behind it.
@@ -723,6 +877,8 @@ Set the macros, enter a **Variation name** and choose **Save macro variation**. 
 
 ## Automate an effect parameter
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 Create the effect before recording a movement. Open **Arrangement mixer automation** and choose the track, device and parameter. Nested devices and chain controls are labeled by their place in the rack; the lane follows the device's stable identity when you reorder it.
 
 Add points and choose **Hold** for a change at the next point or **Linear** for a sweep. To perform the move, arm the corresponding lane in **Record mixer gestures**, start capture, move the control, finish and apply the take. Undo restores the prior automation. Deleting a device removes its own lanes; importing a file with a dangling device address reports an error.
@@ -730,6 +886,8 @@ Add points and choose **Hold** for a change at the next point or **Linear** for 
 The same automation drives live Arrange playback and offline export. A rack macro can be automated in the same way. Configure effect type, routing, mapping definitions and bypass before a capture pass; these structural choices are separate from numeric performance controls. Timeline, group and return device chains currently keep static settings; their individual parameter lanes remain a separate feature.
 
 ## Process a recording, group or return
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 Open a Timeline track's **Channel devices** to use the same EQ, compression and effect rack as Studio tracks. Clip gain and pan feed the devices, and the track fader follows them. The recording's original take remains available. Timeline playback, linked Studio playback and WAV export share this processing. Extend **Session length** beyond the last section to retain a room or delay tail in a Timeline export.
 
@@ -739,6 +897,8 @@ Under Mixer routing, open **Channel devices** for a group, Echo return or Room r
 
 ## Monitor an input while recording dry
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 Use headphones. In Timeline choose **Microphone / line input → Enable input**, then open **Input monitoring**. Choose a mono input or stereo pair, set a low **Monitor level**, and optionally choose an audio track under **Monitor channel devices**. Configure that track's devices before enabling monitoring. Choose **Enable input monitoring** and raise the level gradually.
 
 The monitor is a listening branch; the take recorder continues to save the dry input. To change the monitored channels or refresh the selected track's processing, stop monitoring and enable it again. Monitor level can change while it runs. Choose **Stop input monitoring** to compare the recorded playback. Panic, input release and hiding the page also stop the listening branch.
@@ -747,6 +907,8 @@ Some raw multichannel paths cannot provide verified Web Audio channel routing. T
 
 ## Repeat clips and chain scenes
 
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
+
 In **Clip launch & follow actions**, choose **Repeat while held**. Hold a clip's Play button with the pointer, Space or Enter to retrigger it on its launch grid. Release cancels later repeats, including a repeat already inside the scheduling look-ahead; the current pass can finish. With **Immediately**, Repeat uses a one-beat fallback. Repeat does not use legato position carry.
 
 Choose **Jump** for a follow action and select a populated clip on the same track. A and B may have different destinations and weights. Targets follow scene identities, so reordering scenes retains the intended destination; removing a target retires that choice.
@@ -754,6 +916,8 @@ Choose **Jump** for a follow action and select a populated clip on the same trac
 Open **Scene follow actions** to make one decision for the complete scene. Its Jump target can include an empty scene for a deliberate rest. A scene follow action takes precedence over individual clip follows at the same instant; a manual launch remains the final choice. Capture the performed launches and append them to Arrange to keep the actual outcome. [Session performance workshops](SESSION-PERFORMANCE-WORKSHOPS.md)
 
 ## Share a live groove across clips
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 Select a melodic or drum clip and open **Clip groove**. Choose an **Assigned groove**, or create one from the selected performance. Assign the same groove to other clips to share timing, velocity, quantization and randomness controls. **Global groove amount** scales all assignments. A saved random seed makes repeated playback predictable.
 
@@ -770,6 +934,8 @@ Each operator has Ratio, Level, Attack, Decay, Sustain and Release. Begin with t
 The original **Two-operator FM** remains available and retains its original sound. Save the project to retain all four operator envelopes and routing. Practice **Build a four-operator FM sound** in Learn. [FM4 workshop and sound examples](FOUR-OPERATOR-FM.md)
 
 ## Recall independent native programs and automation
+
+**Legacy workspace.** Choose **Legacy workspace** before following this chapter. These controls remain available for existing songs.
 
 Open the desktop companion with the desired effect chains authorized there. In **Studio → Mixer → Live track effects**, assign up to four tracks and choose **Effect chain for** each one. Choose **Start live track monitoring** to process them independently. The app reports unavailable chains and unsupported companion capabilities explicitly.
 

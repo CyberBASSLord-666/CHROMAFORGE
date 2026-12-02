@@ -121,7 +121,7 @@ for (const period of [2, 3])
           JSON.stringify({ time: Date.now(), project: p }),
         );
       }, project);
-      await page.goto('/');
+      await page.goto('/?workspace=legacy');
       await page.getByRole('button', { name: 'Start audio', exact: true }).click();
       await page.getByRole('button', { name: 'Sound design', exact: true }).click();
       await page.getByRole('button', { name: 'Tuning', exact: true }).click();
@@ -279,7 +279,7 @@ test('Scala keyboard map refines the physical key layout, silences gaps and pres
       JSON.stringify({ time: Date.now(), project: s }),
     );
   }, session);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Sound design', exact: true }).click();
   await page.getByRole('button', { name: 'Tuning', exact: true }).click();

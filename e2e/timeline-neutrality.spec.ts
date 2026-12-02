@@ -82,7 +82,7 @@ test('same-rate Timeline WAV transfer preserves independent channels and verifie
     const context = await browser.newContext({ baseURL });
     try {
       const page = await context.newPage();
-      await page.goto('./');
+      await page.goto('./?workspace=legacy');
       await page.getByRole('button', { name: 'Timeline', exact: true }).click();
       const source = stimulus(c);
       const input = page.getByRole('region', { name: 'Timeline take recorder' });

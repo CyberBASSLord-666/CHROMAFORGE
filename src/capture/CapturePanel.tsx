@@ -12,8 +12,9 @@ type Props = {
   onCapture: (patch: Patch, phrase: Phrase) => void | Promise<void>;
   onSaveCopy?: () => boolean | Promise<boolean>;
   notify: (message: string) => void;
+  scope?: 'instrument' | 'legacy';
 };
-export function CapturePanel({ instrument: i, onCapture, onSaveCopy, notify }: Props) {
+export function CapturePanel({ instrument: i, onCapture, onSaveCopy, notify, scope = 'legacy' }: Props) {
   const ready = useSyncExternalStore(i.history.subscribe, i.history.getSnapshot);
   const [snapshot, setSnapshot] = useState<CapturedWindow | null>(null);
   const [bars, setBars] = useState<Bars>(2);
@@ -119,9 +120,9 @@ export function CapturePanel({ instrument: i, onCapture, onSaveCopy, notify }: P
               play again on the first beat. Changing the patch or tempo starts a separate take.
             </p>
             <p>
-              Opening this take replaces the current patch and phrase in your workspace. Your Studio
-              tracks and audio assets stay in this project. Save a copy first to keep the current
-              patch and phrase.
+              Opening this take replaces the current sound and phrase in your workspace.{' '}
+              {scope === 'legacy' && 'Your Studio tracks and audio assets stay in this project. '}
+              Save a copy first to keep the current sound and phrase.
             </p>
             {review?.take?.truncated && (
               <p role="status">

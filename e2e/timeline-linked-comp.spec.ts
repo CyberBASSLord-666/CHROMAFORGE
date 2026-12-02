@@ -96,7 +96,7 @@ function fixture() {
   );
 }
 async function load(page: Page, buffer: Buffer) {
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   await page.getByRole('button', { name: 'Project', exact: true }).click();
   await page
     .getByLabel('Import portable project bundle')

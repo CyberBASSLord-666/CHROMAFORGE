@@ -4,6 +4,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
+import { legacyURL } from '../e2e/legacy-url.mjs';
 
 const [kind, directory] = process.argv.slice(2);
 assert.ok(['instrument', 'effect'].includes(kind));
@@ -28,7 +29,7 @@ try {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const button = (n) => page.getByRole('button', { name: n, exact: true });
-  await page.goto(url.href);
+  await page.goto(legacyURL(url.href));
   assert.equal(new URL(page.url()).hash, '');
   await button('Start audio').click();
   await button('Timeline').click();

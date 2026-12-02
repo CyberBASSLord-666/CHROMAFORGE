@@ -30,7 +30,7 @@ test('pointer and keyboard gates release, toggle stops, and launch controls surv
     localStorage.setItem('chromaforge.last-session', 'launch-controls');
     localStorage.setItem('chromaforge.session.v1.launch-controls', JSON.stringify({ time: Date.now(), project: p }));
   }, project());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });
@@ -103,7 +103,7 @@ test('automatic follow launches preserve legato timing when captured and exporte
     localStorage.setItem('chromaforge.last-session', 'follow-controls');
     localStorage.setItem('chromaforge.session.v1.follow-controls', JSON.stringify({ time: Date.now(), project: p }));
   }, project(true));
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' }), capture = studio.locator('.scene-capture');
@@ -137,7 +137,7 @@ test('Repeat releases on keyboard focus loss while the current pass continues, a
     localStorage.setItem('chromaforge.last-session', 'repeat-scene-controls');
     localStorage.setItem('chromaforge.session.v1.repeat-scene-controls', JSON.stringify({ time: Date.now(), project: p }));
   }, project());
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const studio = page.getByRole('region', { name: 'Multitrack studio' });

@@ -74,7 +74,7 @@ test('physical string in either oscillator reaches a real keyboard recording and
       JSON.stringify({ time: Date.now(), project: s }),
     );
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Start audio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Audio on', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Sound design', exact: true }).click();

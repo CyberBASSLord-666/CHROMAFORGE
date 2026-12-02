@@ -101,7 +101,7 @@ test('rendered loop repeats the linked stereo range at the output clock, seeks u
       return original.call(this, when, offset, duration);
     };
   }, project);
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Timeline', exact: true }).click();
   const rate = 16000,
     samples = new Int16Array(rate * 2);
@@ -174,7 +174,7 @@ test('rendered loop repeats the linked stereo range at the output clock, seeks u
 });
 
 test('cancel an in-flight range audition and leave Studio export usable', async ({ page }) => {
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Load demo', exact: true }).click();
   const exp = page.locator('.studio-exports');

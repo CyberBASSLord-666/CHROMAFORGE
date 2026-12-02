@@ -18,7 +18,7 @@ test('a mixed set survives reload and transfers to another browser; removing a m
   browser,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const bank = await browserPanel(page, 'sounds');
   const tag = bank.getByRole('button', { name: 'Collections for Prism Current', exact: true });
   await tag.focus();
@@ -162,7 +162,7 @@ test('two library tabs keep concurrent memberships and a failed write leaves the
       sessionStorage.setItem('collection-upgrade-fixture', '1');
     }
   }, legacyRaw);
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const sounds = await browserPanel(page, 'sounds');
   await openManager(sounds);
   await expect(sounds.getByLabel('Filter by collection').locator('option')).toContainText([

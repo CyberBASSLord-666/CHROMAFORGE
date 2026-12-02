@@ -71,7 +71,7 @@ test('edit one finger of a chord, reopen its project and measure both independen
     );
   }, project);
 
-  await page.goto('/');
+  await page.goto('/?workspace=legacy');
   const editor = page.locator('.phrase-editor');
   await editor.locator(':scope > summary').click();
   await editor.getByText('Per-note expression · A3', { exact: true }).click();
@@ -115,7 +115,7 @@ test.describe('compact touch editor', () => {
   test('adds and removes an independent slide point without horizontal overflow', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/?workspace=legacy');
     const editor = page.locator('.phrase-editor');
     await editor.locator(':scope > summary').tap();
     await editor.getByRole('button', { name: 'Add note', exact: true }).tap();

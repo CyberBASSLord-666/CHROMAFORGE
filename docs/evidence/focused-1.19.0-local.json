@@ -1,0 +1,244 @@
+{
+  "version": "1.19.0",
+  "phase": "local candidate before hosted release gates",
+  "sourceBaseline": {
+    "githubCommit": "ab9117ec50848023d762cc8e1eb1818b899effe8",
+    "siteCommit": "f7c95296aa4e107b45b68f33c60dbc7e03f4d9be"
+  },
+  "runtime": "v24.22.3",
+  "modelTests": {
+    "command": "npm test",
+    "tests": 698,
+    "pass": 698,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0,
+    "durationMilliseconds": 128605.757766
+  },
+  "applicationTypecheck": "passed",
+  "modulePathCheck": "passed",
+  "productionBuild": "passed",
+  "browserCollection": {
+    "cases": 288,
+    "files": 131,
+    "focusedCases": 6,
+    "execution": "manual CUA observations are separate; automated browser execution is a required hosted gate"
+  },
+  "manualBrowser": {
+    "environment": "managed Chrome development preview",
+    "completed": [
+      "editable-name clear/replacement",
+      "audio activation and computer-key phrase recording",
+      "phrase replay and named sketch save",
+      "phrase WAV generation and WAV/MIDI/sketch download requests",
+      "three focused lessons completed, including all four handoff steps",
+      "recovery of edited name and Subduction sound into a second tab, then save and reopen",
+      "legacy Studio/Timeline entrance",
+      "390x844 CSS iframe layout with 375px content/document width and no horizontal overflow"
+    ],
+    "renderedPhrase": {
+      "notes": 3,
+      "bpm": 120,
+      "bars": 1,
+      "seconds": 6,
+      "channels": 2,
+      "sampleRate": 44100,
+      "bits": 24,
+      "integratedLufs": -22.1,
+      "estimatedTruePeakDbtp": -10.4,
+      "samplePeakDbfs": -10.4
+    },
+    "limits": [
+      "first portable-import UI check interrupted and not counted as complete",
+      "manual observations were made during integration, not an immutable release-matrix run",
+      "responsive iframe is not a physical phone test",
+      "no physical MIDI controller or audio interface test",
+      "no new critical listening qualification"
+    ]
+  },
+  "startupReport": "startup-1.19.0.json",
+  "startupManifestSha256": "25c7539b36b3915b9239196354b6d1d8efddd7ba231199127a270fce6653b8a8",
+  "runtimeAndBoundaryFiles": [
+    {
+      "path": "e2e/focused-instrument.spec.ts",
+      "bytes": 22358,
+      "sha256": "bec8e2374e41d609f4eedb45c4d72a762c167fffb2937eda05139820f8ef21ee"
+    },
+    {
+      "path": "e2e/legacy-url.mjs",
+      "bytes": 310,
+      "sha256": "b94d7b69f8b4294d690d503f91268136ba84d3f8b0542e83ea194703e04c40b8"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 44231,
+      "sha256": "d8282db0d60ea6928450061ae8b5b454a5c4af3e52ea698a9459d61568c45379"
+    },
+    {
+      "path": "package.json",
+      "bytes": 1194,
+      "sha256": "43ad8182582ca6e990881bbd51b8a4a523bdae3ee9d031772da3a3f6020323d2"
+    },
+    {
+      "path": "scripts/measure-startup.mjs",
+      "bytes": 2991,
+      "sha256": "5bf1f598a2e7c1887a66d08ab18ad865a1c674f3aee6043f9517e4f878efc3d9"
+    },
+    {
+      "path": "scripts/startup-graph.mjs",
+      "bytes": 2954,
+      "sha256": "57e7c8bfceb5287ca5bb57478761f6ed716cea7e08da622d2a76f6b94cca5c78"
+    },
+    {
+      "path": "src/capture/CapturePanel.tsx",
+      "bytes": 5479,
+      "sha256": "ac08c99dd5ea8c01c373ffc579e4ee0eee2f3610801729afbfd4039b98a5425a"
+    },
+    {
+      "path": "src/focus/FocusSounds.css",
+      "bytes": 4326,
+      "sha256": "e434d851daa0107a2d55fd8b9af157cf47be6feb21a44746d4f217c8ac0e1902"
+    },
+    {
+      "path": "src/focus/FocusSounds.tsx",
+      "bytes": 9203,
+      "sha256": "2c927525f75b269c47dbfc6279a12bbbe01b764c9468de9a66b166358433bf8e"
+    },
+    {
+      "path": "src/focus/FocusedApp.tsx",
+      "bytes": 36411,
+      "sha256": "6af9d65d3f1db50a8120f2e906a2b3b3b2492c8301c7bfb03db9ef052babf52b"
+    },
+    {
+      "path": "src/focus/SketchShelf.tsx",
+      "bytes": 8421,
+      "sha256": "dd9e656c39fc6e9e388949d50b684b15965f86ce3a195f0d8de5f0f3b3f4633a"
+    },
+    {
+      "path": "src/focus/focus.css",
+      "bytes": 14706,
+      "sha256": "4aeb9589926df03ebc0ce19e395d23084923cc1e57f5526249cf4795a11dd6ba"
+    },
+    {
+      "path": "src/focus/handoff.ts",
+      "bytes": 2137,
+      "sha256": "336efe5e5217b20e78070341231aab28108814896ea2fb01d403ca03be1fadba"
+    },
+    {
+      "path": "src/focus/sketch.ts",
+      "bytes": 13578,
+      "sha256": "f0a8d72c963c8d72f3eb6fdd69437e90e7dc63175c3974309b80717debfe22e9"
+    },
+    {
+      "path": "src/focus/sounds.ts",
+      "bytes": 3750,
+      "sha256": "81f4f10e68c6db9d31ea68391b245f35dc2c554b252ab2f869cfe7abd0c2fadc"
+    },
+    {
+      "path": "src/learn/Learning.tsx",
+      "bytes": 19513,
+      "sha256": "ba8a893c0fac73afc9d31c526c93d275b3f28b949b077f651ead8fdfe84df735"
+    },
+    {
+      "path": "src/learn/instrumentLessons.ts",
+      "bytes": 3117,
+      "sha256": "c54403b8c1d23ed748524d1f96e65f12c64b9e83dd9e851260424c28df8d90a1"
+    },
+    {
+      "path": "src/learn/lessons.ts",
+      "bytes": 17401,
+      "sha256": "40f5cce3636c4dfe5075c6da2a07312d671c3e752c754b4f676b53d4dbac5798"
+    },
+    {
+      "path": "src/learn/model.ts",
+      "bytes": 8562,
+      "sha256": "15c28bb79308f1f821c7b578ef5d0984b76d9fd3c519b21d0359e8d91d1c2498"
+    },
+    {
+      "path": "src/learn/panelHost.tsx",
+      "bytes": 927,
+      "sha256": "2fb2c6d5a52cacf358ea1dce53533e7d20d7daba812c984d17cfcc7a15cd8788"
+    },
+    {
+      "path": "src/learn/paths.ts",
+      "bytes": 3271,
+      "sha256": "f826c562ece672c5c1c77bdac1a85ead55262c0f6333632f6e6222cf996749f3"
+    },
+    {
+      "path": "src/learn/resultKeys.ts",
+      "bytes": 835,
+      "sha256": "0e27c72d90e190b03ea7b7348335707ef684557798c50e1ba9b0a5eef8b94716"
+    },
+    {
+      "path": "src/learn/search.ts",
+      "bytes": 13849,
+      "sha256": "c5409ecb75989f312f1cd2f883961ebc60801bcde96b52929362e26861118d49"
+    },
+    {
+      "path": "src/learn/workshops.ts",
+      "bytes": 53037,
+      "sha256": "44b13fdf23429b40ac1dfab3f796a03c9ddfa65713e80840733137c52575b127"
+    },
+    {
+      "path": "src/main.tsx",
+      "bytes": 3484,
+      "sha256": "a1d314a795b28c94a459fcada26168352a2c2c96a5509bcaf6301915edf66c2c"
+    },
+    {
+      "path": "src/midi/MidiPanel.tsx",
+      "bytes": 16189,
+      "sha256": "70467430f0f5457c0cfe19ac45aaf2c7bc891d56c07af8c26ab164e352eb4eba"
+    },
+    {
+      "path": "src/ui/WavReceipt.tsx",
+      "bytes": 9456,
+      "sha256": "4e92cb1cd7f526b1aa0d73bb7eb425b0bd250356142e5f3c22096ab46351d3c9"
+    },
+    {
+      "path": "src/ui/workspaceShortcut.ts",
+      "bytes": 196,
+      "sha256": "6e0cefb162770f46139f4be7d061fddb7d69d481d7eec2ec52ac24c4c67b308b"
+    },
+    {
+      "path": "src/workspace.ts",
+      "bytes": 1138,
+      "sha256": "b9c9258f0962f1c7a4e6bd715acb9f61840ced000532e049d1234a285b933ad3"
+    },
+    {
+      "path": "tests/focus-handoff.test.ts",
+      "bytes": 8285,
+      "sha256": "704e54736a0474bfbb9326e52f1f5412d293c3d6c126ebdf72001338e7ec79a4"
+    },
+    {
+      "path": "tests/focus-sketch.test.ts",
+      "bytes": 14676,
+      "sha256": "6236fcc4b1596581eaf96bd9cfcc54e5c20f361b14762a0a40b5847767301211"
+    },
+    {
+      "path": "tests/focus-sounds.test.ts",
+      "bytes": 4159,
+      "sha256": "c9db38639e40e6ff229464867ad10fe52a8958b73691c08cfc5118ab4a1e1ee6"
+    },
+    {
+      "path": "tests/learning-scope.test.ts",
+      "bytes": 6527,
+      "sha256": "81771ad3e7f1fe9a12dbabe9e8be4d76d1cef6931bb3d47523c1760ef3486584"
+    },
+    {
+      "path": "tests/legacy-navigation.test.mjs",
+      "bytes": 1347,
+      "sha256": "80092020bdeddff97f3676539e8eaf319a54cf2ab0ea53acc199e3d29d6de236"
+    },
+    {
+      "path": "tests/startup-graph.test.mjs",
+      "bytes": 7508,
+      "sha256": "9730f20214f791ce4123a6e30751c5cbb7c44ea42b1c248bbae2860baa0f0aa5"
+    },
+    {
+      "path": "tests/workspace-routing.test.ts",
+      "bytes": 4030,
+      "sha256": "195b1127ecc682a8da239133e47648646b8186aa263af895c50340a2016dad88"
+    }
+  ]
+}

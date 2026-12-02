@@ -1,10 +1,53 @@
 # What the release measurements establish
 
-These results cover CHROMAFORGE’s local instrument, packaged application and downloadable audio. Release jobs contain the actual runner, browser and outcome for each platform. Ableton Live 12 Suite has a separate set of published reference tests. Its native executable, a physical MIDI keyboard, an audio interface with a loopback cable, and human listening participants were unavailable in the local evaluation.
+These results cover CHROMAFORGE’s local instrument, packaged application and downloadable audio. Release jobs contain the actual runner, browser and outcome for each platform. The active product scope is [play, capture and export](PRODUCT-SCOPE.md). Earlier DAW comparisons and their measurements remain historical references. Ableton Live 12 Suite's native executable, a physical MIDI keyboard, an audio interface with a loopback cable, and human listening participants were unavailable in the earlier local evaluation.
+
+## Startup accounting for the focused workspace
+
+Version 1.19 introduces a default focused instrument and an explicitly selected
+legacy workspace. The measurement script's schema 2 follows each required boot
+path, including its selected dynamic workspace import. Top-level `javascript`
+and `css` totals represent the **complete default instrument graph**; `bootstrap`
+alone excludes the interface that the musician needs and is not a comparable
+startup result. Separate `workspaces.instrument` and `workspaces.legacy` graphs
+count their required restoration/session modules and static dependencies once.
+
+Run `npm run build` followed by `npm run measure:startup` against the same source
+candidate. The report retains asset and manifest hashes, runtime and application
+versions, required roots, and deferred entries. The package version is read from
+source, so a version label alone does not establish that an existing `dist/` was
+rebuilt. Preserve the final candidate's report with its verification record.
+[Method and limits](ENGINEERING.md#local-checks-and-startup-measurement) ·
+[Measurement script](../scripts/measure-startup.mjs)
+
+The method change is not a measured speedup. No 1.19 payload, startup-time,
+interaction, memory or physical audio-latency result is asserted by the historical
+tables below. Final candidate evidence belongs in [VERIFICATION.md](../VERIFICATION.md).
+Comparisons must include the required dynamic workspace bytes on both sides and
+retain any differences in measurement scope. Fonts, audio assets and optional
+panels remain outside these payload totals.
+
+### Measured 1.19.0 candidate payload
+
+| Selected boot graph | JavaScript bytes | Per-file gzip bytes | CSS bytes | CSS gzip bytes |
+| --- | ---: | ---: | ---: | ---: |
+| Default instrument | 892,630 | 296,734 | 76,035 | 18,847 |
+| Legacy workspace | 1,100,418 | 366,963 | 66,032 | 17,172 |
+
+The [1.19.0 report](evidence/startup-1.19.0.json) includes the dynamically selected
+interface and restoration graph, not just the bootstrap. Compared with 1.18.1's
+then-default static graph, default JavaScript falls by 197,407 raw bytes (18.11%)
+and 61,672 gzip bytes (17.21%). Both totals include the interface needed at boot;
+the 1.19 report resolves Vite's source-less emitted workspace aliases using only
+unambiguous direct boot imports. No speed, memory, installed-size or latency claim
+is inferred from the byte comparison. The legacy workspace remains distributed.
 
 ## Playing latency
 
 ### Initial JavaScript payload in 1.18.1
+
+**Historical release measurement.** These numbers retain the 1.18.1 source and
+static-entry method; they are not a measurement of the focused default route.
 
 The optional-panel refactor uses the existing React/Vite stack. It defers the Phrase editor body, MIDI connections, Project desk and native-rack controls. The production entry plus its recursively imported static JavaScript totals **1,090,037 bytes**, down from **1,159,459** in 1.18.0. Per-file gzip totals fall from **379,411 to 358,406 bytes**. The reduction is **69,422 raw bytes (5.99%)**, or **21,005 gzip bytes (5.54%)**. The independently cacheable React and factory-voice chunks are unchanged.
 

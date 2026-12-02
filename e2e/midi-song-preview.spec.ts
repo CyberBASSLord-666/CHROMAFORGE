@@ -14,7 +14,7 @@ test('replacing or closing a pending MIDI read never imports the stale file', as
       return native.call(this);
     };
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const launch = page.getByRole('button', { name: 'Import MIDI song', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Import MIDI song', exact: true });
@@ -62,7 +62,7 @@ test('a full MIDI selection fits a small screen and makes room for a later part'
     return track.finish(PPQ);
   });
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Import MIDI song', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Import MIDI song' });
@@ -128,7 +128,7 @@ test('production worker preview downloads the original example and a cancelled c
       terminate.call(this);
     };
   });
-  await page.goto('./');
+  await page.goto('./?workspace=legacy');
   await page.getByRole('button', { name: 'Studio', exact: true }).click();
   const launch = page.getByRole('button', { name: 'Import MIDI song', exact: true });
   const dialog = page.getByRole('dialog', { name: 'Import MIDI song' });

@@ -6,6 +6,7 @@ import { ReturnPathPanel } from './ReturnPathPanel';
 import { MpeFingerboard } from './MpeFingerboard';
 import { CONTROL_LABELS, CONTROL_TARGETS, type ControlTarget } from '../model/types';
 import { type MidiManager, type MidiStatus } from './manager';
+import { workspaceRecoveryURL } from '../workspace';
 import './midi.css';
 
 const STATUS: Record<MidiStatus, string> = {
@@ -75,7 +76,7 @@ export function MidiPanel({
           </button>
         )}
         {blocked && window.self !== window.top && (
-          <a href={window.location.href} target="_blank" rel="noopener noreferrer">
+          <a href={workspaceRecoveryURL(window.location.href)} target="_blank" rel="noopener noreferrer">
             Open instrument in a new tab ↗
           </a>
         )}

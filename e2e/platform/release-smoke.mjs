@@ -1,4 +1,5 @@
 // Runs against the distribution in a clean temp directory with no build step.
+import { legacyURL } from '../legacy-url.mjs';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
@@ -218,6 +219,7 @@ async function releaseFeatureChecks(base) {
     'e2e/wav-commands.spec.ts',
     'e2e/wav-download-preference.spec.ts',
     'e2e/learning.spec.ts',
+    'e2e/focused-instrument.spec.ts',
     'e2e/learning-workshops.spec.ts',
     'e2e/tidal-thread.spec.ts',
   ];
@@ -279,7 +281,7 @@ async function setupAndroid(base, port) {
   });
   p.on('requestfailed', req => keep('Request: ' + req.url() + ' — ' + req.failure()?.errorText));
   p.on('response', res => { if (res.status() >= 400) keep('HTTP ' + res.status() + ' ' + res.url()); });
-  await p.waitForURL(base + '/', { timeout: 30000 });
+  await p.waitForURL(legacyURL(base), { timeout: 30000 });
   await p.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
   evidence.android = {
     device: device.model(),
@@ -441,7 +443,7 @@ async function project(p, base) {
       }),
     );
     const next = await clean.newPage();
-    await next.goto(base);
+    await next.goto(legacyURL(base));
     await button(next, 'Connect MIDI').click();
     const panel = next.getByRole('dialog', { name: 'MIDI connections' });
     await expect(panel.getByText(/Web MIDI is unavailable here/i)).toBeVisible();
@@ -488,7 +490,7 @@ try {
       reducedMotion: 'reduce',
     });
     page = await ctx.newPage();
-    await page.goto(base);
+    await page.goto(legacyURL(base));
   }
   page.setDefaultTimeout(15000);
   evidence.runtime = await page.evaluate(() => ({
